@@ -4,6 +4,8 @@ Living plan. Update the status column in the same commit as the code it describe
 Status values: `Planned` · `In Development` · `Implemented` · `Tested` · `Blocked`.
 
 Related: [IDEA.md](IDEA.md) (vision) · [COMPATIBILITY.md](COMPATIBILITY.md) (frozen API surface) ·
+[PLUGIN_MINING.md](PLUGIN_MINING.md) (what the installed plugins teach us) ·
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (licence gate and attribution) ·
 `ARCHITECTURE.md` · `API.md` · `SECURITY.md` · `TESTING.md` · `TROUBLESHOOTING.md` ·
 `CHANGELOG.md` (later phases).
 
@@ -39,6 +41,27 @@ Those four questions were the point of step 2 and are answered with evidence in
 - Nothing of ours survives the Desktop closing. Unattended means a named cron job
   (`cron/plugin_api.py:68`), and the UI must say so.
 
+Step 3 read four installed plugins end-to-end, read-only (per-plugin notes in `notes/plugin-mining/`, decisions
+in [`PLUGIN_MINING.md`](PLUGIN_MINING.md)). The answers that change the design:
+
+- **Licence is the binding constraint.** `kanban-gantt` is GPL-3 and `hermes-relay` ships no licence file at all
+  while `pinned: false` — both are design-only sources. `kanban-empowered` and `hermes-monitor` are MIT and
+  quotable with attribution. `THIRD_PARTY_NOTICES.md` holds the rule, the verified inventory and the empty
+  attribution slots.
+- **The host does gate `/api/plugins/*`**, contrary to what this repo claimed: dashboard session token, a consent
+  re-check per request, profile/secret scope, and a websocket gate that runs the Host/Origin/peer check and can
+  close before our handler exists. `COMPATIBILITY.md` is corrected — the host decides *who*, we still decide
+  *what*, and under `plugins.isolation: host` a proxied plugin cannot stream or use websockets at all.
+- **A dependency-free graph pane is proven on this exact SDK**: ~1 000 pure lines of layered layout with
+  deterministic ordering and non-hanging cycle handling. Our layout engine is specified by that prior art and
+  re-implemented, never copied.
+- **Kanban write discipline has a working precedent**: host functions only, zero raw SQL against `kanban.db`,
+  optimistic concurrency keyed on the blocking event id, never trigger first-time init from a read path and never
+  hold a connection open across a step.
+- **Honesty fields are not UI honesty.** One audited plugin emits `generated_at` and named failures and never
+  renders them, and advertises a button whose backend value is hardcoded to `None`. Presence is not enough: our
+  checks assert that every honesty field is consumed.
+
 ## Source of truth
 
 | Entity | Owner |
@@ -57,7 +80,7 @@ One writer per entity. The graph derives its state from validated backend data o
 | --- | --- | --- | --- |
 | 1 | Clone repo, seed `PLAN.md` + `IDEA.md` | Repo in `/mnt/Development/hermes-orchestrator`, first docs committed and pushed | Tested |
 | 2 | Verify the real Hermes 1.0.2 API surface | `COMPATIBILITY.md` with endpoint-by-endpoint evidence, version gates, gaps | Implemented |
-| 3 | Mine existing plugins, clear the licence path | Reuse notes per plugin; `THIRD_PARTY_NOTICES.md`; MIT confirmed compatible with dependencies | Planned |
+| 3 | Mine existing plugins, clear the licence path | `PLUGIN_MINING.md` + 4 notes in `notes/plugin-mining/`; `THIRD_PARTY_NOTICES.md`; per-claim citations re-checked against the installed trees | Implemented |
 | 4 | Architecture and integration strategy | `ARCHITECTURE.md`: components, state machine, DAG validation, leases, autonomy modes | Planned |
 | 5 | Scaffold the dual-layout package and CI | `backend/` + `desktop/` build, `install.sh --dry-run`, migrations, packaging, CI checks | Planned |
 | 6 | Phase 2 — read-only vertical slice | Orchestrator page: agent discovery, imported Kanban tasks, live graph, session inspector | Planned |
@@ -76,5 +99,9 @@ Prefer one complete vertical slice over many half-built features.
 - Mocks are for automated tests and must be labelled as mocks; they are never evidence of
   a working live integration.
 - Never invent a Hermes API, never claim a passing test that did not run.
+- Read a plugin's own `LICENSE` file before reusing anything from it; a `license:` field in a manifest is a
+  claim, not a grant. No copyleft or unlicensed text enters this MIT tree — see `THIRD_PARTY_NOTICES.md`.
+- Every payload carries `generated_at` and machine-readable failure reasons, and something renders them. A
+  missing value is `n/a`; "unavailable" and "empty" are different strings; a failed refetch clears the data.
 - No destructive or force git actions; no changes to the user's live workflows or config
   without a backup and explicit approval.

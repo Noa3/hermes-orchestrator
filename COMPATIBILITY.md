@@ -36,6 +36,13 @@ Two caveats we will not paper over: a host reporting an unparseable version pass
 own `1.0.2` was read from an install stamp rather than `hermes --version` (unusable in this sandbox), so the
 floor stays a probe item until it is confirmed against a running install.
 
+A satisfied floor also proves nothing about *capability*: the installed `kanban-gantt` (`>=0.21.5`) and
+`kanban-empowered` (`>=0.22`, enforced before import by `hermes_fit_error`, `plugins_loader.py:305-321`) both
+run unchanged on 1.0.2 while still needing runtime shims. So the floor is necessary, not sufficient: we assert
+each capability we depend on once at `register()` time, record the result as a doctor/preflight row, and alert
+the owner once when one is missing — the pattern `kanban-empowered` uses at `ke/hermes_api.py:558-572` plus
+`ke/coordinator.py:760-777`.
+
 ## Gateway wire protocol
 
 Two layers, and they must not be conflated. The generated TS contract states intent; the Python server
@@ -464,20 +471,49 @@ So:
 Requirements this puts on the install docs: the profile must enable the `kanban` toolset, and must list our
 plugin in `plugins.enabled`. We detect both and say so plainly in the UI instead of failing quietly.
 
-### Auth on our own routes is ours to implement — the host does not authorise plugin routes
+### What the host already gates on our routes, and what stays ours
 
-`_plugin_route_secret_scope` binds the launch/`?profile=` config-and-secret scope and answers
-404 "Plugin not found" (WS close `1008`) when the plugin is disabled on that profile or a secondary profile
-touches a non-bundled in-process router (`web_server_dashboard.py:1220-1240`) — that is *scoping*, not
-authorisation. The WS dependency admits a request outright when the native ticket header is absent
-(`:1200-1205`: `if HEADER not in conn.headers: yield True`). So the bundled plugin authorises itself,
-through the dashboard's canonical pair: `_ws_auth_ok` (`?token=` / `?ticket=` / `?internal=`) and
-`_ws_request_is_allowed` (Host/Origin + loopback peer guard) (`plugins/kanban/dashboard/plugin_api.py:50-56`),
-and third-party code mirrors that gate (`~/.hermes/plugins/hermes-relay/dashboard/plugin_api.py:392`). Under
-`plugins.isolation: host` admission is recomputed per IPC request and cached into the scoped app
-(`plugin_host_http_auth.py:5-14,17-23`). Combined with "`host.request` has no client-side method allowlist"
-and "this is NOT a capability boundary" (desktop section), the rule is: **every route and every socket in our
-backend authenticates and then checks autonomy policy; the UI's disabled button is decoration.**
+*Corrected in step 3 after mining `hermes-relay` and `kanban-gantt`; the earlier claim here ("the host does not
+authorise plugin routes") was too strong. Re-verified against 1.0.2 by hand.*
+
+Three layers run in front of every `/api/plugins/<id>/*` request:
+
+1. **Dashboard auth, shared with the built-in routers.** `auth_middleware`
+   (`hermes_cli/web_server.py:473-493`) answers `401 Unauthorized` for any `/api/` path outside
+   `PUBLIC_API_PATHS` unless the request carries the dashboard session token — header
+   `_SESSION_HEADER_NAME` or `Bearer`, compared against the single machine-wide `_SESSION_TOKEN`
+   (`_has_valid_session_token:307-320`). `/api/plugins/…` is **not** on the public list
+   (`hermes_cli/dashboard_auth/public_paths.py:11-31`, the same frozenset both gates import). With the OAuth
+   gate active it is `gated_auth_middleware` that is authoritative instead (`web_server.py:470`,
+   `hermes_cli/dashboard_auth/middleware.py:313-334`), and the token seam
+   (`_token_auth_seam:497`) can mark a request `token_authenticated`.
+2. **Consent + enablement, re-checked per request** (`_plugin_api_request_refused:1069-1082`; unknown name =
+   refused) and profile/secret scope via `Depends(_plugin_route_secret_scope)` at mount
+   (`:1220-1241`, mounted at `:1478-1481` and for hosted routers at `:1267-1269`), answering 404 "Plugin not
+   found" / WS close `1008` when the plugin is disabled on that profile.
+3. **A websocket-specific gate**, because HTTP middleware never sees an upgrade:
+   `PluginApiWebSocketGate` (`web_server.py:460`, class `web_server_dashboard.py:1103-1135`) first runs the
+   core sockets' Host/Origin/peer check (`_ws_request_is_allowed`) for **every** plugin socket and can refuse
+   before our handler exists; on the Webapp surface a browser-origin dial must additionally present a
+   `hermes-plugin-ticket.<t>` subprotocol (`_webapp_requires_plugin_ticket:1085-1099`). A gated-mode ticket is
+   single-use and only the route may redeem it, which is why the gate refuses *before* the route's own
+   credential check (`:1108-1111`).
+
+Under `plugins.isolation: host` the request is forwarded by the host instead, with admission recomputed
+through `admitted_for_sensitive_route(request)` and **responses buffered — streaming and websockets need
+in-process** (`:1243-1268`). Our graph stream is a websocket, so the docs must say plainly that hosted
+isolation degrades it to polling.
+
+What that does *not* give us: the credential proves "this caller holds the local dashboard session token",
+one machine-wide value per profile — it is not per-user authorisation, and neither the desktop realm ("this is
+NOT a capability boundary") nor `host.request` (no method allowlist) is one. So: **the host decides *who* (same
+local principal as the dashboard, same profile, plugin enabled); we decide *what*.** Every mutating route and
+socket in our backend checks autonomy policy server-side, we read `request.state.token_authenticated` /
+`native_http_principal` to know which admission happened, and where a websocket of ours needs the canonical
+pair (`_ws_auth_ok`, `_ws_request_is_allowed`) we fetch them from `sys.modules` with a feature-detect and fail
+closed rather than importing a private module — the shape `hermes-relay` uses
+(`~/.hermes/plugins/hermes-relay/dashboard/plugin_api.py:361-439`, closes `1008`/`1011`). A disabled button in
+the UI stays decoration, never the permission.
 
 ### Storage, and the import boundary
 
@@ -693,7 +729,13 @@ lets us mark workflow state directly on native Kanban cards instead of only in o
 - The desktop half is **copied by Electron** from `<hermes home>/plugins/<package>/desktop/`
   (`DESKTOP_SOURCE_DIRS = ['.', 'desktop']`, `electron/desktop-plugins-root.ts:291,16`), stamped with
   `package`, `source`, `sourceMtimeMs`, `catalogName`, `repo`, `sha` (`:220,244`; live example
-  `~/.hermes/desktop-plugins/kanban-gantt/.hermes-package.json`).
+  `~/.hermes/desktop-plugins/kanban-gantt/.hermes-package.json`). The desktop half lives with the app on
+  purpose, so it neither appears nor disappears when the active profile changes (`runtime-loader.ts:564-567`).
+- **The door is self-maintaining**: each `plugin.js` is fs-watched (save = hot reload in place) and each root
+  is watched, so new folders load and removed ones unload on the change tick (`runtime-loader.ts:569-575`);
+  `DISK_POLL_MS = 5_000` (`:578`) is the fallback for shells without `watchDirectory`. Reloading an id disposes
+  its previous registrations first (`:12-16`) — module-scope state and bare globals stay the plugin's own, so
+  our bundle must be reload-safe by design.
 - **Relative imports are refused** ("a relative path cannot resolve against the `blob:` base"), so legal
   specifiers are exactly `@hermes/plugin-sdk`, `react`, `react/jsx-runtime`, `react/jsx-dev-runtime`
   (`src/sdk/runtime.ts:61`, `src/contrib/runtime-loader.ts:345,403,351`). Everything else must be bundled
@@ -775,4 +817,15 @@ Still open, and none of it is doc-resolvable:
    `base_version` so `requires_hermes` states a real floor; assert the `kanban` toolset and
    `plugins.enabled` preconditions; and verify the allow-list names we import still exist
    (`hermes plugins validate` is the same check the host runs).
+
+Closed later, by the plugin mining in step 3 (see `PLUGIN_MINING.md` and `notes/plugin-mining/`):
+
+7. **Route/socket authorisation.** This file used to claim the host does not authorise `/api/plugins/*`. It
+   does — session token, consent re-check, profile scope, and a websocket-specific gate — but only up to "same
+   local principal as the dashboard, in a profile where this plugin is enabled"; policy decisions stay ours.
+   Rewritten in *What the host already gates on our routes*.
+8. **A working graph UI on this SDK is proven.** `kanban-gantt` ships a ~1 000-line dependency-free layered
+   layout plus a WebSocket-on-own-router design on the same host, which retires the open question "can we draw
+   a Kanban DAG at all without React Flow" and keeps the open question "how does our socket behave under hosted
+   isolation".
 
