@@ -159,9 +159,19 @@ def _excluded(name: str) -> bool:
 def build_file_set() -> list[dict[str, str]]:
     """Repo-relative source -> plugin-relative destination, enumerated from the tree.
 
-    ``desktop/plugin.js`` is included only if it has been built, so a source checkout with no build
-    step still installs a working backend half; install.sh reports the omission instead of copying a
-    stale bundle from a previous run.
+    The desktop half is included only if ``desktop/plugin.js`` exists, so a source checkout with no
+    build step still installs a working backend half. In the flow we support it deliberately never
+    exists: ``npm run build`` writes ``desktop/dist/plugin.js``, and install.sh copies THAT file to
+    ``<hermes home>/desktop-plugins/<id>/plugin.js``, which is the folder the desktop loader scans
+    (apps/desktop/src/contrib/runtime-loader.ts:563 `<id>/plugin.js` — a standalone desktop plugin;
+    the root list is :594 `entrySegments: ["plugin.js"]`). So the bundle lands where the loader looks,
+    and no second copy travels inside the backend package.
+
+    The other door the host has — the desktop half of an installed *package*, found at
+    ``<package>/plugin.js`` then ``<package>/desktop/plugin.js``
+    (apps/desktop/electron/desktop-plugins-root.ts:286-296, ``DESKTOP_SOURCE_DIRS = [".", "desktop"]``)
+    — is driven by the installer's own ``.hermes-package.json`` marker, which we do not write. Making
+    that door work is packaging work, tracked in PLAN.md, not a flag here.
     """
     entries: list[dict[str, str]] = []
 

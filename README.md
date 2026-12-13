@@ -5,12 +5,19 @@ into something you can see, steer and replay: workflow graphs, an explicit auton
 workflow, a Needs Attention queue, and an append-only event log that explains *why* the board moved —
 without ever becoming a second scheduler.
 
-**Status: step 5 of 8.** The backend package, its SQLite core (migrations, idempotency, policy,
-validation, event log), the read-only HTTP surface and the desktop build pipeline exist and are
-tested. The visual workflow editor, the apply/recovery paths and the advisor are not built yet, so
-nothing here pretends to be usable end-to-end. The dashboard tab ships `hidden: true` until the pane
-has something honest to show. See [`PLAN.md`](PLAN.md) for the step table and
-[`ARCHITECTURE.md`](ARCHITECTURE.md) § 17 for the explicit list of what is *not* built.
+**Status: step 6 of 8.** The backend package, its SQLite core (migrations, idempotency, policy,
+validation, event log), the read-only HTTP surface and the **read-only Desktop page** exist and are
+tested. Build the bundle (`npm --prefix desktop ci && npm --prefix desktop run build`), run
+`install.sh`, enable the plugin, and Hermes Desktop gains an **Orchestrator** entry in the sidebar:
+the workflow graph with live node states, the event log behind it, the Kanban board with an import
+preview, the agent registry, and the session tables.
+
+It reads; it does not change anything. The visual workflow editor, the apply/recovery paths and the
+advisor are not built yet, so nothing here pretends to be usable end-to-end — see
+[`PLAN.md`](PLAN.md) for the step table and [`ARCHITECTURE.md`](ARCHITECTURE.md) § 17 for what is
+*not* built. The *webapp* dashboard tab stays `hidden: true` on purpose: the host would render it from
+`entry` (`web_server_dashboard.py:625`), and we refuse to ship a second bundle implementing the same
+page twice. The visible entry point is the Desktop plugin's own `routes` + `sidebar.nav` contribution.
 
 ## What it does and does not do
 
@@ -21,6 +28,7 @@ has something honest to show. See [`PLAN.md`](PLAN.md) for the step table and
 | Answers "is this action allowed in this mode?" from one table | answer a Hermes approval prompt |
 | Records every decision, including denials | call outbound APIs or phone home |
 | Works with zero extra infrastructure | require Redis, a queue or a separate server |
+| Shows a graph, a board and an event log you can trace back | offer a button whose action is not implemented |
 
 The invariants (I1–I9) and the compatibility contract are normative:
 [`ARCHITECTURE.md`](ARCHITECTURE.md), [`COMPATIBILITY.md`](COMPATIBILITY.md),

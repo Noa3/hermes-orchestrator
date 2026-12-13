@@ -1,0 +1,739 @@
+/**
+ * GraphCanvas — the workflow-graph pane of the Hermes Visual Orchestrator.
+ *
+ * Why it looks like this:
+ *  - The desktop runtime refuses every import outside `@hermes/plugin-sdk` and `react`
+ *    (esbuild.config.mjs:30 EXTERNALS, asserted against the metafile at :77-85), and the project
+ *    forbids graph libraries. So the layering below is ~70 lines of our own longest-path
+ *    assignment instead of dagre/elkjs/React Flow, and there is no CSS: every style is an inline
+ *    object because no stylesheet may ship next to plugin.js.
+ *  - The data shapes mirror the Python read model one to one and are declared here on purpose:
+ *    `src/api.ts` does not exist yet, and a component that cannot compile helps nobody. When that
+ *    module lands, its types replace these — no field below was widened or invented, so the swap
+ *    is mechanical.
+ *
+ * Determinism rule for this whole file: whenever the algorithm has a free choice, it takes the
+ * lowest node id. A re-render must never shuffle the diagram.
+ */
+import { useId, useMemo, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { JSX } from 'react/jsx-runtime'
+
+// ----------------------------------------------------------------------------------------------
+// Data contract (mirrors the Python read model; everything except nodes/edges is optional).
+export type GraphNode = { id: string; type: string; title?: string; assignee?: string | null }
+export type GraphEdge = { source: string; target: string; condition?: string | null }
+export type GraphDoc = { nodes: GraphNode[]; edges: GraphEdge[] }
+export type ProjectionRow = {
+  node_id: string
+  kanban_task_id?: string | null
+  kanban_status?: string | null
+  lease_state?: string | null
+  derived_state?: string | null
+  basis?: string | null
+  seen_at?: string | null
+}
+
+/** A placed node: the input node plus its centre in layout space and its layer index. */
+export type GraphLayoutNode = GraphNode & { x: number; y: number; depth: number }
+
+/**
+ * The content bounding box (`x`/`y` are always the origin, node coordinates are absolute inside
+ * it) plus `cyclic`. `cyclic` is why a caller can badge a draft as invalid: our validator rejects
+ * cycles (rule V2), but the pane is also shown imports and drafts that contain one, and it must
+ * still draw them instead of hanging.
+ */
+export type GraphLayout = {
+  x: number
+  y: number
+  width: number
+  height: number
+  cyclic: boolean
+  nodes: GraphLayoutNode[]
+}
+// ----------------------------------------------------------------------------------------------
+
+// ----------------------------------------------------------------------------------------------
+// Geometry. Fixed box size keeps the collision maths and the layer pitch trivial; text is clipped
+// rather than the box grown, so a column never pushes the canvas wider than one node per layer.
+const NODE_W = 180
+const NODE_H = 66
+const COL_GAP = 56
+const ROW_GAP = 18
+const PAD = 16
+
+const TITLE_MAX = 28 // "truncated with an ellipsis at ~28 chars"
+const CHIP_MAX = 16
+const STATE_MAX = 24
+const CONDITION_MAX = 22
+
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+const SMALL_FONT = 8.5
+/** Advance width per character in `MONO` at SMALL_FONT, measured, so the label width estimate that
+ *  feeds the collision grid is close to the rendered width instead of a guess. */
+const CHAR_W = 5.1
+
+const EDGE_STROKE = 'rgba(128,128,128,0.55)'
+const NODE_FILL = 'rgba(128,128,128,0.07)'
+const NODE_FILL_SELECTED = 'rgba(76,110,245,0.14)'
+const CHIP_FILL = 'rgba(128,128,128,0.18)'
+const CHIP_STROKE = 'rgba(128,128,128,0.34)'
+const LABEL_FILL = 'rgba(128,128,128,0.16)'
+/** Mid-luminance accent: legible on both the light and the dark app theme without knowing which. */
+const ACCENT = '#4C6EF5'
+
+/** Arrowhead length in user units (markerUnits is userSpaceOnUse, so this is literal). */
+const ARROW = 9
+/** Gap kept between the arrowhead tip and the node outline. */
+const ARROW_INSET = 3
+
+/**
+ * Colour comes from `derived_state` only, through this fixed table. Unknown states get grey on
+ * purpose: painting green or red for a state this pane does not know would assert a health signal
+ * the read model never gave us.
+ */
+const NEUTRAL = '#868E96'
+const STATE_COLORS: Record<string, string> = {
+  done: '#0CA678',
+  completed: '#0CA678',
+  closed: '#0CA678',
+  merged: '#0CA678',
+  in_progress: '#1C7ED6',
+  active: '#1C7ED6',
+  running: '#1C7ED6',
+  claimed: '#1C7ED6',
+  in_review: '#7048E8',
+  review: '#7048E8',
+  needs_review: '#7048E8',
+  blocked: '#E03131',
+  failed: '#C92A2A',
+  error: '#C92A2A',
+  cancelled: '#E8590C',
+  waiting: '#F08C00',
+  pending: '#F08C00',
+  queued: '#F08C00',
+  ready: '#74B816',
+  todo: '#868E96',
+  backlog: '#868E96',
+  archived: '#868E96',
+}
+
+const WRAP: CSSProperties = {
+  width: '100%',
+  maxWidth: '100%',
+  minWidth: 0, // a flex child with min-width:auto would let a wide SVG push the pane sideways
+  overflowX: 'hidden',
+}
+
+const EMPTY_TEXT: CSSProperties = {
+  fontSize: 12,
+  lineHeight: 1.5,
+  opacity: 0.75,
+  padding: '0.35rem 0',
+  maxWidth: '64ch',
+}
+
+const BADGE: CSSProperties = {
+  display: 'inline-block',
+  fontSize: 11,
+  lineHeight: 1.4,
+  padding: '0.1rem 0.45rem',
+  borderRadius: 5,
+  marginBottom: 6,
+  color: '#E8590C',
+  border: '1px solid rgba(232,89,12,0.5)',
+  background: 'rgba(232,89,12,0.12)',
+}
+// ----------------------------------------------------------------------------------------------
+
+// ----------------------------------------------------------------------------------------------
+// Small pure helpers
+/** Plain code-unit comparison. `localeCompare` would order by the host's locale and make the
+ *  diagram differ between machines, which breaks the determinism requirement. */
+function compareIds(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+/** Ellipsis clip. Keeps titles and labels from deciding the canvas size. */
+function clip(text: string, max: number): string {
+  return text.length <= max ? text : text.slice(0, max - 1) + '…'
+}
+
+function stateColor(state: string | null | undefined): string {
+  if (!state) return NEUTRAL
+  const key = state.trim().toLowerCase().replace(/[\s-]+/g, '_')
+  return STATE_COLORS[key] ?? NEUTRAL
+}
+
+/** A normalised edge keeps its condition for the label; endpoints are already known-valid ids. */
+type NormalizedEdge = { source: string; target: string; condition: string | null }
+
+type NormalizedGraph = { nodes: GraphNode[]; edges: NormalizedEdge[]; cyclic: boolean }
+
+/**
+ * One pass that every consumer shares, so the drawn edges and the laid-out edges can never
+ * disagree: drop duplicate ids, drop edges that point at a node we do not have, drop duplicate
+ * edges, and treat a self-loop as what it is — a cycle with no direction worth drawing.
+ * Arrays are read defensively because they arrive as parsed JSON.
+ */
+function normalizeGraph(graph: GraphDoc): NormalizedGraph {
+  const rawNodes: GraphNode[] = Array.isArray(graph.nodes) ? graph.nodes : []
+  const rawEdges: GraphEdge[] = Array.isArray(graph.edges) ? graph.edges : []
+
+  const byId = new Map<string, GraphNode>()
+  for (const node of rawNodes) {
+    if (!node || typeof node.id !== 'string' || node.id.length === 0) continue
+    if (byId.has(node.id)) continue // duplicate ids would collide in position, key and selection
+    byId.set(node.id, node)
+  }
+  const nodes = [...byId.values()].sort((a, b) => compareIds(a.id, b.id))
+
+  let cyclic = false
+  const seen = new Set<string>()
+  const edges: NormalizedEdge[] = []
+  for (const edge of rawEdges) {
+    if (!edge) continue
+    if (!byId.has(edge.source) || !byId.has(edge.target)) continue
+    if (edge.source === edge.target) {
+      cyclic = true // V2 would reject this; the pane still has to place every node
+      continue
+    }
+    const key = `${edge.source}\u0000${edge.target}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    edges.push({ source: edge.source, target: edge.target, condition: edge.condition ?? null })
+  }
+  edges.sort((a, b) => compareIds(a.source, b.source) || compareIds(a.target, b.target))
+  return { nodes, edges, cyclic }
+}
+
+// ----------------------------------------------------------------------------------------------
+// Min-heap of node indices. Because `nodes` is sorted by id, the smallest index is the smallest
+// id — so "take the heap minimum" is the deterministic tie-break, at O(log n) per pop instead of
+// a linear scan per pop (a 500-node complete graph does 500 pops and 249 500 relaxations).
+function heapPush(heap: number[], value: number): void {
+  let i = heap.length
+  heap.push(value)
+  while (i > 0) {
+    const parent = (i - 1) >> 1
+    const pv = heap[parent] ?? Infinity
+    if (pv <= value) break
+    heap[i] = pv
+    i = parent
+  }
+  heap[i] = value
+}
+
+function heapPop(heap: number[]): number | undefined {
+  const top = heap[0]
+  if (top === undefined) return undefined
+  const last = heap.pop()
+  const n = heap.length
+  if (last === undefined || n === 0) return top // the heap held a single entry
+  let i = 0
+  for (;;) {
+    const left = i * 2 + 1
+    const right = left + 1
+    const lv = left < n ? (heap[left] ?? Infinity) : Infinity
+    const rv = right < n ? (heap[right] ?? Infinity) : Infinity
+    if (lv >= last && rv >= last) break
+    if (lv <= rv) {
+      heap[i] = lv
+      i = left
+    } else {
+      heap[i] = rv
+      i = right
+    }
+  }
+  heap[i] = last
+  return top
+}
+
+/**
+ * Kahn layering with a deterministic forced pick when the frontier empties.
+ *
+ * `depth` is the longest-path depth: a node with no incoming edge is 0, and every other node is
+ * one deeper than its deepest already-placed predecessor. If the ready set empties while nodes
+ * remain, the rest of the graph contains a cycle (each remaining node still has an incoming edge
+ * from a remaining node), so we adopt the lowest remaining id as a fresh root — that is the
+ * back-edge break — set `cyclic`, and carry on. Each iteration marks exactly one node processed,
+ * so the loop runs at most `nodes.length` times: a cycle can never spin it, and never recurses, so
+ * it cannot overflow the stack either.
+ */
+function computeDepths(
+  nodes: GraphNode[],
+  edges: NormalizedEdge[],
+): { depths: Int32Array; cyclic: boolean } {
+  const n = nodes.length
+  const index = new Map<string, number>()
+  for (let i = 0; i < n; i++) {
+    const node = nodes[i]
+    if (node) index.set(node.id, i)
+  }
+
+  const outgoing: number[][] = []
+  for (let i = 0; i < n; i++) outgoing.push([])
+  const incoming = new Int32Array(n)
+  for (const edge of edges) {
+    const s = index.get(edge.source)
+    const t = index.get(edge.target)
+    if (s === undefined || t === undefined) continue // unreachable by construction; keeps arrays total
+    outgoing[s]?.push(t)
+    incoming[t] = (incoming[t] ?? 0) + 1
+  }
+
+  const processed = new Uint8Array(n)
+  const depths = new Int32Array(n)
+  const ready: number[] = []
+  for (let i = 0; i < n; i++) {
+    if ((incoming[i] ?? 0) === 0) heapPush(ready, i)
+  }
+
+  let done = 0
+  let cyclic = false
+  while (done < n) {
+    let u: number | undefined
+    if (ready.length > 0) {
+      u = heapPop(ready)
+    } else {
+      for (let i = 0; i < n; i++) {
+        if ((processed[i] ?? 0) === 0) {
+          u = i // lowest remaining id == lowest remaining node id
+          break
+        }
+      }
+      cyclic = true // we only get here with nodes left and nothing ready: a cycle exists
+    }
+    if (u === undefined) break // defensive: cannot happen while done < n
+    processed[u] = 1
+    done += 1
+
+    const depthU = (depths[u] ?? 0) + 1
+    for (const v of outgoing[u] ?? []) {
+      if ((processed[v] ?? 0) === 1) continue // this edge points backwards: it is a break point
+      incoming[v] = (incoming[v] ?? 0) - 1
+      if (depthU > (depths[v] ?? 0)) depths[v] = depthU
+      if ((incoming[v] ?? 0) === 0) heapPush(ready, v)
+    }
+  }
+  return { depths, cyclic }
+}
+
+/** Place a normalized graph. Split out so GraphCanvas can reuse the same normalized edge list. */
+function placeGraph(graph: NormalizedGraph): GraphLayout {
+  const { nodes, cyclic: normalizeCyclic } = graph
+  if (nodes.length === 0) return { x: 0, y: 0, width: 0, height: 0, cyclic: normalizeCyclic, nodes: [] }
+
+  const { depths, cyclic } = computeDepths(nodes, graph.edges)
+  const isCyclic = normalizeCyclic || cyclic
+
+  // Column per depth, filled while walking `nodes` (already id-sorted) so each column is id-sorted.
+  const columns = new Map<number, GraphLayoutNode[]>()
+  let maxDepth = 0
+  const placed: GraphLayoutNode[] = []
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]
+    if (!node) continue
+    const depth = depths[i] ?? 0
+    const spot: GraphLayoutNode = { ...node, x: 0, y: 0, depth }
+    let column = columns.get(depth)
+    if (!column) {
+      column = []
+      columns.set(depth, column)
+    }
+    column.push(spot)
+    if (depth > maxDepth) maxDepth = depth
+    placed.push(spot)
+  }
+
+  const tallest = Math.max(...[...columns.values()].map((c) => c.length)) * (NODE_H + ROW_GAP) - ROW_GAP
+  for (const [depth, column] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
+    const columnHeight = column.length * (NODE_H + ROW_GAP) - ROW_GAP
+    // Centre shorter columns against the tallest one: long edges stay closer to horizontal.
+    const top = PAD + (tallest - columnHeight) / 2
+    const x = PAD + depth * (NODE_W + COL_GAP) + NODE_W / 2
+    column.forEach((spot, i) => {
+      spot.x = x
+      spot.y = top + i * (NODE_H + ROW_GAP) + NODE_H / 2
+    })
+  }
+
+  return {
+    x: 0,
+    y: 0,
+    width: PAD * 2 + (maxDepth + 1) * NODE_W + maxDepth * COL_GAP,
+    height: PAD * 2 + tallest,
+    cyclic: isCyclic,
+    nodes: placed,
+  }
+}
+
+/**
+ * Deterministic layered layout: longest-path depth per node, one column per depth, nodes inside a
+ * column in id order, columns centred vertically against the tallest one. Cyclic input is laid out
+ * on a back-edge-broken graph and flagged, never rejected.
+ */
+export function layoutGraph(graph: GraphDoc): GraphLayout {
+  return placeGraph(normalizeGraph(graph))
+}
+
+// ----------------------------------------------------------------------------------------------
+// Rendering helpers
+/** Where a line leaving a box centre toward another box crosses that box's outline, pulled back by
+ *  `inset` so the arrowhead tip does not disappear under the node. */
+function borderToward(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  inset: number,
+): { x: number; y: number } {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  if (dx === 0 && dy === 0) return { x: from.x, y: from.y }
+  const scale = Math.min(
+    dx === 0 ? Infinity : NODE_W / 2 / Math.abs(dx),
+    dy === 0 ? Infinity : NODE_H / 2 / Math.abs(dy),
+  )
+  const length = Math.hypot(dx, dy)
+  return {
+    x: from.x + dx * scale - (dx / length) * inset,
+    y: from.y + dy * scale - (dy / length) * inset,
+  }
+}
+
+/**
+ * Occupancy grid for edge labels, in layout space. A label is dropped when its box would share a
+ * cell with a label already placed; the box is shrunk by `TOLERANCE` on each side first, so a
+ * couple of pixels of overlap is accepted and only real collisions cost a label. First label wins,
+ * and edges arrive in (source id, target id) order, so the kept set is deterministic. Claiming a
+ * slot mutates `occupied`, which is why this returns a boolean instead of being a pure predicate.
+ */
+const CELL_W = 46
+const CELL_H = 12
+const TOLERANCE = 3
+
+function claimLabelSlot(occupied: Set<string>, cx: number, cy: number, text: string): boolean {
+  const halfW = Math.min(clip(text, CONDITION_MAX).length * CHAR_W, NODE_W - 12) / 2 + 3
+  const halfH = 5
+  const x0 = Math.floor((cx - halfW + TOLERANCE) / CELL_W)
+  const x1 = Math.floor((cx + halfW - TOLERANCE) / CELL_W)
+  const y0 = Math.floor((cy - halfH + TOLERANCE) / CELL_H)
+  const y1 = Math.floor((cy + halfH - TOLERANCE) / CELL_H)
+  for (let gy = y0; gy <= y1; gy++) {
+    for (let gx = x0; gx <= x1; gx++) {
+      if (occupied.has(`${gx}:${gy}`)) return false
+    }
+  }
+  for (let gy = y0; gy <= y1; gy++) {
+    for (let gx = x0; gx <= x1; gx++) occupied.add(`${gx}:${gy}`)
+  }
+  return true
+}
+
+type RenderEdge = {
+  key: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  label: string | null
+  lx: number
+  ly: number
+}
+
+/** Turns normalized edges into drawable segments plus the labels that survived the collision grid. */
+function buildRenderEdges(nodes: GraphLayoutNode[], edges: NormalizedEdge[]): RenderEdge[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const occupied = new Set<string>()
+  const out: RenderEdge[] = []
+  for (const edge of edges) {
+    const a = byId.get(edge.source)
+    const b = byId.get(edge.target)
+    if (!a || !b) continue
+    const start = borderToward(a, b, 0)
+    const end = borderToward(b, a, ARROW_INSET)
+    const condition = typeof edge.condition === 'string' ? edge.condition.trim() : ''
+    let label: string | null = null
+    let lx = 0
+    let ly = 0
+    if (condition.length > 0) {
+      const cx = (start.x + end.x) / 2
+      const cy = (start.y + end.y) / 2
+      if (claimLabelSlot(occupied, cx, cy, condition)) {
+        label = clip(condition, CONDITION_MAX)
+        lx = cx
+        ly = cy
+      }
+    }
+    out.push({ key: `${edge.source}\u0000${edge.target}`, x1: start.x, y1: start.y, x2: end.x, y2: end.y, label, lx, ly })
+  }
+  return out
+}
+
+/** Latest row per node id: `seen_at` decides, ties go to the later row in the payload. */
+function projectionByNode(rows: ProjectionRow[] | undefined): Map<string, ProjectionRow> {
+  const map = new Map<string, ProjectionRow>()
+  if (!Array.isArray(rows)) return map
+  for (const row of rows) {
+    if (!row || typeof row.node_id !== 'string' || row.node_id.length === 0) continue
+    const previous = map.get(row.node_id)
+    if (!previous) {
+      map.set(row.node_id, row)
+      continue
+    }
+    const nextSeen = row.seen_at ?? ''
+    const bestSeen = previous.seen_at ?? ''
+    if (nextSeen >= bestSeen) map.set(row.node_id, row)
+  }
+  return map
+}
+// ----------------------------------------------------------------------------------------------
+
+/**
+ * Draws one workflow graph. It owns no data and fetches nothing: the caller hands it the read
+ * model, and clicking reports an id back.
+ */
+export function GraphCanvas(props: {
+  graph: GraphDoc | null
+  projection?: ProjectionRow[]
+  selectedId?: string | null
+  onSelectNode?: (id: string) => void
+  emptyReason?: string
+}): JSX.Element {
+  const { graph, projection, selectedId, onSelectNode, emptyReason } = props
+
+  const layout = useMemo(() => {
+    if (!graph) return null
+    const normalized = normalizeGraph(graph)
+    const result = placeGraph(normalized)
+    // A graph whose nodes were all unusable has nothing honest to draw, so it renders as empty.
+    if (result.nodes.length === 0) return null
+    return { normalized, result }
+  }, [graph])
+
+  const projectionRows = useMemo(() => projectionByNode(projection), [projection])
+  const edges = useMemo(
+    () => (layout ? buildRenderEdges(layout.result.nodes, layout.normalized.edges) : []),
+    [layout],
+  )
+
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+
+  // useId gives ':' characters, which are legal in an id attribute but hostile inside url(#…), so
+  // the marker reference keeps only the safe characters. Two panes on screen must not share one id.
+  const markerId = `hermes-graph-arrow-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`
+
+  if (!layout) {
+    // No skeleton and no spinner: there is no graph, and that is the whole message.
+    return (
+      <div style={WRAP}>
+        <div style={EMPTY_TEXT}>
+          {emptyReason && emptyReason.trim().length > 0
+            ? emptyReason
+            : 'No graph exists yet — nothing has been projected for this workflow.'}
+        </div>
+      </div>
+    )
+  }
+
+  const { result } = layout
+  const select = (id: string) => {
+    // Always report the click, including on the already-selected node: clearing a selection is the
+    // caller's decision, not the canvas's.
+    onSelectNode?.(id)
+  }
+  const onKeyDown = (event: ReactKeyboardEvent<SVGGElement>, id: string) => {
+    if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+      event.preventDefault() // Space would scroll the pane instead of selecting
+      select(id)
+    }
+  }
+
+  return (
+    <div style={WRAP}>
+      {result.cyclic ? (
+        <div style={BADGE}>
+          Cycle detected — one back edge is broken to place every node; this graph is not valid yet.
+        </div>
+      ) : null}
+
+      {/* height:auto lets the viewBox drive the aspect ratio, so the drawing shrinks to the pane
+          width instead of scrolling sideways. */}
+      <svg
+        viewBox={`0 0 ${result.width} ${result.height}`}
+        preserveAspectRatio="xMidYMin meet"
+        role="group"
+        aria-label={`Workflow graph, ${result.nodes.length} nodes`}
+        style={{ display: 'block', width: '100%', height: 'auto', maxWidth: '100%' }}
+      >
+        <defs>
+          <marker
+            id={markerId}
+            viewBox={`0 0 ${ARROW} 6`}
+            markerWidth={ARROW}
+            markerHeight={6}
+            refX={ARROW}
+            refY={3}
+            orient="auto-start-reverse"
+            markerUnits="userSpaceOnUse"
+          >
+            <path d={`M0,0 L${ARROW},3 L0,6 Z`} fill={EDGE_STROKE} />
+          </marker>
+        </defs>
+
+        <g>
+          {edges.map((edge) => (
+            <line
+              key={edge.key}
+              x1={edge.x1}
+              y1={edge.y1}
+              x2={edge.x2}
+              y2={edge.y2}
+              stroke={EDGE_STROKE}
+              strokeWidth={1.2}
+              markerEnd={`url(#${markerId})`}
+            />
+          ))}
+        </g>
+
+        <g>
+          {edges.map((edge) => {
+            if (edge.label === null) return null
+            const width = edge.label.length * CHAR_W + 6
+            return (
+              <g key={`label-${edge.key}`}>
+                <rect
+                  x={edge.lx - width / 2}
+                  y={edge.ly - 6}
+                  width={width}
+                  height={12}
+                  rx={3}
+                  fill={LABEL_FILL}
+                />
+                <text
+                  x={edge.lx}
+                  y={edge.ly + 3}
+                  textAnchor="middle"
+                  fill="currentColor"
+                  style={{ fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.85 }}
+                >
+                  {edge.label}
+                </text>
+              </g>
+            )
+          })}
+        </g>
+
+        <g>
+          {result.nodes.map((node) => {
+            const row = projectionRows.get(node.id)
+            const color = stateColor(row?.derived_state)
+            const isSelected = selectedId != null && selectedId === node.id
+            const isFocused = focusedId === node.id && !isSelected
+            const left = node.x - NODE_W / 2
+            const top = node.y - NODE_H / 2
+            const title = clip(node.title ?? node.id, TITLE_MAX)
+            const typeText = clip(node.type, CHIP_MAX)
+            const chipWidth = Math.min(NODE_W - 24, typeText.length * CHAR_W + 12)
+            // derived_state carries the colour; lease_state is text only, because this pane has no
+            // colour vocabulary for leasing and inventing one would read as a second health signal.
+            const stateParts = row
+              ? [
+                  row.derived_state ?? null,
+                  row.lease_state ? `lease ${row.lease_state}` : null,
+                ].filter((part): part is string => typeof part === 'string' && part.length > 0)
+              : []
+            const stateText = clip(stateParts.join('  ·  '), STATE_MAX)
+            const describe = [
+              node.title ?? node.id,
+              `type ${node.type}`,
+              row?.derived_state ? `state ${row.derived_state}` : null,
+              row?.lease_state ? `lease ${row.lease_state}` : null,
+              isSelected ? 'selected' : null,
+            ]
+              .filter((part): part is string => typeof part === 'string' && part.length > 0)
+              .join(', ')
+
+            return (
+              <g
+                key={node.id}
+                tabIndex={0}
+                role="button"
+                aria-label={describe}
+                aria-pressed={isSelected}
+                onClick={() => select(node.id)}
+                onKeyDown={(event) => onKeyDown(event, node.id)}
+                onFocus={() => setFocusedId(node.id)}
+                onBlur={() => setFocusedId((current) => (current === node.id ? null : current))}
+                style={{ cursor: 'pointer', outline: 'none' }}
+              >
+                {isFocused ? (
+                  <rect
+                    x={left - 4}
+                    y={top - 4}
+                    width={NODE_W + 8}
+                    height={NODE_H + 8}
+                    rx={9}
+                    fill="none"
+                    stroke={ACCENT}
+                    strokeWidth={1.5}
+                    strokeDasharray="3 3"
+                    opacity={0.8}
+                  />
+                ) : null}
+                <rect
+                  x={left}
+                  y={top}
+                  width={NODE_W}
+                  height={NODE_H}
+                  rx={6}
+                  fill={isSelected ? NODE_FILL_SELECTED : NODE_FILL}
+                  stroke={isSelected ? ACCENT : color}
+                  strokeWidth={isSelected ? 2 : 1}
+                />
+                <text
+                  x={left + 11}
+                  y={top + 19}
+                  fill="currentColor"
+                  style={{ fontSize: 11.5, fontWeight: 600 }}
+                >
+                  {title}
+                </text>
+                <rect
+                  x={left + 11}
+                  y={top + 26}
+                  width={chipWidth}
+                  height={14}
+                  rx={4}
+                  fill={CHIP_FILL}
+                  stroke={CHIP_STROKE}
+                  strokeWidth={0.8}
+                />
+                <text
+                  x={left + 11 + chipWidth / 2}
+                  y={top + 36}
+                  textAnchor="middle"
+                  fill="currentColor"
+                  style={{ fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.8 }}
+                >
+                  {typeText}
+                </text>
+                {stateText.length > 0 ? (
+                  <g>
+                    <circle cx={left + 15} cy={top + 56} r={3.5} fill={color} />
+                    <text
+                      x={left + 23}
+                      y={top + 59}
+                      fill="currentColor"
+                      style={{ fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.85 }}
+                    >
+                      {stateText}
+                    </text>
+                  </g>
+                ) : null}
+              </g>
+            )
+          })}
+        </g>
+      </svg>
+    </div>
+  )
+}

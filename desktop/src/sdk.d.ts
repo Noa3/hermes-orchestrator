@@ -68,6 +68,16 @@ declare module '@hermes/plugin-sdk' {
     data?: unknown
   }
 
+  /** Options accepted by `ctx.rest`. Exactly the host's interface, minus nothing we add.
+   *  verified: /opt/hermes-agent/apps/desktop/src/api/plugins.ts:45-52 (interface PluginRestOptions) */
+  export interface PluginRestOptions {
+    method?: string
+    body?: unknown
+    /** Single-file multipart upload — unused by this plugin, declared so the type is honest. */
+    upload?: { filename: string; contentType?: string; bytes: ArrayBuffer }
+    timeoutMs?: number
+  }
+
   /** The `register(ctx)` context. Declared here with ONLY the members we call; the host object
    *  has more (19 members, src/contrib/plugin.ts:388-406) which we deliberately do not use.
    *  verified: /opt/hermes-agent/apps/desktop/src/contrib/plugin.ts:119 (`register(c): () => void`)
@@ -81,9 +91,47 @@ declare module '@hermes/plugin-sdk' {
     /** REST into THIS plugin's own namespace: `path` is relative to
      *  `/api/plugins/<pluginId>`, so `rest('/status')` hits `/api/plugins/hermes-orchestrator/status`
      *  and a plugin can never address another namespace or a core route. Profile-aware.
+     *  Resolves to the PARSED body (`Promise<T>`), so a non-2xx answer arrives as a thrown error.
      *  verified: /opt/hermes-agent/apps/desktop/src/contrib/plugin.ts:396 (`rest:` wiring),
-     *  /opt/hermes-agent/apps/desktop/src/api/plugins.ts:73 (`pluginRest`, scoping comment :68-72) */
-    rest<T = unknown>(path: string, opts?: { method?: string; body?: unknown }): Promise<T>
+     *  /opt/hermes-agent/apps/desktop/src/contrib/plugin.ts:154 (`rest: <T>(path, opts?) => Promise<T>`),
+     *  /opt/hermes-agent/apps/desktop/src/api/plugins.ts:73-89 (`pluginRest` returns `hermesApi<T>(…)`,
+     *  namespace scoping + `..` guard at :57-68) */
+    rest<T = unknown>(path: string, opts?: PluginRestOptions): Promise<T>
+    /** Push from the gateway stream this app is already reading. `type` is a plain string, so a name
+     *  that no listener knows about is a silent no-op — never invent one. `'*'` matches everything.
+     *  The listener gets the WHOLE envelope (body under `.payload`), and a listener can never affect
+     *  app flow (fan-out happens after plugins hear it, exceptions are caught per listener).
+     *  Returns a disposer; the host also tracks it when called during `register()`.
+     *  verified: /opt/hermes-agent/apps/desktop/src/contrib/plugin.ts:135 (`onEvent: (type, listener) => () => void`)
+     *  verified: /opt/hermes-agent/apps/desktop/src/contrib/plugin.ts:394 (`onEvent: (type, listener) => track(onGatewayEvent(type, listener))`)
+     *  verified: /opt/hermes-agent/apps/desktop/src/contrib/events.ts:55 (wildcard `'*'` fan-out)
+     *  verified: /opt/hermes-agent/apps/desktop/src/app/contrib/wiring.tsx:935-939 (plugin fan-out point) */
+    onEvent(type: string, listener: (event: GatewayEnvelope) => void): () => void
+    /** Inbound-only push from THIS plugin's own server websocket: `path` is relative to
+     *  `/api/plugins/<pluginId>` and may carry a query string. The return value is a bare disposer with
+     *  NO members — there is no `send`, no `close`, no state — and there is no open/error callback, so
+     *  liveness can only be inferred from frames actually arriving. With no gateway it fails SILENTLY
+     *  (no bridge or an OAuth remote returns without dialing; a refused dial stops after 5 tries).
+     *  Consequence for this pane: it cannot replace cursor polling, and our backend mounts no
+     *  `@router.websocket`, so we do not call it.
+     *  verified: /opt/hermes-agent/apps/desktop/src/contrib/plugin.ts:159 (`socket: (path, onMessage) => () => void`)
+     *  verified: /opt/hermes-agent/apps/desktop/src/api/plugins.ts:145, :284-288 (disposer has no members)
+     *  verified: /opt/hermes-agent/apps/desktop/src/api/plugins.ts:232 (onMessage receives parsed JSON)
+     *  verified: /opt/hermes-agent/apps/desktop/src/api/plugins.ts:183-186, :117-119, :92 (silent / null / stopped-after-5) */
+    socket(path: string, onMessage: (data: unknown) => void): () => void
+  }
+
+  /** What `onEvent` hands a listener: the gateway envelope, not the body.
+   *  verified: /opt/hermes-agent/apps/desktop/src/contrib/events.ts:11 (`GatewayEventListener = (event: GatewayEvent) => void`)
+   *  verified: /opt/hermes-agent/apps/shared/src/gateway-events.ts:57-83 (envelope fields) */
+  export interface GatewayEnvelope {
+    readonly type: string
+    readonly session_id?: string
+    readonly profile?: string
+    readonly connectionId?: string
+    /** True when the frame was replayed from the buffer rather than observed live. */
+    readonly replayed?: boolean
+    readonly payload?: unknown
   }
 
   /** The default export the host expects from `plugin.js`: `{ id, register }` at minimum.
@@ -147,5 +195,11 @@ declare module '@hermes/plugin-sdk' {
        *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:608 */
       viewport: ReadableAtom<ViewportRect>
     }
+    /** Gateway JSON-RPC — the same door the app itself uses. Lazy: it resolves the live socket per
+     *  call, and THROWS `'Hermes gateway unavailable'` before the first socket opens, so every call
+     *  site here catches and turns it into a visible gap instead of a silent empty table.
+     *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1461 (`request: async <T>(method, params = {}, timeoutMs?)`)
+     *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1463-1467 (throw before first socket) */
+    request<T = unknown>(method: string, params?: Record<string, unknown>, timeoutMs?: number): Promise<T>
   }
 }

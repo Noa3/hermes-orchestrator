@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -95,6 +96,14 @@ class Registration(unittest.TestCase):
             conn.close()
 
 
+_JS_COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+
+
+def _code_only(source: str) -> str:
+    """Strip JS comments so a prose comment explaining a rule cannot trip the rule itself."""
+    return _JS_COMMENT.sub(" ", source)
+
+
 class HttpSurface(unittest.TestCase):
     def test_routes_are_get_only_unique_and_prefixed(self):
         surface = api.surface()
@@ -131,6 +140,30 @@ class HttpSurface(unittest.TestCase):
                 self.assertEqual(status, 503, f"{name}: {payload}")
                 self.assertTrue(payload.get("gaps"), f"{name} degraded silently: {payload}")
             json.dumps(payload)
+
+    def test_dashboard_tab_stays_hidden_until_a_webapp_bundle_exists(self):
+        """A visible tab is a promise the host cannot keep.
+
+        ``tab.hidden`` is what stops the webapp dashboard from adding a tab
+        (web_server_dashboard.py:596,602-603); an un-hidden tab renders ``entry``, which the host
+        defaults to ``dist/index.js`` (web_server_dashboard.py:625). We ship no such bundle, so an
+        un-hidden tab here would be a broken page in the user's dashboard.
+        """
+        manifest = json.loads((REPO / "backend" / "dashboard" / "manifest.json").read_text())
+        entry = manifest.get("entry", "dist/index.js")
+        bundle = REPO / "backend" / "dashboard" / entry
+        visible = not manifest.get("tab", {}).get("hidden", False)
+        if visible:
+            self.assertTrue(bundle.is_file(), f"tab is visible but the bundle {entry} does not exist")
+        # The other direction: a bundle that advertises itself as a scaffold is a placeholder page,
+        # which is the one thing this repo forbids outright. Only the code counts — the file's own
+        # comment is allowed to say the word while explaining why the code must not.
+        if bundle.exists():
+            text = _code_only(bundle.read_text())
+            for word in ("scaffold", "placeholder", "TODO", "coming soon"):
+                self.assertNotIn(word, text, f"dashboard bundle declares itself {word!r}")
+        self.assertEqual(manifest.get("slots"), [],
+                         "declared slots imply components this bundle does not register")
 
     def test_unknown_workflow_is_404_not_500(self):
         for handler in (api.http_workflow, api.http_validate):

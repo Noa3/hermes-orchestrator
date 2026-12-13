@@ -75,9 +75,17 @@ CRON_ADVISOR_JOB = "hermes-orchestrator-advisor"
 # Storage layout inside <hermes home>/plugin-data/hermes-orchestrator/ (plugins/plugin_storage.py).
 DB_FILENAME = "data.db"
 
-# Dashboard half: an API-only dashboard entry. ``tab.hidden`` registers the backend without adding
-# a webapp tab (web_server_dashboard.py:597,605); our UI lives in the Desktop plugin instead, and
-# the host defaults ``entry`` to dist/index.js (web_server_dashboard.py:626) which we do not ship.
+# Dashboard half: an API-only dashboard entry. ``tab.hidden`` "register[s] component/slots without
+# adding a tab" (web_server_dashboard.py:596, applied at :602-603), which is exactly what we need:
+# this half exists to mount our REST API, and the visible UI is the Desktop plugin's own
+# ``routes`` + ``sidebar.nav`` contributions.
+#
+# Un-hiding it would add a *webapp* tab whose bundle comes from ``entry``, and the host defaults that
+# to "dist/index.js" (web_server_dashboard.py:625) — a file we deliberately do not ship, because a
+# second UI bundle would be a second implementation of the same page. So the tab stays hidden for as
+# long as there is no webapp bundle, and tests/test_package.py fails if the manifest ever claims a
+# visible tab without that bundle. Turning the webapp tab on is a real decision with a real file
+# behind it, not a flag flip.
 DASHBOARD_TAB_PATH = "/hermes-orchestrator"
 DASHBOARD_TAB_POSITION = "end"
 DASHBOARD_ICON = "Workflow"

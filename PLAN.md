@@ -114,12 +114,36 @@ including which component writes each row and what no one may write at all, is `
 | 3 | Mine existing plugins, clear the licence path | `PLUGIN_MINING.md` + 4 notes in `notes/plugin-mining/`; `THIRD_PARTY_NOTICES.md`; per-claim citations re-checked against the installed trees | Implemented |
 | 4 | Architecture and integration strategy | `ARCHITECTURE.md`: 15 components, per-entity ownership, event schema, DAG validation and revisions, state machines, no-second-scheduler rule, autonomy decision table, variant deltas | Implemented |
 | 5 | Scaffold the dual-layout package and CI | `backend/` + `desktop/` build, `install.sh --dry-run`, migrations, packaging, CI checks | Implemented |
-| 6 | Phase 2 — read-only vertical slice | Orchestrator page: agent discovery, imported Kanban tasks, live graph, session inspector | Planned |
+| 6 | Phase 2 — read-only vertical slice | Orchestrator page: agent discovery, imported Kanban tasks, live graph, session inspector | Implemented |
 | 7 | Phase 3 — interactive orchestration | Validated orchestrator tools, assignment and handoffs, Needs Attention replies, pause/resume | Planned |
 | 8 | Phase 4+ — autonomy, tests, release | Advisor, blocker detection, bounded recovery, the mandated test matrix, docs, tagged release | Planned |
 
 Steps 1–5 are Phase 1 groundwork; 6 is Phase 2; 7 is Phase 3; 8 opens Phases 4–7.
 Prefer one complete vertical slice over many half-built features.
+
+### Step 6 record — what shipped, and where it stops
+
+Read side, `backend/orchestrator/`: `registry.py` (agent discovery from `hermes_cli.profiles.list_profiles`
+plus an assignee probe, degraded-and-labelled when the module is absent) and `/agents`, `/board`
+(board tasks read with `mode=ro`, plus a `preview_import` graph that is **never** written), both declared
+`degradable` so they answer 503 with `gaps` instead of pretending to be healthy. 10 tests in
+`tests/test_views_phase2.py` (70 total), verified against a real SQLite board and against a live host
+interpreter: 9 real agents, 2 real blocked tasks, excluded columns (`workspace_path`, `claim_lock`)
+provably absent from the payloads.
+
+Page, `desktop/src/`: `api.ts` (typed `ctx.rest` reads), `graph.tsx` (deterministic layered SVG canvas,
+cycle-tolerant, no layout library), `host-sessions.ts` (`session.list` / `session.active_list` and the
+`sessions.changed` subscription), `index.tsx` (four tabs: graph + event log with a cursor, board +
+import preview, agents, sessions). Status `Implemented`, not `Tested`: the desktop half is gated by
+`tsc --noEmit` and the esbuild externals self-check, and has **no automated UI test** — that belongs to
+step 8's mandated test matrix, where a DOM harness exists.
+
+Deliberately not built, because the host says so (`COMPATIBILITY.md` § *Push, stated exactly*): there is
+no `kanban.*` gateway event, and `ctx.socket` is inbound-only and needs a `@router.websocket` we do not
+mount — so the graph is live by cursor polling, which is § 13's default and is badged as such rather
+than apologised for. Carried into step 7/8: the package-install door for the desktop half
+(`<package>/desktop/plugin.js` via the installer's `.hermes-package.json` marker) is not wired; the
+supported path remains `install.sh`, which copies the built bundle to `<hermes home>/desktop-plugins/`.
 
 ## Working rules
 

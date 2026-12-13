@@ -672,6 +672,13 @@ Two traps: `titleBar.*` slots are **permanent mount points** (`useEffect` runs o
 page-owned controls belong in `workspace.pageHeader` (`src/sdk/areas.ts:7`); and `kanban.card.badges`
 lets us mark workflow state directly on native Kanban cards instead of only in our own views.
 
+A contributed route is **one path segment, matched exactly**: `path` is documented as "Absolute path,
+e.g. `/kanban`. One segment; no params." (`src/app/routes.ts:112`) and ownership is resolved by string
+equality (`:139-140`, `contributedRoutes().some(r => r.path === pathname)`). So a deep link like
+`/hermes-orchestrator/session/abc` is **not** our page — the router falls through to the chat view. Any
+selection this pane carries lives in component state or the query string (`src/lib/route-owner.ts:16-17`
+strips `?…` before matching), never in a path parameter we do not own.
+
 ### `rest`, `socket`, `host.request`
 
 - `PluginRestOptions = { method?, body?, upload?: {filename, contentType?, bytes}, timeoutMs? }` —
@@ -691,7 +698,51 @@ lets us mark workflow state directly on native Kanban cards instead of only in o
   therefore lives entirely server-side in our backend — never "UI hides the button".
 - `host` additionally exposes `state`, `settings`, `notify`, `notifyError`, `logs`, `navigate`,
   `sessions`, `openSession`, `openWorkspace`, `getGateway`, `composer`, `spellcheck`, `i18n`
-  (`src/sdk/index.ts:559,631,1172`).
+  (`src/sdk/index.ts:559,631,1172`). `host.sessions` is **mutation-only** — `pin`, `reorder`,
+  `reorderPinned`, `setColor`, each writing the sidebar's own stores (`src/sdk/sessions.ts:41-84`).
+  There is no session *list* on it, and a read-only pane must not call any of the four.
+- `host.request` **throws `'Hermes gateway unavailable'`** before the first gateway socket opens
+  (`src/sdk/index.ts:1463-1467`). Every call site therefore turns the throw into a visible gap line,
+  never an empty table that looks like "no sessions".
+
+### Session data a plugin may read, and what the server withholds (step 6)
+
+| Door | Gives | Cite | Limits that change our UI |
+| --- | --- | --- | --- |
+| `host.request('session.list', { limit })` | stored sessions, most recent first — `{ id, resolved_id?, title?, preview?, started_at?, message_count?, live_message_count?, source? }` | `src/sdk/index.ts:1461`; contract `apps/shared/src/gateway-contract.generated.ts:7159`, params `:3564`, row `:3574-3584`; handler `tui_gateway/methods_session.py:443` | the contract doc itself says "sub-agent / kanban sources denied" (`:7158`) → **this cannot be the worker list**; the pane says so in the same card |
+| `host.request('session.active_list', {})` | live sessions in this process with `status` (`idle/starting/waiting/working/streaming/resuming`) | contract `:7118-7119`, item `:3602-3614`, status union `:3615` | busy comes from here — **not** `session.status`, whose result is `{ output: string }` (`:3767-3772`) |
+| `session.history` / `session.transcript` | transcript rows for an inspector | `:7155`, `:5891-5900`; `tui_gateway/methods_session.py:1879`; `tui_gateway/ws.py:106` | not built: our §13 inspector reads *our* event log first; a transcript needs its own step |
+| `host.state.focusedSessionId` / `focusedSessionProfile` / `activeSessionId` / `busy` / `gateway` | identity and busy of the focused chat | `src/sdk/index.ts:560-612` | identity only — there is **no session-list atom** in `host.state` (NOT FOUND: `sessions` / `sessionList` / `recents` keys on the `host` object) |
+| `profiles.list` | roster of profiles with previews | `:7062-7063`; handler `tui_gateway/methods_profiles.py:271` | we do not need it: our agents come from `hermes_cli.profiles.list_profiles` server-side (§ 14) |
+
+`agents.list` is **not** "the agents a user can run" — its doc is "Registry-wide background process
+summary for `/agents`" (`:6760`). Any UI that listed it as agents would be lying about the host.
+
+### Push, stated exactly (step 6)
+
+- `ctx.onEvent(type, listener)` is real and wildcard-able (`src/contrib/plugin.ts:135,394`;
+  `src/contrib/events.ts:31,55`), fires from exactly one app-side point
+  (`src/app/contrib/wiring.tsx:939`) and a listener "can't affect app flow" (`:935-936`). The listener
+  receives the **envelope** — body under `.payload` (`src/contrib/events.ts:11`,
+  `apps/shared/src/gateway-events.ts:57-83`). `type` is a plain string, so an invented name is a
+  silent no-op (`src/contrib/events.ts:51`).
+- **There is no `kanban.*` event.** NOT FOUND in `BackendGatewayEventMap`
+  (`apps/shared/src/gateway-contract.generated.ts:7809-7970`), `GATEWAY_EVENT_TYPES` (`:7972-8053`),
+  the OpenRPC `x-notifications` block, or any of the 69 `event(...)` registrations in
+  `tui_gateway/contracts/events.py`. Kanban liveness in the host's own UI comes from the kanban
+  plugin's *own* websocket, which is server-side polling of `task_events` every 300 ms
+  (`plugins/kanban/dashboard/plugin_api.py:1702,1805`). **Consequence: board/graph liveness cannot be
+  event-driven here; polling our own log is not a fallback we tolerate, it is the mechanism.**
+- `sessions.changed` (`tui_gateway/contracts/events.py:948`, payload
+  `apps/shared/src/gateway-contract.generated.ts:6726-6732`) is a **refetch signal**, not a diff. We
+  subscribe to it and re-read; we never apply it.
+- `ctx.socket(path, onMessage)` returns a **disposer with no members** — the `WebSocket` never leaves
+  its closure, so the channel is **inbound-only** (`src/contrib/plugin.ts:159` →
+  `src/api/plugins.ts:145,220,284-288`). Frames arrive pre-parsed (`:232`), non-JSON frames are
+  dropped (`:234`). There is no open/error callback, so liveness can only be inferred from frames that
+  actually arrive; with no bridge or on an OAuth remote it never dials at all
+  (`:183-186`, `:117-119`), and refusals stop after 5 (`:92`). It therefore cannot be the source of
+  truth, and using it at all requires our backend to mount a `@router.websocket` — which we do not.
 
 ### `os`, `storage`, `files`, `i18n`, capabilities
 

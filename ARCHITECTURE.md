@@ -346,6 +346,20 @@ gates…*, § *What the backend audit closed*).
 The rule: **poll is the default; push is an earned upgrade per variant.** Each probe result is a preflight row,
 and the badge says which channel fed the view. Reasoning streams are never rendered as thoughts (I9).
 
+What the Desktop pane implements, after checking each channel against the host rather than against hope
+(`COMPATIBILITY.md` § *Push, stated exactly*):
+
+| What the pane shows | Channel it actually uses | Why that and not push |
+| --- | --- | --- |
+| Workflows, graph, projection, node inspector, event log | cursor polling of **our own** `/events` (`after=<id>`), one read in flight at a time | our log is append-only, so a cursor is exact; the badge prints the live cursor and the poll interval |
+| Board, import preview, agents | one `/board` / `/agents` read per user action plus the same poll tick | both degrade to 503 with `gaps` when the host module is absent (§ 14) — a poll that answers "unknown" beats a socket that answers nothing |
+| Live + stored sessions | `host.request('session.list' / 'session.active_list')`, refetched on `sessions.changed` | that event is a refetch signal with no diff; `session.list` also denies sub-agent and kanban sources, so it is badged as *not* the worker list |
+| Any graph push | **not built** | no `kanban.*` event exists, and `ctx.socket` is inbound-only (`contrib/plugin.ts:159` → `api/plugins.ts:284-288`) and would need a `@router.websocket` we do not mount |
+
+An empty table is a rendered result, never a spinner pretending to be data: a host read that threw shows
+the host's own message, and a degraded backend route shows its `gaps`. That is I5 ("no data" is a value)
+applied to the UI, and it is why the pane has no loading skeletons.
+
 ## 14. Deployment variants
 
 Same core, different reach. Nothing in Standalone requires a service that Distributed adds.
