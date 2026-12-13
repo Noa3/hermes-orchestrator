@@ -119,10 +119,11 @@ Ranked by how much design risk they remove from our build.
     the backend half into `<home>/plugins/<id>/` (`:68-77`); and it ends by printing the two steps it cannot do
     itself — Ctrl+K "Reload desktop plugins", then `hermes plugins enable kanban-gantt` (`:79-80`). Ours adds
     what it lacks: a **manifest-listed** file set instead of a hand-enumerated one, verify-after-copy,
-    `--uninstall`, and a compatibility check. Its own comment is the reason (`:74-76`): when
-    `dashboard/plugin_ws.py` was missing from that list, the gateway logged `websocket prototype unavailable (No
-    module named 'plugin_ws')` and quietly served polling only, so the page kept its Refresh button forever — a
-    partial install that degrades a feature with no signal to the user. The other three plugins never ran a
+    `--uninstall`, and a compatibility check. Its own comment is the reason (`:74-76`): a missing
+    `dashboard/plugin_ws.py` makes the gateway log `websocket prototype unavailable (No module named 'plugin_ws')`
+    and serve polling only, "so the page has to keep its Refresh button forever" — a partial install degrading one
+    feature with no signal to the user. That is their comment, not something we observed; it is reason enough not
+    to hand-enumerate. The other three plugins never ran a
     script: `~/.hermes/plugins/.install-metadata.json` records catalog installs for all three
     (`catalog.name/pin/sha/repo/tier`) against relay's direct-git `{pinned: false, revision, source}`, and only
     the catalog path stamps `.hermes-package.json` provenance — so the docs lead with the catalog install and

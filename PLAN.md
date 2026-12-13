@@ -61,6 +61,14 @@ in [`PLUGIN_MINING.md`](PLUGIN_MINING.md)). The answers that change the design:
 - **Honesty fields are not UI honesty.** One audited plugin emits `generated_at` and named failures and never
   renders them, and advertises a button whose backend value is hardcoded to `None`. Presence is not enough: our
   checks assert that every honesty field is consumed.
+- **One installer, both halves, and an honest list of what it did not do** — the shape is proven by the only
+  installed plugin that ships `install.sh`: `--dry-run`/`--print-home`, home detection with no baked-in machine
+  path, idempotent per-file copy, then printing the reload and `hermes plugins enable` steps it cannot do itself.
+  What it does not guard: a hand-enumerated file list, and its own comment admits that a missing module makes
+  the gateway log one line and serve polling only, with the page still looking healthy. Ours copies a
+  manifest-listed file set and verifies after copy.
+- **No installed plugin uses the host cron API**, so the Unattended named-job advisor has no prior art on this
+  machine; it is built from the frozen contract and stays a probe item.
 
 ## Source of truth
 
