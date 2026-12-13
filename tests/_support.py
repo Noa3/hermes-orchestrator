@@ -22,7 +22,8 @@ os.environ["HERMES_ORCHESTRATOR_DATA"] = str(SCRATCH)
 
 from orchestrator import (  # noqa: E402,F401  (re-exported for the test modules)
     api, db, events, hooks, idempotency, kanban_view, migrations, model, paths, policy,
-    preflight, rpc, store, tools, validate, views, version,
+    preflight,
+    registry, rpc, store, tools, validate, views, version,
 )
 
 

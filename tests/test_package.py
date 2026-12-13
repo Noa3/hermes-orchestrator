@@ -122,7 +122,14 @@ class HttpSurface(unittest.TestCase):
             self.assertTrue(route["summary"], f"{name} has no summary")
             status, payload = handler({}, {"workflow_id": wf["id"]})
             self.assertIsInstance(status, int, name)
-            self.assertEqual(status, 200, f"{name}: {payload}")
+            if status != 200:
+                # A route may only be non-200 here if it declares itself degradable — meaning a host
+                # read it needs is absent in this environment — and it must then say so in `gaps`
+                # rather than return 200 with invented content.
+                self.assertTrue(route.get("degradable"),
+                                f"{name} returned {status} without declaring itself degradable")
+                self.assertEqual(status, 503, f"{name}: {payload}")
+                self.assertTrue(payload.get("gaps"), f"{name} degraded silently: {payload}")
             json.dumps(payload)
 
     def test_unknown_workflow_is_404_not_500(self):

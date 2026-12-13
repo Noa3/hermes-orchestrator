@@ -60,6 +60,10 @@
       "dest": "orchestrator/preflight.py"
     },
     {
+      "source": "backend/orchestrator/registry.py",
+      "dest": "orchestrator/registry.py"
+    },
+    {
       "source": "backend/orchestrator/rpc.py",
       "dest": "orchestrator/rpc.py"
     },

@@ -73,6 +73,20 @@ def http_validate(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any
     return (200, report) if report.get("ok") else (422, report)
 
 
+def http_agents(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    body = views.agents()
+    return (200, body) if body.get("ok") else (503, body)
+
+
+def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    preview = str(query.get("preview", "1")).lower() not in ("0", "false", "no")
+    body = views.board_view(query.get("board") or None,
+                            status=query.get("status") or None,
+                            assignee=query.get("assignee") or None,
+                            limit=_int(query.get("limit"), 200), preview_import=preview)
+    return (200, body) if body.get("ok") else (503, body)
+
+
 def http_policy(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return 200, views.policy_view(query.get("mode") or None)
 
@@ -94,6 +108,11 @@ ROUTES: tuple[dict[str, Any], ...] = (
     {"method": "GET", "path": "/workflows/{workflow_id}/validate", "handler": http_validate,
      "params": ("workflow_id", "caller"),
      "summary": "Re-validate the head revision with live probes. 422 when the graph is invalid."},
+    {"method": "GET", "path": "/agents", "handler": http_agents, "params": (), "degradable": True,
+     "summary": "Agent registry: host profiles as capability, board assignees as presence."},
+    {"method": "GET", "path": "/board", "handler": http_board, "degradable": True,
+     "params": ("board", "status", "assignee", "limit", "preview"),
+     "summary": "Read-only Kanban page plus what an import would validate into."},
     {"method": "GET", "path": "/policy", "handler": http_policy, "params": ("mode",),
      "summary": "The autonomy table as the engine enforces it, plus stored policies."},
 )
@@ -144,7 +163,9 @@ def surface() -> dict[str, Any]:
         "prefix": API_PREFIX,
         "prefix_evidence": API_PREFIX_EVIDENCE,
         "routes": [{"method": r["method"], "path": r["path"], "params": list(r["params"]),
-                    "summary": r["summary"]} for r in ROUTES],
-        "note": "GET-only in this build: mutation routes arrive with the apply/recovery paths (step 7), "
+                    "summary": r["summary"], "degradable": bool(r.get("degradable"))}
+                   for r in ROUTES],
+        "note": "A degradable route answers 503 with `gaps` when a host read it depends on is "
+                "unavailable, instead of 200 with invented data. GET-only in this build: mutation routes arrive with the apply/recovery paths (step 7), "
                 "each behind an idempotency key and a policy decision",
     }

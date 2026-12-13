@@ -129,6 +129,46 @@ def tasks_snapshot(task_ids: Iterable[str], *, board: str | None = None) -> dict
             "read_at": _now(), "gaps": gaps}
 
 
+def task_list(*, board: str | None = None, status: str | None = None,
+              assignee: str | None = None, limit: int = 200) -> dict[str, Any]:
+    """A page of tasks for the read-only board view and the import picker (§ 14: Kanban is the source).
+
+    Nothing here writes, and nothing here invents a column: only ``TASK_COLUMNS`` survives the
+    allow-list, ``EXCLUDED_COLUMNS`` never does, and the lease is reported as the derived label
+    ``_lease`` produces. Ordering is by ``created_at`` when that column exists, otherwise by id, so
+    two reads of an unchanged board return the same order.
+    """
+    cap = max(1, min(int(limit or 1), 500))
+    try:
+        conn = open_board_ro(board)
+    except BoardUnavailable as exc:
+        return {"tasks": [], "total": 0, "board": board, "read_at": _now(), "gaps": [str(exc)]}
+    try:
+        columns = _readable_columns(conn, "tasks", TASK_COLUMNS)
+        if "id" not in columns:
+            return {"tasks": [], "total": 0, "board": board, "read_at": _now(),
+                    "gaps": ["tasks table not present on this board"]}
+        where, args = [], []
+        if status and "status" in columns:
+            where.append("status = ?"); args.append(status)
+        if assignee and "assignee" in columns:
+            where.append("assignee = ?"); args.append(assignee)
+        clause = (" WHERE " + " AND ".join(where)) if where else ""
+        order = "created_at DESC, id" if "created_at" in columns else "id"
+        total = conn.execute(f"SELECT COUNT(*) FROM tasks{clause}", args).fetchone()[0]
+        rows = conn.execute(
+            f"SELECT {', '.join(columns)} FROM tasks{clause} ORDER BY {order} LIMIT ?",
+            (*args, cap)).fetchall()
+    except sqlite3.Error as exc:
+        return {"tasks": [], "total": 0, "board": board, "read_at": _now(),
+                "gaps": [f"read failed: {type(exc).__name__}: {exc}"]}
+    finally:
+        conn.close()
+    return {"tasks": [_shape(r) for r in rows], "total": int(total), "board": board,
+            "limit": cap, "returned": len(rows), "read_at": _now(),
+            "gaps": ["state is a read, not a subscription; the next render reads again"]}
+
+
 def _shape(row: sqlite3.Row) -> dict[str, Any]:
     data = {key: row[key] for key in row.keys()}
     data["lease"] = _lease(row)
