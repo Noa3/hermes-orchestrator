@@ -18,22 +18,26 @@ Findings from the local install — re-check every one of these before coding ag
 | Plugin backend layout | `~/.hermes/plugins/<id>/` → `plugin.yaml`, `dashboard/plugin_api.py` mounted at `/api/plugins/<id>/` |
 | Plugin desktop layout | `~/.hermes/desktop-plugins/<id>/` → bundled `plugin.js` + `.hermes-package.json` |
 | Desktop plugin API surface | `apps/desktop/src/contrib/plugin.ts` → `PluginContext` |
-| Gateway event bus for plugins | `ctx.onEvent(type, listener)`; `apps/desktop/src/contrib/events.ts` |
+| Gateway event bus for plugins | `ctx.onEvent(type, listener)`; `apps/desktop/src/contrib/events.ts`. Backend→UI push is `plugin.<id>.<event>` via `hermes_cli/plugin_events.py:70` |
+| Plugin's own storage is sanctioned | `plugins/plugin_storage.py:27,37` → `~/.hermes/plugin-data/<name>/`, WAL SQLite, FK on |
+| Kanban is reachable through agent tools, not imports | `tools/toolsets.py:48-53` (15 `kanban_*` tools), **default-OFF** (`:731`); `hermes_cli.kanban_db*` is absent from `hermes_cli/data/plugin_api.json` |
 | Generated gateway contract | `apps/shared/src/gateway-contract.generated.ts` |
 | Kanban is SQLite and already lease-based | `~/.hermes/kanban.db`: `tasks`, `task_links`, `task_events`, `task_runs` (`claim_lock`, `claim_expires`, `worker_pid`), `task_comments`, `task_attachments`; per-board DBs under `~/.hermes/kanban/` |
 | Working plugins to study | `kanban-gantt` (full source: `graph-core.js`, `install.sh`, tests, docs), `kanban-empowered`, `hermes-monitor`, `hermes-relay`, `corkboard`, `ai-usage-tracker` |
 | Local agent profiles (fleet candidates) | `~/.hermes/profiles/`: alpha, code, kestrel-bewerbungs-bot, mica, musicvideobot, runa, sable, vela |
 | Repo | `github.com/Noa3/hermes-orchestrator`, MIT, branch `main` |
 
-Open constraints to document in `COMPATIBILITY.md` rather than work around silently:
+Those four questions were the point of step 2 and are answered with evidence in
+[`COMPATIBILITY.md`](COMPATIBILITY.md); the answers that change the design:
 
-- Which `host.request` JSON-RPC methods a plugin may call, and whether a plugin backend
-  may register agent-facing tools (verify against `plugins/plugin_loader.py`).
-- Whether plugin `socket()` push works against remote/OAuth gateways (docs hint it degrades
-  to polling) — affects Distributed mode assumptions.
-- Session streaming availability per event type; what a plugin may read from another
-  profile's session without violating permissions.
-- Background persistence: what survives the desktop window closing (Unattended mode).
+- Agent-facing tools: **yes**, `ctx.register_tool` (`hermes_cli/plugins_context.py:302`), names stored
+  verbatim, so we prefix them `orchestrator_*` ourselves.
+- OAuth/remote gateways refuse a plugin socket outright (`apps/desktop/src/api/plugins.ts:117`), so polling
+  with a visible staleness marker is mandatory, not a fallback nicety.
+- A plugin backend may **not** subscribe to gateway events; hooks fire in-process and Kanban's own DB module
+  is off the import allow-list. Our log is written by hook handlers and read by our own routes.
+- Nothing of ours survives the Desktop closing. Unattended means a named cron job
+  (`cron/plugin_api.py:68`), and the UI must say so.
 
 ## Source of truth
 
@@ -51,8 +55,8 @@ One writer per entity. The graph derives its state from validated backend data o
 
 | # | Step | Deliverable | Status |
 | --- | --- | --- | --- |
-| 1 | Clone repo, seed `PLAN.md` + `IDEA.md` | Repo in `/mnt/Development/hermes-orchestrator`, first docs committed and pushed | In Development |
-| 2 | Verify the real Hermes 1.0.2 API surface | `COMPATIBILITY.md` with endpoint-by-endpoint evidence, version gates, gaps | In Development |
+| 1 | Clone repo, seed `PLAN.md` + `IDEA.md` | Repo in `/mnt/Development/hermes-orchestrator`, first docs committed and pushed | Tested |
+| 2 | Verify the real Hermes 1.0.2 API surface | `COMPATIBILITY.md` with endpoint-by-endpoint evidence, version gates, gaps | Implemented |
 | 3 | Mine existing plugins, clear the licence path | Reuse notes per plugin; `THIRD_PARTY_NOTICES.md`; MIT confirmed compatible with dependencies | Planned |
 | 4 | Architecture and integration strategy | `ARCHITECTURE.md`: components, state machine, DAG validation, leases, autonomy modes | Planned |
 | 5 | Scaffold the dual-layout package and CI | `backend/` + `desktop/` build, `install.sh --dry-run`, migrations, packaging, CI checks | Planned |

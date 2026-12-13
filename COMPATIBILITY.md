@@ -22,7 +22,9 @@ unlisted interface, it gets verified, added, and version-gated in the same commi
 
 | Rule | Mechanism | Evidence |
 | --- | --- | --- |
-| Agent backend refuses to load on an older host | `requires_hermes` in `plugin.yaml`, compared against the running version at load time | `hermes_cli/plugins_manifest.py:504-512` → `requires_hermes_error()` calls `version_satisfies(spec, running_hermes_version())` |
+| Agent backend refuses to load on an older host | `requires_hermes` in `plugin.yaml`, checked **before import** by `hermes_fit_error` | `hermes_cli/plugins_loader.py:306,692` → `requires_hermes_error()` at `plugins_manifest.py:504`, message "requires hermes {spec}, running {current}" |
+| Comparator semantics we must write the spec for | `version_satisfies`: `>= > <= < == !=`, comma = AND, **a bare version means `>=`**, compared as a 3-tuple with `-rc1`/`post1` dropped | `plugins_manifest.py:488,494,473` |
+| A dev or unknown host version counts as compatible | An unparseable *current* version returns `True` — deliberately permissive | `plugins_manifest.py:491`; running version from `get_version_info().base_version` (`:463`, `version_info.py:305`), while `pyproject.toml:7` says `0.0.0` |
 | Spec syntax validated before shipping | `requires_hermes` spec validator | `hermes_cli/plugin_validate.py:86` → `_requires_hermes_spec_valid()` |
 | Catalog default can be version-conditional | `default: ">=X"` judged like `requires_hermes` | `hermes_cli/plugin_catalog.py:86-95` |
 | **The desktop loader enforces nothing** | `requires_hermes` is agent-side only; desktop merely displays it | NOT FOUND in `apps/desktop/src/contrib/runtime-loader.ts` / `electron/desktop-plugin-install.ts` / `electron/desktop-plugins-root.ts` (zero hits, no `semver` import); display only at `apps/desktop/src/store/connection-request.ts:245` |
@@ -30,6 +32,9 @@ unlisted interface, it gets verified, added, and version-gated in the same commi
 
 We ship `requires_hermes: ">=1.0.2"` on the agent half and treat every member outside the freeze list as
 optional on the desktop half, because the desktop half can be loaded against a host we did not choose.
+Two caveats we will not paper over: a host reporting an unparseable version passes the gate anyway, and our
+own `1.0.2` was read from an install stamp rather than `hermes --version` (unusable in this sandbox), so the
+floor stays a probe item until it is confirmed against a running install.
 
 ## Gateway wire protocol
 
@@ -230,7 +235,20 @@ explicit decision reasons only.
 ## Kanban HTTP API (the task source of truth)
 
 Mounted at `/api/plugins/kanban/` (`plugins/kanban/dashboard/plugin_api.py:1-3`, router at `:43`).
-Every handler is a thin wrapper over `hermes_cli.kanban_db`, i.e. the same code path as the CLI.
+The module is 1850 lines and delegates to six siblings, not only `kanban_db`: `kanban_db_connect`,
+`kanban_db_notify`, `kanban_db_dispatch`, `kanban_db_workspace`, `kanban_diagnostics`,
+`kanban_workflow` (`:20`). Board is a per-request query param (`_BOARD_Q:45`) pinned context-locally via
+`kanban_db.scoped_current_board` (`:107`), never through the process-global env var.
+
+**Reachability (corrected, see "Kanban access plan" below):** these routes are the Kanban *dashboard tab's*
+own door. Our plugin cannot reach them — `pluginRest` is scoped to our own namespace by construction
+(`apps/desktop/src/api/plugins.ts:69`), and `hermes plugins validate` refuses importing `kanban_db`
+(`hermes_cli/data/plugin_api.json`, rule `plugins/AGENTS.md:170`). The table stays here because it defines
+the task layer we model on, and because it is what a user with the Kanban tab can always do by hand.
+
+Line numbers in this table are approximate for the rows the audit read by decorator range
+(`/tasks/bulk`, `/diagnostics`, boards CRUD); the route names and payload shapes are the contract, the
+offsets are convenience.
 
 | Area | Routes (`plugin_api.py` line) |
 | --- | --- |
@@ -262,6 +280,273 @@ The dispatcher ticks every 60 s and `POST /dispatch` is only a nudge (`:1272`). 
 **Freeze:** Kanban owns task state, dependencies, claims and dispatch. Our plugin owns the *workflow
 layer above it* (contracts, attempts, policies, event log, replay). We never write `tasks.status` behind
 the dispatcher's back and never spawn a second scheduler.
+
+## Plugin backend surface (the Python half)
+
+### Two doors, one process — and they are not the same door
+
+- The plugin contract is `plugin.yaml` + `__init__.py::register(ctx)`. `plugins/plugin_loader.py` is **not**
+  the plugin system — it is the ~395-line directory-*provider* loader for `cron_providers`,
+  `context_engine` and `memory` (`plugins/plugin_loader.py:1`). The real system is
+  `hermes_cli/plugins.py`, `plugins_loader.py`, `plugins_context.py`, `plugins_manifest.py`,
+  `plugins_discovery.py`. Import + call: `_load_plugin(manifest)` — "Import a plugin module and call its
+  `register(ctx)` function" (`plugins_loader.py:674`), `module:function` form resolved at `:722`; pip
+  entry-point group `hermes_agent.plugins` (`plugins_discovery.py:30`, consumed `plugins_loader.py:970`).
+- Plugins are **opt-in**: the `plugins.enabled` allow-list in `config.yaml` gates loading, and
+  `None` (key missing) is distinct from `set()` (explicitly none) (`plugins_discovery.py:116`).
+  Discovery timing is a real trap: `discover_plugins()` runs as a side effect of importing
+  `tools/schemas.py`; mid-run loads need `force=True` (`plugins/AGENTS.md:94`).
+- The context a plugin gets: `class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin)`
+  (`plugins_context.py:38`) — the only object handed to plugin code.
+- The **dashboard half is a separate load**: `dashboard/manifest.json` keys `name, label, description,
+  icon, version, tab, slots, entry, css, api` (`web_server_dashboard.py:594`); `api` must stay inside
+  `dashboard/` (`:526`); the module must expose a module-level `router = APIRouter()` or mounting fails with
+  "api file has no 'router' attribute" (`:1474`); the host adds the prefix — plugin code never writes
+  `/api/plugins/…` itself (`:1478`, mount driven from `web_server.py:898`).
+- `plugin_api.py` **never receives a `PluginContext`**, and mounting does not discover plugins
+  (NOT FOUND: `discover_plugins` in `web_server.py` / `web_server_dashboard.py`; only
+  `pm.plugins_state` at `:671,758`). So an HTTP handler cannot call `ctx.*`.
+- But under Desktop it is the same process: *"A plugin's backend runs inside the gateway process … Under
+  `hermes serve` (the Desktop backend, where plugin routers, slash commands and the agent turn's tools/hooks
+  run)"* (`hermes_cli/plugin_events.py:12-20`). Delivery is per-process, and a process with no Desktop
+  client (`hermes gateway run`, `hermes chat`, cron) makes the push a **logged no-op** (`:14-20`).
+
+### Four doors `register(ctx)` gives us — all verified
+
+1. **Agent-facing tools: yes.** `ctx.register_tool(name, toolset, schema, handler, check_fn=None,
+   requires_env=None, is_async=False, description="", emoji="", override=False, **kwargs)`
+   (`plugins_context.py:302`) → `registry.register(...)` (`tools/registry.py:778`).
+   - `schema` must be a **dict** whose `schema["parameters"]` is a JSON-Schema object; anything else is
+     rejected (`tools/registry.py:792`).
+   - The name is stored **verbatim — no `plugin_<id>_` namespace**; registrations land in the owning
+     profile's scope overlay (`:800`). Consequence: *we* do the namespacing, so our tools are
+     `orchestrator_*`. Removal: `deregister(name, scope=…)` (`:855`).
+   - Shadowing an existing global tool is refused unless `override=True` (`:814`, message at
+     `plugins_context.py:413` names the switch `plugins.entries.<id>.allow_tool_override`), and for a
+     non-bundled plugin `override=True` additionally needs the `tools.override` capability, fail-closed
+     (`plugins_context.py:418`, `plugin_capabilities.py:30,164`). Cross-toolset shadow is refused outright
+     (`tools/registry.py:822`). We need none of this.
+   - `provides_tools` in `plugin.yaml` is **not** what makes `register_tool` work (that runs at import); it
+     exists so a deferred platform's client tools register in CLI/TUI processes, and requires `tools.py`
+     with `register_tools(ctx)` else it warns (`plugins_loader.py:532,563,590`). Shapes to copy: bundled
+     `plugins/platforms/a2a/tools.py:362,368`; third-party, ~70 tools across three toolsets with
+     `check_fn` gating, `~/.hermes/plugins/hermes-relay/__init__.py:27`.
+   - Live reload reports what lands now vs next session: **tools are deferred to the next session**
+     (`plugins_activation.py:74`). Dev loop consequence: restart, don't reload, when iterating tools.
+   - `ctx.dispatch_tool(tool_name, args, **kwargs)` calls any registered tool and returns its result
+     (`plugins_context.py:574`) — this is our route into Kanban.
+2. **Gateway RPC for our own UI.** `ctx.register_rpc(name, handler)` serves `plugin.<plugin_id>.<name>`;
+   "the namespace is FORCED (`name` is the bare dotted name)"; handler signature
+   `handler(params, *, session_id, **kwargs)`; the JSON-encodable return value is the result
+   (`hermes_cli/plugin_rpc.py:19-27`). Served by the session authority (`gateway/session_plugin_rpc.py`) and
+   dropped with the ledger on unload.
+3. **Push into our UI.** `ctx.emit_to_session(session_id, event, payload)` → `plugin.<plugin_id>.<event>` to
+   that session's viewers only, resolved in the plugin's own profile home (`plugin_rpc.py:29-38`);
+   module-level `broadcast_plugin_event(plugin_id, event, payload)` → every connected client, fire-and-forget,
+   `TypeError` unless payload is a dict or `None` (`plugin_events.py:70-77`), and a silent drop with a
+   warning when the process has no `tui_gateway` (`:85-90`). Session-scoped events ride the session's event
+   stream, **so a viewer that reconnects replays them** (`:96-105`). Naming is validated: id
+   `^[a-z0-9_-]{1,64}$`, event ≤128 chars of dot-separated `[A-Za-z0-9_-]` (`:44,47,53`) — hence our id must
+   be lowercase and dot-free: `hermes-orchestrator`.
+4. **Our own background work.** `ctx.spawn_task(coro, name=)` needs a running loop and is cancelled on
+   unload (`plugins_context.py:264`), with `on_unload(cb)` (`:255`); `register_auxiliary_task(...)` gives
+   named LLM lanes, keys `[alnum_]`, built-in keys and other plugins' keys refused
+   (`plugins_aux_tasks.py:14,28-41`). There is **no** plugin-facing "run this detached now" beyond
+   `spawn_task` / `register_auxiliary_task` / cron / in-process `dispatch_tool` (PARTIAL; searches:
+   `^def |^class ` over `plugins_aux_tasks.py` + `cron/plugin_api.py`, `dispatch_in_gateway`). `popen_detached`
+   exists (`_subprocess_compat.py:294`) but is not on the allow-list → do not depend on it.
+   **Unattended therefore means cron:** `ensure_named_job(name, *, prompt, schedule, repeat=None,
+   deliver=None, enabled_toolsets=None, home=None)` (`cron/plugin_api.py:68`), idempotent by name, raising
+   `AmbiguousJobReference` / `CronSchedulerRegistrationError` (`:22`), with capability probes
+   `delivery_platforms()` (`:124`) and `agent_scheduling_allowed()` (`:175`) mirrored on the context
+   (`plugins_context.py:230,240`). The Kanban systemd unit is **deprecated** — running it alongside a
+   gateway with `dispatch_in_gateway: true` is explicitly unsupported
+   (`plugins/kanban/systemd/hermes-kanban-dispatcher.service:1,20`), and `--force` exists only to stop two
+   dispatchers racing (`hermes_cli/kanban.py:102`).
+
+Two more registration doors we will not use but must know about: `ctx.register_platform(...)` runs our own
+platform bot inside the gateway (`plugins_context.py:676`), and `ctx.register_delegation_provider` +
+`ctx.delegation_backends` (`:975,208`) are the delegation seam. `ctx.emit`/`ctx.subscribe`
+(`hermes.<area>.<name>`, `*` wildcard, a raising callback is unsubscribed) is Hermes' **internal** bus:
+"Hooks are the user-configurable surface: this call is not one" (`:898,919`).
+
+### Hooks are the event surface; a backend cannot subscribe to anything (NOT FOUND)
+
+- Entry point `ctx.register_hook(hook_name, callback, *, hold_stream=False)` (`plugins_context.py:841`);
+  middleware is a separate kind-typed surface `register_middleware(kind, callback)` (`:845`,
+  `VALID_MIDDLEWARE` re-exported at `plugins.py:37`). `VALID_HOOKS` is a **closed set**
+  (`plugins.py:114`, closed at `:220`) and `register_hook` is open to any loaded plugin — the
+  bundled-only gate applies to *provider* registrars, not hooks (`plugins_registrars.py:27`).
+- Callback signatures are inspected, so a narrow signature only receives the fields it declares
+  (`plugins/AGENTS.md:154`).
+- The groups we will consume: tool lifecycle `pre_tool_call`, `on_tool_start`, `post_tool_call`,
+  `transform_terminal_output`, `transform_tool_result` (`plugins.py:116`); turn/LLM `pre_llm_call`,
+  `post_llm_call`, `transform_llm_output`, `pre_verify`, `pre_api_request`, `post_api_request`,
+  `api_request_error` (`:119,127,131`); streaming observers, off the token path and unable to transform
+  `on_stream_start/delta/end`, `on_interim_message` (`:121`); session lifecycle `on_session_start`,
+  `on_session_end`, `on_session_finalize`, `on_session_reset`, `on_session_delete`, `on_session_open`,
+  `on_session_prompt`, `on_session_prompt_settled`, `post_compaction`, `subagent_start`, `subagent_stop`,
+  `agent_loop_stopped` (`:141,151,160,214`); approval and human input `pre_approval_request`,
+  `post_approval_response`, `on_human_input_request`, `on_human_input_resolved` (`:163`); gateway
+  `pre_gateway_dispatch` (may `skip`/`rewrite` inbound text), `post_gateway_admission`,
+  `gateway_platform_event`, `pre_command` (`:155,196,203`).
+- **Kanban observers fire AFTER the commit**, in the dispatcher or the worker, and their return value is
+  ignored: `kanban_task_claimed`, `kanban_task_completed`, `kanban_task_blocked`,
+  `on_kanban_worker_spawned`, `on_kanban_worker_exited`, `on_kanban_worker_stale_claim`,
+  `on_kanban_task_updated`, `on_kanban_dispatch_tick` (`plugins.py:176,190`). The tick hook fires strictly
+  after the dispatch lock is released, "so a slow subscriber cannot widen the writer section" — which is
+  exactly why observing is safe and racing the lease is not.
+- Hooks fire **in whatever process drove the work** (`plugins/AGENTS.md:96`), and the internal bus has no
+  cross-process fan-out. NOT FOUND: a gateway event bus a `plugin_api.py` can subscribe to (searches:
+  `subscribe|event` in `plugin_events.py`; `\.emits|\.listens` across `hermes_cli/*.py`; the whole
+  `plugin_api.json` allow-list). The only sanctioned outbound pushes are `plugin_events` and our own
+  `@router.websocket`.
+- Design consequence, and it is load-bearing: **hook handlers append to our SQLite log; the HTTP half reads
+  that log and fans out.** It also means we only see transitions, not state (so we need a reconciliation
+  read), and the plugin must be enabled in every profile whose work we want to observe.
+
+### Kanban access plan — read the file, mutate through tools, never race the lease
+
+The model, from the installed tree: the dispatcher runs **inside the gateway**
+(`config_defaults.py:1838` `kanban.dispatch_in_gateway: true`), one tick per 60 s
+(`:1843`, `gateway/kanban_watchers.py:260`), machine-wide via an advisory lock at
+`kanban_home()/kanban/.dispatcher.lock` — a second gateway logs that it "will NOT dispatch"
+(`kanban_watchers.py:241`). Each tick takes a non-blocking writer lock whose loser returns
+`DispatchResult(skipped_locked=True)` and writes nothing (`kanban_db_dispatch.py:1810,1856,1858`).
+The claim is a single CAS:
+
+```sql
+UPDATE tasks SET status='running', claim_lock=?, claim_expires=?, started_at=COALESCE(started_at,?)
+ WHERE id=? AND status='<source>' AND claim_lock IS NULL AND (? IS NULL OR assignee=?)
+```
+
+(`hermes_cli/kanban_db.py:2091,2097`, then `task_runs` insert `:2116`, `claimed` event `:2131`).
+Lease TTL 15 min (`:281`), `heartbeat_claim` only while `status='running' AND claim_lock=?` (`:2258,2276`),
+`release_stale_claims` **extends a live host-local worker** instead of reclaiming unless its heartbeat is
+older than 1 h (`:2284,2331,2335`, `:290`), a dead worker is terminated and only then CAS-cleared, and a
+failed termination defers the reclaim so no duplicate spawns beside it (`:2338,2342,2354`). Every TTL
+reclaim is booked as a failed attempt so the breaker trips at `failure_limit` 2 (`:2289`,
+`config_defaults.py:1846`), while the operator path `reclaim_task` deliberately resets the counter. The
+thing that runs a task is a detached child `-m hermes_cli.kanban_worker_client` carrying
+`HERMES_KANBAN_TASK/RUN_ID/CLAIM_LOCK` and `HERMES_SESSION_SOURCE=kanban`
+(`kanban_db_dispatch.py:2514,2575-2598`), and that child "submits one claim to its profile owner; never runs
+an agent" (`kanban_worker_client.py:1,159,188`).
+Forbidden for us, and stated in-tree: never write `tasks.status`, `claim_lock`, `claim_expires`,
+`worker_pid`; never call `claim_task`/`_default_spawn`; never run a second dispatcher (`kanban_db.py:10`,
+deprecated unit `:10`).
+
+Paths that are **not** available to a third-party plugin: no sanctioned import of `hermes_cli.kanban_db*`
+(zero kanban entries in `plugin_api.json`; the bundled kanban plugin is exempt because it ships in-tree,
+`plugins/AGENTS.md:170`); no gateway CRUD (only `kanban.run`, whose params are `board, task_id, run_id,
+claim_lock` — the worker admitting *its own* claim, `tui_gateway/contracts/canonical.py:558-572`); no
+desktop reach into another namespace (`plugins.ts:69-84`, "today the namespace IS the boundary"); and no
+credential we could mint to call Kanban's HTTP routes ourselves (`dashboard_auth/__init__.py:5-16` re-exports
+only base + registry; `ws_tickets.mint_ticket` is not allow-listed).
+
+The door that **is** available: the agent-facing `kanban` toolset — `kanban_show`, `kanban_list`,
+`kanban_create`, `kanban_link`, `kanban_unblock`, `kanban_complete`, `kanban_block`, `kanban_schedule`,
+`kanban_request_review`, `kanban_request_changes`, `kanban_heartbeat`, `kanban_comment`, `kanban_attach`,
+`kanban_attach_url`, `kanban_attachments` (`tools/toolsets.py:48-53`, schemas
+`tools/kanban_tools_schemas.py:51-549`), "Registered only under the dispatcher (`HERMES_KANBAN_TASK` set) or
+when the profile enables the `kanban` toolset" and deliberately tools rather than shell-outs
+(`tools/kanban_tools.py:1-6`). The toolset is **default-OFF** (`toolsets.py:731`).
+
+So:
+
+| Need | Route | Why it is legitimate |
+| --- | --- | --- |
+| Create / link / comment / unblock a task | `ctx.dispatch_tool("kanban_create" \| "kanban_link" \| …)` inside the process that loaded our plugin | Public context method (`plugins_context.py:574`) calling the model-facing tools humans and agents use |
+| Board and task state | `kanban_list` / `kanban_show`, plus a **read-only** SQLite view of the board DB for board-shaped queries the tools don't answer | Plain `sqlite3` on the file with `read_only_db_uri` (allow-listed); WAL readers do not block the dispatcher; we never write |
+| Transitions we must log | The eight Kanban observer hooks | Fire after commit, off the writer's critical section |
+| Nudge the dispatcher | `POST /dispatch` is *the user's* button; we surface it, we do not own it | Loser of the tick lock returns `skipped_locked`, so concurrent nudges are harmless |
+| Blocked / needs-attention | Read-only projection over the above + `GET /diagnostics` semantics as our model | Detection advises; the native dispatcher dispatches |
+
+Requirements this puts on the install docs: the profile must enable the `kanban` toolset, and must list our
+plugin in `plugins.enabled`. We detect both and say so plainly in the UI instead of failing quietly.
+
+### Auth on our own routes is ours to implement — the host does not authorise plugin routes
+
+`_plugin_route_secret_scope` binds the launch/`?profile=` config-and-secret scope and answers
+404 "Plugin not found" (WS close `1008`) when the plugin is disabled on that profile or a secondary profile
+touches a non-bundled in-process router (`web_server_dashboard.py:1220-1240`) — that is *scoping*, not
+authorisation. The WS dependency admits a request outright when the native ticket header is absent
+(`:1200-1205`: `if HEADER not in conn.headers: yield True`). So the bundled plugin authorises itself,
+through the dashboard's canonical pair: `_ws_auth_ok` (`?token=` / `?ticket=` / `?internal=`) and
+`_ws_request_is_allowed` (Host/Origin + loopback peer guard) (`plugins/kanban/dashboard/plugin_api.py:50-56`),
+and third-party code mirrors that gate (`~/.hermes/plugins/hermes-relay/dashboard/plugin_api.py:392`). Under
+`plugins.isolation: host` admission is recomputed per IPC request and cached into the scoped app
+(`plugin_host_http_auth.py:5-14,17-23`). Combined with "`host.request` has no client-side method allowlist"
+and "this is NOT a capability boundary" (desktop section), the rule is: **every route and every socket in our
+backend authenticates and then checks autonomy policy; the UI's disabled button is decoration.**
+
+### Storage, and the import boundary
+
+- `plugins/plugin_storage.py` publishes exactly `plugin_data_dir` and `plugin_db` (`__all__`).
+  `plugin_data_dir(name)` → `<hermes home>/plugin-data/<name>/` created on demand (`:27,34`);
+  `plugin_db(name, filename="data.db")` → WAL SQLite through `hermes_cli.sqlite_util.open_db` with
+  `foreign_keys=True, check_same_thread=False` (`:37,46`); name rule
+  `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`. Contract: no state in the install directory; secrets via
+  `agent.secret_scope` / `.env`, never the data dir (module docstring). `plugins/plugin_utils.py` offers **no**
+  storage helper — only `SingletonSlot` / `lazy_singleton` (`plugin_utils.py:1`).
+- The boundary is machine-checked: `hermes_cli/data/plugin_api.json` is "The modules and names a plugin may
+  import from Hermes core", `hermes plugins validate` warns on anything else
+  (`hermes_cli/plugin_validate_private_imports.py`), and docs are generated from it
+  (`scripts/gen_plugin_api_docs.py`) (`plugin_api.json` `_comment`). Names we will build on:
+  `plugins.plugin_storage`, `hermes_cli.plugin_events`, `hermes_cli.dashboard_auth`, `cron.plugin_api`,
+  `cron.execution_identity`, `tools.registry`, `agent.plugin_llm`, `agent.subagent_lifecycle`,
+  `agent.secret_scope`, `agent.redact`, `agent.file_safety`, `hermes_cli.config`, `hermes_yaml`,
+  `hermes_cli.plugins:PluginContext`, `hermes_cli.plugin_session` (`session_client`, `turn_client`,
+  `turn_origin`, `session_viewers`, `active_clients`, `session_source`, `in_delegated_child`, `fork_origin`,
+  `webhook_delivery_platforms`), `hermes_state` (`SessionDB`, `AsyncSessionDB`, `DEFAULT_DB_PATH`,
+  `read_only_db_uri`, `is_sqlite_lock_error`, `apply_database_pragmas`, …),
+  `hermes_cli.session_worktree` (`create`, `restore`, `finish`), `tools.url_safety`
+  (`create_ssrf_safe_client`), `hermes_cli.profiles_run_elsewhere` (`run_elsewhere`,
+  `mark_profile_run_elsewhere`), `hermes_cli.gateway_platform_live:reconcile_running_gateway_platforms`,
+  `tools.approval:resolve_gateway_approval`, `tools.clarify_gateway:get_pending`.
+  Notably **absent**: `hermes_cli.kanban_db*`, `hermes_cli._subprocess_compat`,
+  `hermes_cli.dashboard_auth.ws_tickets`, `tui_gateway.*` (`plugins/AGENTS.md:168,170`).
+  `hermes_cli.plugin_compat.py` is "three inert stubs" kept for pre-removal updaters — do not build against
+  it (`plugins/AGENTS.md:192`).
+
+### `plugin.yaml` on the Python side, and the real version comparator
+
+- Known fields, unknown ones only warn (`plugins_manifest.py:33`): `name, version, description, author,
+  requires_env, provides_tools, provides_hooks, kind, hooks, label, optional_env, platforms,
+  external_dependencies, pip_dependencies, provides_browser_providers, provides_web_providers,
+  manifest_version, api_version, requires_plugins, python_dependencies, config_schema, license, homepage,
+  tags, capabilities, emits, listens, hermes, depends, requires_hermes, python_runtime, provides_locales,
+  requires_auth, oauth, config_keys`. `SUPPORTED_MANIFEST_VERSION = 2` (`:43`), default 1 (`:347`).
+  `kind` ∈ `standalone | backend | exclusive | platform | model-provider`; an unknown value warns and falls
+  back to `standalone` (`:28,536`).
+- `capabilities` is **functional, not decorative**: parsed to ids (`:588`), each mapping 1:1 to an existing
+  trust gate (`plugin_capabilities.py:30`), consent key `capabilities_consent` (`:66`), install consent
+  validated against a disclosure hash (`:104`). `requires_auth` is enforced for credentialed provider
+  requests (`plugin_provider_requests.py:112,117,161`). `provides_locales` auto-registers
+  `locales/<lang>.yaml` **before plugin code runs** (`plugins_loader.py:776`) — that is our backend i18n
+  path. PARTIAL: `emits`, `listens`, `hermes`, `depends` are parsed (`plugins_manifest.py:589`) but no
+  runtime consumer was found (search `\.emits|\.listens` in `hermes_cli/*.py`) → write them as documentation,
+  depend on nothing.
+- `requires_hermes` is enforced here, unlike on the desktop side: plain string (`:587`), gate
+  `requires_hermes_error` → "requires hermes {spec}, running {current}" (`:504`), current from
+  `get_version_info().base_version` (`:463`, `version_info.py:305`), checked **before import** by
+  `hermes_fit_error` (`plugins_loader.py:306,692`). Comparator `version_satisfies`: `>= > <= < == !=`,
+  comma = AND, a bare version means `>=`, comparison on a 3-tuple with `-rc1`/`post1` dropped, and an
+  **unparseable current version returns True** — permissive on purpose (`:488,494,473,491`).
+- Honesty about the version number itself: `pyproject.toml:7` says `version = "0.0.0"`; the runtime version
+  comes from the install stamp or `git describe`. Our `1.0.2` came from
+  `/opt/hermes-agent/install-stamp.json` (`displayVersion`), and `hermes --version` is unusable in this
+  sandbox (read-only `~/.hermes`). So the floor is **unconfirmed on a running host**, and a dev build counts
+  as compatible by design.
+
+### Background and headless execution, restated
+
+| Need | Use | Lifetime |
+| --- | --- | --- |
+| Async work inside the plugin | `ctx.spawn_task(coro, name=)` | Cancelled on unload (`plugins_context.py:264`) |
+| Named auxiliary LLM lane | `ctx.register_auxiliary_task(...)` | Per plugin key, refused on built-in/foreign keys (`plugins_aux_tasks.py:28-41`) |
+| Headless agent run on a schedule | `cron.plugin_api.ensure_named_job(...)` | Survives Desktop closing; this is the only sanctioned Unattended substrate |
+| One-off tool/agent work now | `ctx.dispatch_tool(...)` | Current process only |
+| Our own daemon / detach | nothing sanctioned | `popen_detached` is core-internal; the Kanban systemd unit is deprecated |
 
 ## Desktop plugin surface
 
@@ -438,7 +723,7 @@ lets us mark workflow state directly on native Kanban cards instead of only in o
 | Own scheduler | Kanban dispatcher already runs on a 60 s tick with leases | We advise, Kanban dispatches; `POST /dispatch` is the only nudge |
 | Push events everywhere | WS push degrades to no-op on OAuth/remote gateways | Every live view needs a polling fallback with an explicit staleness marker |
 | Agent→agent handoff primitive | `handoff.*` is messaging-channel handoff | Agent→agent handoff is modelled as parent/child tasks + `task_links` + our event log |
-| Kanban CRUD over gateway | Only `kanban.run` (native-owner) | Use the Kanban plugin REST routes; treat them as a versioned dependency |
+| Kanban CRUD over gateway | Only `kanban.run` (native-owner), and Kanban's own REST routes are namespace-locked to it | Mutate through the `kanban` agent tools via `ctx.dispatch_tool`; read through `kanban_list`/`kanban_show` + a read-only DB view |
 | Package updates are ours to control | `updateMechanism: external` (pacman/AUR) | Compat checks must run at plugin start, not only at build time |
 | Auto-decomposition is our job | `auto_decompose` + `/tasks/{id}/decompose` exist | Wrap, don't reimplement; keep our own contracts as the acceptance criteria |
 | React Flow for the DAG | Not in the host **and** unimportable (4-specifier allowlist) | Vendor a layout engine into the bundle; ship no CSS framework, use the host UI kit |
@@ -447,23 +732,47 @@ lets us mark workflow state directly on native Kanban cards instead of only in o
 | Capability-gated power | One capability string exists (`preview.executeJavaScript`) | Authorisation must be enforced in our FastAPI backend, never by hiding UI |
 | Live conditional UI via `when()` | `when()` is not reactive | Derive visibility inside React state, keep `when()` for registration-time gating |
 
-## Open items (backend side — gateway and desktop are now closed)
+## What the backend audit closed, and what is genuinely open
 
-1. Can a plugin backend register **agent-facing tools** (the `orchestrator_*` tools)? The gateway half is
-   answered: `plugin.{plugin_id}.{name}` is a served method family, so other *clients* can call us and we
-   can push `plugin.<id>.<event>` into a session. What is still unproven is whether the **model** can be
-   given a tool by a plugin. If not, the orchestrator tools become HTTP routes plus a skill/prompt
-   surface instead. Blocking for Phase 3, not Phase 2.
-2. Exact entrypoints the Python plugin loader calls, and whether a backend may subscribe to gateway/tool
-   events on its own (decides whether we tail Kanban `task_events` + poll, or receive pushes).
-3. What genuinely keeps running when Hermes Desktop closes (Unattended mode).
+Closed by the loader/manifest audit — questions we no longer have to ask:
+
+1. **Agent-facing tools: yes.** `ctx.register_tool` → `tools/registry.py:778`, verbatim names, no override
+   needed. The `orchestrator_*` tool surface from the spec is real, not an HTTP shim.
+2. **Entrypoints:** `plugin.yaml` + `__init__.py::register(ctx)`, opt-in via `plugins.enabled`, version gate
+   before import.
+3. **Event subscription: there is none for a backend** — hooks (closed `VALID_HOOKS` set) fire in-process and
+   the internal bus does not cross processes, so our log is written by hook handlers and read by our routes.
+4. **What survives Desktop closing:** cron jobs (`ensure_named_job`). Nothing of ours does; `spawn_task` is
+   cancelled on unload and the Kanban systemd unit is deprecated. Unattended = a named cron advisor, and the
+   UI must say so.
+5. **Storage:** `plugin_data_dir` / `plugin_db` → `<hermes home>/plugin-data/hermes-orchestrator/`.
+6. **How we touch Kanban without racing it:** the `kanban` agent toolset through `dispatch_tool`, observer
+   hooks for transitions, read-only DB view for board shape.
+
+Still open, and none of it is doc-resolvable:
+
+1. **Same-process assumption to confirm on a real host.** `plugin_events.py:12-20` states plugin routers,
+   tools and hooks run in the `hermes serve` process, and mounting the dashboard router does not itself call
+   discovery. Confirm that our `register(ctx)` handle is populated by the time our HTTP routes serve, in each
+   variant. The design already tolerates either answer: if it is not, mutations move into `register_rpc`
+   handlers, which the gateway process serves and which definitely hold the context.
+2. **The `kanban` toolset is default-OFF** (`toolsets.py:731`) and its tools are registered only under the
+   dispatcher or when the profile enables it (`kanban_tools.py:1-6`). Decide and verify: does the Standalone
+   variant ship `toolsets: [..., kanban]` in our documented config, and what does our UI show when it is
+   missing? Also unmeasured: `KANBAN_LIST_DEFAULT_LIMIT` / `KANBAN_LIST_MAX_LIMIT` and whether
+   `kanban_list`/`kanban_show` return the parent/child graph or only per-task links.
+3. **Reach of `broadcast_plugin_event` per variant** — Desktop (`hermes serve`), `hermes gateway run`
+   (no Desktop client → logged no-op), hosted isolation (session events ride the host channel; our own
+   WebSocket routes do not work at all because the proxy buffers). Each needs an observed probe, and our
+   polling fallback must be the default until one succeeds.
 4. `plugin.card` semantics — may replace a custom notification path.
 5. Per-area `data` payload shapes are documented only by the host's contract fixture
-   (`src/contrib/__fixtures__/contract-probe/plugin.js:80`), and `electron/plugin-files.ts` grant lifetime
-   and `list` truncation were located but not read line-by-line — confirm both when we build the first
-   pane and the first export-to-file flow.
-6. Runtime proof, not doc proof: the 120-name served list is a generated artifact and 162 names sit in the
-   `undecided` class. Before Phase 2 depends on any of them, `scripts/compat-check.sh` must call
-   `runtime.describe` and probe the undecided names against a live owner, recording
-   `served / older-handler / refused` per name.
+   (`src/contrib/__fixtures__/contract-probe/plugin.js:80`), and `electron/plugin-files.ts` grant lifetime and
+   `list` truncation were located but not read line-by-line — confirm both when we build the first pane and
+   the first export-to-file flow.
+6. **Runtime proof, not doc proof.** `scripts/compat-check.sh` must, against a live install: call
+   `runtime.describe` and record `served / older-handler / refused` for the undecided RPC names; confirm
+   `base_version` so `requires_hermes` states a real floor; assert the `kanban` toolset and
+   `plugins.enabled` preconditions; and verify the allow-list names we import still exist
+   (`hermes plugins validate` is the same check the host runs).
 
