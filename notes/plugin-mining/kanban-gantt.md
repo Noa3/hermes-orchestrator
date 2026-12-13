@@ -43,17 +43,17 @@ sets, validates or gates on it — while `KANBAN_GANTT_WS` is re-read by their o
 tab entry and a *different* bundle from `desktop/plugin.js`: the plugin ships two independent front ends.
 
 ## Install and update path
-`install.sh` (81 lines) copies 5 files: `desktop/plugin.js` → `~/.hermes/desktop-plugins/kanban- gantt/plugin.js`
+`install.sh` (80 lines) copies 5 files: `desktop/plugin.js` → `~/.hermes/desktop-plugins/kanban-gantt/plugin.js`
 (`install.sh:68`), then `plugin.yaml`, `dashboard/manifest.json`, `dashboard/plugin_api.py`, `dashboard/plugin_ws.py` →
-`~/.hermes/plugins/kanban-gantt/` (`install.sh:71-77`) through `install_file() { mkdir -p; cp -f }` (`install.sh:56`). That
+`~/.hermes/plugins/kanban-gantt/` (`install.sh:71-77`) through `install_file() { mkdir -p; cp -f }` (`install.sh:56-64`). That
 suffices because `plugin.js` is self-contained — only `@hermes/plugin-sdk`, `react`, `react/jsx-runtime` resolve
 (`src/main.ts:4-7`); verified the built bundle has no relative import and the four `-core.js` files appear only as esbuild
 section comments, so the `-core.js` copies sitting in the installed desktop dir are inert. Home detection: `$HERMES_HOME` →
 `$HOME/.hermes` → `$HERMES_PROFILES_DIR` → `/opt/data/profiles`, `$HOME/profiles`, `/data/profiles` → fallback
-(`install.sh:24-41`); flags `--dry-run`, `--print-home`, unknown → exit 2 (`install.sh:44-47`). No backup, no version check, no
+(`install.sh:35-45`); flags `--dry-run`, `--print-home`, unknown → exit 2 (`install.sh:22-28`). No backup, no version check, no
 uninstall path, and it writes no `.hermes-package.json` — that provenance file (`{package, source, sourceMtimeMs, catalogName,
 repo, sha}`) comes from the host loader during a catalog install, so an `install.sh` install records no sha/upstream. Update =
-re-copy + the two manual steps they print (`install.sh:78-81`): Ctrl+K "Reload desktop plugins", then `hermes plugins enable
+re-copy + the two manual steps they print (`install.sh:79-80`): Ctrl+K "Reload desktop plugins", then `hermes plugins enable
 kanban-gantt` plus a gateway restart for the backend half (`README.md:133`); `README.md:135-145` documents CDP-driven visual
 validation in place of a browser harness.
 
@@ -212,7 +212,7 @@ silently.
 1. **`install.sh` has no backup, no version check, no uninstall** and records no provenance unless the host installer runs
   (`.hermes-package.json`).
 1. **Silent degradation must be visible**: a missing sibling module printed one import-time line — `websocket prototype
-  unavailable (No module named 'plugin_ws')` (`plugin_api.py:1848`, recorded in `install.sh:75`) — and the page then looked
+  unavailable (No module named 'plugin_ws')` (`plugin_api.py:1848`, recorded in `install.sh:74-76`) — and the page then looked
   healthy while polling.
 1. **`requires_hermes` floors are weak** (`">=0.21.5"` runs unchanged on 1.0.2); assert capability at `register` time instead.
 2. **Host facts to fold back into `COMPATIBILITY.md`**: plugin HTTP routes get `Depends(_plugin_route_secret_scope)` plus a per-

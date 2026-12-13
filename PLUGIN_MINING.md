@@ -110,6 +110,23 @@ Ranked by how much design risk they remove from our build.
 13. **Inline styles for dense rows.** Arbitrary Tailwind utilities do not survive the plugin renderer
     (`hermes-monitor/desktop/plugin.js:61-74`, documented in `COMPATIBILITY.md`); our graph pane hits the same
     limit.
+14. **Install: one script, both halves, and a visible list of what it did not do.** Exactly one of the four
+    ships an installer — `kanban-gantt/install.sh`, 80 lines — and it gets the shape right: `set -euo pipefail`;
+    `--dry-run` and `--print-home`, any other flag exits `2` (`:22-28`); home detection `$HERMES_HOME` →
+    `~/.hermes` → `$HERMES_PROFILES_DIR` → common profile roots, with no machine-specific path baked in
+    (`:35-45`); idempotent per-file `mkdir -p; cp -f` (`:56-64`); an explicit promise never to touch
+    `GIT_USER_NAME`/`GIT_USER_EMAIL` (`:12-13`); the desktop half into `<home>/desktop-plugins/<id>/plugin.js`,
+    the backend half into `<home>/plugins/<id>/` (`:68-77`); and it ends by printing the two steps it cannot do
+    itself — Ctrl+K "Reload desktop plugins", then `hermes plugins enable kanban-gantt` (`:79-80`). Ours adds
+    what it lacks: a **manifest-listed** file set instead of a hand-enumerated one, verify-after-copy,
+    `--uninstall`, and a compatibility check. Its own comment is the reason (`:74-76`): when
+    `dashboard/plugin_ws.py` was missing from that list, the gateway logged `websocket prototype unavailable (No
+    module named 'plugin_ws')` and quietly served polling only, so the page kept its Refresh button forever — a
+    partial install that degrades a feature with no signal to the user. The other three plugins never ran a
+    script: `~/.hermes/plugins/.install-metadata.json` records catalog installs for all three
+    (`catalog.name/pin/sha/repo/tier`) against relay's direct-git `{pinned: false, revision, source}`, and only
+    the catalog path stamps `.hermes-package.json` provenance — so the docs lead with the catalog install and
+    keep `install.sh` for the offline case.
 
 ## Patterns we reject
 
@@ -143,6 +160,9 @@ Ranked by how much design risk they remove from our build.
   (gantt wrote the check and never ran it — `scripts/build.mjs:12`).
 - **Scaffold checklist** for step 4 lives in `notes/plugin-mining/hermes-monitor.md`, § *The scaffold checklist
   we should copy*: 14 items from `plugin.yaml` truth through copy-pasteable CI commands.
+- **Step 5's installer is now specified by item 14**, including the failure mode to design out (an incomplete
+  file list degrading one feature silently) and the decision to document the catalog install as the default path
+  because it is the only one that records provenance.
 
 ## Open items this round could not close
 
@@ -152,3 +172,8 @@ Ranked by how much design risk they remove from our build.
 3. Whether our WS-on-own-router survives `plugins.isolation: host` in practice — probe item, fallback is polling.
 4. Whether `emit_to_session` reaches a pane under each variant, or whether our own websocket is the only
    viable channel. Owned by step 6 (live session inspector).
+5. **Unattended mode has no prior art to copy.** No installed plugin touches the host cron API — zero
+   `ensure_named_job` / `register_job` hits across all four trees (the only `cron` matches are locale strings and
+   one long-running *tool-name* hint, `hermes-relay/relay/realtime_agent/broker.py:5813-5819`). So the named-job
+   advisor is built against `cron/plugin_api.py` from the contract in `COMPATIBILITY.md`, and whether a plugin may
+   create a job for the user at all — versus only proposing the command — stays a probe item.
