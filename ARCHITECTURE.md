@@ -372,7 +372,8 @@ require a remote worker to render its Standalone behaviour, and CI runs the Stan
 - The Advisor runs as one in-process loop guarded by our own advisory lock in `plugin_data_dir` (P7: one
   coordinator owns the writes), so a second gateway process cannot double-apply revisions. This lock guards *our*
   writes only; it is not a dispatch lock and never named like one.
-- Kanban reads: read-only URI via `hermes_state.read_only_db_uri` (allow-listed, not a hand-rolled query string),
+- Kanban reads: `sqlite3.connect(f"file:{path}?mode=ro", uri=True)` — `hermes_state.read_only_db_uri`
+  exists upstream but is a deprecation-aliased wrapper, and `mode=ro` is the guarantee we actually need,
   `resolve(strict=True)`, `is_relative_to()` containment, name regex, `[]` on any error, one dedicated reader thread, never trigger first-time init from a read path, honour `HERMES_KANBAN_DB`
   (P3, P6, R: never a private `_INITIALIZED_PATHS`).
 - Graph layout runs in a worker-ish path off the main loop with a deterministic seed; identical input yields

@@ -1,0 +1,150 @@
+"""The HTTP surface of the orchestrator, described as data.
+
+Why a table and not decorators: this file is imported in two very different places. Inside the dashboard
+process the host imports ``dashboard/plugin_api.py`` and mounts whatever ``router`` attribute it finds at
+``/api/plugins/<name>`` (``hermes_cli/web_server_dashboard.py:1478``), and FastAPI is present there. In
+tests and in the gateway process it may not be. So the routes are declared here as plain data with pure
+handlers, and ``build_router()`` — the only function that touches FastAPI — wires that table to an
+``APIRouter`` at call time. CI can therefore assert the exact public surface without a web framework.
+
+Handlers are read-only in this build. The mutation surface arrives with the apply/recovery paths (step 7),
+each behind an idempotency key, and they will be added to this same table so the gate stays honest.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from . import views
+from .version import PLUGIN_ID, VERSION
+
+#: Mount prefix used by the host. We declare paths relative to it and never hardcode a port or host.
+API_PREFIX = f"/api/plugins/{PLUGIN_ID}"
+API_PREFIX_EVIDENCE = "hermes_cli/web_server_dashboard.py:1478 (include_router prefix)"
+
+Handler = Callable[[dict[str, Any], dict[str, Any]], tuple[int, Any]]
+
+
+def _int(value: Any, default: int) -> int:
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return default
+
+
+# --- handlers -----------------------------------------------------------------
+
+def http_health(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """Liveness for the pane: cheap, no database opens, no inference."""
+    return 200, {"ok": True, "plugin_id": PLUGIN_ID, "plugin_version": VERSION,
+                 "served_by": "dashboard_plugin_api"}
+
+
+def http_status(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    return 200, views.status(query.get("workflow_id") or None,
+                             include_preflight=str(query.get("preflight", "")).lower()
+                             in ("1", "true", "yes"))
+
+
+def http_events(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    types = [t for t in str(query.get("types") or "").split(",") if t] or None
+    return 200, views.events(_int(query.get("after"), 0), _int(query.get("limit"), 0),
+                             query.get("workflow_id") or None, types)
+
+
+def http_preflight(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    return 200, views.preflight_report(persist=False, served_by="http")
+
+
+def http_workflows(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    return 200, views.status(None, include_preflight=False)
+
+
+def http_workflow(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    detail = views.workflow_detail(path.get("workflow_id") or "")
+    return (404, detail) if detail.get("not_found") else (200, detail)
+
+
+def http_validate(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    report = views.validate_head(path.get("workflow_id") or "",
+                                 caller=query.get("caller") or "agent")
+    if report.get("not_found") or (report.get("revision") is None and report.get("error")):
+        return 404, report
+    return (200, report) if report.get("ok") else (422, report)
+
+
+def http_policy(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    return 200, views.policy_view(query.get("mode") or None)
+
+
+ROUTES: tuple[dict[str, Any], ...] = (
+    {"method": "GET", "path": "/health", "handler": http_health, "params": (),
+     "summary": "Liveness and plugin version."},
+    {"method": "GET", "path": "/status", "handler": http_status, "params": ("workflow_id", "preflight"),
+     "summary": "All workflows (or one), their mode, event totals, a fresh Kanban read."},
+    {"method": "GET", "path": "/events", "handler": http_events,
+     "params": ("after", "limit", "workflow_id", "types"),
+     "summary": "One page of the append-only event log plus the cursor to continue."},
+    {"method": "GET", "path": "/preflight", "handler": http_preflight, "params": (),
+     "summary": "Capability probe with evidence and fallbacks; nothing is claimed that was not run."},
+    {"method": "GET", "path": "/workflows", "handler": http_workflows, "params": (),
+     "summary": "Workflow list (same read model as /status)."},
+    {"method": "GET", "path": "/workflows/{workflow_id}", "handler": http_workflow,
+     "params": ("workflow_id",), "summary": "One workflow: head revision, graph, policy, projection."},
+    {"method": "GET", "path": "/workflows/{workflow_id}/validate", "handler": http_validate,
+     "params": ("workflow_id", "caller"),
+     "summary": "Re-validate the head revision with live probes. 422 when the graph is invalid."},
+    {"method": "GET", "path": "/policy", "handler": http_policy, "params": ("mode",),
+     "summary": "The autonomy table as the engine enforces it, plus stored policies."},
+)
+
+
+def build_router(health_extra: Callable[[], dict] | None = None):
+    """Wire ROUTES to a FastAPI ``APIRouter``. Imports FastAPI only when actually called.
+
+    The host includes the returned router with its own prefix and its own auth dependencies; we add
+    neither a prefix nor a port, and we never bind a socket (Standalone runs with zero extra infra).
+
+    ``health_extra`` lets the importing process — the dashboard server, which is the only place these
+    routes exist — contribute its own local facts to ``/health`` without this module knowing anything
+    about it.
+    """
+    try:
+        from fastapi import APIRouter, Request
+        from fastapi.responses import JSONResponse
+    except ModuleNotFoundError:
+        # A gateway process without FastAPI has no dashboard server to mount us in, so the honest
+        # answer is "no router" — not an exception that takes the whole plugin import down with it.
+        # The caller (dashboard/plugin_api.py) turns None into "this half is unavailable".
+        return None
+
+    router = APIRouter()
+    for route in ROUTES:
+        _attach(router, route, health_extra if route["path"] == "/health" else None)
+    return router
+
+
+def _attach(router, route: dict[str, Any], health_extra: Callable[[], dict] | None = None) -> None:
+    handler: Handler = route["handler"]
+
+    async def endpoint(request: Request):  # one closure per route; the table stays the source of truth
+        status_code, payload = handler(dict(request.query_params), dict(request.path_params))
+        if health_extra is not None and isinstance(payload, dict):
+            payload = {**payload, "host_process": health_extra()}
+        return JSONResponse(payload, status_code=status_code)
+
+    endpoint.__name__ = f"route_{route['method'].lower()}_{route['path'].strip('/').replace('/', '_')}"
+    endpoint.__doc__ = route["summary"]
+    router.add_api_route(route["path"], endpoint, methods=[route["method"]], summary=route["summary"])
+
+
+def surface() -> dict[str, Any]:
+    """The public HTTP surface as data — used by the drift test and printable in docs."""
+    return {
+        "prefix": API_PREFIX,
+        "prefix_evidence": API_PREFIX_EVIDENCE,
+        "routes": [{"method": r["method"], "path": r["path"], "params": list(r["params"]),
+                    "summary": r["summary"]} for r in ROUTES],
+        "note": "GET-only in this build: mutation routes arrive with the apply/recovery paths (step 7), "
+                "each behind an idempotency key and a policy decision",
+    }

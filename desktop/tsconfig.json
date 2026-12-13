@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": false,
+
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true,
+
+    "jsx": "react-jsx",
+
+    "skipLibCheck": true,
+
+    // `@hermes/plugin-sdk` is host-provided and published nowhere, so it maps to the ambient
+    // declarations in src/sdk.d.ts. `react` deliberately does NOT: it is installed at the host's
+    // version (@types/react 19.3.0) so JSX and hook types are checked against the real thing, while
+    // esbuild still keeps it external so the bundle never carries a second React.
+    "paths": {
+      "@hermes/plugin-sdk": ["./src/sdk.d.ts"]
+    },
+
+    "noEmit": true
+  },
+  "include": ["src"]
+}

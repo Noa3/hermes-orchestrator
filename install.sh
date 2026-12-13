@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Install the Hermes Visual Orchestrator into a Hermes home.
+#
+# What it does:  copies the generated file set (plugin-files.json) into $HERMES_HOME/plugins/<id>/,
+#                and the built desktop bundle (if present) into $HERMES_HOME/desktop-plugins/<id>/.
+# What it does not do: start, reload or enable anything. A running gateway has already imported the
+#                plugin path list, so the last message this script prints is the step a human runs.
+#
+# POSIX shell only (Linux/macOS, or WSL/Git Bash on Windows): the plugin tree is the same layout
+# everywhere because it is derived from $HERMES_HOME, never from a compiled-in path.
+#
+#   ./install.sh --dry-run      print every planned action and checksum, write nothing
+#   ./install.sh --print-home   print the detected Hermes home and exit
+#   ./install.sh                install (refuses to overwrite nothing; re-running is safe)
+set -euo pipefail
+
+REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PLUGIN_ID="hermes-orchestrator"
+DRY_RUN=0
+
+log() { printf '%s\n' "$*"; }
+die() { printf 'install: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+# --- Hermes home -------------------------------------------------------------
+# Mirrors hermes_constants.get_hermes_home(): the environment wins, the per-user default is second.
+# Nothing here reads a config file or guesses an install prefix, so the same script works on a
+# laptop, a container and a headless host with no extra flags.
+detect_home() {
+  if [[ -n "${HERMES_HOME:-}" ]]; then
+    printf '%s\n' "$HERMES_HOME"
+  else
+    printf '%s\n' "${HOME:?HOME is not set}/.hermes"
+  fi
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    --print-home) printf '%s\n' "$(detect_home)"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "unknown argument: $arg (try --help)" ;;
+  esac
+done
+
+command -v python3 >/dev/null 2>&1 || die "python3 is required (the plugin needs it too)"
+command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required"
+
+HERMES_HOME_DIR="$(detect_home)"
+MANIFEST="$REPO/plugin-files.json"
+[[ -f "$MANIFEST" ]] || die "missing $MANIFEST — run: python3 tools/gen_manifest.py"
+
+PLUGIN_DIR="$HERMES_HOME_DIR/plugins/$PLUGIN_ID"
+DESKTOP_DIR="$HERMES_HOME_DIR/desktop-plugins/$PLUGIN_ID"
+
+# --- file set ----------------------------------------------------------------
+# One source of truth: the installer cannot ship a file the manifest does not know about, nor forget
+# one it does. The pairs are emitted as NUL-separated lines so filenames with spaces survive.
+FILE_PAIRS="$(python3 - "$MANIFEST" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+for entry in data["files"]:
+    sys.stdout.write(f"{entry['source']}\t{entry['dest']}\n")
+PY
+)"
+
+# Files that describe *this* repository's packaging state must never reach a plugin directory:
+# `.hermes-package.json` / `INSTALL_ORIGIN` are install-origin markers the host reads to decide
+# whether a plugin may update itself, and shipping them from a git checkout would lie about it.
+for banned in ".hermes-package.json" "INSTALL_ORIGIN" "plugin-files.local.json"; do
+  if printf '%s\n' "$FILE_PAIRS" | grep -q "	$banned\$"; then
+    die "file set lists $banned, which must not be installed"
+  fi
+done
+
+checksum() { sha256sum "$1" | cut -d' ' -f1; }
+
+# --- apply one file ----------------------------------------------------------
+install_file() {
+  local src_abs="$1" dest_abs="$2"
+  local sum_before sum_after
+  sum_before="$(checksum "$src_abs")"
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    log "  would install  ${dest_abs#"$HERMES_HOME_DIR"/}  sha256=$sum_before"
+    return 0
+  fi
+  mkdir -p -- "$(dirname -- "$dest_abs")"
+  # cp then fsync-free rename: a reader that opens the path mid-install sees the old or the new
+  # file, never a half-written one.
+  cp -f -- "$src_abs" "$dest_abs.tmp"
+  mv -f -- "$dest_abs.tmp" "$dest_abs"
+  sum_after="$(checksum "$dest_abs")"
+  [[ "$sum_before" == "$sum_after" ]] || die "checksum mismatch after copy: $dest_abs"
+  log "  installed      ${dest_abs#"$HERMES_HOME_DIR"/}  sha256=$sum_after"
+}
+
+log "Hermes home:  $HERMES_HOME_DIR"
+log "Plugin dir:   $PLUGIN_DIR"
+[[ "$DRY_RUN" -eq 1 ]] && log "(dry run: nothing will be written)"
+
+count=0
+while IFS=$'\t' read -r src dest; do
+  [[ -n "$src" ]] || continue
+  src_abs="$REPO/$src"
+  [[ -f "$src_abs" ]] || die "file set references $src, which does not exist — regenerate or build it"
+  install_file "$src_abs" "$PLUGIN_DIR/$dest"
+  count=$((count + 1))
+done <<< "$FILE_PAIRS"
+log "Files:        $count"
+
+# --- desktop half (optional) -------------------------------------------------
+# Standalone works without this: the dashboard tab is declared hidden until the pane exists. The
+# bundle is build output (git-ignored), so its absence is reported as a gap, not as a failure.
+BUNDLE="$REPO/desktop/dist/plugin.js"
+if [[ -f "$BUNDLE" ]]; then
+  install_file "$BUNDLE" "$DESKTOP_DIR/plugin.js"
+  desktop_note="installed into $DESKTOP_DIR"
+else
+  desktop_note="not built (desktop/dist/plugin.js missing) — run: npm --prefix desktop ci && npm --prefix desktop run build"
+fi
+log "Desktop half: $desktop_note"
+
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  log ""
+  log "Dry run finished. Nothing was written."
+  exit 0
+fi
+
+# The files are in place; the plugin is *not* active, and saying otherwise would be a lie.
+log ""
+log "Installed. Two steps remain, and both belong to a human or a session that owns the gateway:"
+log "  1. make it enabled:      hermes plugins enable $PLUGIN_ID"
+log "  2. make it live:         reload plugins (restart the gateway, or use the host's reload action)"
+log ""
+log "Verify afterwards:  hermes plugins list | grep $PLUGIN_ID"
+log "Health afterwards:  GET /api/plugins/$PLUGIN_ID/health"

@@ -1,0 +1,224 @@
+"""Read models. One implementation, three doors.
+
+The agent tools, the plugin RPC methods and the HTTP routes all answer from the same functions here, so
+a workflow cannot look different depending on who asked (ARCHITECTURE.md § 2, I3: state is derived, not
+duplicated). Every builder is side-effect free unless explicitly asked to persist, and every one returns
+``{"ok": false, "error": ...}`` rather than raising, because the caller may be a browser pane, an agent,
+or the desktop half — none of which should see a stack trace.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from . import db as db_mod
+from . import events as events_mod
+from . import kanban_view
+from . import model
+from . import policy as policy_mod
+from . import preflight as preflight_mod
+from . import store as store_mod
+from . import validate as validate_mod
+from .version import VERSION
+
+
+def _fail(exc: BaseException, *, gap: str) -> dict[str, Any]:
+    return {"ok": False, "error": f"{type(exc).__name__}: {exc}", "gaps": [gap],
+            "plugin_version": VERSION}
+
+
+# --- status -------------------------------------------------------------------
+
+def _bindings(conn, workflow_id: str) -> list[dict[str, Any]]:
+    return [dict(r) for r in conn.execute(
+        "SELECT node_id, kanban_task_id, board, bound_at FROM node_task_binding"
+        " WHERE workflow_id = ? ORDER BY node_id", (workflow_id,)).fetchall()]
+
+
+def _projection(conn, workflow_id: str) -> list[dict[str, Any]]:
+    return [dict(r) for r in conn.execute(
+        "SELECT node_id, kanban_task_id, kanban_status, lease_state, derived_state, basis, seen_at"
+        " FROM projection WHERE workflow_id = ? ORDER BY node_id", (workflow_id,)).fetchall()]
+
+
+def status(workflow_id: str | None = None, *, include_preflight: bool = False,
+           ctx: Any = None) -> dict[str, Any]:
+    """Workflows, their mode, event totals, and a fresh read of the bound Kanban tasks."""
+    try:
+        with db_mod.db() as conn:
+            if workflow_id:
+                one = store_mod.get_workflow(conn, workflow_id)
+                rows, missing = ([one] if one else []), ([] if one else [workflow_id])
+            else:
+                rows, missing = store_mod.list_workflows(conn), []
+            payloads = []
+            for row in rows:
+                wid = row["id"]
+                head_row = conn.execute(
+                    "SELECT revision, content_hash, created_at, created_by FROM workflow_revision"
+                    " WHERE workflow_id = ? ORDER BY revision DESC LIMIT 1", (wid,)).fetchone()
+                payloads.append({
+                    "workflow_id": wid,
+                    "key": row.get("key"),
+                    "title": row.get("title"),
+                    "board": row.get("board"),
+                    "status": row.get("status"),
+                    "updated_at": row.get("updated_at"),
+                    "head": dict(head_row) if head_row else None,
+                    "policy": {k: store_mod.get_policy(conn, wid)[k]
+                               for k in ("mode", "unattended", "source")},
+                    "events": events_mod.counts(conn, workflow_id=wid),
+                    "bindings": _bindings(conn, wid),
+                    "projection": _projection(conn, wid),
+                })
+            totals = events_mod.counts(conn)
+            cursor = events_mod.latest(conn)
+    except Exception as exc:
+        return _fail(exc, gap="our own database could not be read; nothing here is inferred")
+
+    task_ids = sorted({b["kanban_task_id"] for w in payloads for b in w["bindings"]
+                       if b.get("kanban_task_id")})
+    board = kanban_view.tasks_snapshot(task_ids) if task_ids else {
+        "tasks": {}, "read_at": None, "gaps": ["no Kanban task is bound yet"]}
+    out: dict[str, Any] = {
+        "ok": True,
+        "plugin_version": VERSION,
+        "workflows": payloads,
+        "not_found": missing,
+        "event_totals": totals,
+        "event_cursor": cursor,
+        "kanban_now": {"tasks": board["tasks"], "read_at": board.get("read_at"),
+                       "gaps": list(board.get("gaps", []))},
+        "honesty": model.Honesty.build(
+            evidence=("our own event log, workflow and binding tables",
+                      "sqlite read of the board with uri mode=ro"),
+            gaps=tuple(board.get("gaps", [])), confidence="observed").to_dict(),
+    }
+    if include_preflight:
+        report = preflight_mod.report(ctx, served_by="views.status")
+        out["preflight"] = {"summary": report["summary"], "ready": report["ready"],
+                            "problems": [c for c in report["checks"] if c["status"] != preflight_mod.OK]}
+    return out
+
+
+# --- events -------------------------------------------------------------------
+
+def events(after: int = 0, limit: int = events_mod.DEFAULT_PAGE,
+           workflow_id: str | None = None, types: list[str] | None = None) -> dict[str, Any]:
+    try:
+        with db_mod.db() as conn:
+            page = events_mod.read_after(conn, after=int(after or 0), limit=int(limit or 0),
+                                         workflow_id=workflow_id or None, types=types or None)
+    except Exception as exc:
+        return _fail(exc, gap="the event log could not be read")
+    page["ok"] = True
+    page["cursor_semantics"] = "our row id; monotonic, never a clock (§ 6)"
+    return page
+
+
+# --- preflight ----------------------------------------------------------------
+
+def preflight_report(*, persist: bool = False, ctx: Any = None, served_by: str = "api") -> dict[str, Any]:
+    report = preflight_mod.report(ctx, served_by=served_by)
+    if persist:
+        try:
+            db_mod.with_write(lambda conn: preflight_mod.save(conn, report))
+            report["persisted"] = True
+        except Exception as exc:
+            report["persisted"] = False
+            report["persist_error"] = f"{type(exc).__name__}: {exc}"
+    else:
+        report["persisted"] = False
+    return report
+
+
+# --- one workflow -------------------------------------------------------------
+
+def workflow_detail(workflow_id: str) -> dict[str, Any]:
+    try:
+        with db_mod.db() as conn:
+            row = store_mod.get_workflow(conn, workflow_id)
+            if row is None:
+                return {"ok": False, "error": f"unknown workflow {workflow_id!r}", "not_found": workflow_id}
+            head = store_mod.head_revision(conn, workflow_id)
+            return {
+                "ok": True,
+                "plugin_version": VERSION,
+                "workflow_id": workflow_id,
+                "key": row.get("key"),
+                "title": row.get("title"),
+                "board": row.get("board"),
+                "status": row.get("status"),
+                "head_revision": head,
+                "head_graph": row.get("head_graph"),
+                "head_content_hash": (row.get("head_revision") or {}).get("content_hash"),
+                "policy": store_mod.get_policy(conn, workflow_id),
+                "bindings": _bindings(conn, workflow_id),
+                "projection": _projection(conn, workflow_id),
+                "recent_decisions": store_mod.recent_decisions(conn, workflow_id),
+                "events": events_mod.counts(conn, workflow_id=workflow_id),
+            }
+    except Exception as exc:
+        return _fail(exc, gap="the workflow could not be read")
+
+
+def validate_head(workflow_id: str, *, caller: str = "agent") -> dict[str, Any]:
+    """Re-run the Validator over the head revision, with live registry and board probes."""
+    try:
+        with db_mod.db() as conn:
+            row = store_mod.get_workflow(conn, workflow_id)
+            if row is None:
+                return {"ok": False, "error": f"unknown workflow {workflow_id!r}"}
+            head = store_mod.head_revision(conn, workflow_id)
+            rev = conn.execute(
+                "SELECT graph, content_hash FROM workflow_revision WHERE workflow_id = ? AND revision = ?",
+                (workflow_id, head)).fetchone()
+            if rev is None:
+                return {"ok": False, "error": f"workflow {workflow_id} has no revision {head}"}
+            graph = model.Graph.from_dict(json.loads(rev["graph"]))
+            pol = store_mod.get_policy(conn, workflow_id)
+            limits = policy_mod.Limits.from_json(pol["limits"])
+            bindings = {b["node_id"]: b["kanban_task_id"] for b in _bindings(conn, workflow_id)}
+            projection = {p["node_id"]: p["derived_state"] for p in _projection(conn, workflow_id)}
+    except Exception as exc:
+        return _fail(exc, gap="the revision could not be read")
+    boards, board_gaps = kanban_view.list_boards()
+    probe = kanban_view.assignee_probe()
+    report = validate_mod.validate_graph(
+        graph, limits=limits, mode=pol["mode"], registry=probe, projection=projection,
+        bindings=bindings, boards=boards or None, workflow_board=row.get("board"), caller=caller)
+    out = report.to_dict()
+    out["ok"] = not report.errors
+    out["workflow_id"] = workflow_id
+    out["revision"] = head
+    out["mode"] = pol["mode"]
+    out["unattended"] = bool(pol.get("unattended"))
+    out["estimate"] = validate_mod.estimate(graph)
+    out["gaps"] = sorted(set(list(report.gaps) + list(board_gaps) + list(probe.get("gaps", []))))
+    return out
+
+
+# --- policy -------------------------------------------------------------------
+
+def policy_view(mode: str | None = None) -> dict[str, Any]:
+    """The policy the engine will actually enforce, rendered for a pane (§ 10)."""
+    modes = [mode] if mode else list(policy_mod.MODES)
+    try:
+        with db_mod.db() as conn:
+            rows = conn.execute("SELECT workflow_id, mode, unattended FROM policy").fetchall()
+        stored = [dict(r) for r in rows]
+    except Exception as exc:
+        return _fail(exc, gap="no policy rows are readable")
+    table = [row for row in policy_mod.table() if row["mode"] in modes]
+    return {
+        "ok": True,
+        "modes": list(policy_mod.MODES),
+        "table": table,
+        "default_limits": json.loads(policy_mod.Limits().to_json()),
+        "stored": stored,
+        "hard_limits": ["approval prompts are never answered (I5)",
+                        "Kanban task state and leases are never written (I2)",
+                        "no scheduler of our own (§ 9)"],
+        "note": "this table is generated by policy.check(), so the pane cannot drift from the engine",
+    }

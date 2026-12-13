@@ -1,0 +1,99 @@
+{
+  "generated_by": "tools/gen_manifest.py",
+  "plugin_id": "hermes-orchestrator",
+  "version": "0.1.0",
+  "files": [
+    {
+      "source": "backend/plugin.yaml",
+      "dest": "plugin.yaml"
+    },
+    {
+      "source": "backend/__init__.py",
+      "dest": "__init__.py"
+    },
+    {
+      "source": "backend/orchestrator/__init__.py",
+      "dest": "orchestrator/__init__.py"
+    },
+    {
+      "source": "backend/orchestrator/api.py",
+      "dest": "orchestrator/api.py"
+    },
+    {
+      "source": "backend/orchestrator/db.py",
+      "dest": "orchestrator/db.py"
+    },
+    {
+      "source": "backend/orchestrator/events.py",
+      "dest": "orchestrator/events.py"
+    },
+    {
+      "source": "backend/orchestrator/hooks.py",
+      "dest": "orchestrator/hooks.py"
+    },
+    {
+      "source": "backend/orchestrator/idempotency.py",
+      "dest": "orchestrator/idempotency.py"
+    },
+    {
+      "source": "backend/orchestrator/kanban_view.py",
+      "dest": "orchestrator/kanban_view.py"
+    },
+    {
+      "source": "backend/orchestrator/migrations.py",
+      "dest": "orchestrator/migrations.py"
+    },
+    {
+      "source": "backend/orchestrator/model.py",
+      "dest": "orchestrator/model.py"
+    },
+    {
+      "source": "backend/orchestrator/paths.py",
+      "dest": "orchestrator/paths.py"
+    },
+    {
+      "source": "backend/orchestrator/policy.py",
+      "dest": "orchestrator/policy.py"
+    },
+    {
+      "source": "backend/orchestrator/preflight.py",
+      "dest": "orchestrator/preflight.py"
+    },
+    {
+      "source": "backend/orchestrator/rpc.py",
+      "dest": "orchestrator/rpc.py"
+    },
+    {
+      "source": "backend/orchestrator/store.py",
+      "dest": "orchestrator/store.py"
+    },
+    {
+      "source": "backend/orchestrator/tools.py",
+      "dest": "orchestrator/tools.py"
+    },
+    {
+      "source": "backend/orchestrator/validate.py",
+      "dest": "orchestrator/validate.py"
+    },
+    {
+      "source": "backend/orchestrator/version.py",
+      "dest": "orchestrator/version.py"
+    },
+    {
+      "source": "backend/orchestrator/views.py",
+      "dest": "orchestrator/views.py"
+    },
+    {
+      "source": "backend/dashboard/manifest.json",
+      "dest": "dashboard/manifest.json"
+    },
+    {
+      "source": "backend/dashboard/plugin_api.py",
+      "dest": "dashboard/plugin_api.py"
+    },
+    {
+      "source": "backend/dashboard/dist/index.js",
+      "dest": "dashboard/dist/index.js"
+    }
+  ]
+}

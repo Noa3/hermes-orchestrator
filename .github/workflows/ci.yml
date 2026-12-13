@@ -1,0 +1,116 @@
+# CI for the Hermes Visual Orchestrator plugin.
+#
+# Every step here is a command that also runs locally, in this order, with the same exit codes. There
+# is no separate "CI-only" test path: what the gate checks is what `python3 -m unittest discover`,
+# `tools/gen_manifest.py --check` and `./install.sh --dry-run` check.
+#
+# Two jobs on purpose:
+#   backend  — stdlib only. No FastAPI, no Hermes install. If this job needs a service to pass, the
+#              Standalone claim in README.md is false.
+#   desktop  — the esbuild bundle, its type check, and the rule that only host-provided specifiers
+#              may stay external.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The plugin is stdlib-only, so the gate is "does it still run on an older interpreter and on
+        # a current one" — not a version the manifest promises (it declares no Python floor).
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Byte-compile everything (a syntax error is not a runtime surprise)
+        run: python3 -m compileall -q backend tools tests
+
+      - name: Import gate (no sockets, no threads, no unlisted host modules)
+        run: python3 tools/check_imports.py
+
+      - name: Tests
+        working-directory: tests
+        run: python3 -m unittest discover -s . -t . -p "test_*.py" -v
+
+      - name: Manifests are generated, not hand-edited
+        run: python3 tools/gen_manifest.py --check
+
+      - name: Installer parses and plans
+        run: |
+          bash -n install.sh
+          ./install.sh --print-home
+          ./install.sh --dry-run
+
+      - name: Installer really installs the declared file set
+        run: |
+          home="$(mktemp -d)"
+          HERMES_HOME="$home" ./install.sh
+          test -f "$home/plugins/hermes-orchestrator/plugin.yaml"
+          test -f "$home/plugins/hermes-orchestrator/dashboard/plugin_api.py"
+          test -f "$home/plugins/hermes-orchestrator/dashboard/dist/index.js"
+          # Install-origin markers must never reach a plugin directory.
+          if [ -e "$home/plugins/hermes-orchestrator/.hermes-package.json" ]; then
+            echo "installer shipped .hermes-package.json" >&2
+            exit 1
+          fi
+          if [ -n "$(find "$home" -name '*.tmp')" ]; then
+            echo "installer left a temporary file behind" >&2
+            exit 1
+          fi
+
+  desktop:
+    name: Desktop pane
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install pinned toolchain
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Type check against the host's React types
+        working-directory: desktop
+        run: npm run typecheck
+
+      - name: Build the bundle
+        working-directory: desktop
+        run: npm run build
+
+      - name: Bundle keeps only host-provided specifiers external
+        working-directory: desktop
+        run: |
+          test -s dist/plugin.js
+          # Anything the bundle still imports must be a specifier the host resolves at runtime; a
+          # bundled-React or absolute-path import here would break the host's hook dispatcher.
+          node -e '
+            const fs = require("fs");
+            const allowed = new Set(JSON.parse(
+              fs.readFileSync("package.json", "utf8")).hermes.legalSpecifiers);
+            const src = fs.readFileSync("dist/plugin.js", "utf8");
+            const found = [...src.matchAll(/from\s*"([^"]+)"/g)].map((m) => m[1]);
+            const bad = found.filter((s) => !allowed.has(s));
+            if (bad.length) {
+              console.error("illegal specifiers in dist/plugin.js:", bad);
+              process.exit(1);
+            }
+            console.log("externals ok:", [...new Set(found)].join(", ") || "(none)");
+          '

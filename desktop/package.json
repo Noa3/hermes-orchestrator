@@ -1,0 +1,41 @@
+{
+  "name": "hermes-orchestrator-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Visual multi-agent orchestration layer above the Hermes Kanban board: workflow DAGs, autonomy policy, Needs Attention and replay. Kanban stays the task engine.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "watch": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "esbuild": "^0.25.0",
+    "react": "19.3.0",
+    "typescript": "6.0.3"
+  },
+  "peerDependencies": {
+    "@hermes/plugin-sdk": "*",
+    "react": "19.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@hermes/plugin-sdk": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "hermes": {
+    "pluginId": "hermes-orchestrator",
+    "entry": "plugin.js",
+    "legalSpecifiers": [
+      "@hermes/plugin-sdk",
+      "react",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime"
+    ]
+  }
+}

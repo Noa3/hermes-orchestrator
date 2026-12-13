@@ -1,0 +1,84 @@
+"""Single source of truth for identity, version and the declared surface.
+
+Both manifests (``backend/plugin.yaml`` and ``backend/dashboard/manifest.json``) and the desktop
+package are generated from this module by ``tools/gen_manifest.py`` — the one-version-constant rule
+in ``PLUGIN_MINING.md`` P11. Nothing else in the tree may hardcode the plugin id or the version.
+"""
+
+from __future__ import annotations
+
+PLUGIN_ID = "hermes-orchestrator"
+VERSION = "0.1.0"
+LABEL = "Orchestrator"
+DESCRIPTION = (
+    "Visual multi-agent orchestration layer above the Hermes Kanban board: workflow DAGs, "
+    "autonomy policy, Needs Attention and replay. Kanban stays the task engine."
+)
+AUTHOR = "Paul Schindler-Saefkow"
+HOMEPAGE = "https://github.com/Noa3/hermes-orchestrator"
+LICENSE_ID = "MIT"
+TAGS = ("orchestration", "kanban", "multi-agent", "observability")
+
+# Lowest Hermes version we audited end-to-end. This is NOT a live-confirmed floor: ``1.0.2`` came
+# from /opt/hermes-agent/install-stamp.json (displayVersion), ``hermes --version`` is unusable in
+# the audit sandbox, and the host comparator returns True for an unparseable current version
+# (COMPATIBILITY.md, "plugin.yaml on the Python side"). ``scripts/compat-check.sh`` records the real
+# ``base_version`` on a running host and this value changes only with that evidence.
+HERMES_FLOOR = "1.0.2"
+MANIFEST_VERSION = 2
+
+# ``kind`` is one of standalone|backend|exclusive|platform|model-provider; an unknown value warns
+# and falls back to standalone (plugins_manifest.py:28,536). We are a backend + desktop package.
+KIND = "backend"
+
+# Capabilities map 1:1 to an existing trust gate (plugin_capabilities.py:30). We deliberately
+# declare none in this scaffold: nothing here replaces a built-in tool, overrides an LLM route or
+# posts conversation cards. ``conversation.cards`` is the one candidate for later (attention cards),
+# and it is added only in the step that actually posts one, so the consent screen never promises a
+# power we do not use.
+CAPABILITIES: tuple[str, ...] = ()
+
+# Kanban observer hooks, verbatim from the closed VALID_HOOKS set (hermes_cli/plugins.py:174-189).
+# Kwargs per hook are documented in orchestrator/hooks.py.
+HOOK_KANBAN: tuple[str, ...] = (
+    "kanban_task_claimed",
+    "kanban_task_completed",
+    "kanban_task_blocked",
+    "on_kanban_worker_spawned",
+    "on_kanban_worker_exited",
+    "on_kanban_worker_stale_claim",
+    "on_kanban_task_updated",
+    "on_kanban_dispatch_tick",
+)
+
+# Agent-facing tool names. The registry stores names verbatim and namespaces nothing
+# (tools/registry.py:778), so the prefix is ours to carry.
+TOOL_READ_STATUS = "orchestrator_status"
+TOOL_READ_EVENTS = "orchestrator_events"
+TOOL_VALIDATE_REVISION = "orchestrator_validate_revision"
+TOOL_NAMES: tuple[str, ...] = (
+    TOOL_READ_STATUS,
+    TOOL_READ_EVENTS,
+    TOOL_VALIDATE_REVISION,
+)
+
+# Gateway RPC served for our own desktop pane (plugin.<plugin_id>.<name>).
+RPC_STATUS = "status"
+RPC_EVENTS = "events"
+RPC_PREFLIGHT = "preflight"
+RPC_NAMES: tuple[str, ...] = (RPC_STATUS, RPC_EVENTS, RPC_PREFLIGHT)
+
+# The named cron advisor for Unattended mode. Created only when a workflow's policy opts in, and
+# it advises — it never dispatches (ARCHITECTURE.md § 9).
+CRON_ADVISOR_JOB = "hermes-orchestrator-advisor"
+
+# Storage layout inside <hermes home>/plugin-data/hermes-orchestrator/ (plugins/plugin_storage.py).
+DB_FILENAME = "data.db"
+
+# Dashboard half: an API-only dashboard entry. ``tab.hidden`` registers the backend without adding
+# a webapp tab (web_server_dashboard.py:597,605); our UI lives in the Desktop plugin instead, and
+# the host defaults ``entry`` to dist/index.js (web_server_dashboard.py:626) which we do not ship.
+DASHBOARD_TAB_PATH = "/hermes-orchestrator"
+DASHBOARD_TAB_POSITION = "end"
+DASHBOARD_ICON = "Workflow"
+DASHBOARD_HIDDEN = True

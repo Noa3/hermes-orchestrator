@@ -1,0 +1,11 @@
+# Build artifacts and local state — never shipped, never committed.
+__pycache__/
+*.py[cod]
+desktop/node_modules/
+desktop/dist/
+node_modules/
+plugin-files.local.json
+*.db
+*.db-wal
+*.db-shm
+.DS_Store

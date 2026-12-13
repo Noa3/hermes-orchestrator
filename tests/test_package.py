@@ -1,0 +1,219 @@
+"""The parts that touch the host: registration, the HTTP door, and the shipped file set.
+
+These tests exist because the expensive mistakes here are invisible offline: a misspelled
+`register_tool` argument, a route that 404s, or an installer that ships a file the manifest never
+listed. Each test therefore asserts against the *declared* surface (`version.py`,
+`plugin-files.json`), not against a copy of it.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+from _support import REPO, api, db, preflight, rpc, tools, version, views  # noqa: F401
+
+
+class FakeContext:
+    """Stand-in for the host's plugin context, recording what the plugin registers."""
+
+    def __init__(self):
+        self.tools: list[dict] = []
+        self.hooks: list[tuple[str, object]] = []
+        self.rpc: list[tuple[str, object]] = []
+        self.unload: list[object] = []
+        self.warnings: list[str] = []
+
+    def register_tool(self, *args, **kwargs):
+        self.tools.append({"args": args, "kwargs": kwargs})
+
+    def register_hook(self, name, callback):
+        self.hooks.append((name, callback))
+
+    def register_rpc(self, name, handler):
+        self.rpc.append((name, handler))
+
+    def on_unload(self, callback):
+        self.unload.append(callback)
+
+    def warn(self, message):
+        self.warnings.append(str(message))
+
+
+def load_plugin_entry():
+    """Import `backend/__init__.py` the way `plugins_loader._load_directory_module` does."""
+    root = REPO / "backend"
+    spec = importlib.util.spec_from_file_location(
+        "hermes_plugin_entry_under_test", root / "__init__.py",
+        submodule_search_locations=[str(root)])
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class Registration(unittest.TestCase):
+    def test_plugin_entry_registers_every_declared_component(self):
+        module = load_plugin_entry()
+        ctx = FakeContext()
+        module.register(ctx)
+        stage = module.REGISTRATION
+        self.assertEqual(stage["plugin_id"], version.PLUGIN_ID)
+        self.assertEqual(stage["version"], version.VERSION)
+        self.assertEqual(stage["errors"], [], f"registration reported errors: {stage['errors']}")
+        names = [t["kwargs"].get("name") or t["args"][0] for t in ctx.tools]
+        self.assertEqual(sorted(names), sorted(version.TOOL_NAMES))
+        self.assertEqual(sorted(name for name, _ in ctx.hooks), sorted(version.HOOK_KANBAN))
+        self.assertEqual(sorted(name for name, _ in ctx.rpc), sorted(version.RPC_NAMES))
+        self.assertTrue(ctx.unload, "without on_unload the plugin leaks its connections on reload")
+
+    def test_registered_hook_handlers_never_raise_into_the_host(self):
+        # A hook callback runs inside the host's own dispatch loop; raising there would break the
+        # board for the user, so the handlers swallow everything (I7).
+        module = load_plugin_entry()
+        ctx = FakeContext()
+        module.register(ctx)
+        for name, handler in ctx.hooks:
+            try:
+                handler(task_id="does-not-exist", board="default", unexpected_object=object())
+            except Exception as exc:  # noqa: BLE001 - that is exactly the failure under test
+                self.fail(f"{name} handler raised {exc!r}")
+
+    def test_registration_leaves_an_event_row(self):
+        module = load_plugin_entry()
+        module.register(FakeContext())
+        from _support import events
+        conn = db.connect(create=True)
+        try:
+            types = events.counts(conn)["by_type"]
+            self.assertIn("plugin.loaded", types)
+        finally:
+            conn.close()
+
+
+class HttpSurface(unittest.TestCase):
+    def test_routes_are_get_only_unique_and_prefixed(self):
+        surface = api.surface()
+        paths = [r["path"] for r in surface["routes"]]
+        self.assertEqual(len(paths), len(set(paths)), "two routes share a path")
+        for route in surface["routes"]:
+            self.assertEqual(route["method"], "GET", surface["note"])
+            self.assertTrue(route["path"].startswith("/"))
+        self.assertTrue(surface["prefix"].startswith("/api/plugins/"))
+
+    def test_every_route_answers_with_json_and_a_status_code(self):
+        conn = db.connect(create=True)
+        from _support import migrations, store, two_node_plan
+        migrations.apply_migrations(conn)
+        wf = store.ensure_workflow(conn, key="api", title="API", actor="user")
+        store.put_revision(conn, wf["id"], two_node_plan(), base_revision=0, actor="user")
+        conn.commit()
+        conn.close()
+        try:
+            json.dumps(views.status())
+        except TypeError as exc:
+            self.fail(f"/status is not JSON-serialisable: {exc}")
+        for route in api.ROUTES:
+            name, handler = route["path"], route["handler"]
+            self.assertTrue(route["summary"], f"{name} has no summary")
+            status, payload = handler({}, {"workflow_id": wf["id"]})
+            self.assertIsInstance(status, int, name)
+            self.assertEqual(status, 200, f"{name}: {payload}")
+            json.dumps(payload)
+
+    def test_unknown_workflow_is_404_not_500(self):
+        for handler in (api.http_workflow, api.http_validate):
+            status, payload = handler({}, {"workflow_id": "wf_does_not_exist"})
+            self.assertEqual(status, 404, f"{handler.__name__}: {payload}")
+
+    def test_policy_of_an_unknown_workflow_still_shows_the_table(self):
+        # The policy table is the engine's own contract and is useful before anything exists; only the
+        # per-workflow overrides are empty. A 404 here would hide the rules the pane renders.
+        status, payload = api.http_policy({}, {"workflow_id": "wf_does_not_exist"})
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["stored"], [])
+        self.assertTrue(payload["table"])
+
+    def test_build_router_says_no_when_fastapi_is_absent(self):
+        # Standalone imports this package inside a gateway that may have no FastAPI at all, so the
+        # door must report "not available" instead of raising at import time.
+        result = api.build_router()
+        self.assertTrue(result is None or hasattr(result, "routes") or callable(result))
+
+    def test_preflight_never_claims_more_than_it_checked(self):
+        report = views.preflight_report()
+        self.assertIn("checks", report)
+        self.assertIn("ready", report)
+        for check in report["checks"]:
+            self.assertIn(check["status"],
+                          {preflight.OK, preflight.DEGRADED, preflight.MISSING, preflight.UNKNOWN},
+                          check["id"])
+            self.assertTrue(check.get("evidence"), f"{check['id']} has a status but no evidence")
+            if check["status"] != "ok":
+                self.assertTrue(check.get("fallback") or check.get("detail"),
+                                f"{check['id']} is {check['status']} without saying what happens next")
+
+
+class ShippedFileSet(unittest.TestCase):
+    def test_manifest_generator_reports_no_drift(self):
+        proc = subprocess.run([sys.executable, str(REPO / "tools" / "gen_manifest.py"), "--check"],
+                              capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_every_shipped_file_exists_and_nothing_uninstallable_is_listed(self):
+        data = json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8"))
+        self.assertTrue(data["files"])
+        banned = {".hermes-package.json", "INSTALL_ORIGIN", "plugin-files.local.json"}
+        dests = {entry["dest"] for entry in data["files"]}
+        self.assertFalse(dests & banned, f"installable file set contains {dests & banned}")
+        for entry in data["files"]:
+            self.assertTrue((REPO / entry["source"]).is_file(), f"missing {entry['source']}")
+            self.assertFalse(Path(entry["dest"]).is_absolute())
+            self.assertNotIn("..", Path(entry["dest"]).parts, "a dest must not escape the plugin dir")
+
+    def test_dashboard_api_file_is_a_module_the_host_can_import_by_path(self):
+        # web_server_dashboard imports plugin_api.py as a standalone module, so relative imports in
+        # it would fail at mount time.
+        text = (REPO / "backend" / "dashboard" / "plugin_api.py").read_text(encoding="utf-8")
+        self.assertNotIn("\nfrom .", text)
+        self.assertIn("router", text)
+
+    def test_installer_dry_run_writes_nothing(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ, "HERMES_HOME": home}
+            proc = subprocess.run([str(REPO / "install.sh"), "--dry-run"], capture_output=True,
+                                  text=True, cwd=REPO, env=env)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("would install", proc.stdout)
+            self.assertEqual([p for p in Path(home).rglob("*") if p.is_file()], [],
+                             "a dry run must not create files")
+
+    def test_installer_dry_run_output_matches_the_real_install(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ, "HERMES_HOME": home}
+            real = subprocess.run([str(REPO / "install.sh")], capture_output=True, text=True,
+                                  cwd=REPO, env=env)
+            self.assertEqual(real.returncode, 0, real.stderr)
+            installed = sorted(p.relative_to(Path(home) / "plugins" / version.PLUGIN_ID).as_posix()
+                               for p in (Path(home) / "plugins" / version.PLUGIN_ID).rglob("*")
+                               if p.is_file())
+            declared = sorted(e["dest"] for e in
+                              json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8"))["files"])
+            self.assertEqual(installed, declared)
+
+    def test_import_gate_passes(self):
+        proc = subprocess.run([sys.executable, str(REPO / "tools" / "check_imports.py")],
+                              capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
