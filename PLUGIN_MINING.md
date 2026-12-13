@@ -138,7 +138,7 @@ Ranked by how much design risk they remove from our build.
 | `.pth` in host site-packages, `sys.meta_path`, monkeypatching `aiohttp.web.Application.__setitem__` | relay `compat.py:23-46`, `_patch.py:7-13,62-87` | Mutates the interpreter and a third-party library at startup, invisible to the host plugin lifecycle. Gaps get routes on our own prefix. |
 | Loopback-equals-trusted shortcuts | relay `relay/server.py:1094-1095,2985,3117,3200,3318,3392,3598,3706` — sessions list/revoke with no bearer | A co-hosted process on the box becomes the orchestrator. Our mutations check policy server-side regardless of peer. |
 | Direct table writes behind a "move" endpoint | gantt `plugin_api.py:1363,1451,1642` | Races the dispatcher lease; `COMPATIBILITY.md` forbids it. |
-| `CORS allow_origins=["*"]` on a dev server reading a local board | gantt `plugin_api.py:1772` | Any web page the user opens could read the board. |
+| `CORS allow_origins=["*"]` on a dev server reading a local board | gantt `plugin_api.py:1772-1778` | Any web page the user opens could read the board. |
 | State only in memory, or in `localStorage` | monitor (no persistence), gantt layout | We need a replayable log; sanctioned home is `plugins.plugin_storage`. |
 | A UI feature whose backend is hardcoded off, plus a README promising it | monitor `plugin_api.py:98`, `plugin.js:340-354`, `README.md:13` | The precise "no placeholder features" failure mode. Wire it or delete code and sentence together. |
 | Silent degradation on a failed import | gantt `plugin_api.py:1848` (one import-time line, page then looks healthy while polling) | Our preflight says what is missing instead of showing zeros. |

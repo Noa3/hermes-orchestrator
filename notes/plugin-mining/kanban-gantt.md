@@ -194,13 +194,13 @@ silently.
 | Sibling backend module loaded by scanning `sys.modules` for a matching `__file__` | `plugin_api.py:1787`, `plugin_ws.py:60-107` | Adapt the need, not the code | The host really imports the api file in isolation and never touches `sys.path` (`host:hermes_cli/web_server_dashboard.py:1471`); a single-file backend removes the problem. |
 | Private imports of `hermes_cli.kanban_db` / `kanban_db_connect` shim | `plugin_api.py:75,166-171` | Reject | Not a sanctioned import surface; their own compat shim exists precisely because it is unsupported. |
 | Direct table writes for `/tasks/{id}/move` (`_MOVE_TABLES_TASK` `:1363`, used `:1642`) | `plugin_api.py:1451` | Reject | Races the dispatcher lease model `COMPATIBILITY.md` forbids. |
-| `CORS allow_origins=["*"]` dev server; version numbers hand-maintained in three places | `plugin_api.py:1772`, `dashboard/manifest.json:6` | Reject | Any web page could read a loopback board; hand-maintained versions demonstrably drift. |
+| `CORS allow_origins=["*"]` dev server; version numbers hand-maintained in three places | `plugin_api.py:1772-1778`, `dashboard/manifest.json:6` | Reject | Any web page could read a loopback board; hand-maintained versions demonstrably drift. |
 
 ## Warnings for us
 1. **Licence is the binding constraint** — GPL-3 with no SPDX and no `license` field is easy to miss; enforce the Provenance
   rule in review, not from memory.
 1. **Version drift is real**: `dashboard/manifest.json:6` says `1.12.0` while `plugin.yaml:2` and `package.json:3` say `1.13.2`,
-  and the standalone app reports a third number (`plugin_api.py:1772`); we generate both manifests from one constant.
+  and the standalone app reports a third number (`plugin_api.py:1772`, the `FastAPI(version=…)` arg); we generate both manifests from one constant.
 1. **Bundled artifacts need a drift gate** (`scripts/build.mjs:12`) — they wrote the check and never ran it; and **coupled
   constants across the process boundary** (server 20 s heartbeat vs client 50 s idle) are unenforced, so send the period in the
   first frame instead of duplicating it.
