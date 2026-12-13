@@ -3,8 +3,9 @@
 Living plan. Update the status column in the same commit as the code it describes.
 Status values: `Planned` · `In Development` · `Implemented` · `Tested` · `Blocked`.
 
-Related: [IDEA.md](IDEA.md) (vision) · `ARCHITECTURE.md` · `API.md` · `SECURITY.md` ·
-`TESTING.md` · `COMPATIBILITY.md` · `TROUBLESHOOTING.md` · `CHANGELOG.md` (later phases).
+Related: [IDEA.md](IDEA.md) (vision) · [COMPATIBILITY.md](COMPATIBILITY.md) (frozen API surface) ·
+`ARCHITECTURE.md` · `API.md` · `SECURITY.md` · `TESTING.md` · `TROUBLESHOOTING.md` ·
+`CHANGELOG.md` (later phases).
 
 ## Verified environment (2026-12-13)
 
@@ -51,7 +52,7 @@ One writer per entity. The graph derives its state from validated backend data o
 | # | Step | Deliverable | Status |
 | --- | --- | --- | --- |
 | 1 | Clone repo, seed `PLAN.md` + `IDEA.md` | Repo in `/mnt/Development/hermes-orchestrator`, first docs committed and pushed | In Development |
-| 2 | Verify the real Hermes 1.0.2 API surface | `COMPATIBILITY.md` with endpoint-by-endpoint evidence, version gates, gaps | Planned |
+| 2 | Verify the real Hermes 1.0.2 API surface | `COMPATIBILITY.md` with endpoint-by-endpoint evidence, version gates, gaps | In Development |
 | 3 | Mine existing plugins, clear the licence path | Reuse notes per plugin; `THIRD_PARTY_NOTICES.md`; MIT confirmed compatible with dependencies | Planned |
 | 4 | Architecture and integration strategy | `ARCHITECTURE.md`: components, state machine, DAG validation, leases, autonomy modes | Planned |
 | 5 | Scaffold the dual-layout package and CI | `backend/` + `desktop/` build, `install.sh --dry-run`, migrations, packaging, CI checks | Planned |
