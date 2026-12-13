@@ -255,5 +255,40 @@ class ShippedFileSet(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
+class DesktopBuild(unittest.TestCase):
+    r"""The desktop gate has to be checkable without a browser.
+
+    The expensive failure mode here is a packaging check that *looks* strict and is actually noise: the
+    first version of this gate scanned the built bundle with `/from\s*"([^"]+)"/` and reported JSX text
+    (`{"live since "}` compiles to `["live since ", x]`) as an illegal import. A check that fails a
+    correct bundle gets deleted, so the rule now lives in `check-externals.mjs`, which reads the
+    metafile. These tests keep that from silently reverting.
+    """
+
+    def _pkg(self):
+        return json.loads((REPO / "desktop" / "package.json").read_text(encoding="utf-8"))
+
+    def test_ci_runs_the_declared_gate_script(self):
+        ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("npm run check", ci, "the desktop job must run the packaging gate")
+        self.assertNotIn('matchAll(/from', ci,
+                         "the retired bundle-text regex must not come back; see desktop/check-externals.mjs")
+        self.assertEqual(self._pkg()["scripts"].get("check"), "node check-externals.mjs")
+        self.assertTrue((REPO / "desktop" / "check-externals.mjs").is_file())
+
+    def test_build_and_package_agree_on_what_may_stay_external(self):
+        cfg = (REPO / "desktop" / "esbuild.config.mjs").read_text(encoding="utf-8")
+        match = re.search(r"const EXTERNALS = \[([^\]]*)\]", cfg)
+        self.assertIsNotNone(match, "esbuild.config.mjs no longer declares EXTERNALS as a literal list")
+        externals = set(re.findall(r"'([^']+)'", match.group(1)))
+        # The host's loader resolves exactly these four and refuses every other specifier
+        # (runtime-loader.ts:352-369 against the map in sdk/runtime.ts:61-70), so the two lists in this
+        # repo are not two opinions — they are one fact written twice, and drift here breaks the plugin
+        # at load time rather than at build time.
+        self.assertEqual(externals, set(self._pkg()["hermes"]["legalSpecifiers"]))
+        self.assertIn("react/jsx-runtime", externals,
+                      "JSX is compiled to the automatic runtime; bundling React breaks the host dispatcher")
+
+
 if __name__ == "__main__":
     unittest.main()

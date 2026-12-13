@@ -13,12 +13,17 @@
  * Every non-obvious option below is cited against /opt/hermes-agent/apps/desktop.
  */
 import { build } from 'esbuild'
-import { rmSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)))
 const OUTFILE = join(root, 'dist', 'plugin.js')
+// Machine-readable record of what stayed unbundled, consumed by `node check-externals.mjs` (and by
+// CI). The metafile is the build's own account of its output, so it is the only source that can state
+// this exactly — a regex over the emitted text reports JSX prose as an import, which is how the first
+// version of this gate failed a green build.
+const OUT_REPORT = join(root, 'dist', 'externals.json')
 
 /**
  * The EXACT legal import specifiers. The runtime loader refuses every other specifier up front
@@ -84,4 +89,13 @@ if (illegal.length > 0) {
   throw new Error(`bundle contains illegal external specifiers: ${illegal.join(', ')}`)
 }
 
-console.log(`[build] dist/plugin.js externals: ${unbundled.join(', ') || '(none)'}`)
+writeFileSync(OUT_REPORT, JSON.stringify({
+  generated_by: 'esbuild.config.mjs',
+  esbuild: (await import('esbuild')).version,
+  outfile: relative(root, OUTFILE),
+  bytes: statSync(OUTFILE).size,
+  externals: unbundled,
+}, null, 2) + '\n')
+
+console.log(`[build] ${relative(root, OUTFILE)} externals: ${unbundled.join(', ') || '(none)'}`)
+console.log(`[build] wrote ${relative(root, OUT_REPORT)}`)

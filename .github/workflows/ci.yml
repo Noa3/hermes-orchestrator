@@ -97,20 +97,9 @@ jobs:
 
       - name: Bundle keeps only host-provided specifiers external
         working-directory: desktop
-        run: |
-          test -s dist/plugin.js
-          # Anything the bundle still imports must be a specifier the host resolves at runtime; a
-          # bundled-React or absolute-path import here would break the host's hook dispatcher.
-          node -e '
-            const fs = require("fs");
-            const allowed = new Set(JSON.parse(
-              fs.readFileSync("package.json", "utf8")).hermes.legalSpecifiers);
-            const src = fs.readFileSync("dist/plugin.js", "utf8");
-            const found = [...src.matchAll(/from\s*"([^"]+)"/g)].map((m) => m[1]);
-            const bad = found.filter((s) => !allowed.has(s));
-            if (bad.length) {
-              console.error("illegal specifiers in dist/plugin.js:", bad);
-              process.exit(1);
-            }
-            console.log("externals ok:", [...new Set(found)].join(", ") || "(none)");
-          '
+        # The externals list comes from the esbuild metafile, which is the build's own record of its
+        # output (desktop/dist/externals.json, written by esbuild.config.mjs). A regex over the emitted
+        # text was tried first and reported JSX prose as an import, i.e. it failed a correct bundle;
+        # desktop/check-externals.mjs explains that and checks the source specifiers separately, where
+        # a regex does only match code.
+        run: npm run check

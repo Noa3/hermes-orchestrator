@@ -8,7 +8,8 @@
   "scripts": {
     "build": "node esbuild.config.mjs",
     "watch": "node esbuild.config.mjs --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check": "node check-externals.mjs"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
