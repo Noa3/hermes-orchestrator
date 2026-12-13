@@ -130,7 +130,7 @@ def render_desktop_package_json() -> str:
         # Pinned to what the host app compiles with (apps/desktop/package.json: react 19.3.0,
         # @types/react 19.3.0, typescript 6.0.3) and to the esbuild the build was verified against
         # (0.25.12). react stays a peer at runtime: the host supplies it, the bundle must not.
-        "devDependencies": {"@types/react": "19.3.0", "esbuild": "^0.25.0", "react": "19.3.0",
+        "devDependencies": {"@types/react": "19.3.0", "esbuild": "0.28.2", "react": "19.3.0",
                             "typescript": "6.0.3"},
         "peerDependencies": {"@hermes/plugin-sdk": "*", "react": "19.3.0"},
         # Optional because the *host* satisfies them: npm 7+ auto-installs peers, and

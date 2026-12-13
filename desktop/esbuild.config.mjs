@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)))
+const OUTFILE = join(root, 'dist', 'plugin.js')
 
 /**
  * The EXACT legal import specifiers. The runtime loader refuses every other specifier up front
@@ -32,7 +33,7 @@ rmSync(join(root, 'dist'), { recursive: true, force: true })
 
 const result = await build({
   entryPoints: [join(root, 'src', 'index.tsx')],
-  outfile: join(root, 'dist', 'plugin.js'),
+  outfile: OUTFILE,
 
   // ESM, not IIFE: the loader evaluates the file as a real ES module via
   // `import(blobUrl)` of a `text/javascript` blob (src/contrib/runtime-loader.ts:410-417), and it
@@ -68,11 +69,15 @@ const result = await build({
 // The loader scans the SOURCE TEXT for import specifiers with a regex over code ranges and refuses
 // anything outside the four-key map (src/contrib/runtime-loader.ts:84 — `importSpecifierRe` also
 // catches dynamic `import('…')`; :352-369 — `unsupportedImports`). Assert the artifact matches.
-// NOTE on the metafile shape: an EXTERNAL import appears in `outputs[…].imports` with
-// `kind: "import-statement"` and `external: true` (esbuild 0.28.2, observed); `kind: "external"`
-// marks a path given to `externalEntries`, which never happens here — so filter on `external`.
-const imports = result.metafile?.outputs['dist/plugin.js']?.imports ?? []
-const unbundled = [...new Set(imports.filter(i => i.external).map(i => i.path))].sort()
+// Metafile shape, observed with esbuild 0.28.2 on this project: an external import appears in
+// `outputs[…].imports` as `{ path, kind: "import-statement", external: true }` — so filter on
+// `external`, NOT on `kind === "external"` (that kind marks `externalEntries`, never used here).
+// The output key is the outfile relative to the metafile `cwd` (process.cwd() unless overridden),
+// so look it up by value rather than assuming a literal 'dist/plugin.js' key.
+const outputs = result.metafile?.outputs ?? {}
+const outEntry = outputs[OUTFILE] ?? Object.values(outputs)[0]
+if (!outEntry) throw new Error('metafile has no output entry — cannot verify externals')
+const unbundled = [...new Set(outEntry.imports.filter(i => i.external).map(i => i.path))].sort()
 const illegal = unbundled.filter(spec => !EXTERNALS.includes(spec))
 
 if (illegal.length > 0) {

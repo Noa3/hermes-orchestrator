@@ -250,7 +250,11 @@ The module is 1850 lines and delegates to six siblings, not only `kanban_db`: `k
 **Reachability (corrected, see "Kanban access plan" below):** these routes are the Kanban *dashboard tab's*
 own door. Our plugin cannot reach them — `pluginRest` is scoped to our own namespace by construction
 (`apps/desktop/src/api/plugins.ts:69`), and `hermes plugins validate` refuses importing `kanban_db`
-(`hermes_cli/data/plugin_api.json`, rule `plugins/AGENTS.md:170`). The table stays here because it defines
+(`hermes_cli/data/plugin_api.json`, rule `plugins/AGENTS.md:170`). The same scoping is our pane's
+transport, not an obstacle: `PluginContext.rest` (`apps/desktop/src/contrib/plugin.ts:396`) resolves
+`path` relative to `/api/plugins/hermes-orchestrator`, which is exactly where our dashboard router is
+mounted, so a later step reads its own API without any SDK extension. `ctx.socket` (`:397`) and
+`host.request` (`apps/desktop/src/sdk/index.ts:1461`, gateway JSON-RPC) exist alongside it. The table stays here because it defines
 the task layer we model on, and because it is what a user with the Kanban tab can always do by hand.
 
 Line numbers in this table are approximate for the rows the audit read by decorator range

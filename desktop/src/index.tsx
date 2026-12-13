@@ -2,11 +2,12 @@
  * Hermes Visual Orchestrator — desktop half of the unified plugin package.
  *
  * What this pane is, honestly: plugin identity + live `host.state` atoms. Nothing more.
- * The orchestration data (workflows, events, preflight) lives in our Python backend and is
- * served there as `plugin.hermes-orchestrator.<name>` RPC; the desktop SDK does not expose a
- * plugin-RPC or generic REST client to runtime plugins yet (see the one honest sentence rendered
- * below), so this pane shows no data rows, no spinner, and no fake refresh — per ARCHITECTURE.md
- * § 17 ("no feature whose backend is absent" cuts both ways: no UI pretending at a transport).
+ * The orchestration data (workflows, events, preflight) lives in our Python backend, and a
+ * transport DOES exist: `ctx.rest` (src/contrib/plugin.ts:396 → pluginRest, src/api/plugins.ts:73)
+ * is scoped to `/api/plugins/hermes-orchestrator` by construction, which is exactly where our
+ * dashboard API is mounted. This scaffold still does not call it — no data rows, no spinner, no
+ * fake refresh — because rendering rows nobody has asked for is its own kind of fake (ARCHITECTURE.md
+ * § 17). The transport is declared in sdk.d.ts and used by the step that defines the payloads.
  *
  * Module contract verified against /opt/hermes-agent/apps/desktop:
  *  - default export `{ id, register }` (src/contrib/runtime-loader.ts:436);
@@ -97,13 +98,13 @@ function OrchestratorPage(): JSX.Element {
         <span style={S.version}>{PLUGIN_ID} · v{PLUGIN_VERSION}</span>
       </div>
 
-      {/* The one honest sentence about the missing transport. It states what IS there (the backend
-          RPC methods) and what is NOT (a desktop SDK door to reach them), decided in a later step. */}
+      {/* The one honest sentence about data. It names the transport that exists and states plainly
+          that this scaffold does not use it yet — no invented claim that the SDK lacks one. */}
       <p style={S.note}>
-        Orchestration data is not shown here yet: our backend serves it as plugin RPC methods, but the
-        Hermes 1.0.2 desktop plugin SDK exposes no plugin-RPC or generic REST client to runtime plugins,
-        so there is nothing to load — the transport decision is part of a later step. What follows are
-        live host-state values only.
+        Orchestration data is not shown here yet. Our backend serves it under
+        /api/plugins/hermes-orchestrator, and the desktop SDK does give a plugin that namespace as
+        ctx.rest — this scaffold simply does not call it yet, so there are no rows to fake. What
+        follows are live host-state values only.
       </p>
 
       <div style={S.sectionLabel}>Live host state</div>

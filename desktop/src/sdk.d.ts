@@ -78,6 +78,12 @@ declare module '@hermes/plugin-sdk' {
     readonly source: string
     register(contribution: PluginContribution): () => void
     registerMany(contributions: PluginContribution[]): () => void
+    /** REST into THIS plugin's own namespace: `path` is relative to
+     *  `/api/plugins/<pluginId>`, so `rest('/status')` hits `/api/plugins/hermes-orchestrator/status`
+     *  and a plugin can never address another namespace or a core route. Profile-aware.
+     *  verified: /opt/hermes-agent/apps/desktop/src/contrib/plugin.ts:396 (`rest:` wiring),
+     *  /opt/hermes-agent/apps/desktop/src/api/plugins.ts:73 (`pluginRest`, scoping comment :68-72) */
+    rest<T = unknown>(path: string, opts?: { method?: string; body?: unknown }): Promise<T>
   }
 
   /** The default export the host expects from `plugin.js`: `{ id, register }` at minimum.
