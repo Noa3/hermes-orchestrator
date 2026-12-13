@@ -70,6 +70,28 @@ in [`PLUGIN_MINING.md`](PLUGIN_MINING.md)). The answers that change the design:
 - **No installed plugin uses the host cron API**, so the Unattended named-job advisor has no prior art on this
   machine; it is built from the frozen contract and stays a probe item.
 
+Step 4 fixed the shape of the system before any code ([`ARCHITECTURE.md`](ARCHITECTURE.md)). The decisions that
+change the build:
+
+- **The HTTP half is a reader.** `plugin_api.py` never receives a `PluginContext`, so every mutation lives in a
+  `register_rpc` handler or the advisor loop, where the context exists. That retires the open "is the context
+  populated in the router process?" risk by design instead of betting on it.
+- **One writer per entity is a table, not a slogan.** `ARCHITECTURE.md` § 4 names the writer of every entity and
+  forbids the rest; § 15 gives the cross-process rules (WAL, single-row appends, `is_sqlite_lock_error` retry,
+  our own lock guarding only our writes).
+- **No second scheduler, stated in code terms.** We create/link/unblock work; Hermes dispatches it. The native
+  `POST /dispatch` nudge is offered in Manual and Assisted only, Unattended is one named cron advisor job, and
+  restart safety comes from reconciling before advising — never from re-dispatching a running task.
+- **Node state is a projection with a timestamp.** Kanban status + lease facts + our contract derive it, every
+  render carries `seen_at`, and a transition with no explaining log event is labelled `inferred from read`.
+- **Applying a graph revision is a plan, not an edit.** Immutable revisions, content-hash optimistic concurrency,
+  fourteen validation rules, and an idempotency key plus a marker comment per created task, with the one residual
+  crash window (create → bind) named openly and handled by the reconciler.
+- **Autonomy is a server-side decision table**, one row per action, four modes, hard limits that fail validation
+  before anything runs, audit rows for denials — and no mode answers a Hermes approval.
+- **Poll is the default channel.** Push is earned per deployment variant by probe, because the same push is a
+  logged no-op headless and our own websocket does not exist under hosted isolation.
+
 ## Source of truth
 
 | Entity | Owner |
@@ -80,7 +102,8 @@ in [`PLUGIN_MINING.md`](PLUGIN_MINING.md)). The answers that change the design:
 | Agent capability and health | Agent Registry, derived, never assumed available |
 | Layout coordinates | Deterministic layout engine (LLM never emits pixels) |
 
-One writer per entity. The graph derives its state from validated backend data only.
+One writer per entity. The graph derives its state from validated backend data only. The full ownership table,
+including which component writes each row and what no one may write at all, is `ARCHITECTURE.md` § 4.
 
 ## Steps
 
@@ -89,11 +112,11 @@ One writer per entity. The graph derives its state from validated backend data o
 | 1 | Clone repo, seed `PLAN.md` + `IDEA.md` | Repo in `/mnt/Development/hermes-orchestrator`, first docs committed and pushed | Tested |
 | 2 | Verify the real Hermes 1.0.2 API surface | `COMPATIBILITY.md` with endpoint-by-endpoint evidence, version gates, gaps | Implemented |
 | 3 | Mine existing plugins, clear the licence path | `PLUGIN_MINING.md` + 4 notes in `notes/plugin-mining/`; `THIRD_PARTY_NOTICES.md`; per-claim citations re-checked against the installed trees | Implemented |
-| 4 | Architecture and integration strategy | `ARCHITECTURE.md`: components, state machine, DAG validation, leases, autonomy modes | Planned |
+| 4 | Architecture and integration strategy | `ARCHITECTURE.md`: 15 components, per-entity ownership, event schema, DAG validation and revisions, state machines, no-second-scheduler rule, autonomy decision table, variant deltas | Implemented |
 | 5 | Scaffold the dual-layout package and CI | `backend/` + `desktop/` build, `install.sh --dry-run`, migrations, packaging, CI checks | Planned |
 | 6 | Phase 2 — read-only vertical slice | Orchestrator page: agent discovery, imported Kanban tasks, live graph, session inspector | Planned |
 | 7 | Phase 3 — interactive orchestration | Validated orchestrator tools, assignment and handoffs, Needs Attention replies, pause/resume | Planned |
-| 8 | Phase 4+ — autonomy, tests, release | Scheduler, blocker detection, bounded recovery, the mandated test matrix, docs, tagged release | Planned |
+| 8 | Phase 4+ — autonomy, tests, release | Advisor, blocker detection, bounded recovery, the mandated test matrix, docs, tagged release | Planned |
 
 Steps 1–5 are Phase 1 groundwork; 6 is Phase 2; 7 is Phase 3; 8 opens Phases 4–7.
 Prefer one complete vertical slice over many half-built features.
