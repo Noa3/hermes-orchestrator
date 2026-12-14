@@ -10,6 +10,8 @@ import {
   deleteProjectParams,
   importBoardParams,
   parseGraphText,
+  planRecordParams,
+  planStartParams,
   projectLinkParams,
   projectUnlinkParams,
   renameProjectParams,
@@ -133,4 +135,15 @@ test('settingsSetParams sends no value on reset, and scopes to a project when gi
   assert.equal('value' in params, false)
   assert.equal(params.reset, true)
   assert.equal(params.project_id, 'pr-1')
+})
+
+test('planStartParams confirms and names the project', () => {
+  assert.deepEqual(planStartParams({ projectId: 'pr-1' }), { project_id: 'pr-1', confirmed: true })
+})
+
+test('planRecordParams keeps the session on a failure and omits what is unknown', () => {
+  assert.deepEqual(planRecordParams({ runId: 'run-1', state: 'failed', sessionId: 's-1', detail: 'busy' }),
+    { run_id: 'run-1', state: 'failed', confirmed: true, session_id: 's-1', detail: 'busy' })
+  assert.deepEqual(planRecordParams({ runId: 'run-1', state: 'failed', detail: 'no gateway' }),
+    { run_id: 'run-1', state: 'failed', confirmed: true, detail: 'no gateway' })
 })

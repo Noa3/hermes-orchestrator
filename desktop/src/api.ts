@@ -31,6 +31,9 @@ import {
   restoreProjectParams,
   setPolicyParams,
   settingsSetParams,
+  planRecordParams,
+  planStartParams,
+  type PlanRecordInput,
   type CreateProjectInput,
   type SettingInput,
   type DefineWorkflowInput,
@@ -152,6 +155,16 @@ export type ProjectRow = {
   policy_mode: string
   policy_limits: Record<string, number>
   workflow_count: number
+  /** The most recent planning run for this project, or null when it was never planned. */
+  latest_run: {
+    run_id: string
+    session_id: string | null
+    state: 'requested' | 'submitted' | 'failed'
+    detail: string
+    brief_hash: string
+    created_at: string
+    updated_at: string
+  } | null
 }
 
 /** One setting from `settings.read()`: its effective value and where that value came from. */
@@ -551,6 +564,8 @@ export const RPC = {
   projectUnlink: `plugin.${PLUGIN_ID}.project_unlink`,
   workflowComplete: `plugin.${PLUGIN_ID}.workflow_complete`,
   settingsSet: `plugin.${PLUGIN_ID}.settings_set`,
+  projectPlanStart: `plugin.${PLUGIN_ID}.project_plan_start`,
+  projectPlanRecord: `plugin.${PLUGIN_ID}.project_plan_record`,
 } as const
 
 /** One send for all four verbs: POST semantics over the gateway door, since this plugin has no POST
@@ -668,6 +683,11 @@ export const mutations = {
 
   /** Change or reset one setting. The backend validates the value against its declared spec. */
   setSetting: (input: SettingInput) => send(RPC.settingsSet, settingsSetParams(input)),
+
+  /** Record a planning run and receive the brief (step 1 of `runPlanning`). */
+  projectPlanStart: (input: { projectId: string }) => send(RPC.projectPlanStart, planStartParams(input)),
+  /** Record which session received the brief, or why sending failed (step 4 of `runPlanning`). */
+  projectPlanRecord: (input: PlanRecordInput) => send(RPC.projectPlanRecord, planRecordParams(input)),
 }
 
 /** The one polling rule the pane follows, stated once (ARCHITECTURE.md § 13): the cursor is a

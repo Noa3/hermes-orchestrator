@@ -175,3 +175,25 @@ export function settingsSetParams(input: SettingInput): Record<string, unknown> 
   else params.value = input.value
   return params
 }
+
+// ── planning ───────────────────────────────────────────────────────────────────
+
+export function planStartParams(input: { projectId: string }): Record<string, unknown> {
+  return { project_id: input.projectId, confirmed: true }
+}
+
+export interface PlanRecordInput {
+  runId: string
+  state: 'submitted' | 'failed'
+  sessionId?: string
+  detail?: string
+}
+
+/** The outcome of handing a brief to a session. `session_id` is sent whenever it is known — including on
+ *  a failed submit — so a half-started conversation stays findable. */
+export function planRecordParams(input: PlanRecordInput): Record<string, unknown> {
+  const params: Record<string, unknown> = { run_id: input.runId, state: input.state, confirmed: true }
+  if (input.sessionId) params.session_id = input.sessionId
+  if (input.detail) params.detail = input.detail
+  return params
+}

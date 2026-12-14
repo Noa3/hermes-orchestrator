@@ -56,6 +56,7 @@ import { GraphCanvas, type GraphDoc as CanvasGraph, type ProjectionRow as Canvas
 import { interpolate, pluginLocaleBundles, translate, type Translate } from './i18n'
 import { VERSION } from './version'
 import { parseGraphText } from './payloads'
+import { runPlanning, type PlanRunResult } from './planRun'
 import {
   fetchActiveSessions,
   fetchStoredSessions,
@@ -84,6 +85,7 @@ import {
   type GraphNode,
   type MutationResult,
   type ProjectionRow,
+  type ProjectRow,
   type SettingRow,
   type StatusPayload,
   type ValidateReport,
@@ -835,6 +837,10 @@ type ProjectAction = 'archive' | 'restore' | 'delete' | 'rename' | 'link'
 function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[] }): JSX.Element {
   const t = useT()
   const [read, reload] = useResource(() => api.projects({ includeArchived: true }), [])
+  /** Global settings, read for one decision: does creating a described project also start planning?
+   *  The create sentence changes with it, so the click always says what it will set in motion. */
+  const [globals] = useResource(() => api.settings(), [])
+  const [autoResult, setAutoResult] = useState<PlanRunResult | 'running' | null>(null)
   const mutation = useMutation()
   const [ack, setAck] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -851,6 +857,8 @@ function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[]
   const busy = mutation.outcome.phase === 'running'
   const settled = mutation.outcome.phase === 'settled'
   const trimmed = name.trim()
+  const autoPlan = goal.trim() !== ''
+    && globals.data?.settings.find((s) => s.key === 'auto_plan_on_create')?.value === true
 
   const afterWrite = (): void => {
     setAck(false)
@@ -878,9 +886,20 @@ function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[]
       {creating && (
         <div style={S.cardBody}>
           <Field label={t('project.name')} value={name} onChange={setName} placeholder="Release notes" />
-          <Field label={t('project.goal')} value={goal} onChange={setGoal} placeholder="Ship 0.4.0" />
+          <Field label={t('project.goal')} value={goal} onChange={setGoal}
+            placeholder="Write release notes for 0.5 from the changelog" multiline />
           {settled ? (
-            <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); afterWrite() }} />
+            <>
+              <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAutoResult(null); afterWrite() }} />
+              {autoResult === 'running' && <div style={S.empty}>{t('plan.running')}</div>}
+              {autoResult !== null && autoResult !== 'running' && (
+                <div style={S.cardBody}>
+                  {autoResult.ok
+                    ? t('plan.ok', { session: autoResult.sessionId })
+                    : t('plan.failed', { stage: autoResult.stage, error: autoResult.error })}
+                </div>
+              )}
+            </>
           ) : (
             <ConfirmControl
               ack={ack}
@@ -889,15 +908,35 @@ function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[]
               busy={busy}
               buttonLabel={`Send ${VERB.projectCreate}`}
               onClick={() => {
+                let created: MutationResult | null = null
+                const planAfter = autoPlan
                 void mutation
                   .run(
-                    () => api.mutate.projectCreate({ name: trimmed, goal: goal.trim() || undefined }),
+                    async () => {
+                      created = await api.mutate.projectCreate({ name: trimmed, goal: goal.trim() || undefined })
+                      return created
+                    },
                     `${VERB.projectCreate} ${trimmed}`,
                   )
-                  .then(afterWrite)
+                  .then(async () => {
+                    afterWrite()
+                    const made: MutationResult | null = created
+                    const projectId = made?.ok ? made.effect?.project_id : undefined
+                    if (!planAfter || typeof projectId !== 'string') return
+                    setAutoResult('running')
+                    const out = await runPlanning(projectId, {
+                      startPlan: (id) => api.mutate.projectPlanStart({ projectId: id }),
+                      recordPlan: (input) => api.mutate.projectPlanRecord(input),
+                      hostRequest: (method, params) => host.request(method, params),
+                    }).catch((error: unknown): PlanRunResult => ({
+                      ok: false, stage: 'start', error: error instanceof Error ? error.message : String(error),
+                    }))
+                    setAutoResult(out)
+                    reload()
+                  })
               }}
             >
-              {t('project.ack.create')}
+              {autoPlan ? t('project.ack.createAndPlan') : t('project.ack.create')}
             </ConfirmControl>
           )}
         </div>
@@ -968,6 +1007,8 @@ function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[]
               {t('project.delete')}
             </button>
           </div>
+          {p.goal && <div style={{ opacity: 0.85, marginTop: '0.25rem', whiteSpace: 'pre-wrap' }}>{p.goal}</div>}
+          <PlanControl api={api} project={p} onChanged={reload} />
 
           {pending !== null && pending.id === p.project_id && (
             <div style={{ marginTop: '0.4rem' }}>
@@ -1063,6 +1104,96 @@ function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[]
         </div>
       ))}
     </Card>
+  )
+}
+
+/** "Plan & build" for one project: hand its description to a new Hermes agent session.
+ *
+ *  The click is the person's authorization to spend: it opens a real agent session on their configured
+ *  model. So the sentence says that, and the button only exists when there is a description to plan from.
+ *  What happens after the hand-over is the agent's work, visible where it happens — the session itself
+ *  (questions land there) and the plan that appears under this project. The row also shows the latest
+ *  recorded run, which survives a restart, so "is something already planning this?" is answerable.
+ */
+function PlanControl({ api, project, onChanged }: {
+  api: Api
+  project: ProjectRow
+  onChanged: () => void
+}): JSX.Element | null {
+  const t = useT()
+  const [armed, setArmed] = useState(false)
+  const [ack, setAck] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'running'>('idle')
+  const [result, setResult] = useState<PlanRunResult | null>(null)
+  const last = project.latest_run
+  const description = (project.goal || project.description || '').trim()
+
+  const lastLine = last === null
+    ? null
+    : last.state === 'submitted'
+      ? t('plan.last.submitted', { session: last.session_id ?? '—', at: last.updated_at.replace('T', ' ') })
+      : last.state === 'failed'
+        ? t('plan.last.failed', { detail: last.detail || '—', at: last.updated_at.replace('T', ' ') })
+        : t('plan.last.requested', { at: last.created_at.replace('T', ' ') })
+
+  return (
+    <div style={{ marginTop: '0.35rem' }}>
+      {lastLine && <div style={{ opacity: 0.8 }}>{lastLine}</div>}
+      {!armed && project.status === 'active' && (
+        <button
+          type="button"
+          style={S.button}
+          disabled={description === ''}
+          title={description === '' ? t('plan.needsGoal') : undefined}
+          onClick={() => { setArmed(true); setAck(false); setResult(null) }}
+        >
+          {t('plan.button')}
+        </button>
+      )}
+      {armed && (
+        result !== null ? (
+          <div style={{ ...S.card, marginBottom: 0 }}>
+            <div style={S.cardBody}>
+              {result.ok
+                ? t('plan.ok', { session: result.sessionId })
+                : t('plan.failed', { stage: result.stage, error: result.error })}
+            </div>
+            <div style={S.cardBody}>
+              <button type="button" style={S.button} onClick={() => { setArmed(false); setResult(null) }}>
+                {t('project.close')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <ConfirmControl
+            ack={ack}
+            onAck={setAck}
+            busy={phase === 'running'}
+            disabled={description === '' ? t('plan.needsGoal') : null}
+            buttonLabel={phase === 'running' ? t('plan.running') : t('plan.send')}
+            onClick={() => {
+              setPhase('running')
+              void runPlanning(project.project_id, {
+                startPlan: (projectId) => api.mutate.projectPlanStart({ projectId }),
+                recordPlan: (input) => api.mutate.projectPlanRecord(input),
+                hostRequest: (method, params) => host.request(method, params),
+              })
+                .then((out) => setResult(out))
+                .catch((error: unknown) => setResult({
+                  ok: false, stage: 'start', error: error instanceof Error ? error.message : String(error),
+                }))
+                .finally(() => {
+                  setPhase('idle')
+                  setAck(false)
+                  onChanged()
+                })
+            }}
+          >
+            {t('plan.ack', { name: project.name })}
+          </ConfirmControl>
+        )
+      )}
+    </div>
   )
 }
 
