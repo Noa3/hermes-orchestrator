@@ -67,13 +67,13 @@ class ReachabilityCase(unittest.TestCase):
 
     def test_the_suite_knows_what_counts_as_a_verb(self) -> None:
         # If this fails, the derived rule stopped matching reality — which would silently switch the test
-        # below off. Seventeen verbs today: eight project/plan doors, choose an agent, create tasks,
-        # define a plan, hand off, import a board, reply to an attention item, pause, set autonomy,
-        # validate, complete.
+        # below off. Eighteen verbs today: eight project/plan doors, choose an agent, create tasks,
+        # define a plan, hand off, import a board, reply to an attention item, pause one plan, pause all
+        # (the emergency stop), set autonomy, validate, complete.
         self.assertEqual(
             _verbs(),
             ["archive_project", "assign_agent", "complete_workflow", "create_project", "create_tasks",
-             "define_workflow", "delete_project", "handoff", "import_board", "project_link",
+             "define_workflow", "delete_project", "handoff", "import_board", "pause_all", "project_link",
              "project_unlink", "rename_project", "reply_attention", "restore_project", "set_pause",
              "set_policy", "validate_workflow"])
 

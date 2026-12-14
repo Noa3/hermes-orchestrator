@@ -150,6 +150,7 @@ const VERB = {
   projectCreate: bare(RPC.projectCreate),
   projectRename: bare(RPC.projectRename),
   projectImport: bare(RPC.projectImport),
+  pauseAll: bare(RPC.pauseAll),
   projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
   projectRestore: bare(RPC.projectRestore),
@@ -4053,6 +4054,54 @@ function ColumnSplitter({ side, width, onWidth, onDone, onReset, label }: {
   )
 }
 
+/** The emergency stop (`pause_all`): every open plan paused at once — or exactly the plans it paused resumed.
+ *  It stops our delegating, not Hermes' dispatcher and not a worker mid-turn, and it says so before the tick. */
+function EmergencyPanel({ api, counts, onDone, onClose }: {
+  api: Api
+  counts: { open: number; held_by_stop: number }
+  onDone: () => void
+  onClose: () => void
+}): JSX.Element {
+  const t = useT()
+  const mutation = useMutation()
+  const [ack, setAck] = useState<'stop' | 'resume' | null>(null)
+  const busy = mutation.outcome.phase === 'running'
+  const run = (paused: boolean): void => {
+    void mutation.run(() => api.mutate.pauseAll({ paused }), `${VERB.pauseAll} ${paused}`).then(onDone)
+  }
+  return (
+    <div data-emergency-panel style={{ ...S.card, marginTop: '0.75rem' }}>
+      <div style={S.cardHead}>{t('emergency.title')}</div>
+      <div style={S.cardBody}>
+        {mutation.outcome.phase === 'settled' ? (
+          <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAck(null); onClose() }} />
+        ) : (
+          <>
+            <p style={{ margin: '0 0 0.4rem' }}>{t('emergency.scope')}</p>
+            {counts.open > 0 && (
+              <ConfirmControl ack={ack === 'stop'} onAck={(on) => setAck(on ? 'stop' : null)} disabled={null} busy={busy}
+                buttonLabel={t('send.verb', { verb: `${VERB.pauseAll} (paused: true)` })} onClick={() => run(true)}>
+                {t('emergency.ack.stop', { count: counts.open })}
+              </ConfirmControl>
+            )}
+            {counts.held_by_stop > 0 && (
+              <div style={{ marginTop: counts.open > 0 ? '0.6rem' : 0 }}>
+                <ConfirmControl ack={ack === 'resume'} onAck={(on) => setAck(on ? 'resume' : null)} disabled={null} busy={busy}
+                  buttonLabel={t('send.verb', { verb: `${VERB.pauseAll} (paused: false)` })} onClick={() => run(false)}>
+                  {t('emergency.ack.resume', { count: counts.held_by_stop })}
+                </ConfirmControl>
+              </div>
+            )}
+            <div style={{ marginTop: '0.4rem' }}>
+              <Button variant="ghost" size="sm" type="button" onClick={onClose}>{t('project.importClose')}</Button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 type HeaderAction = 'dry' | 'new' | 'pause' | 'resume' | 'policy' | 'complete'
 
 /** Grid areas per layout: the canvas gets the room, the side columns stay readable (handoff V2 § 7). */
@@ -4081,6 +4130,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
   const [status, reloadStatus] = useResource(() => api.status(), [])
   const [health, reloadHealth] = useResource(() => api.health(), [])
   const [workflowId, setWorkflowId] = useState<string | null>(null)
+  const [emergencyOpen, setEmergencyOpen] = useState(false)
   const [node, setNode] = useState<{ workflowId: string; id: string } | null>(null)
   const [tab, setTab] = useState<Tab>('graph')
   const [beat, setBeat] = useState(0)
@@ -4201,6 +4251,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
 
   const toggle = (action: HeaderAction): void => setOpenAction((now) => (now === action ? null : action))
   const paused = selectedWorkflow?.status === 'paused'
+  const emergency = status.data?.emergency ?? null
   // Every bound task done as the board reports it, and the workflow still open: completing is the one step left,
   // and it is the person's — nothing closes a workflow on its own — so the page points at it instead of leaving
   // "running" beside 100 %.
@@ -4255,11 +4306,20 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
                 : t('badge.backend.ok')}
           </Badge>
           <Badge tone={log.tone}>{log.detail}</Badge>
+          {emergency && (emergency.open > 0 || emergency.held_by_stop > 0) && (
+            <Button variant={emergencyOpen ? 'secondary' : 'outline'} size="sm" type="button"
+              title={t('emergency.hint')} onClick={() => setEmergencyOpen(!emergencyOpen)}>
+              {emergency.open > 0 ? t('emergency.button') : t('emergency.resumeButton')}
+            </Button>
+          )}
           <Button variant="ghost" size="sm" type="button" onClick={() => { reloadStatus(); reloadHealth(); reloadDetail() }}>
             {t('pane.reload')}
           </Button>
         </span>
       </div>
+      {emergencyOpen && emergency && (
+        <EmergencyPanel api={api} counts={emergency} onDone={() => reloadStatus()} onClose={() => setEmergencyOpen(false)} />
+      )}
 
       {/* The project head: what this is and where it stands on the left; what can be done to it on the right.
           Every action opens its own confirmation underneath — nothing here acts on a single click. */}

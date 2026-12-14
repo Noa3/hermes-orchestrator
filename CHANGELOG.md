@@ -5,6 +5,20 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **Emergency stop.** *Notstopp* in the top bar (shown while a plan is open) pauses every open plan at once —
+  drafts included, so no agent starts one — after one confirmed click that says what it does not stop: Hermes'
+  dispatcher keeps starting cards that are already ready, and running workers finish their turn (to stop one
+  now: open its session from the node inspector and stop it there). The way back, *Nach dem Notstopp
+  fortsetzen*, resumes exactly the plans the stop paused, each to the status its pause recorded; a plan a person
+  had paused on purpose stays paused. Every plan goes through the ordinary pause (same policy row, audit event,
+  restore rule). `actions.pause_all` (4 tests), RPC `pause_all`, `/status` counts (`emergency.open`,
+  `held_by_stop`) so the button only appears when it can do something; harness: stop, restore, the plan paused by
+  hand stays paused.
+
 ## 0.5.9 — export, import and duplicate; a second bot, autonomy and performance proven
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

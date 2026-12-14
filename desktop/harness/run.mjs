@@ -549,6 +549,46 @@ async function scenario(page, base, seeded) {
       + `${imported.length} plans, all drafts in Manual without cards`
   })
 
+  await attempt('the emergency stop pauses every open plan, and its way back resumes only what it stopped', async () => {
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const statusOf = async () => (await (await fetch(`${base}/api/plugins/hermes-orchestrator/status`)).json())
+    // A plan the person paused on purpose before the emergency: it must still be paused after the way back.
+    const before = await statusOf()
+    const mine = before.workflows.find((w) => w.status === 'draft')
+    const held = await rpc('pause', { workflow_id: mine.workflow_id, paused: true, confirmed: true, reason: 'my own pause' })
+    if (!held?.ok) throw new Error(`own pause: ${JSON.stringify(held).slice(0, 200)}`)
+    const open = (await statusOf()).emergency.open
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(byText('button', 'Notstopp'))
+    await page.waitFor(`document.querySelector('[data-emergency-panel]')`)
+    await page.shot('emergency-stop-de.png')
+    await page.click(tickFor('/paused: true/'))
+    await page.click(sendButton('/pause_all \\(paused: true\\)/'))
+    await page.waitFor(`document.querySelector('[data-emergency-panel]') && /angehalten|paused [0-9]+ plan/.test(document.querySelector('[data-emergency-panel]').textContent)`, 10000)
+    const stopped = await statusOf()
+    const stillOpen = stopped.workflows.filter((w) => !['paused', 'completed', 'abandoned'].includes(w.status))
+    if (stillOpen.length) throw new Error(`still open after the stop: ${stillOpen.map((w) => w.status).join(', ')}`)
+    if (stopped.emergency.held_by_stop !== open) throw new Error(`held ${stopped.emergency.held_by_stop}, expected ${open}`)
+    // The way back: the button turns into "resume", and resumes exactly what the stop paused.
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(byText('button', 'Nach dem Notstopp fortsetzen'))
+    await page.click(tickFor('/paused: false/'))
+    await page.click(sendButton('/pause_all \\(paused: false\\)/'))
+    await page.waitFor(`document.querySelector('[data-emergency-panel]') && /fortgesetzt|resumed [0-9]+ plan/.test(document.querySelector('[data-emergency-panel]').textContent)`, 10000)
+    const after = await statusOf()
+    const seededNow = after.workflows.find((w) => w.workflow_id === seeded.workflow_id)
+    const mineNow = after.workflows.find((w) => w.workflow_id === mine.workflow_id)
+    if (after.emergency.held_by_stop !== 0) throw new Error(`still held: ${after.emergency.held_by_stop}`)
+    if (seededNow.status !== before.workflows.find((w) => w.workflow_id === seeded.workflow_id).status) {
+      throw new Error(`the seeded plan came back as ${seededNow.status}`)
+    }
+    if (mineNow.status !== 'paused') throw new Error(`the plan paused by hand came back as ${mineNow.status}`)
+    return `stopped ${open} open plan(s); the way back restored them (seeded plan: ${seededNow.status}); the plan paused by hand stayed paused`
+  })
+
   // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------
   await attempt('a plan at the size limit (57 nodes) is drawn within 1.5 s and stays readable', async () => {
     // The largest plan the Validator admits (V5: 60 nodes, depth 24, fan-out 4), stored through the RPC door.

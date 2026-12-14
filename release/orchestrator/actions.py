@@ -2008,6 +2008,74 @@ def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "
                                           f"{done['basis_note']}"})
 
 
+#: The reason an emergency stop writes on every plan it pauses — how "resume all" finds exactly those again.
+EMERGENCY_REASON = "emergency stop: every open plan paused at once"
+#: What the emergency stop does not stop, said wherever it is offered.
+EMERGENCY_SCOPE = ("Workers that are already running finish their current turn — to stop one now, open its session "
+                   "from the node inspector and stop it there.")
+CLOSED_STATUSES = ("completed", "abandoned")
+
+
+def emergency_counts(conn: Any) -> dict[str, int]:
+    """How many plans an emergency stop would pause, and how many it holds right now."""
+    open_ = conn.execute(f"SELECT COUNT(*) FROM workflow WHERE status NOT IN ('paused', "
+                         f"{', '.join(repr(s) for s in CLOSED_STATUSES)})").fetchone()[0]
+    return {"open": int(open_), "held_by_stop": len(_held_by_stop(conn))}
+
+
+def _held_by_stop(conn: Any) -> list[str]:
+    """Paused plans whose latest pause is the emergency stop's — not the ones a person paused on purpose."""
+    held = []
+    for row in conn.execute("SELECT id FROM workflow WHERE status = 'paused' ORDER BY id").fetchall():
+        last = conn.execute("SELECT reason FROM event WHERE workflow_id = ? AND type = 'orchestrator.control.paused'"
+                            " ORDER BY id DESC LIMIT 1", (row["id"],)).fetchone()
+        if last is not None and last["reason"] == EMERGENCY_REASON:
+            held.append(str(row["id"]))
+    return held
+
+
+def pause_all(*, origin: Origin, paused: bool) -> dict[str, Any]:
+    """The emergency stop for our control plane: pause every open plan at once — or resume exactly the plans
+    it paused, each to the status its pause recorded. Every plan goes through ``set_pause`` (the same policy
+    row, audit event and restore rule as a single pause); a plan a person had paused on purpose before is
+    neither counted nor resumed."""
+    action = "pause_all"
+    if not origin.confirmed:
+        return _result(origin, action, ok=False,
+                       reason="the emergency stop needs a ticked acknowledgement of what it does not stop "
+                              "(confirmed must be true)", gaps=[PAUSE_SCOPE, EMERGENCY_SCOPE])
+    conn = db_mod.connect()
+    try:
+        if paused:
+            targets = [str(r["id"]) for r in conn.execute(
+                f"SELECT id FROM workflow WHERE status NOT IN ('paused', "
+                f"{', '.join(repr(s) for s in CLOSED_STATUSES)}) ORDER BY id").fetchall()]
+        else:
+            targets = _held_by_stop(conn)
+    finally:
+        conn.close()
+    if not targets:
+        return _result(origin, action, ok=False,
+                       reason=("nothing to stop: every plan is paused or finished" if paused else
+                               "nothing to resume: no plan is held by the emergency stop"),
+                       effect={"changed": [], "refused": []}, gaps=[PAUSE_SCOPE])
+    changed: list[dict[str, Any]] = []
+    refused: list[dict[str, Any]] = []
+    for workflow_id in targets:
+        out = set_pause(workflow_id, origin=origin, paused=paused,
+                        reason=EMERGENCY_REASON if paused else "resumed after the emergency stop")
+        row = {"workflow_id": workflow_id, "status": (out.get("effect") or {}).get("status"),
+               "previous_status": (out.get("effect") or {}).get("previous_status"), "reason": out.get("reason")}
+        (changed if out.get("ok") else refused).append(row)
+    verb = "paused" if paused else "resumed"
+    reason = f"{verb} {len(changed)} plan(s)"
+    if refused:
+        reason += f"; {len(refused)} refused (see effect.refused)"
+    return _result(origin, action, ok=bool(changed), reason=reason,
+                   effect={"changed": changed, "refused": refused, "kanban_writes": "none"},
+                   gaps=[PAUSE_SCOPE] + ([EMERGENCY_SCOPE] if paused else []))
+
+
 def set_policy(*, origin: Origin, workflow_id: str, mode: str,
                limits: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Let a person change a workflow's autonomy, and record the mode it changed *from*.

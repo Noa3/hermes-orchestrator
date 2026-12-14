@@ -98,6 +98,10 @@ export function renameProjectParams(input: { projectId: string; name: string }):
   return { project_id: input.projectId, name: input.name.trim(), confirmed: true }
 }
 
+export function pauseAllParams(input: { paused: boolean }): Record<string, unknown> {
+  return { paused: input.paused, confirmed: true }
+}
+
 export function importProjectParams(input: { document: Record<string, unknown>; name?: string }): Record<string, unknown> {
   const params: Record<string, unknown> = { document: input.document, confirmed: true }
   if (input.name && input.name.trim()) params.name = input.name.trim()

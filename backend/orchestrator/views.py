@@ -189,6 +189,8 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
             totals = events_mod.counts(conn)
             cursor = events_mod.latest(conn)
             attention_totals = _attention_totals(conn)
+            from . import actions as actions_mod  # the emergency stop's own counting, one rule for both
+            emergency = actions_mod.emergency_counts(conn)
     except Exception as exc:
         return _fail(exc, gap="our own database could not be read; nothing here is inferred")
 
@@ -204,6 +206,7 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
         "event_totals": totals,
         "event_cursor": cursor,
         "attention_totals": attention_totals,
+        "emergency": emergency,
         "kanban_now": {"tasks": board["tasks"], "read_at": board.get("read_at"),
                        "gaps": list(board.get("gaps", []))},
         "board_reads": read_cost["board_reads"],

@@ -441,6 +441,58 @@ class TestPauseGate(ActionCase):
                 self.assertIn("no readable pause record", str(out["effect"]))
 
 
+class TestEmergencyStop(ActionCase):
+    """One click stops our delegating for every open plan, and the way back resumes only what it stopped."""
+
+    def test_stop_all_pauses_every_open_plan_and_leaves_finished_ones_alone(self) -> None:
+        running = self.make_workflow(key="stop-1", status="running")
+        draft = self.make_workflow(key="stop-2", status="draft")
+        done = self.make_workflow(key="stop-3", status="completed")
+        ui = Origin.ui(rpc="orchestrator.pause_all", confirmed=True)
+        out = actions.pause_all(origin=ui, paused=True)
+        self.assertTrue(out["ok"], out["reason"])
+        self.assertEqual(sorted(c["workflow_id"] for c in out["effect"]["changed"]), sorted([running, draft]))
+        for wid in (running, draft):
+            self.assertEqual(store.get_workflow(self.conn, wid)["status"], "paused")
+        self.assertEqual(store.get_workflow(self.conn, done)["status"], "completed")
+        self.assertEqual(self.board.calls, [])
+        self.assertIn(actions.PAUSE_SCOPE, out["gaps"])
+
+    def test_resume_all_resumes_only_what_the_stop_paused_and_restores_each_status(self) -> None:
+        running = self.make_workflow(key="stop-4", status="running")
+        draft = self.make_workflow(key="stop-5", status="draft")
+        own = self.make_workflow(key="stop-6", status="running")
+        ui = Origin.ui(rpc="orchestrator.pause_all", confirmed=True)
+        # A plan the person had paused on purpose before the emergency stays paused after it.
+        self.assertTrue(actions.set_pause(own, origin=ui, paused=True, reason="waiting for the customer")["ok"])
+        actions.pause_all(origin=ui, paused=True)
+        out = actions.pause_all(origin=ui, paused=False)
+        self.assertTrue(out["ok"], out["reason"])
+        self.assertEqual(sorted(c["workflow_id"] for c in out["effect"]["changed"]), sorted([running, draft]))
+        self.assertEqual(store.get_workflow(self.conn, running)["status"], "running")
+        self.assertEqual(store.get_workflow(self.conn, draft)["status"], "draft")
+        self.assertEqual(store.get_workflow(self.conn, own)["status"], "paused")
+
+    def test_the_stop_needs_a_confirmation_and_says_when_there_is_nothing_to_do(self) -> None:
+        wid = self.make_workflow(key="stop-7", status="running")
+        refused = actions.pause_all(origin=Origin.ui(rpc="orchestrator.pause_all"), paused=True)
+        self.assertFalse(refused["ok"])
+        self.assertEqual(store.get_workflow(self.conn, wid)["status"], "running")
+        ui = Origin.ui(rpc="orchestrator.pause_all", confirmed=True)
+        self.assertFalse(actions.pause_all(origin=ui, paused=False)["ok"])  # nothing the stop paused
+        actions.pause_all(origin=ui, paused=True)
+        again = actions.pause_all(origin=ui, paused=True)
+        self.assertFalse(again["ok"])
+        self.assertIn("nothing", again["reason"])
+
+    def test_status_says_how_many_plans_are_open_and_how_many_the_stop_holds(self) -> None:
+        self.make_workflow(key="stop-8", status="running")
+        self.make_workflow(key="stop-9", status="completed")
+        self.assertEqual(views.status()["emergency"], {"open": 1, "held_by_stop": 0})
+        actions.pause_all(origin=Origin.ui(rpc="orchestrator.pause_all", confirmed=True), paused=True)
+        self.assertEqual(views.status()["emergency"], {"open": 0, "held_by_stop": 1})
+
+
 class TestHandoff(ActionCase):
 
     def test_unbound_task_is_refused_without_a_policy_exception(self) -> None:

@@ -693,6 +693,13 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "emergency.button": "Emergency stop",
+  "emergency.resumeButton": "Resume after the stop",
+  "emergency.hint": "Pause every open plan at once — our next steps only; Hermes keeps dispatching what is ready",
+  "emergency.title": "Emergency stop",
+  "emergency.scope": "This stops the orchestrator from creating or changing Kanban work for every open plan at once. It does not stop Hermes’ dispatcher from starting cards that are already ready, and workers that are running finish their current turn — to stop one now, open its session from the node inspector and stop it there.",
+  "emergency.ack.stop": "I understand this pauses all {count} open plan(s) now, and that ready cards and running workers are not stopped by it.",
+  "emergency.ack.resume": "I understand this resumes the {count} plan(s) the emergency stop paused, each to the status it had; plans I paused myself stay paused.",
   // ── tabs ────────────────────────────────────────────────────────────────────
   "tab.graph": "Workflow",
   "tab.board": "Board & import",
@@ -1294,6 +1301,13 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "emergency.button": "Notstopp",
+  "emergency.resumeButton": "Nach dem Notstopp fortsetzen",
+  "emergency.hint": "Alle offenen Pläne auf einmal anhalten — nur unsere nächsten Schritte; Hermes verteilt weiter, was bereit ist",
+  "emergency.title": "Notstopp",
+  "emergency.scope": "Das hält den Orchestrator davon ab, für alle offenen Pläne auf einmal Kanban-Arbeit anzulegen oder zu ändern. Es hält den Dispatcher von Hermes nicht davon ab, bereits bereite Karten zu starten, und laufende Worker beenden ihren aktuellen Schritt — um einen sofort zu stoppen, öffne seine Sitzung im Knoten-Inspektor und stoppe sie dort.",
+  "emergency.ack.stop": "Ich verstehe, dass dies jetzt alle {count} offenen Pläne anhält, und dass bereite Karten und laufende Worker dadurch nicht gestoppt werden.",
+  "emergency.ack.resume": "Ich verstehe, dass dies die {count} Pläne fortsetzt, die der Notstopp angehalten hat, jeweils mit ihrem vorherigen Status; Pläne, die ich selbst angehalten habe, bleiben angehalten.",
   "tab.graph": "Workflow",
   "tab.board": "Board & Import",
   "tab.agents": "Agenten",
@@ -1956,6 +1970,9 @@ function createProjectParams(input) {
 }
 function renameProjectParams(input) {
   return { project_id: input.projectId, name: input.name.trim(), confirmed: true };
+}
+function pauseAllParams(input) {
+  return { paused: input.paused, confirmed: true };
 }
 function importProjectParams(input) {
   const params = { document: input.document, confirmed: true };
@@ -2632,6 +2649,7 @@ var RPC = {
   projectCreate: `plugin.${PLUGIN_ID}.project_create`,
   projectRename: `plugin.${PLUGIN_ID}.project_rename`,
   projectImport: `plugin.${PLUGIN_ID}.project_import`,
+  pauseAll: `plugin.${PLUGIN_ID}.pause_all`,
   projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
   projectRestore: `plugin.${PLUGIN_ID}.project_restore`,
@@ -2700,6 +2718,7 @@ var mutations = {
   assignAgent: (input) => send(RPC.assignAgent, assignAgentParams(input)),
   projectCreate: (input) => send(RPC.projectCreate, createProjectParams(input)),
   projectRename: (input) => send(RPC.projectRename, renameProjectParams(input)),
+  pauseAll: (input) => send(RPC.pauseAll, pauseAllParams(input)),
   projectImport: (input) => send(RPC.projectImport, importProjectParams(input)),
   projectDuplicate: (input) => send(RPC.projectDuplicate, duplicateProjectParams(input)),
   projectArchive: (input) => send(RPC.projectArchive, archiveProjectParams(input)),
@@ -2737,6 +2756,7 @@ var VERB = {
   projectCreate: bare(RPC.projectCreate),
   projectRename: bare(RPC.projectRename),
   projectImport: bare(RPC.projectImport),
+  pauseAll: bare(RPC.pauseAll),
   projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
   projectRestore: bare(RPC.projectRestore),
@@ -5605,6 +5625,50 @@ function ColumnSplitter({ side, width, onWidth, onDone, onReset, label }) {
     }
   );
 }
+function EmergencyPanel({ api, counts, onDone, onClose }) {
+  const t = useT();
+  const mutation = useMutation();
+  const [ack, setAck] = useState2(null);
+  const busy = mutation.outcome.phase === "running";
+  const run = (paused) => {
+    void mutation.run(() => api.mutate.pauseAll({ paused }), `${VERB.pauseAll} ${paused}`).then(onDone);
+  };
+  return /* @__PURE__ */ jsxs2("div", { "data-emergency-panel": true, style: { ...S.card, marginTop: "0.75rem" }, children: [
+    /* @__PURE__ */ jsx2("div", { style: S.cardHead, children: t("emergency.title") }),
+    /* @__PURE__ */ jsx2("div", { style: S.cardBody, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx2(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+      mutation.reset();
+      setAck(null);
+      onClose();
+    } }) : /* @__PURE__ */ jsxs2(Fragment, { children: [
+      /* @__PURE__ */ jsx2("p", { style: { margin: "0 0 0.4rem" }, children: t("emergency.scope") }),
+      counts.open > 0 && /* @__PURE__ */ jsx2(
+        ConfirmControl,
+        {
+          ack: ack === "stop",
+          onAck: (on) => setAck(on ? "stop" : null),
+          disabled: null,
+          busy,
+          buttonLabel: t("send.verb", { verb: `${VERB.pauseAll} (paused: true)` }),
+          onClick: () => run(true),
+          children: t("emergency.ack.stop", { count: counts.open })
+        }
+      ),
+      counts.held_by_stop > 0 && /* @__PURE__ */ jsx2("div", { style: { marginTop: counts.open > 0 ? "0.6rem" : 0 }, children: /* @__PURE__ */ jsx2(
+        ConfirmControl,
+        {
+          ack: ack === "resume",
+          onAck: (on) => setAck(on ? "resume" : null),
+          disabled: null,
+          busy,
+          buttonLabel: t("send.verb", { verb: `${VERB.pauseAll} (paused: false)` }),
+          onClick: () => run(false),
+          children: t("emergency.ack.resume", { count: counts.held_by_stop })
+        }
+      ) }),
+      /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx2(Button, { variant: "ghost", size: "sm", type: "button", onClick: onClose, children: t("project.importClose") }) })
+    ] }) })
+  ] });
+}
 var STUDIO_GRID = {
   three: {
     gridTemplateColumns: "minmax(280px, 340px) minmax(420px, 1fr) minmax(260px, 330px)",
@@ -5628,6 +5692,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const [status, reloadStatus] = useResource(() => api.status(), []);
   const [health, reloadHealth] = useResource(() => api.health(), []);
   const [workflowId, setWorkflowId] = useState2(null);
+  const [emergencyOpen, setEmergencyOpen] = useState2(false);
   const [node, setNode] = useState2(null);
   const [tab, setTab] = useState2("graph");
   const [beat, setBeat] = useState2(0);
@@ -5720,6 +5785,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const title = selectedWorkflow ? selectedWorkflow.title ?? selectedWorkflow.key ?? selectedWorkflow.workflow_id : t("pane.title");
   const toggle = (action) => setOpenAction((now) => now === action ? null : action);
   const paused = selectedWorkflow?.status === "paused";
+  const emergency = status.data?.emergency ?? null;
   const readyToComplete = !!selectedWorkflow && (selectedWorkflow.bindings.length ?? 0) > 0 && selectedWorkflow.progress?.all_done === true && !["completed", "abandoned", "draft"].includes(String(selectedWorkflow.status ?? ""));
   const pauseAction = paused ? "resume" : "pause";
   const noWorkflow = selectedWorkflow === null;
@@ -5763,6 +5829,17 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         profileBadge,
         /* @__PURE__ */ jsx2(Badge, { tone: mismatch ? "stale" : health.error ? "error" : "live", children: health.error ? t("badge.backend.unreachable") : mismatch ? t("badge.backend.mismatch") : t("badge.backend.ok") }),
         /* @__PURE__ */ jsx2(Badge, { tone: log.tone, children: log.detail }),
+        emergency && (emergency.open > 0 || emergency.held_by_stop > 0) && /* @__PURE__ */ jsx2(
+          Button,
+          {
+            variant: emergencyOpen ? "secondary" : "outline",
+            size: "sm",
+            type: "button",
+            title: t("emergency.hint"),
+            onClick: () => setEmergencyOpen(!emergencyOpen),
+            children: emergency.open > 0 ? t("emergency.button") : t("emergency.resumeButton")
+          }
+        ),
         /* @__PURE__ */ jsx2(Button, { variant: "ghost", size: "sm", type: "button", onClick: () => {
           reloadStatus();
           reloadHealth();
@@ -5770,6 +5847,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         }, children: t("pane.reload") })
       ] })
     ] }),
+    emergencyOpen && emergency && /* @__PURE__ */ jsx2(EmergencyPanel, { api, counts: emergency, onDone: () => reloadStatus(), onClose: () => setEmergencyOpen(false) }),
     /* @__PURE__ */ jsxs2("div", { style: {
       display: "flex",
       justifyContent: "space-between",

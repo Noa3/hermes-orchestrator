@@ -38,6 +38,13 @@ const en: Messages = {
   'pane.title': 'Hermes Visual Orchestrator',
   'pane.subtitle': 'Workflows, live state and Needs Attention over the Hermes board.',
   'pane.reload': 'Reload',
+  'emergency.button': 'Emergency stop',
+  'emergency.resumeButton': 'Resume after the stop',
+  'emergency.hint': 'Pause every open plan at once — our next steps only; Hermes keeps dispatching what is ready',
+  'emergency.title': 'Emergency stop',
+  'emergency.scope': 'This stops the orchestrator from creating or changing Kanban work for every open plan at once. It does not stop Hermes’ dispatcher from starting cards that are already ready, and workers that are running finish their current turn — to stop one now, open its session from the node inspector and stop it there.',
+  'emergency.ack.stop': 'I understand this pauses all {count} open plan(s) now, and that ready cards and running workers are not stopped by it.',
+  'emergency.ack.resume': 'I understand this resumes the {count} plan(s) the emergency stop paused, each to the status it had; plans I paused myself stay paused.',
 
   // ── tabs ────────────────────────────────────────────────────────────────────
   'tab.graph': 'Workflow',
@@ -660,6 +667,13 @@ const de: Messages = {
   'pane.title': 'Hermes Visual Orchestrator',
   'pane.subtitle': 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   'pane.reload': 'Neu laden',
+  'emergency.button': 'Notstopp',
+  'emergency.resumeButton': 'Nach dem Notstopp fortsetzen',
+  'emergency.hint': 'Alle offenen Pläne auf einmal anhalten — nur unsere nächsten Schritte; Hermes verteilt weiter, was bereit ist',
+  'emergency.title': 'Notstopp',
+  'emergency.scope': 'Das hält den Orchestrator davon ab, für alle offenen Pläne auf einmal Kanban-Arbeit anzulegen oder zu ändern. Es hält den Dispatcher von Hermes nicht davon ab, bereits bereite Karten zu starten, und laufende Worker beenden ihren aktuellen Schritt — um einen sofort zu stoppen, öffne seine Sitzung im Knoten-Inspektor und stoppe sie dort.',
+  'emergency.ack.stop': 'Ich verstehe, dass dies jetzt alle {count} offenen Pläne anhält, und dass bereite Karten und laufende Worker dadurch nicht gestoppt werden.',
+  'emergency.ack.resume': 'Ich verstehe, dass dies die {count} Pläne fortsetzt, die der Notstopp angehalten hat, jeweils mit ihrem vorherigen Status; Pläne, die ich selbst angehalten habe, bleiben angehalten.',
 
   'tab.graph': 'Workflow',
   'tab.board': 'Board & Import',

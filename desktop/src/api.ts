@@ -29,6 +29,7 @@ import {
   projectUnlinkParams,
   renameProjectParams,
   importProjectParams,
+  pauseAllParams,
   duplicateProjectParams,
   restoreProjectParams,
   setPolicyParams,
@@ -227,6 +228,8 @@ export type StatusPayload = {
   event_totals: EventCounts
   event_cursor: number
   attention_totals: Record<string, number>
+  /** The emergency stop's counts (0.5.9+): open plans it would pause, plans it holds now. */
+  emergency?: { open: number; held_by_stop: number }
   /** `kanban_view.tasks_snapshot` of every bound card: the CARDS by task id, not counts. Declared as
    *  `Record<string, number>` until 0.5.4, which drew "[object Object]" into the canvas badge. */
   kanban_now: { tasks: Record<string, BoardTask>; read_at: string | null; gaps: string[] }
@@ -812,6 +815,7 @@ export const RPC = {
   projectCreate: `plugin.${PLUGIN_ID}.project_create`,
   projectRename: `plugin.${PLUGIN_ID}.project_rename`,
   projectImport: `plugin.${PLUGIN_ID}.project_import`,
+  pauseAll: `plugin.${PLUGIN_ID}.pause_all`,
   projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
   projectRestore: `plugin.${PLUGIN_ID}.project_restore`,
@@ -920,6 +924,7 @@ export const mutations = {
   projectCreate: (input: CreateProjectInput) => send(RPC.projectCreate, createProjectParams(input)),
   projectRename: (input: { projectId: string; name: string }) =>
     send(RPC.projectRename, renameProjectParams(input)),
+  pauseAll: (input: { paused: boolean }) => send(RPC.pauseAll, pauseAllParams(input)),
   projectImport: (input: { document: Record<string, unknown>; name?: string }) =>
     send(RPC.projectImport, importProjectParams(input)),
   projectDuplicate: (input: { projectId: string; name?: string }) =>
