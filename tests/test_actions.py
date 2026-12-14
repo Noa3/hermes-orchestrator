@@ -799,6 +799,63 @@ class TestOneAnswerToWhoMayBeAssigned(ActionCase):
         self.assertNotIn("unknown_assignee", json.dumps(preview.get("risks", [])))
 
 
+class TestReadsFollowTheBoard(ActionCase):
+    """What the tab shows and what "complete" decides must follow the board, not the last sweep.
+
+    Seen live (0.5.3, tools/live_run.py): a real card went ready -> running -> done, the work was on disk,
+    and our reads still said nothing had happened — the projection is written only by an applying sweep
+    (the opt-in advisor job, or a confirmed click), and the dispatcher and worker run in other profiles, so
+    our Kanban hooks never fire. `workflow_complete` then reported the finished card as never read.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.board.tasks[0]["status"] = "done"  # t-1, bound to n1 below; no sweep has run
+        self.wid = self.make_workflow(bindings={"n1": "t-1"})
+
+    def _row(self, payload: dict) -> dict:
+        return next(w for w in payload["workflows"] if w["workflow_id"] == self.wid)
+
+    def test_status_progress_counts_a_card_the_board_shows_done(self) -> None:
+        row = self._row(views.status(self.wid))
+        self.assertEqual(row["progress"]["done"], 1, row["progress"])
+        self.assertTrue(row["progress"]["all_done"], row["progress"])
+        self.assertIn("board read", row["progress"]["basis"])
+
+    def test_the_detail_graph_shows_the_card_done(self) -> None:
+        states = {p["node_id"]: p["derived_state"] for p in views.workflow_detail(self.wid)["projection"]}
+        self.assertEqual(states.get("n1"), "done", states)
+
+    def test_reads_write_nothing(self) -> None:
+        views.status(self.wid)
+        views.workflow_detail(self.wid)
+        stored = self.conn.execute("SELECT COUNT(*) AS n FROM projection").fetchone()["n"]
+        self.assertEqual(stored, 0, "a GET must not write the projection")
+
+    def test_complete_reads_the_board_before_deciding(self) -> None:
+        out = actions.complete_workflow(origin=Origin.ui(rpc="workflow_complete", confirmed=True),
+                                        workflow_id=self.wid)
+        self.assertTrue(out["ok"], out.get("reason"))
+        self.assertEqual(out["effect"]["never_read"], [], out["effect"])
+        self.assertEqual(out["effect"]["open_cards"], [], out["effect"])
+        recorded = self.conn.execute("SELECT derived_state FROM projection WHERE workflow_id = ? AND"
+                                     " node_id = 'n1'", (self.wid,)).fetchone()
+        self.assertEqual(recorded["derived_state"], "done", "the confirmed completion records what it read")
+
+    def test_an_unreadable_board_keeps_the_stored_state_and_says_so(self) -> None:
+        original = kanban_view.tasks_snapshot
+        kanban_view.tasks_snapshot = lambda ids, board=None: {"tasks": {}, "found": [], "missing": list(ids),
+                                                              "read_at": "now", "gaps": ["database is locked"]}
+        self.addCleanup(setattr, kanban_view, "tasks_snapshot", original)
+        row = self._row(views.status(self.wid))
+        self.assertEqual(row["progress"]["done"], 0)
+        self.assertNotIn("board read at", row["progress"]["basis"])
+        out = actions.complete_workflow(origin=Origin.ui(rpc="workflow_complete", confirmed=True),
+                                        workflow_id=self.wid)
+        self.assertEqual([c["node_id"] for c in out["effect"]["never_read"]], ["n1"],
+                         "an unreadable board must not turn into 'nothing outstanding'")
+
+
 class TestDefineWorkflow(ActionCase):
     """The door that *creates* a workflow: our rows only, decided by policy, refused by the Validator.
 

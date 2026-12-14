@@ -110,8 +110,8 @@ def _verification(board: Any, bindings: list[dict[str, Any]],
     }
 
 
-def _progress(projection: list[dict[str, Any]]) -> dict[str, Any]:
-    """Where the work actually got to, read from the projection the last sweep wrote.
+def _progress(projection: list[dict[str, Any]], *, board_read_at: str | None = None) -> dict[str, Any]:
+    """Where the work actually got to, read from the projection — fresh from the board when it answered.
 
     This exists because ``workflow.status`` is a **control** state — draft, running, paused — and nothing
     in this product ever sets it to ``completed`` or ``abandoned`` (REQUIREMENTS.md A16). Without this
@@ -139,7 +139,9 @@ def _progress(projection: list[dict[str, Any]]) -> dict[str, Any]:
         "all_done": bool(projected) and done == projected,
         "cancelled_or_failed": counts.get("cancelled", 0) + counts.get("failed", 0),
         "seen_at": seen_at or None,
-        "basis": ("the projection the last sweep wrote; a board change since then is not in these "
+        "basis": (f"a read-only board read at {board_read_at}, laid over the recorded projection"
+                  if board_read_at else
+                  "the projection the last sweep wrote; a board change since then is not in these "
                   "numbers — this is a read, not a subscription"),
     }
 
@@ -155,12 +157,16 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
             else:
                 rows, missing = store_mod.list_workflows(conn), []
             payloads = []
+            board_cache: dict[Any, Any] = {}
+            read_cost = {"board_reads": 0, "our_queries": 0}
+            live_gaps: list[str] = []
             for row in rows:
                 wid = row["id"]
                 head_row = conn.execute(
                     "SELECT revision, content_hash, created_at, created_by FROM workflow_revision"
                     " WHERE workflow_id = ? ORDER BY revision DESC LIMIT 1", (wid,)).fetchone()
-                projection_rows = _projection(conn, wid)
+                projection_rows, live = reconcile_mod.board_projection(conn, wid, index_cache=board_cache, cost=read_cost)
+                live_gaps += live["gaps"]
                 payloads.append({
                     "workflow_id": wid,
                     "key": row.get("key"),
@@ -175,7 +181,7 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                     "bindings": _bindings(conn, wid),
                     "projection": projection_rows,
                     "attention": _attention_counts(conn, wid),
-                    "progress": _progress(projection_rows),
+                    "progress": _progress(projection_rows, board_read_at=live["read_at"]),
                 })
             totals = events_mod.counts(conn)
             cursor = events_mod.latest(conn)
@@ -197,10 +203,11 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
         "attention_totals": attention_totals,
         "kanban_now": {"tasks": board["tasks"], "read_at": board.get("read_at"),
                        "gaps": list(board.get("gaps", []))},
+        "board_reads": read_cost["board_reads"],
         "honesty": model.Honesty.build(
             evidence=("our own event log, workflow and binding tables",
                       "sqlite read of the board with uri mode=ro"),
-            gaps=tuple(board.get("gaps", [])), confidence="observed").to_dict(),
+            gaps=tuple(board.get("gaps", [])) + tuple(sorted(set(live_gaps))), confidence="observed").to_dict(),
     }
     if include_preflight:
         report = preflight_mod.report(ctx, served_by="views.status")
@@ -250,7 +257,7 @@ def workflow_detail(workflow_id: str) -> dict[str, Any]:
                 return {"ok": False, "error": f"unknown workflow {workflow_id!r}", "not_found": workflow_id}
             head = store_mod.head_revision(conn, workflow_id)
             binding_rows = _bindings(conn, workflow_id)
-            projection_rows = _projection(conn, workflow_id)
+            projection_rows, live = reconcile_mod.board_projection(conn, workflow_id)
             return {
                 "ok": True,
                 "plugin_version": VERSION,
@@ -265,7 +272,8 @@ def workflow_detail(workflow_id: str) -> dict[str, Any]:
                 "policy": store_mod.get_policy(conn, workflow_id),
                 "bindings": binding_rows,
                 "projection": projection_rows,
-                "progress": _progress(projection_rows),
+                "progress": _progress(projection_rows, board_read_at=live["read_at"]),
+                "projection_gaps": live["gaps"],
                 "verification": _verification(row.get("board"), binding_rows, projection_rows),
                 # Who a person chose per node, and the history behind it. Kept apart on purpose: the
                 # graph says what the plan is, this says whom we picked and whether that pick still
@@ -419,6 +427,7 @@ def _project_progress(conn: Any, workflow_ids: list[str]) -> dict[str, Any]:
     """
     planned = done = active = waiting = stuck = not_started = 0
     per_workflow: list[dict[str, Any]] = []
+    board_cache: dict[Any, Any] = {}  # one board listing for all of a project's plans
     for wid in workflow_ids:
         wf = store_mod.get_workflow(conn, wid)
         head = conn.execute("SELECT revision, graph FROM workflow_revision WHERE workflow_id = ?"
@@ -431,8 +440,8 @@ def _project_progress(conn: Any, workflow_ids: list[str]) -> dict[str, Any]:
                 nodes = []
             task_ids = [str(n.get("id")) for n in nodes
                         if isinstance(n, dict) and n.get("type") in model.TASK_NODE_TYPES]
-        seen = {str(r["node_id"]): str(r["derived_state"] or "") for r in conn.execute(
-            "SELECT node_id, derived_state FROM projection WHERE workflow_id = ?", (wid,)).fetchall()}
+        seen = {str(r["node_id"]): str(r.get("derived_state") or "")
+                for r in reconcile_mod.board_projection(conn, wid, index_cache=board_cache)[0]}
         wf_done = 0
         for node_id in task_ids:
             state = seen.get(node_id)

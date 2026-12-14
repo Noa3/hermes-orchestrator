@@ -49,6 +49,7 @@ from . import idempotency
 from . import kanban_view
 from . import model
 from . import policy as policy_mod
+from . import reconcile as reconcile_mod
 from . import registry as registry_mod
 from . import store as store_mod
 from . import validate as validate_mod
@@ -2351,6 +2352,13 @@ def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = 
     def run(conn):
         if store_mod.get_workflow(conn, workflow_id) is None:
             return {"missing": True}
+        # Read the board now, not whatever the last sweep left: in a real install nothing of ours sees a
+        # card move (the dispatcher and worker run elsewhere), so the stored rows can be hours old — seen
+        # live, a finished card was reported as never read. What this read sees is recorded, so the next
+        # read agrees with the decision; an unreadable board changes nothing and the gaps below say so.
+        fresh, live = reconcile_mod.board_projection(conn, workflow_id)
+        if live["read_at"]:
+            reconcile_mod.record_projections(conn, workflow_id, fresh)
         # The binding is the authoritative "a card exists for this node"; a projection row is only what we
         # last read about it. Counting projections as if they were cards loses every card nobody read.
         bindings = [dict(r) for r in conn.execute(

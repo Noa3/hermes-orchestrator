@@ -223,6 +223,12 @@ class HttpSurface(unittest.TestCase):
                 self.assertTrue(check.get("fallback") or check.get("detail"),
                                 f"{check['id']} is {check['status']} without saying what happens next")
 
+    def test_the_desktop_half_is_looked_for_where_install_sh_puts_it(self):
+        # install.sh:53 — a profile home's app root is two levels up; the root home is its own app root.
+        self.assertEqual(preflight.desktop_root(Path("/h/.hermes/profiles/alpha")), Path("/h/.hermes"))
+        self.assertEqual(preflight.desktop_root(Path("/h/.hermes")), Path("/h/.hermes"))
+        self.assertEqual(preflight.desktop_root(Path("/srv/hermes-home")), Path("/srv/hermes-home"))
+
 
 class ShippedFileSet(unittest.TestCase):
     def test_manifest_generator_reports_no_drift(self):

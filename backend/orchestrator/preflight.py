@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+from pathlib import Path
 from typing import Any, Callable
 
 from . import db as db_mod
@@ -229,12 +230,22 @@ def check_dispatcher() -> dict[str, Any]:
                     "the Kanban plugin may not be enabled; we report it and schedule nothing")
 
 
+def desktop_root(home: Path) -> Path:
+    """The app root the desktop half lives under — the rule ``install.sh`` uses to put it there.
+
+    A desktop plugin extends the app, not an agent, so Electron loads it from ``<app root>/desktop-plugins``
+    only; for a profile-scoped home (``<root>/profiles/<name>``) that root is two levels up. Looking under
+    the profile reported a correctly installed pane as missing (seen live in ``alpha``, 0.5.3).
+    """
+    return home.parent.parent if home.parent.name == "profiles" else home
+
+
 def check_desktop_half() -> dict[str, Any]:
     try:
         from hermes_constants import get_hermes_home  # allow-listed import
 
-        root = get_hermes_home() / "desktop-plugins" / PLUGIN_ID / "plugin.js"
-        evidence = "get_hermes_home()/desktop-plugins/<id>/plugin.js"
+        root = desktop_root(Path(get_hermes_home())) / "desktop-plugins" / PLUGIN_ID / "plugin.js"
+        evidence = "<app root of get_hermes_home()>/desktop-plugins/<id>/plugin.js"
     except Exception as exc:
         return _row("desktop.half", "desktop", "desktop half present", UNKNOWN,
                     f"desktop-plugins root unresolvable: {type(exc).__name__}", "hermes_constants",

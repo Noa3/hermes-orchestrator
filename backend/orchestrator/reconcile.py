@@ -207,6 +207,23 @@ def bindings(conn: sqlite3.Connection, workflow_id: str) -> dict[str, dict[str, 
     return _bindings(conn, workflow_id)
 
 
+def record_projections(conn: sqlite3.Connection, workflow_id: str, rows: Iterable[dict[str, Any]]) -> int:
+    """Write projection rows a caller has just read from the board, inside the caller's transaction.
+
+    For a confirmed write that decides on the board's state (``complete_workflow``): what it read becomes
+    what we recorded, so the next read and the decision agree. Returns how many rows were written.
+    """
+    written = 0
+    for row in rows:
+        _upsert_projection(conn, workflow_id=workflow_id, node_id=str(row["node_id"]),
+                           kanban_task_id=row.get("kanban_task_id"), kanban_status=row.get("kanban_status"),
+                           lease_state=row.get("lease_state"),
+                           derived_state=str(row.get("derived_state") or "unknown"),
+                           basis=str(row.get("basis") or "read"), seen_at=str(row.get("seen_at") or ""))
+        written += 1
+    return written
+
+
 def sweep_workflow(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = False,
                    board: str | None = None, index_cache: dict[Any, dict[str, Any]] | None = None,
                    cost: dict[str, int] | None = None) -> dict[str, Any]:
@@ -446,6 +463,43 @@ def sweep_workflow(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = 
             "parents_read_ok": parents_read_ok,
             "projections": projections, "findings": findings, "read_at": read_at,
             "gaps": gaps, "applied": bool(apply)}
+
+
+_PROJECTION_FIELDS = ("node_id", "kanban_task_id", "kanban_status", "lease_state", "derived_state", "basis",
+                      "seen_at")
+
+
+def board_projection(conn: sqlite3.Connection, workflow_id: str, *, index_cache: dict[Any, Any] | None = None,
+                     cost: dict[str, int] | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The stored projection with a fresh, read-only board read laid over it — what the board says *now*.
+
+    The stored rows are written only by an applying sweep: the opt-in advisor job, a confirmed click, or our
+    own Kanban hooks. In a real install the dispatcher and the worker run in other processes and profiles,
+    so those hooks never see the card move; read alone, the stored rows said "nothing happened" for a card
+    the worker had finished (seen live, 0.5.3). So every read that shows state asks the board itself, with
+    the Reconciler's own derivation and without writing anything (``sweep_workflow(apply=False)``).
+
+    When the board cannot be read, the stored rows stand, and the second value says so — a stale "done" is
+    shown as stale, never upgraded or erased. Returns ``(rows, {"read_at", "gaps"})``; ``read_at`` is
+    ``None`` unless the board answered.
+    """
+    stored = [dict(r) for r in conn.execute(
+        "SELECT node_id, kanban_task_id, kanban_status, lease_state, derived_state, basis, seen_at"
+        " FROM projection WHERE workflow_id = ? ORDER BY node_id", (workflow_id,)).fetchall()]
+    if conn.execute("SELECT 1 FROM node_task_binding WHERE workflow_id = ? LIMIT 1",
+                    (workflow_id,)).fetchone() is None:
+        return stored, {"read_at": None, "gaps": []}
+    swept = sweep_workflow(conn, workflow_id, apply=False, index_cache=index_cache, cost=cost)
+    if swept.get("error") or any(f.get("cause_class") == CAUSE_BOARD_UNREACHABLE
+                                 for f in swept.get("findings") or []):
+        reason = "; ".join(swept.get("gaps") or []) or str(swept.get("error") or "no answer")
+        return stored, {"read_at": None,
+                        "gaps": [f"the board could not be read just now ({reason}); the states shown are the"
+                                 f" last ones recorded"]}
+    by_node = {str(r["node_id"]): r for r in stored}
+    for row in swept.get("projections") or []:
+        by_node[str(row["node_id"])] = {k: row.get(k) for k in _PROJECTION_FIELDS}
+    return [by_node[k] for k in sorted(by_node)], {"read_at": swept.get("read_at"), "gaps": []}
 
 
 def sweep(conn: sqlite3.Connection, *, workflow_id: str | None = None, apply: bool = False,

@@ -5,6 +5,37 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 0.5.4 — a plan runs from "Start" to "Complete" on the real board, and the tab sees it
+
+Backend and pane: after installing, restart the gateway once and reload the Orchestrator tab.
+
+### Fixed
+
+* **The tab and "Complete" now follow the board, not the last sweep.** Our record of each card's state
+  (the projection) was written only by an applying sweep — the opt-in advisor job, a confirmed click, or
+  our own Kanban hooks. In a real install the dispatcher and the worker run in other processes and
+  profiles, so those hooks never see a card move: seen live, a card went ready → running → done, the work
+  was on disk, and the tab still showed 0 % while `workflow_complete` reported the finished card as
+  "never read". Every read that shows state (status, workflow detail, project progress) now lays a fresh,
+  read-only board read over the stored rows, with the Reconciler's own derivation
+  (`reconcile.board_projection`, `sweep_workflow(apply=False)`); the progress `basis` names the read time.
+  A GET still writes nothing. `workflow_complete` reads the board before deciding and records what it
+  read. An unreadable board keeps the stored state and says so — it never turns into "nothing outstanding".
+* **The preflight no longer reports an installed pane as missing in a profile.** It looked for the desktop
+  half under the profile home; the app loads it from the app root, which is where `install.sh` puts it.
+
+### Added
+
+* **`tools/live_run.py` — one plan from "Start tasks" to "Complete", worked by a dispatched agent.**
+  `create_tasks` puts a real card on the board, a repeated start must create no second card, pause and
+  resume, then Hermes' own dispatcher hands the card to a worker, the tool reads the work back from disk,
+  and the workflow is completed. Cost guard: before any card exists, the assignee profile's configured
+  model is read from its own `config.yaml` and must equal `--expect-model`, or nothing is created.
+  First run (2026-12-14, plugin in `alpha`, worker `code` on the local Strata model, free): the card went
+  ready → running → done in 50 s, the file held exactly the requested line, no second card, pause/resume
+  and completion worked — and one step failed: our own reads did not see the finished card. That is the
+  first fix above.
+
 ## 0.5.3 — the first real planning run, and what it found
 
 Backend and pane: after installing, restart the gateway once and reload the Orchestrator tab — the pane
