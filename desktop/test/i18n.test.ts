@@ -114,6 +114,11 @@ test('every key the pane asks for exists, so no raw key ever reaches the screen'
     'handoff.ack.comment', 'handoff.ack.unblock',
     ...['open', 'resolved', 'dismissed', 'all'].map((f) => `attention.filter.${f}`),
     ...['working', 'waiting', 'idle', 'closed'].map((s) => `agent.${s}`),
+    ...['paused', 'no_board', 'policy', 'nothing_to_create'].map((c) => `dry.blocker.${c}`),
+    ...['unassigned', 'unknown_assignee', 'paused', 'no_board', 'agent_may_start', 'no_spend_cap']
+      .map((c) => `dry.risk.${c}`),
+    ...['join', 'gate', 'parallel_cap', 'one_assignee'].map((k) => `dry.bottleneck.${k}`),
+    ...['error', 'warning', 'info'].map((s) => `dry.severity.${s}`),
   ]
   const missing = [...new Set([...literal, ...families])].filter((key) => !known.has(key)).sort()
   assert.deepEqual(missing, [], 'keys used by the pane but absent from the register')

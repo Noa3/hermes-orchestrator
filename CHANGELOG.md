@@ -5,10 +5,20 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
-## Unreleased
+## 0.5.2 — see what a start would do before it happens
 
-Pane only — the backend is unchanged, so the version stays 0.5.1 and no gateway restart is needed;
-reload the Orchestrator tab.
+Backend and pane: after installing, restart the gateway once (`hermes gateway restart`) and reload the
+Orchestrator tab — the pane says so itself until the backend has caught up.
+
+### Added
+
+* **Dry run (REQUIREMENTS 39.4).** "What would happen?" in the Graph tab, backed by
+  `GET /workflows/{id}/dry-run`: which Kanban tasks a start would create and for whom, in which order and
+  how many at once (capped by the policy), the longest chain, where work will queue, what can go wrong,
+  the worst-case number of attempts including automatic retries, and whether your click is enough or an
+  agent could start it on its own — with one overall answer that names every blocker. It mirrors the real
+  start (`create_tasks`) but writes nothing and calls no model; tokens, cost and provider fallbacks are
+  not readable by a plugin and are said to be unknown rather than estimated.
 
 ### Changed
 

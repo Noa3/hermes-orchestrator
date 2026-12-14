@@ -351,6 +351,81 @@ export type PreflightPayload = {
  */
 export type ValidateReport = { ok: boolean; errors?: Finding[]; warnings?: Finding[] }
 
+/** `GET /workflows/{id}/dry-run` (backend/orchestrator/dryrun.py): what a start would do, computed without
+ *  doing it. Every number is counted from the stored plan; `spend_estimate` is always null because Hermes
+ *  gives a plugin no token or cost forecast. */
+export type DryRunPayload = {
+  ok: boolean
+  error?: string
+  workflow_id: string
+  title: string | null
+  revision: number
+  status: string | null
+  board: string | null
+  valid: boolean
+  start: { possible: boolean; blocked_by: string[] }
+  tasks: Array<{
+    node_id: string
+    title: string
+    type: string
+    wave: number
+    depends_on: string[]
+    assignee: string | null
+    assignee_source: string | null
+    assignee_known: boolean | null
+    existing_task: string | null
+    observed_state: string | null
+    would_create: boolean
+    max_automatic_retries: number
+  }>
+  waves: Array<{ wave: number; node_ids: string[]; width: number; runs_at_once: number }>
+  critical_path: string[]
+  agents: Array<{
+    name: string
+    node_ids: string[]
+    known: boolean | null
+    model: string | null
+    provider: string | null
+    gateway_running: boolean | null
+  }>
+  permissions: {
+    mode: string
+    paused: boolean
+    you: {
+      allowed_by_mode: boolean
+      reason: string
+      requires: string[]
+      settled_by_your_click: string[]
+      still_owed_after_click: string[]
+      limits_breached: string[]
+      click_suffices: boolean
+    }
+    agent: { allowed_by_mode: boolean; reason: string; requires: string[]; still_owed: string[]; may_start_on_its_own: boolean }
+  }
+  bottlenecks: Array<{ kind: string; node_ids: string[]; count?: number; of?: number; name?: string; detail: string }>
+  risks: Array<{ severity: 'error' | 'warning' | 'info'; code: string; message: string; node_ids: string[] }>
+  resources: {
+    task_nodes: number
+    would_create: number
+    already_created: number
+    skipped_unassigned: number
+    sequential_steps: number
+    max_parallel: number
+    worst_case_attempts: number
+    retry_budget: number
+    declared_budget_usd: number | null
+    max_cost_usd: number | null
+    max_tokens_per_workflow: number | null
+    max_wallclock_per_workflow_s: number | null
+    spend_estimate: null
+    spend_note: string
+    model_calls_by_this_dry_run: number
+  }
+  would_write_on_start: { kanban_tasks: number; board: string | null; via: string; note: string }
+  writes_performed: never[]
+  honesty: Honesty
+}
+
 export type HealthPayload = {
   ok: boolean
   plugin_id: string
@@ -505,6 +580,8 @@ export type Api = {
   events(input: { after?: number; workflowId?: string; limit?: number }): Promise<EventsPayload>
   detail(workflowId: string): Promise<DetailPayload>
   validate(workflowId: string): Promise<ValidateReport>
+  /** Read-only preview of a start. Requested on demand: it reads the agent list and the board. */
+  dryRun(workflowId: string): Promise<DryRunPayload>
   agents(): Promise<AgentsPayload>
   projects(input?: { includeArchived?: boolean }): Promise<ProjectsPayload>
   settings(input?: { projectId?: string | null }): Promise<SettingsPayload>
@@ -530,6 +607,7 @@ export function makeApi(ctx: PluginContext): Api {
     detail: (workflowId) => call<DetailPayload>(ctx, `/workflows/${encodeURIComponent(workflowId)}`),
     validate: (workflowId) =>
       call<ValidateReport>(ctx, `/workflows/${encodeURIComponent(workflowId)}/validate`),
+    dryRun: (workflowId) => call<DryRunPayload>(ctx, `/workflows/${encodeURIComponent(workflowId)}/dry-run`),
     agents: () => call<AgentsPayload>(ctx, '/agents'),
     board: (input) =>
       call<BoardPayload>(ctx, '/board', {

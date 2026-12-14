@@ -105,6 +105,7 @@ import {
   type MutationResult,
   type ProjectionRow,
   type ProjectRow,
+  type DryRunPayload,
   type SettingRow,
   type StatusPayload,
   type ValidateReport,
@@ -232,6 +233,9 @@ const S = {
   td: { padding: '0.25rem 0.4rem', borderTop: LINE, verticalAlign: 'top' } as const,
   gaps: { margin: 0, paddingLeft: '1.1rem', color: C.textSecondary } as const,
   empty: { padding: '0.6rem', color: C.textMuted } as const,
+  subhead: {
+    fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: C.textMuted,
+  } as const,
   chip: {
     display: 'inline-block', fontFamily: FONT.mono, fontSize: 11, padding: '0 0.3rem', background: C.subtle,
     border: `1px solid ${C.stroke}`, borderRadius: RADIUS.sm, marginRight: '0.25rem',
@@ -1539,6 +1543,199 @@ function CreateWorkflowForm({ api, onReload, onClose }: {
   )
 }
 
+/** Codes the dry run reports that the pane can phrase itself; anything else is shown as the backend said
+ *  it (a validator rule's own sentence is data, not wording this pane owns). */
+const DRY_BLOCKERS = ['paused', 'no_board', 'policy', 'nothing_to_create'] as const
+const DRY_RISKS = ['unassigned', 'unknown_assignee', 'paused', 'no_board', 'agent_may_start', 'no_spend_cap'] as const
+const DRY_BOTTLENECKS = ['join', 'gate', 'parallel_cap', 'one_assignee'] as const
+const DRY_SEVERITY_TONE = { error: 'error', warning: 'stale', info: 'plain' } as const
+
+/** "What would happen?" for the selected plan — the backend's dry run (backend/orchestrator/dryrun.py).
+ *
+ *  It is a read: nothing is created, no audit row is written and no model is called, so it needs no tick.
+ *  It is asked for rather than polled, because each run reads the agent list and the board. The answer
+ *  belongs to the workflow it was asked about: switching workflows clears it, and a reply that arrives
+ *  after the switch is dropped instead of being shown under the wrong plan.
+ */
+function DryRunCard({ api, workflowId }: { api: Api; workflowId: string | null }): JSX.Element | null {
+  const t = useT()
+  type State =
+    | { phase: 'idle' }
+    | { phase: 'loading' }
+    | { phase: 'done'; data: DryRunPayload }
+    | { phase: 'failed'; error: string }
+  const [state, setState] = useState<State>({ phase: 'idle' })
+  const asked = useRef<string | null>(workflowId)
+  useEffect(() => {
+    asked.current = workflowId
+    setState({ phase: 'idle' })
+  }, [workflowId])
+  if (workflowId === null) return null
+
+  const go = (): void => {
+    const id = workflowId
+    setState({ phase: 'loading' })
+    api.dryRun(id).then(
+      (data) => {
+        if (asked.current !== id) return
+        setState(data.ok ? { phase: 'done', data } : { phase: 'failed', error: data.error ?? '—' })
+      },
+      (error: unknown) => {
+        if (asked.current !== id) return
+        setState({ phase: 'failed', error: error instanceof Error ? error.message : String(error) })
+      },
+    )
+  }
+
+  const data = state.phase === 'done' ? state.data : null
+  const title = (id: string): string => data?.tasks.find((r) => r.node_id === id)?.title || id
+  const names = (ids: string[]): string => ids.map(title).join(', ')
+  const blocker = (code: string): string =>
+    (DRY_BLOCKERS as readonly string[]).includes(code) ? t(`dry.blocker.${code}`) : t('dry.blocker.validator', { code })
+
+  return (
+    <Card
+      title={t('dry.title')}
+      right={data
+        ? <Badge tone={data.start.possible ? 'live' : 'stale'}>{data.start.possible ? t('dry.possible') : t('dry.blocked')}</Badge>
+        : undefined}
+    >
+      {data === null && <div style={S.cardBody}>{t('dry.intro')}</div>}
+      {state.phase === 'failed' && <div style={S.empty}>{t('dry.failed', { error: state.error })}</div>}
+      {data && (
+        <>
+          {!data.start.possible && (
+            <ul style={{ ...S.gaps, ...S.cardBody, paddingLeft: '1.8rem' }}>
+              {data.start.blocked_by.map((code) => <li key={code}>{blocker(code)}</li>)}
+            </ul>
+          )}
+          <div style={S.cardBody}>
+            {t('dry.summary', {
+              create: data.resources.would_create,
+              skipped: data.resources.skipped_unassigned,
+              steps: data.resources.sequential_steps,
+              parallel: data.resources.max_parallel,
+              attempts: data.resources.worst_case_attempts,
+            })}
+          </div>
+
+          <div style={{ ...S.cardBody, borderTop: LINE }}>
+            <div style={S.subhead}>{t('dry.wavesHead')}</div>
+            <ol style={{ margin: '0.25rem 0 0', paddingLeft: '1.2rem' }}>
+              {data.waves.map((w) => (
+                <li key={w.wave}>
+                  {names(w.node_ids)}
+                  {w.width > w.runs_at_once && (
+                    <span style={{ color: C.textMuted }}>{t('dry.waveCapped', { width: w.width, atOnce: w.runs_at_once })}</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {data.critical_path.length > 1 && (
+              <div style={{ marginTop: '0.3rem', color: C.textSecondary }}>
+                {t('dry.criticalPath', { path: data.critical_path.map(title).join(' → ') })}
+              </div>
+            )}
+          </div>
+
+          <div style={{ ...S.cardBody, borderTop: LINE }}>
+            <div style={S.subhead}>{t('dry.agentsHead')}</div>
+            {data.agents.length === 0 ? (
+              <div style={{ color: C.textMuted }}>{t('dry.noAgents')}</div>
+            ) : (
+              <table style={{ ...S.table, marginTop: '0.25rem' }}>
+                <thead>
+                  <tr>
+                    <th style={S.th}>{t('col.agent')}</th>
+                    <th style={S.th}>{t('dry.col.tasks')}</th>
+                    <th style={S.th}>{t('col.model')}</th>
+                    <th style={S.th}>{t('dry.col.provider')}</th>
+                    <th style={S.th}>{t('dry.col.known')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.agents.map((a) => (
+                    <tr key={a.name}>
+                      <td style={S.td}>{a.name}</td>
+                      <td style={S.td}>{names(a.node_ids)}</td>
+                      <td style={{ ...S.td, ...S.mono }}>{a.model ?? '—'}</td>
+                      <td style={S.td}>{a.provider ?? '—'}</td>
+                      <td style={S.td}>{a.known === null ? t('value.unknown') : a.known ? t('value.yes') : t('value.no')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <div style={{ ...S.cardBody, borderTop: LINE }}>
+            <div style={S.subhead}>{t('dry.permissionsHead')}</div>
+            <div>
+              {data.permissions.you.click_suffices
+                ? t('dry.you.click', { mode: data.permissions.mode })
+                : t('dry.you.owed', { owed: data.permissions.you.still_owed_after_click.join(', ') || data.permissions.you.reason })}
+            </div>
+            <div>
+              {data.permissions.agent.may_start_on_its_own
+                ? t('dry.agent.may', { mode: data.permissions.mode })
+                : t('dry.agent.mayNot', { mode: data.permissions.mode })}
+            </div>
+          </div>
+
+          <div style={{ ...S.cardBody, borderTop: LINE }}>
+            <div style={S.subhead}>{t('dry.bottlenecksHead')}</div>
+            {data.bottlenecks.length === 0 ? (
+              <div style={{ color: C.textMuted }}>{t('dry.noBottlenecks')}</div>
+            ) : (
+              <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.2rem' }}>
+                {data.bottlenecks.map((b, i) => (
+                  <li key={i}>
+                    {(DRY_BOTTLENECKS as readonly string[]).includes(b.kind)
+                      ? t(`dry.bottleneck.${b.kind}`, { nodes: names(b.node_ids), count: b.count ?? 0, of: b.of ?? 0, name: b.name ?? '—' })
+                      : b.detail}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div style={{ ...S.cardBody, borderTop: LINE }}>
+            <div style={S.subhead}>{t('dry.risksHead')}</div>
+            {data.risks.length === 0 ? (
+              <div style={{ color: C.textMuted }}>{t('dry.noRisks')}</div>
+            ) : (
+              <ul style={{ listStyle: 'none', margin: '0.25rem 0 0', padding: 0, display: 'grid', gap: '0.3rem' }}>
+                {data.risks.map((r, i) => (
+                  <li key={i} style={{ display: 'flex', gap: '0.45rem', alignItems: 'baseline' }}>
+                    <Badge tone={DRY_SEVERITY_TONE[r.severity]}>{t(`dry.severity.${r.severity}`)}</Badge>
+                    <span>
+                      {(DRY_RISKS as readonly string[]).includes(r.code)
+                        ? t(`dry.risk.${r.code}`, { nodes: names(r.node_ids), mode: data.permissions.mode })
+                        : `${r.code}: ${r.message}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div style={{ ...S.cardBody, borderTop: LINE, color: C.textMuted }}>
+            {t('dry.spend')}
+            {data.resources.declared_budget_usd !== null && <> {t('dry.budget', { usd: data.resources.declared_budget_usd })}</>}
+          </div>
+          <Gaps gaps={data.honesty.gaps} />
+        </>
+      )}
+      <div style={{ ...S.cardBody, borderTop: LINE, display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <Button variant="outline" size="sm" type="button" disabled={state.phase === 'loading'} onClick={go}>
+          {state.phase === 'loading' ? t('dry.loading') : data ? t('dry.rerun') : t('dry.run')}
+        </Button>
+        <span style={{ color: C.textMuted, fontSize: 12 }}>{t('dry.noWrites')}</span>
+      </div>
+    </Card>
+  )
+}
+
 function GraphPane({
   api,
   status,
@@ -1660,6 +1857,8 @@ function GraphPane({
           </Button>
         </div>
       </Card>
+
+      <DryRunCard api={api} workflowId={workflowId} />
 
       <Card
         title={t('graph.events')}
