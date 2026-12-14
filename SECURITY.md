@@ -31,6 +31,10 @@ follow:
 * We never read `tasks.body`, so the marker text and any instruction inside a task description never
   enter our process at all. Re-binding a lost create rests on the deterministic title recorded in
   `node_task_intent`, and an ambiguous match is refused instead of guessed.
+* Comments are not read either. There is exactly one question we put to `task_comments`, and only after
+  a comment of ours died between the host call and our record of it: *does a comment with exactly the
+  text we wrote exist on that task since then?* (`kanban_view.comment_present`). The comparison runs
+  inside SQLite on the read-only connection; only the yes/no leaves it, never a comment's text.
 * We quote, we do not execute. Findings embed observed text in quotes (`f"{quote!r}"`); nothing we read
   from a board becomes a tool argument except through a fixed verb with a fixed parameter set.
 * A detector's conclusion never becomes an action by itself. The advisor writes attention rows, attempt

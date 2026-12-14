@@ -41,6 +41,20 @@ class Idempotency(unittest.TestCase):
         self.assertEqual(row["state"], "failed")
         self.assertIn("board unavailable", row["error"])
 
+    def test_a_retry_of_a_failed_attempt_starts_its_own_clock(self):
+        # Keeping the failed attempt's created_at made the retry look stale from its first moment — and a
+        # stale claim is one a second caller may reclaim while the retry is still running.
+        op = "op-retry"
+        idempotency.begin(self.conn, op_id=op, caller="user", request={"a": 1})
+        self.conn.execute("UPDATE idempotency_key SET created_at = '2026-01-01T00:00:00+00:00' WHERE op_id = ?",
+                          (op,))
+        idempotency.fail(self.conn, op, "refused")
+        idempotency.begin(self.conn, op_id=op, caller="user", request={"a": 1})
+        self.conn.commit()
+        row = idempotency.peek(self.conn, op)
+        self.assertEqual(row["state"], "started")
+        self.assertGreater(row["created_at"], "2026-01-01T00:00:00+00:00")
+
     def test_derived_ids_are_stable_and_distinct(self):
         self.assertEqual(idempotency.derive_op_id("a", "b"), idempotency.derive_op_id("a", "b"))
         self.assertNotEqual(idempotency.derive_op_id("a", "b"), idempotency.derive_op_id("a", "c"))

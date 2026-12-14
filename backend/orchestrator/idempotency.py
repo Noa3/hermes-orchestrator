@@ -82,10 +82,13 @@ def begin(conn: sqlite3.Connection, *, op_id: str, caller: str, request: Mapping
     if existing["state"] == "started":
         raise InFlightError(f"op_id {op_id} is still in flight, started {existing['created_at']}")
     if existing["state"] == "failed":
-        # A failed attempt is replayable: the effect did not land, and the caller is the same.
+        # A failed attempt is replayable: the effect did not land, and the caller is the same. The new
+        # attempt starts now — keeping the old created_at would make it look stale from its first moment,
+        # and a stale claim is one another caller may reclaim while this one is still running.
         conn.execute(
-            "UPDATE idempotency_key SET state='started', error=NULL, completed_at=NULL WHERE op_id=?",
-            (op_id,),
+            "UPDATE idempotency_key SET state='started', error=NULL, completed_at=NULL, created_at=?"
+            " WHERE op_id=?",
+            (utc_now(), op_id),
         )
         return {"replay": None, "op_id": op_id, "request_hash": digest}
     return {"replay": existing["result"], "op_id": op_id, "request_hash": digest}

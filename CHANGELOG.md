@@ -31,6 +31,17 @@ Orchestrator tab — the pane says so itself until the backend has caught up.
   Proven against a fake board that follows the host's own rule (`kanban_db.create_task`), counting cards
   rather than calls. One edge stays: a crash left unresolved from *before* this update used the old key,
   so a retry of that one cannot be matched by the host — it is reported as an unresolved earlier attempt.
+* **A comment is never posted twice after a crash.** The host's `kanban_comment` has no idempotency key,
+  so after an attempt died between posting and our record of it, reclaiming the claim used to post the
+  same instruction to the worker again. Handoff comments and Needs Attention replies now ask the board
+  first whether exactly that text landed on the task since the dead attempt (a yes/no read; the comment
+  text never leaves SQLite — `SECURITY.md`); it is recorded instead of re-posted, posted once if it never
+  landed, and nothing is posted while the board cannot be read. One limit: the host redacts secrets in
+  comment text before storing it, so a text that contained one cannot be matched exactly and would be
+  posted once more after such a crash.
+* **A retried attempt starts its own clock.** `idempotency.begin` kept the failed attempt's timestamp,
+  so a retry of something that failed more than 15 minutes earlier looked stale from its first moment —
+  and a second click could reclaim it while it was still running.
 
 * **The pane looks like Hermes Desktop and follows its theme.** Controls are the host's own components
   (`Button`, `Badge`, `Checkbox`, `Input`, `Textarea`, `Tabs`, `SegmentedControl`); every colour, type face

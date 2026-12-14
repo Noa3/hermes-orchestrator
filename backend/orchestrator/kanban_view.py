@@ -300,6 +300,31 @@ def assignee_probe(*, board: str | None = None) -> dict[str, Any]:
     }
 
 
+def comment_present(task_id: str, body: str, *, since_epoch: int, board: str | None = None
+                    ) -> tuple[bool | None, list[str]]:
+    """Whether a comment with exactly this text exists on the task since a moment — yes or no only.
+
+    Asked for one reason: a comment of ours whose attempt crashed between the host call and our record
+    may already be on the card, and the host's ``kanban_comment`` has no idempotency key of its own, so
+    posting again would hand the worker the same instruction twice. Comment *content* still stays out of
+    this module (``EXCLUDED_COLUMNS``): the comparison runs inside SQLite against the text we wrote
+    ourselves, and only the boolean leaves it. ``None`` means the board could not answer.
+    """
+    try:
+        conn = open_board_ro(board)
+    except BoardUnavailable as exc:
+        return None, [str(exc)]
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM task_comments WHERE task_id = ? AND body = ? AND created_at >= ? LIMIT 1",
+            (str(task_id), str(body).strip(), int(since_epoch))).fetchone()
+    except sqlite3.Error as exc:
+        return None, [f"comment check failed: {type(exc).__name__}: {exc}"]
+    finally:
+        conn.close()
+    return row is not None, []
+
+
 def status_counts(*, board: str | None = None) -> dict[str, Any]:
     try:
         conn = open_board_ro(board)

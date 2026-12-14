@@ -659,6 +659,95 @@ class TestAttentionReply(ActionCase):
                          "an agent inside the bound workflow may answer the question it can see")
 
 
+class TestCommentAfterACrash(ActionCase):
+    """A comment is the one write the host cannot dedupe: ``kanban_db.add_comment`` has no key.
+
+    The state under test is what a process leaves when it dies after the comment landed and before our
+    record of it: the claim still ``started``, older than ``STALE_CLAIM_S``. Reclaiming it must not post the
+    same instruction to the worker twice — the board is asked first (``kanban_view.comment_present``), and
+    only a comment that is not there is posted. An unreadable board posts nothing.
+    """
+
+    STALE = "2026-01-01T00:00:00+00:00"
+
+    def crash_after_posting(self) -> None:
+        """Turn the settled claim back into the one a dead process leaves behind."""
+        db.with_write(lambda conn: conn.execute(
+            "UPDATE idempotency_key SET state = 'started', result = NULL, completed_at = NULL, created_at = ?"
+            " WHERE state = 'done'", (self.STALE,)))
+
+    def comment(self, wid: str, body: str = "please use the test branch") -> dict:
+        return actions.handoff(wid, origin=Origin.ui(rpc="orchestrator.handoff", confirmed=True),
+                               kind="comment", node_id="n1", body=body)
+
+    def test_a_comment_the_dead_attempt_posted_is_recorded_not_posted_again(self) -> None:
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        self.comment(wid)
+        self.crash_after_posting()
+
+        again = self.comment(wid)
+
+        self.assertTrue(again["ok"], again["reason"])
+        self.assertEqual(len(self.board.tool_args("kanban_comment")), 1, "the same comment was posted twice")
+        self.assertEqual(len(self.board.comments), 1)
+        self.assertTrue(any("already posted" in g for g in again["gaps"]), again["gaps"])
+        self.assertEqual(self.conn.execute("SELECT state FROM idempotency_key").fetchone()["state"], "done")
+
+    def test_a_comment_that_never_landed_is_posted_once(self) -> None:
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        self.comment(wid)
+        self.crash_after_posting()
+        self.board.comments.clear()  # the dead attempt never reached the host
+
+        again = self.comment(wid)
+
+        self.assertTrue(again["ok"], again["reason"])
+        self.assertEqual(len(self.board.tool_args("kanban_comment")), 2)
+        self.assertEqual(len(self.board.comments), 1)
+        self.assertTrue(any("posted now" in g for g in again["gaps"]), again["gaps"])
+
+    def test_an_unreadable_board_posts_nothing_and_keeps_the_question_open(self) -> None:
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        self.comment(wid)
+        self.crash_after_posting()
+        self.board.comments_readable = False
+
+        again = self.comment(wid)
+
+        self.assertFalse(again["ok"])
+        self.assertIn("could not be read", again["reason"])
+        self.assertEqual(len(self.board.tool_args("kanban_comment")), 1)
+        claim = self.conn.execute("SELECT state, created_at FROM idempotency_key").fetchone()
+        self.assertEqual((claim["state"], claim["created_at"]), ("started", self.STALE),
+                         "the claim must stay as the crash left it, so the next try asks the board again")
+
+        self.board.comments_readable = True
+        later = self.comment(wid)
+        self.assertTrue(later["ok"], later["reason"])
+        self.assertEqual(len(self.board.tool_args("kanban_comment")), 1, "still only the one comment")
+
+    def test_an_attention_reply_has_the_same_protection(self) -> None:
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        item_id = int(db.with_write(lambda conn: actions.open_attention(
+            conn, workflow_id=wid, node_id="n1", kanban_task_id="t-1", cause_class="review_requested",
+            problem="the worker asked a question", observed_cause="which branch?", tried=[], options=[]))[0])
+        origin = Origin.ui(rpc="orchestrator.attention_reply", confirmed=True)
+        actions.reply_attention(item_id, origin=origin, text="use branch feature/x")
+        db.with_write(lambda conn: conn.execute("UPDATE attention SET state = 'open' WHERE id = ?", (item_id,)))
+        self.crash_after_posting()
+
+        again = actions.reply_attention(item_id, origin=origin, text="use branch feature/x")
+
+        self.assertTrue(again["ok"], again["reason"])
+        self.assertEqual(len(self.board.tool_args("kanban_comment")), 1, "the reply was posted twice")
+        self.assertEqual(self.attention(wid)[0]["state"], "resolved")
+
+    def test_an_ordinary_post_is_not_questioned(self) -> None:
+        # Only a reclaimed claim (a dead earlier attempt) is checked against the board; a first post is not.
+        self.assertIsNone(actions._comment_after_crash({"ok": True, "replay": None}, op="x", task_id="t-1",
+                                                       body="b", board="default"))
+
+
 class TestDefineWorkflow(ActionCase):
     """The door that *creates* a workflow: our rows only, decided by policy, refused by the Validator.
 

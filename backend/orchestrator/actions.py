@@ -445,6 +445,7 @@ def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[
     ``{"ok": False, "kind": …, "reason": …}`` when something else owns the key.
     """
     def run(conn):
+        reclaimed_from: str | None = None
         try:
             begun = idempotency.begin(conn, op_id=op, caller=caller, request=request)
         except idempotency.ConflictError as exc:
@@ -457,6 +458,10 @@ def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[
                                            f"{STALE_CLAIM_S}s, so the attempt that took it never came "
                                            f"back")
                 begun = idempotency.begin(conn, op_id=op, caller=caller, request=request)
+                # Said out loud, with the moment it was taken: whether the dead attempt's effect landed
+                # is a question only the caller can put to the host (see _comment_after_crash). `begin`
+                # stamped the new attempt with the current time, so it does not look stale itself.
+                reclaimed_from = str(started)
             else:
                 return {"ok": False, "kind": "in_flight",
                         "reason": f"an earlier attempt at this exact mutation is still in flight "
@@ -471,8 +476,52 @@ def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[
                 " VALUES (?, ?, ?, ?, ?, 'planned', NULL, ?, ?)",
                 (op, intent["workflow_id"], intent["node_id"], intent["title"], intent["marker"],
                  now, now))
-        return {"ok": True, "replay": None}
+        return {"ok": True, "replay": None, **({"reclaimed_from": reclaimed_from} if reclaimed_from else {})}
     return db_mod.with_write(run)
+
+
+def _comment_after_crash(claim: Mapping[str, Any], *, op: str, task_id: str, body: str,
+                         board: str | None) -> dict[str, Any] | None:
+    """For a comment whose earlier attempt died before it was recorded: what the board says happened.
+
+    The host's ``kanban_comment`` has no idempotency key, so the ledger is the only guard, and a claim
+    reclaimed after :data:`STALE_CLAIM_S` would otherwise post the same text again. Returns ``None`` for
+    an ordinary post (no dead attempt in question), else one of:
+
+    * ``{"posted": True, "gap": …}`` — the text is on the task since the dead attempt: do not post again;
+    * ``{"posted": False, "gap": …}`` — it is not: the attempt never landed, post it now;
+    * ``{"unknown": True, "reason": …}`` — the board could not be read. Nothing may be posted, and the
+      claim is put back exactly as the crash left it, so the next try asks the same question instead of
+      taking the ordinary path.
+    """
+    since_iso = claim.get("reclaimed_from")
+    if not since_iso:
+        return None
+    try:
+        since = datetime.fromisoformat(str(since_iso).replace("Z", "+00:00"))
+        if since.tzinfo is None:
+            since = since.replace(tzinfo=timezone.utc)
+        since_epoch = int(since.timestamp()) - 60  # the host stamps comments with its own clock
+    except ValueError:
+        since_epoch = 0
+    present, check_gaps = kanban_view.comment_present(task_id, body, since_epoch=since_epoch, board=board)
+    if present is None:
+        db_mod.with_write(lambda conn: conn.execute(
+            "UPDATE idempotency_key SET created_at = ? WHERE op_id = ? AND state = 'started'",
+            (since_iso, op)))
+        return {"unknown": True,
+                "reason": (f"an earlier attempt to post this comment on task {task_id} did not finish"
+                           f" (claimed {since_iso}), and the board could not be read to check whether it"
+                           f" landed ({'; '.join(check_gaps) or 'no reason given'}). Nothing was posted, so"
+                           f" it cannot appear twice; try again once the board is readable")}
+    if present:
+        return {"posted": True,
+                "gap": (f"an earlier attempt (claimed {since_iso}) already posted this exact comment on"
+                        f" task {task_id} but died before recording it; it was recorded now and not posted"
+                        f" again")}
+    return {"posted": False,
+            "gap": (f"an earlier attempt (claimed {since_iso}) did not finish; the board shows no such"
+                    f" comment on task {task_id} since then, so it was posted now")}
 
 
 def _settle(op: str, *, ok: bool, result: Mapping[str, Any] | None = None, error: str | None = None,
@@ -1659,7 +1708,17 @@ def handoff(workflow_id: str, *, origin: Origin, kind: str, node_id: str | None 
                        workflow_id=workflow_id, decision=decision, gaps=gaps,
                        effect={"replay": claim["replay"], "kanban_writes": "none this call"})
 
-    outcome = _call(tool, args)
+    # A comment is the one handoff the host cannot dedupe (kanban_link is INSERT OR IGNORE, review and
+    # unblock are state changes). After a dead attempt, ask the board before posting again.
+    crash = (_comment_after_crash(claim, op=op, task_id=str(target), body=str(args.get("body") or ""),
+                                  board=board) if tool == KANBAN_COMMENT else None)
+    if crash and crash.get("unknown"):
+        return _result(origin, "handoff", ok=False, reason=crash["reason"], workflow_id=workflow_id,
+                       decision=decision, gaps=gaps, effect={"kanban_writes": "none"})
+    if crash:
+        gaps.append(crash["gap"])
+    outcome = ({"ok": True, "data": {"task_id": target, "recovered": True}} if crash and crash.get("posted")
+               else _call(tool, args))
     event = {"source": origin.event_source, "source_ref": origin.source_ref,
              "workflow_id": workflow_id, "node_id": node_for_target, "kanban_task_id": target,
              "board": board, "actor": origin.actor, "profile": reviewer,
@@ -1790,7 +1849,18 @@ def reply_attention(attention_id: int, *, origin: Origin, text: str, resolve: bo
                        workflow_id=str(workflow_id), decision=decision, gaps=gaps,
                        effect={"replay": claim["replay"], "attention_id": int(attention_id)})
 
-    outcome = _call(KANBAN_COMMENT, args)
+    # The reply is a kanban_comment, which the host cannot dedupe: after a dead attempt, ask the board
+    # whether the signed text is already on the task before posting it again.
+    crash = _comment_after_crash(claim, op=op, task_id=str(task_id), body=args["body"],
+                                 board=ctx.get("board"))
+    if crash and crash.get("unknown"):
+        return _result(origin, "reply_attention", ok=False, reason=crash["reason"] + " — the attention item"
+                       " stays open", workflow_id=str(workflow_id), decision=decision, gaps=gaps,
+                       effect={"attention_id": int(attention_id), "state": "open", "kanban_writes": "none"})
+    if crash:
+        gaps.append(crash["gap"])
+    outcome = ({"ok": True, "data": {"task_id": task_id, "recovered": True}} if crash and crash.get("posted")
+               else _call(KANBAN_COMMENT, args))
     session_id = None
     if task_id:
         snap = kanban_view.tasks_snapshot([task_id], board=ctx.get("board"))

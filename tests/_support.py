@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -74,6 +75,11 @@ class FakeBoard:
         self.boards = list(boards)
         self.current = current
         self.assignees = list(assignees)
+        #: Comments that really landed, as the host would store them (``task_comments``): the body is
+        #: stripped, and the time is the host's epoch. ``comments_readable=False`` makes the presence
+        #: check fail like an unopenable board.
+        self.comments: list[dict] = []
+        self.comments_readable = True
 
     # --- ctx.dispatch_tool -------------------------------------------------
     def dispatch(self, tool: str, args: dict) -> str:
@@ -81,6 +87,9 @@ class FakeBoard:
         reply = self.replies.get(tool, self.default_reply)
         if callable(reply):
             reply = reply(args)
+        if tool == "kanban_comment" and isinstance(reply, dict) and not reply.get("error"):
+            self.comments.append({"task_id": str(args.get("task_id")),
+                                  "body": str(args.get("body") or "").strip(), "at": int(time.time())})
         if isinstance(reply, str):
             return reply
         return json.dumps(reply)
@@ -116,7 +125,7 @@ class FakeBoard:
                 ("task_list", self._task_list), ("parents_by_child", self._parents),
                 ("tasks_snapshot", self._snapshot), ("list_boards", self._boards),
                 ("current_board", self._current), ("assignee_probe", self._probe),
-                ("availability", self._availability)):
+                ("availability", self._availability), ("comment_present", self._comment_present)):
             case.addCleanup(setattr, kanban_view, name, getattr(kanban_view, name))
             setattr(kanban_view, name, replacement)
 
@@ -145,3 +154,9 @@ class FakeBoard:
 
     def _availability(self):
         return True, "test fake"
+
+    def _comment_present(self, task_id, body, *, since_epoch, board=None):
+        if not self.comments_readable:
+            return None, ["test fake: the board could not be opened read-only"]
+        return any(c["task_id"] == str(task_id) and c["body"] == str(body).strip() and c["at"] >= since_epoch
+                   for c in self.comments), []
