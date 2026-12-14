@@ -49,20 +49,11 @@
  * `register(ctx)` IS activation, and the teardown it returns/stores is disposer-based
  * (src/contrib/plugin.ts:119-121) — which is why every subscription and timer below is disposed.
  */
-import { host, ROUTES_AREA, SIDEBAR_NAV_AREA, useValue, type HermesPlugin, type PluginContext } from '@hermes/plugin-sdk'
+import { host, ROUTES_AREA, SIDEBAR_NAV_AREA, usePluginI18n, useValue, type HermesPlugin, type PluginContext } from '@hermes/plugin-sdk'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import { GraphCanvas, type GraphDoc as CanvasGraph, type ProjectionRow as CanvasProjection } from './graph'
-import {
-  getLocale,
-  LOCALE_LABELS,
-  LOCALES,
-  setLocale,
-  subscribeLocale,
-  translator,
-  type Locale,
-  type Translate,
-} from './i18n'
+import { interpolate, pluginLocaleBundles, translate, type Translate } from './i18n'
 import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import {
@@ -253,37 +244,22 @@ function Row({ label, value, alt }: { label: string; value: string; alt?: boolea
  *  notifies through `useSyncExternalStore`. A component that takes `t` as a prop instead stays in the
  *  old language until its parent happens to re-render, which is exactly the half-translated UI this
  *  module exists to prevent. */
-function useLocale(): Locale {
-  return useSyncExternalStore(subscribeLocale, getLocale, getLocale)
-}
-
+/** The pane's translator, bound to the language the user chose for Hermes Desktop.
+ *
+ *  `usePluginI18n` resolves the bundles registered in `register(ctx)` against the app's ACTIVE locale
+ *  and re-renders when the user switches language in Hermes' own settings — so there is nothing to
+ *  select here and nothing to persist. The host's fallback is English, then the raw key; the local
+ *  `translate('en', …)` branch exists only for a host that exposes no translator at all, and it uses the
+ *  English table rather than guessing a locale.
+ */
 function useT(): Translate {
-  const locale = useLocale()
-  return useMemo(() => translator(locale), [locale])
-}
-
-/** The language switcher. Deliberately a plain `<select>`: it is the one control the host's own
- *  design system does not describe, and a native select is keyboard- and screen-reader-correct
- *  without any of our styling guessing at focus rings. */
-function LocaleSwitcher(): JSX.Element {
-  const locale = useLocale()
-  const t = useT()
-  return (
-    <label style={{ ...S.version, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-      <span>{t('pane.language')}</span>
-      <select
-        aria-label={t('pane.language')}
-        value={locale}
-        onChange={(e) => setLocale(e.target.value as Locale)}
-        style={S.select}
-      >
-        {LOCALES.map((l) => (
-          <option key={l} value={l}>
-            {LOCALE_LABELS[l]}
-          </option>
-        ))}
-      </select>
-    </label>
+  const hostT = usePluginI18n(PLUGIN_ID)
+  return useMemo<Translate>(
+    () =>
+      typeof hostT === 'function'
+        ? (key, vars) => interpolate(hostT(key), vars)
+        : (key, vars) => translate('en', key, vars),
+    [hostT],
   )
 }
 
@@ -2765,7 +2741,6 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
               : t('badge.backend.ok')}
         </Badge>
         <Badge tone={log.tone}>{log.detail}</Badge>
-        <LocaleSwitcher />
         <button type="button" style={S.button} onClick={() => { reloadStatus(); reloadHealth() }}>
           {t('pane.reload')}
         </button>
@@ -2874,6 +2849,13 @@ const plugin: HermesPlugin = {
   name: 'Orchestrator',
   description: 'Visual multi-agent orchestration layer above the Hermes Kanban board.',
   register(ctx) {
+    // Locale bundles, handed over once. Registration is not selection: the host resolves these against
+    // the language the user chose for Hermes Desktop, and every component reads through
+    // `usePluginI18n(PLUGIN_ID)`. Guarded because an older host may not expose the door — the pane then
+    // renders English, which is the host's own fallback, instead of failing to load.
+    if (ctx.i18n && typeof ctx.i18n.register === 'function') {
+      ctx.i18n.register(pluginLocaleBundles())
+    }
     // `routes` + `sidebar.nav`: a real page with a real navigation entry — both contributions do
     // something (the row navigates to the route; the route renders the page). Areas verified:
     // src/app/routes.ts:108 (ROUTES_AREA), :148 (SIDEBAR_NAV_AREA); data shapes :111, :151.

@@ -998,9 +998,14 @@ build (`/home/noa3/.hermes/hermes-agent`, commit `0d1146454c1f`, displayVersion 
    (`hermes_cli/web_server.py:439-455`), while no ticket at all yields `401`. Both codes describe the
    *request's scope*, never the installation. Measured: an alpha-scoped ticket returns
    `200 {"ok":true,...,"plugin_dir":".../profiles/alpha/plugins/hermes-orchestrator"}`.
-5. **The host exposes no locale API to a disk plugin.** `@hermes/plugin-sdk` has no locale member and
-   `src/i18n` is app-internal, so the pane owns its chooser and persists it itself
-   (`desktop/src/i18n.ts`). This closes the open question in the first audit about where UI language
-   should come from.
+5. **The host DOES expose locale to a disk plugin — the finding here was wrong, and this replaces it.**
+   `@hermes/plugin-sdk` exports `usePluginI18n(id)` (reactive, resolved against the app's *active* locale,
+   `i18n/plugin-i18n.ts:190-207`), `translateNow`, and the `ctx.i18n` door with `register` / `t` /
+   `onLocaleChange` / `registerAppLocale` (`:65-84`, `:181-188`; the public export list is
+   `sdk/index.ts:1700-1730`). Bundles are `{ [locale]: { [dottedKey]: string } }` (`:43-52`), and the
+   host's resolution order is the active locale → English → the raw key (`:169-177`). The pane therefore
+   registers its bundles once in `register(ctx)` and translates through the hook, so it follows the
+   language the user chose for **Hermes Desktop**: there is no language control in the pane and no stored
+   preference any more. Verified on 1.0.3; an older host is unverified, which is why `register` is guarded.
 
 

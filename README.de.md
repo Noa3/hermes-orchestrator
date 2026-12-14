@@ -111,18 +111,24 @@ Datenverzeichnis ist `$HERMES_HOME/plugin-data/hermes-orchestrator/` (überschre
 
 ## Sprachen
 
-Die Texte liegen in [`desktop/src/i18n.ts`](desktop/src/i18n.ts) als verschlüsseltes Register, nicht
-innerhalb von 2 200 Zeilen JSX — eine Sprache hinzuzufügen ist damit eine Datenänderung, kein Umbau:
+Die Oberfläche spricht **die Sprache, die du für Hermes Desktop gewählt hast** — im Orchestrator-Tab gibt
+es dafür kein Bedienelement. Das Pane übergibt seine Bundles einmal an den Host (`ctx.i18n.register` in
+`register(ctx)`) und übersetzt über `usePluginI18n(id)`; das löst gegen die aktive Locale der App auf und
+rendert neu, sobald du die Sprache in den Einstellungen umstellst. Englisch und Deutsch sind enthalten;
+der Host fällt auf Englisch zurück, dann auf den rohen Schlüssel.
+
+Eine Sprache hinzuzufügen ist eine Datenänderung in [`desktop/src/i18n.ts`](desktop/src/i18n.ts):
 
 ```ts
 const fr: Messages = { 'pane.title': 'Orchestrateur visuel Hermes', /* … */ }
+export function pluginLocaleBundles() { return { en, de, fr } }   // dann in Hermes' Einstellungen wählen
 ```
 
-Ein fehlender Schlüssel fällt auf Englisch zurück und wird von `missingKeys()` gemeldet; die Testsuite
-prüft, dass diese Liste leer ist. Die Auswahl wird gemerkt (`hermes-orchestrator.locale`), ist
-standardmäßig die Sprache des Browsers, dann Englisch. Sätze aus dem Backend, die als **Daten** ankommen
-(`reason`, `gaps[]`, `policy.requires[]`), werden wortgetreu angezeigt und absichtlich *nicht* übersetzt:
-die Oberfläche hat keinen eigenen Satz, den sie an die Stelle der Ablehnung des Motors setzen dürfte.
+Ein fehlender Schlüssel wird von `missingKeys()` gemeldet; die Testsuite prüft, dass diese Liste leer ist,
+und dass eine Übersetzung die Platzhalter des englischen Originals behält. Sätze aus dem Backend, die als
+**Daten** ankommen (`reason`, `gaps[]`, `policy.requires[]`), werden wortgetreu angezeigt und absichtlich
+*nicht* übersetzt: die Oberfläche hat keinen eigenen Satz, den sie an die Stelle der Ablehnung des Motors
+setzen dürfte.
 
 ## Tests ausführen
 

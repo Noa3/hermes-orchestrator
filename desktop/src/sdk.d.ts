@@ -119,6 +119,13 @@ declare module '@hermes/plugin-sdk' {
      *  verified: /opt/hermes-agent/apps/desktop/src/api/plugins.ts:232 (onMessage receives parsed JSON)
      *  verified: /opt/hermes-agent/apps/desktop/src/api/plugins.ts:183-186, :117-119, :92 (silent / null / stopped-after-5) */
     socket(path: string, onMessage: (data: unknown) => void): () => void
+    /** Scoped i18n for THIS plugin. Register the locale bundles once in `register()`; every component
+     *  then translates with `usePluginI18n(id)`, which resolves against the language the user chose for
+     *  Hermes Desktop. Registration is not selection — it only makes the strings available.
+     *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:65-84 (interface PluginI18n),
+     *  :181-188 (`createPluginI18n`: register / onLocaleChange / registerAppLocale / t),
+     *  /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1700-1730 (`ctx.i18n` in the public export list) */
+    i18n: PluginI18n
   }
 
   /** What `onEvent` hands a listener: the gateway envelope, not the body.
@@ -201,5 +208,52 @@ declare module '@hermes/plugin-sdk' {
      *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1461 (`request: async <T>(method, params = {}, timeoutMs?)`)
      *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1463-1467 (throw before first socket) */
     request<T = unknown>(method: string, params?: Record<string, unknown>, timeoutMs?: number): Promise<T>
+    /** Scoped i18n. Register this plugin's locale bundles ONCE in `register()`; the pane then translates
+     *  with `usePluginI18n(id)`, which resolves against the language the user chose for Hermes Desktop —
+     *  so the pane follows the app and needs no language control of its own. Registration is not
+     *  selection: it only makes the strings available for the locales the app can select.
+     *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1415 (`i18n: i18nHost`),
+     *  /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1700-1730 (the `ctx.i18n` door and its exports),
+     *  /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:65-84 (interface PluginI18n),
+     *  :181-188 (`createPluginI18n`: register/onLocaleChange/registerAppLocale/t),
+     *  :396 (`rest`-style ctx wiring lives in contrib/plugin.ts; this member is namespaced the same way) */
+    i18n: PluginI18n
   }
+
+  /** One locale's messages: flat dotted keys (`'pane.title'`) or nested objects. This pane uses flat
+   *  keys, so a key is greppable in both the source and the bundle.
+   *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:43-45 (interface PluginMessages) */
+  export interface PluginMessages {
+    [key: string]: PluginMessages | string | ((...args: unknown[]) => string)
+  }
+
+  /** Locale → messages. A bundle for a locale the app cannot select is simply never resolved.
+   *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:50-52 (type PluginLocaleBundles) */
+  export type PluginLocaleBundles = Partial<Record<string, PluginMessages>> & {
+    [locale: string]: PluginMessages | undefined
+  }
+
+  /** Resolve a key for this plugin; falls back to English, then the raw key.
+   *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:54-56, :169-177 (`translatePlugin`) */
+  export type PluginTranslate = (key: string, ...args: unknown[]) => string
+
+  export interface PluginI18n {
+    /** Merge this plugin's locale bundles. Returns a disposer; the host also drops them on unload.
+     *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:66-69, :183 */
+    register(bundles: PluginLocaleBundles, wording?: { redesign?: PluginLocaleBundles }): () => void
+    /** Non-reactive translator against the app's ACTIVE locale — for labels a hook cannot reach.
+     *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:70-72, :186 */
+    t: PluginTranslate
+    /** Observe locale changes (not the initial registration), for rebuilding static labels.
+     *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:73-75, :184 */
+    onLocaleChange(listener: () => void): () => void
+    /** Add a language for the WHOLE app. Registering never changes the active language.
+     *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:76-83, :185 */
+    registerAppLocale(id: string, registration: unknown): () => void
+  }
+
+  /** Reactive translator for React UI: re-renders on a locale switch and on a late bundle registration.
+   *  This is what binds the pane to the user's Hermes language instead of a control of our own.
+   *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:190-207 (`usePluginI18n`) */
+  export function usePluginI18n(pluginId: string): PluginTranslate
 }

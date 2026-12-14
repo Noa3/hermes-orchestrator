@@ -1,47 +1,43 @@
 /**
- * One place for every sentence this pane says, in the languages it ships.
+ * One place for every sentence this pane says, in the languages it ships — as a bundle for Hermes
+ * Desktop, not as a control of our own.
  *
- * Why a module and not inline strings: the assignment asks for a prepared, translatable product
- * (`REQUIREMENTS.md` F8/A3), and a pane whose text lives inside 2 200 lines of JSX cannot be
- * handed to a translator or checked for completeness. So text is data here, keyed, and the pane
- * reads it through `useT()`.
+ * The pane follows the language the user chose for Hermes Desktop. It does that the way the host
+ * intends: this module produces the locale bundles, `register(ctx)` hands them over once via
+ * `ctx.i18n.register(...)`, and every component translates through `usePluginI18n(id)`, which resolves
+ * against the app's ACTIVE locale and re-renders when the user switches language in Settings. There is
+ * therefore no language selector in this pane and no stored preference: two places to choose a language
+ * is one place too many.
  *
  * The rules this file keeps:
  *
- *   • English is the source of truth. A missing German key falls back to English and is reported by
- *     `missingKeys()`, which the test suite asserts is empty — a silently untranslated button is a bug,
- *     not a rounding error.
- *   • Placeholders are `{name}` and substituted by `t()`. No string concatenation at the call site:
- *     word order differs between languages.
+ *   • English is the source of truth, and it is the fallback the HOST applies too (then the raw key).
+ *     `missingKeys()` is asserted empty by the test suite — a silently untranslated button is a bug.
+ *   • Placeholders are `{name}` and substituted by `interpolate()`, our own function, because the host's
+ *     translator only formats positional `{0}` arguments for function-valued entries. No string
+ *     concatenation at the call site: word order differs between languages.
  *   • Nothing here decides behaviour. Keys describe what already happened (a status the backend
  *     returned, a refusal it wrote); the pane never substitutes its own optimistic wording for the
- *     engine's (see the module header of `index.tsx`). Backend sentences that arrive as DATA
- *     (`reason`, `gaps[]`, `policy.requires[]`) are rendered verbatim and are deliberately NOT keyed.
- *   • The default locale is the user's, then English: `hermes-orchestrator.locale` in localStorage
- *     (written by the switcher), else `navigator.language`, else `en`.
+ *     engine's. Backend sentences that arrive as DATA (`reason`, `gaps[]`, `policy.requires[]`) are
+ *     rendered verbatim and are deliberately NOT keyed.
  *
- * The host has no locale API a disk plugin may read (verified: `@hermes/plugin-sdk` exposes no
- * locale/i18n member, and `src/i18n` is app-internal), so the pane owns its own chooser. When the
- * host adds one, `resolveLocale()` is the single seam to change.
+ * Verified host surface (not assumed):
+ *   apps/desktop/src/i18n/plugin-i18n.ts:43-52  PluginMessages / PluginLocaleBundles (flat dotted keys)
+ *   apps/desktop/src/i18n/plugin-i18n.ts:65-84  PluginI18n.register / .t / .onLocaleChange
+ *   apps/desktop/src/i18n/plugin-i18n.ts:190-207  usePluginI18n(pluginId) — reactive, app-locale
+ *   apps/desktop/src/sdk/index.ts:1415, 1700-1730  the `ctx.i18n` door and its exports
  */
 
 export type Locale = 'en' | 'de'
 
-export const LOCALES: readonly Locale[] = ['en', 'de']
-
-/** How each language names itself — never translated, or a French user sees "German" in German. */
-export const LOCALE_LABELS: Record<Locale, string> = { en: 'English', de: 'Deutsch' }
-
-const STORAGE_KEY = 'hermes-orchestrator.locale'
-
 type Messages = Record<string, string>
+
 
 const en: Messages = {
   // ── header ──────────────────────────────────────────────────────────────────
   'pane.title': 'Hermes Visual Orchestrator',
   'pane.subtitle': 'Workflows, live state and Needs Attention over the Hermes board.',
   'pane.reload': 'Reload',
-  'pane.language': 'Language',
 
   // ── tabs ────────────────────────────────────────────────────────────────────
   'tab.graph': 'Graph & events',
@@ -203,7 +199,6 @@ const de: Messages = {
   'pane.title': 'Hermes Visual Orchestrator',
   'pane.subtitle': 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   'pane.reload': 'Neu laden',
-  'pane.language': 'Sprache',
 
   'tab.graph': 'Graph & Ereignisse',
   'tab.board': 'Board & Import',
@@ -345,6 +340,29 @@ const de: Messages = {
 
 const MESSAGES: Record<Locale, Messages> = { en, de }
 
+/** The bundles handed to Hermes Desktop once, from `register(ctx)`.
+ *
+ *  Registration is not selection: this only makes the strings available for the locales the app can
+ *  select, and the host resolves them against whatever language the user chose in Settings. That is the
+ *  whole point — one language switch in Hermes, none in this pane.
+ */
+export function pluginLocaleBundles(): Record<Locale, Messages> {
+  return { en, de }
+}
+
+/** Fill `{placeholders}` from `vars`.
+ *
+ *  Our own function rather than the host's argument formatting, which is positional (`{0}`, `{1}`) and
+ *  only applies to function-valued entries. An unknown placeholder is left visible on purpose: a
+ *  half-formed sentence is easier to report than a silently missing number.
+ */
+export function interpolate(template: string, vars?: Record<string, string | number>): string {
+  if (!vars) return template
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in vars ? String(vars[name]) : match,
+  )
+}
+
 /** Keys the given locale is missing — the test asserts these stay empty. */
 export function missingKeys(locale: Locale): string[] {
   if (locale === 'en') return []
@@ -356,75 +374,16 @@ export function messageKeys(): string[] {
   return Object.keys(en)
 }
 
-export function isLocale(value: unknown): value is Locale {
-  return typeof value === 'string' && (LOCALES as readonly string[]).includes(value)
-}
-
-/** Stored choice → the browser's preference → English. Never throws (storage can be blocked). */
-export function resolveLocale(read?: (key: string) => string | null): Locale {
-  try {
-    const stored = read ? read(STORAGE_KEY) : globalThis.localStorage?.getItem(STORAGE_KEY) ?? null
-    if (isLocale(stored)) return stored
-  } catch {
-    // Private mode / disabled storage: fall through to the browser's language.
-  }
-  const nav = typeof navigator === 'undefined' ? '' : navigator.language ?? ''
-  if (nav.toLowerCase().startsWith('de')) return 'de'
-  return 'en'
-}
-
-/** Persist a choice. Storage being unavailable is not worth failing a UI action over. */
-export function storeLocale(locale: Locale, write?: (key: string, value: string) => void): void {
-  try {
-    if (write) write(STORAGE_KEY, locale)
-    else globalThis.localStorage?.setItem(STORAGE_KEY, locale)
-  } catch {
-    // The pane keeps the in-memory choice for this session; nothing else breaks.
-  }
-}
-
-/**
- * Translate one key. `vars` fills `{placeholders}`.
+/** Pure translation, for the tests and for the fallback path where a host exposes no translator.
  *
- * A key that exists in neither language returns the key itself: a visible, greppable
- * `tab.board`-looking string in the UI is a better failure than a blank button.
+ *  In the pane the host does the resolving (`usePluginI18n`), so that the text follows the app's active
+ *  locale and re-renders when the user switches. This function answers the same question without React
+ *  and without a host: English is the source of truth, and a key in neither table returns itself —
+ *  greppable, visible, never an empty button.
  */
 export function translate(locale: Locale, key: string, vars?: Record<string, string | number>): string {
   const table = MESSAGES[locale] ?? en
-  const template = table[key] ?? en[key] ?? key
-  if (!vars) return template
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in vars ? String(vars[name]) : match,
-  )
+  return interpolate(table[key] ?? en[key] ?? key, vars)
 }
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string
-
-/** A bound translator for one locale — what the hook returns and what pure helpers take. */
-export function translator(locale: Locale): Translate {
-  return (key, vars) => translate(locale, key, vars)
-}
-
-// ── the live choice ───────────────────────────────────────────────────────────
-// One module-level atom rather than a prop drilled through every card: the pane has two columns and
-// a dozen nested components, and a language that only half the tree follows is worse than no
-// switcher. `useLocale()` subscribes; `setLocale()` is the only writer and it persists.
-
-let current: Locale = resolveLocale()
-const listeners = new Set<() => void>()
-
-export function getLocale(): Locale {
-  return current
-}
-
-export function setLocale(next: Locale): void {
-  if (!isLocale(next) || next === current) return
-  current = next
-  storeLocale(next)
-  for (const listener of listeners) listener()
-}
-
-export function subscribeLocale(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}

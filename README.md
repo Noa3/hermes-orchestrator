@@ -106,18 +106,23 @@ plus that data directory.
 
 ## Languages
 
-Text lives in [`desktop/src/i18n.ts`](desktop/src/i18n.ts) as a keyed register, not inside 2 200 lines of
-JSX, so adding a language is a data change rather than a refactor:
+The pane speaks **whatever language you chose for Hermes Desktop** — there is no language control in the
+Orchestrator tab. It hands its bundles to the host once (`ctx.i18n.register`, in `register(ctx)`) and
+translates through `usePluginI18n(id)`, which resolves against the app's active locale and re-renders when
+you switch language in Settings. English and German ship today; the host falls back to English, then to
+the raw key.
+
+Adding a language is a data change in [`desktop/src/i18n.ts`](desktop/src/i18n.ts), not a refactor:
 
 ```ts
 const fr: Messages = { 'pane.title': 'Orchestrateur visuel Hermes', /* … */ }
+export function pluginLocaleBundles() { return { en, de, fr } }   // and pick it in Hermes' settings
 ```
 
-A missing key falls back to English and is reported by `missingKeys()`, which the suite asserts is empty.
-The choice is remembered (`hermes-orchestrator.locale`), defaults to the browser's language, then English.
-Backend sentences that arrive as **data** (`reason`, `gaps[]`, `policy.requires[]`) are rendered verbatim
-and are intentionally *not* translated: the UI has no sentence of its own to substitute for the engine's
-refusal.
+A missing key is reported by `missingKeys()`, which the suite asserts is empty, and the suite also checks
+that a translation keeps its English placeholders. Backend sentences that arrive as **data** (`reason`,
+`gaps[]`, `policy.requires[]`) are rendered verbatim and are intentionally *not* translated: the UI has no
+sentence of its own to substitute for the engine's refusal.
 
 ## Run the tests
 
