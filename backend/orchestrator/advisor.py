@@ -237,6 +237,42 @@ def detect_stalled_runs(facts: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+#: What the board's own `block_kind` says about a stopped card: the host's word, one sentence of reading,
+#: and the cheapest first move. The four words are the host's (`VALID_BLOCK_KINDS`,
+#: ``hermes_cli/kanban_db.py:112``); the sentences are ours. `None` is not "unknown" — the failure breaker
+#: parks a card with **no** kind deliberately, "the policy is the supervisor's, not the kernel's"
+#: (``hermes_cli/kanban_db.py:3118-3121``), which is why a failed task and a waiting task look identical
+#: until the counter is read alongside the kind.
+_BLOCK_MEANING: dict[str | None, tuple[str, str]] = {
+    "dependency": ("it waits on a parent task that is not finished — that is sequential work, not a "
+                   "failure", "look at the parent, not at this card"),
+    # Both readings of this word are the host's, and both were seen live: it means a person is needed,
+    # and a `dependency` claim with no open parent is re-kinded to it so `recompute_ready` cannot respawn
+    # the card context-free (`kanban_db.py:3096-3099`). Either way a reply is what moves it.
+    "needs_input": ("a person is needed — or a dependency claim turned out to have nothing open behind "
+                    "it, which the host files under this same word",
+                    "answer it on the task with orchestrator_reply_attention"),
+    "capability": ("the assignee's profile could not do what the card asks",
+                   "decide who can do it before it is retried"),
+    "transient": ("a failure the host counts toward its own loop breaker and expects to retry",
+                  "let the host retry before intervening"),
+}
+_BREAKER_PARKED = ("the host's failure breaker stopped this card — no block kind, failures recorded — so "
+                   "nobody asked a question, the run ended badly",
+                   "read the worker's session output before deciding anything")
+_NO_EVIDENCE = ("the card carries no block kind and no failure counter, so the board does not say why it "
+                "stopped", "read the task's blocker in the Live Session Inspector")
+
+
+def _stopped_meaning(kind: str | None, failures: int) -> tuple[str, str]:
+    """Read the host's word, or the two facts that stand in for it when there is no word."""
+    if kind in _BLOCK_MEANING:
+        return _BLOCK_MEANING[kind]
+    if kind is None and failures:
+        return _BREAKER_PARKED
+    return _NO_EVIDENCE
+
+
 def detect_blocked_too_long(facts: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
     """§ 11 row 2: blocked, and blocked for longer than the policy window.
 
@@ -257,6 +293,11 @@ def detect_blocked_too_long(facts: dict[str, Any]) -> tuple[list[dict[str, Any]]
         first = _earliest(observed)
         blocked = [e for e in facts["events"].get(HOOK_BLOCKED, []) if e["kanban_task_id"] == task_id]
         quote = str((_latest(blocked) and _payload(_latest(blocked)).get("reason")) or "").strip()
+        kind_info = (facts.get("block_kinds") or {}).get(task_id or "") or {}
+        kind = str(kind_info.get("kind") or "").strip() or None
+        recurrences = int(kind_info.get("recurrences") or 0)
+        failures = int((facts.get("failure_counts") or {}).get(task_id or "", 0) or 0)
+        meaning, first_move = _stopped_meaning(kind, failures)
         if first is None:
             observations += 1
             continue
@@ -276,17 +317,20 @@ def detect_blocked_too_long(facts: dict[str, Any]) -> tuple[list[dict[str, Any]]
         findings.append(_finding(
             cause_class=CAUSE_BLOCKED_TOO_LONG, node_id=node_id, kanban_task_id=task_id,
             problem=f"This task has been blocked for {_human_age(age)} without moving.",
-            observed_cause=(f"blocked since {first['ts']} (our first observation); "
-                            f"blocker as the host reported it: {quote!r}" if quote else
-                            f"blocked since {first['ts']} (our first observation); no blocker text "
-                            f"reached us on the kanban_task_blocked hook"),
-            tried=["read the board (status)", "read our observation log",
-                   "read the kanban_task_blocked hook payload"],
-            options=["answer the blocker on the task with orchestrator_reply_attention",
-                     "orchestrator_handoff to route the question to the right profile"],
-            recommendation="a blocker is somebody's question; answering it is cheaper than re-running it",
+            observed_cause=(f"blocked since {first['ts']} (our first observation); the board says "
+                            f"block_kind={kind!r} — {meaning}"
+                            + (f"; blocker as the host reported it: {quote!r}" if quote else
+                               "; no blocker text reached us on the kanban_task_blocked hook")),
+            tried=["read the board (status, block_kind, consecutive_failures)",
+                   "read our observation log", "read the kanban_task_blocked hook payload"],
+            options=[first_move,
+                     "orchestrator_handoff to route the question to the right profile",
+                     "orchestrator_reply_attention to answer it on the task itself"],
+            recommendation=(f"{meaning}: {first_move}"),
             evidence={"blocked_seconds": age, "window_seconds": window,
-                      "first_observed_at": first["ts"], "hook_events": len(blocked)}))
+                      "first_observed_at": first["ts"], "hook_events": len(blocked),
+                      "block_kind": kind, "block_recurrences": recurrences,
+                      "consecutive_failures": failures}))
     return findings, observations
 
 
@@ -469,7 +513,7 @@ def _facts(conn: sqlite3.Connection, workflow_id: str, now: datetime, trigger: s
             "head_revision": node_info.get("head_revision"),
             "bindings": reconcile.bindings(conn, workflow_id),
             "projection": {}, "events": {}, "budget": {}, "recorded_runs": recorded,
-            "failure_counts": {}, "now": now}
+            "failure_counts": {}, "block_kinds": {}, "now": now}
 
 
 def _project(facts: dict[str, Any], recon: Mapping[str, Any]) -> None:
@@ -478,6 +522,10 @@ def _project(facts: dict[str, Any], recon: Mapping[str, Any]) -> None:
     # carried here instead of paying for a second board query.
     for task in (recon.get("found_tasks") or []):
         facts["failure_counts"][str(task["id"])] = int(task.get("consecutive_failures") or 0)
+        facts["block_kinds"][str(task["id"])] = {
+            "kind": task.get("block_kind"),
+            "recurrences": int(task.get("block_recurrences") or 0),
+        }
 
 
 def _record_observations(conn: sqlite3.Connection, facts: dict[str, Any], task_ids: list[str]) -> int:

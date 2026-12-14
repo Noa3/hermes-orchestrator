@@ -15,6 +15,10 @@ task is created, edited or reassigned anywhere in here. None of it has a pane co
 untested gets a button (`TESTING.md` category 12, `REQUIREMENTS.md` finding A5), so nothing below is claimed
 as clickable.
 
+### Added
+
+* **A stopped card now says which kind of stopped it is.** The advisor reads the board's own `block_kind` and `block_recurrences` and reads them out loud: a card waiting on a parent is "sequential work, not a failure" and the advice is to look at the parent; `needs_input` leads with answering it on the task; `transient` says let the host retry; and a card with no kind but a consecutive-failure count is named for what it is — the host's failure breaker stopped it, nobody asked a question, so reading the worker's session output comes first. Before this, a deliberate failure, a card waiting for a human and a card waiting for a parent produced one identical Needs Attention text ("no blocker text reached us on the kanban_task_blocked hook") — the kind of noise that makes an advisor get ignored. The kind lives only on the task row: the `kanban_task_blocked` hook carries `reason` but not `kind`, so the read-only view gained two columns, counters and labels only, still no content fields (`kanban_view.TASK_COLUMNS`). Verified against the real host, where a deliberate failure leaves `status='blocked'`, `block_kind=NULL`, `consecutive_failures=1` and no `blocked` event at all (`TESTING.md` 11c).
+
 ### Fixed
 
 * **A refused handoff no longer reads as a handover.** The event row was typed `orchestrator.handoff.<kind>` whether the host accepted the write or refused it, so a log reader counting handovers counted refusals too. Refusals now carry a `.failed` suffix, matching `orchestrator.task.create_failed` and `attention.reply.failed`. Found by driving the real host: `kanban_request_review` refuses a card whose parents are still open and a reviewer that is not an installed profile, so refusals are normal traffic, not a corner case.

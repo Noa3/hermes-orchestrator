@@ -118,6 +118,8 @@ key together with `node_id`:
 `stalled_run`, `blocked_too_long`, `failed_attempt`, `unbound_node`, `contract_unmet`, `policy_breach`,
 `silent_degradation`.
 
+`blocked_too_long` reads the board's `block_kind` — the host's own word for which kind of stopped a card is (`dependency` / `needs_input` / `capability` / `transient`, or `NULL` when the failure breaker parked it) — and puts it in `observed_cause`, in the first entry of `options`, and in `evidence` as `block_kind`, `block_recurrences` and `consecutive_failures`. A word we have never seen stays the host's word: an unrecognised kind falls back to "the board does not say why it stopped" rather than to our nearest guess.
+
 Reconciler cause classes (`orchestrator.reconcile`): `task_gone`, `unbound_node`, `intent_not_landed`,
 `intent_ambiguous`, `orphan_task`, `board_unreachable`, `dependency_drift`.
 

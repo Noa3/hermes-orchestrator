@@ -33,6 +33,13 @@ TASK_COLUMNS: tuple[str, ...] = (
     "id", "title", "assignee", "status", "priority", "created_by", "created_at", "started_at",
     "completed_at", "workspace_kind", "branch_name", "consecutive_failures", "claim_expires",
     "worker_pid", "session_id",
+    # `block_kind` is the host's own word for *which kind* of stopped this is — one of
+    # `dependency` / `needs_input` / `capability` / `transient`, or NULL when the failure breaker parked
+    # the card (`hermes_cli/kanban_db.py:112`, `:3092-3121`). A label, not content, and the only place
+    # the kind is recorded: the `kanban_task_blocked` hook carries `reason` but not `kind`
+    # (`hermes_cli/plugins.py:171-175`). `block_recurrences` is the host's own count of block→unblock→
+    # re-block cycles before it routes to `triage` (`kanban_db.py:114-116`).
+    "block_kind", "block_recurrences",
 )
 EXCLUDED_COLUMNS: tuple[str, ...] = ("body", "result", "workspace_path", "tenant", "claim_lock")
 

@@ -38,7 +38,11 @@ CREATE TABLE tasks (
     id TEXT PRIMARY KEY, title TEXT, assignee TEXT, status TEXT, priority INTEGER,
     created_by TEXT, created_at TEXT, started_at TEXT, completed_at TEXT,
     workspace_kind TEXT, branch_name TEXT, consecutive_failures INTEGER,
-    claim_expires INTEGER, worker_pid INTEGER, session_id TEXT, body TEXT
+    claim_expires INTEGER, worker_pid INTEGER, session_id TEXT, body TEXT,
+    -- the host's own vocabulary for *which kind* of stopped this is, and how many times it has been
+    -- unblocked and re-blocked (hermes_cli/kanban_db.py:112-116). Absent on an older board file, and
+    -- kanban_view._readable_columns tolerates that; a test below covers the shape without them.
+    block_kind TEXT, block_recurrences INTEGER
 );
 """
 
@@ -271,6 +275,21 @@ class Sweeps(unittest.TestCase):
                          (T0_ISO, attention_id))
         db.with_write(run)
 
+    def set_block(self, task_id: str, *, kind: str | None, failures: int | None = None,
+                  recurrences: int = 0) -> None:
+        """Set the board's own stop vocabulary for one task, as the host would have left it."""
+        board = sqlite3.connect(self.board_file)
+        try:
+            sql = "UPDATE tasks SET block_kind = ?, block_recurrences = ?"
+            args: list[object] = [kind, recurrences]
+            if failures is not None:
+                sql += ", consecutive_failures = ?"
+                args.append(failures)
+            board.execute(sql + " WHERE id = ?", (*args, task_id))
+            board.commit()
+        finally:
+            board.close()
+
     def board_task_count(self) -> int:
         board = sqlite3.connect(self.board_file)
         try:
@@ -341,6 +360,61 @@ class Sweeps(unittest.TestCase):
         row = next(r for r in self.rows("attention", wid) if r["id"] == item["id"])
         self.assertEqual(row["state"], "open")
         self.assertIn("mode=assisted", row["mode_context"])
+
+    def _blocked_past_the_window(self, wid: str) -> dict:
+        self.set_policy(wid, limits=policy.Limits(blocked_attention_window_s=3600))
+        self.log_event(workflow_id=wid, type=advisor.EVENT_OBSERVED_BLOCKED, task_id="t-blocked",
+                       source="cron", ts=(T0 - timedelta(hours=3)).isoformat())
+        out = db.with_write(lambda tx: advisor.run_sweep(tx, workflow_id=wid, apply=True, now=T0))
+        return next(f for f in out["findings"] if f["cause_class"] == "blocked_too_long")
+
+    def test_a_card_waiting_for_a_person_says_so_and_asks_for_an_answer(self) -> None:
+        """`needs_input` is the one stop where the fix is a reply, so the item must lead with that."""
+        wid = self.make_workflow(node_ids=("n-blocked",))
+        self.bind(wid, "n-blocked", "t-blocked")
+        self.set_block("t-blocked", kind="needs_input")
+        finding = self._blocked_past_the_window(wid)
+        self.assertIn("a person is needed", finding["observed_cause"])
+        self.assertIn("dependency claim turned out to have nothing open", finding["observed_cause"],
+                      "the host files an empty dependency claim under the same word, and saying only "
+                      "'a person is needed' would be a guess about which one this is")
+        self.assertIn("block_kind='needs_input'", finding["observed_cause"])
+        self.assertEqual(finding["options"][0],
+                         "answer it on the task with orchestrator_reply_attention")
+        self.assertEqual(finding["evidence"]["block_kind"], "needs_input")
+
+    def test_a_card_waiting_on_a_parent_is_not_reported_as_a_failure(self) -> None:
+        """Sequential work that is merely slow must not read as something having gone wrong."""
+        wid = self.make_workflow(node_ids=("n-blocked",))
+        self.bind(wid, "n-blocked", "t-blocked")
+        self.set_block("t-blocked", kind="dependency")
+        finding = self._blocked_past_the_window(wid)
+        self.assertIn("sequential work, not a failure", finding["observed_cause"])
+        self.assertEqual(finding["options"][0], "look at the parent, not at this card")
+
+    def test_a_card_the_host_stopped_retrying_is_named_as_a_stopped_run(self) -> None:
+        """No block kind plus a failure counter is how the breaker parks a card (kanban_db.py:3118-3121).
+
+        Proven against the real host in the step-8 walkthrough: a deliberate failure through
+        `_record_task_failure(..., force_trip=True)` leaves `status='blocked'`, `block_kind=NULL`,
+        `consecutive_failures=1` and no `blocked` audit event — nothing on the board says "failed" in
+        words, so this pair of facts is the only evidence there is.
+        """
+        wid = self.make_workflow(node_ids=("n-blocked",))
+        self.bind(wid, "n-blocked", "t-blocked")
+        self.set_block("t-blocked", kind=None, failures=1)
+        finding = self._blocked_past_the_window(wid)
+        self.assertIn("failure breaker stopped this card", finding["observed_cause"])
+        self.assertEqual(finding["options"][0],
+                         "read the worker's session output before deciding anything")
+        self.assertEqual(finding["evidence"]["consecutive_failures"], 1)
+
+    def test_the_host_four_words_are_the_only_ones_we_claim_to_read(self) -> None:
+        """A kind we have never seen stays the host's word, not our nearest guess."""
+        self.assertEqual(sorted(k for k in advisor._BLOCK_MEANING if k),
+                         ["capability", "dependency", "needs_input", "transient"])
+        meaning, first_move = advisor._stopped_meaning("quantum", 0)
+        self.assertEqual((meaning, first_move), advisor._NO_EVIDENCE)
 
     def test_a_fresh_blocker_is_not_yet_a_problem(self) -> None:
         wid = self.make_workflow(node_ids=("n-blocked",))
