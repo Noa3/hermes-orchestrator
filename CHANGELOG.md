@@ -7,6 +7,15 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Tests
+
+* **The autonomous promise with a real model** (`orchestrator.real-autonomous.e2e.ts`, opt-in like the other
+  real-model spec): Autonomous in Settings, a project with a one-sentence description, one *Plan & build* click —
+  then no click. A real local model (Strata `nvfp4-nvfp4`) stored a valid plan **and started it** through this
+  plugin's tools, Hermes' dispatcher handed the card to a real worker on its tick, and the worker wrote
+  `NOTE.md` (`hello from the orchestrator`) and closed the card: 100 %, *Complete* offered, 1.7 min, seen in the
+  real app. What it does not prove: that a plan is a good plan.
+
 ### Added
 
 * **Settings ▸ Diagnose.** One card shows the plugin, schema and Hermes versions, how big the data is and where it

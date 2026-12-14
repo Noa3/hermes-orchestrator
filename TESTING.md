@@ -88,6 +88,19 @@ Flakiness, counted: of the last seven full runs (both install variants) six were
 version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
 fixed.
 
+### The autonomous promise with a real model (opt-in)
+
+```
+ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:47831/v1 ORCH_E2E_REAL_MODEL=nvfp4-nvfp4 \
+  npm --prefix desktop run e2e -- --grep real-autonomous
+```
+
+Autonomous in Settings, a project with a description, one *Plan & build* click, then no click: the spec waits
+until every card on the sandbox board is done and a `NOTE.md` exists. Last run (2026-12-15, Strata
+`nvfp4-nvfp4`, local): the agent planned and started one task, the dispatcher handed it to a real worker, the
+worker wrote `hello from the orchestrator` and closed it — 100 %, *Complete* offered, 1.7 min. Use a free
+endpoint; the sandbox sends no API key.
+
 ### A real crash in the window that matters
 
 `desktop/e2e/orchestrator.crash.e2e.ts` (part of `npm run e2e`, ~45 s): the sandbox app is started with
