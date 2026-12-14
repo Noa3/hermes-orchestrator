@@ -30,12 +30,16 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import hashlib
 import json
 import os
+import struct
 import subprocess
 import sys
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 PLUGIN = "hermes-orchestrator"
 
@@ -46,6 +50,88 @@ GRAPH = {
     ],
     "edges": [{"source": "n1", "target": "end"}],
 }
+
+
+class MiniWebSocket:
+    """Just enough RFC 6455 for one loopback JSON-RPC session, on the stdlib alone.
+
+    Why not the `websockets` package: the import gate (`tools/check_imports.py`) allows only the
+    standard library and the host's own packages, for dev tools as much as for the plugin, so this
+    script must not add a dependency a user would have to install. Text frames, client masking,
+    ping/pong and close are handled; extensions and fragmented sends are not needed here.
+    """
+
+    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self.reader = reader
+        self.writer = writer
+
+    @classmethod
+    async def connect(cls, url: str, protocols: list[str]) -> "MiniWebSocket":
+        parts = urlsplit(url)
+        if parts.scheme != "ws" or parts.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise SystemExit(f"refusing non-loopback or non-ws gateway URL: {parts.scheme}://{parts.hostname}")
+        reader, writer = await asyncio.open_connection(parts.hostname, parts.port or 80)
+        key = base64.b64encode(os.urandom(16)).decode()
+        request = (f"GET {parts.path or '/'} HTTP/1.1\r\n"
+                   f"Host: {parts.hostname}:{parts.port}\r\n"
+                   "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                   f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n"
+                   f"Sec-WebSocket-Protocol: {', '.join(protocols)}\r\n\r\n")
+        writer.write(request.encode())
+        await writer.drain()
+        head = await reader.readuntil(b"\r\n\r\n")
+        status = head.split(b"\r\n", 1)[0].decode(errors="replace")
+        if " 101 " not in status:
+            raise SystemExit(f"WebSocket upgrade refused: {status}")
+        expected = base64.b64encode(hashlib.sha1(
+            (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        if expected.encode() not in head:
+            raise SystemExit("WebSocket upgrade answer did not carry the expected accept key")
+        return cls(reader, writer)
+
+    async def send(self, text: str) -> None:
+        await self._frame(0x1, text.encode())
+
+    async def _frame(self, opcode: int, payload: bytes) -> None:
+        mask = os.urandom(4)
+        length = len(payload)
+        if length < 126:
+            header = struct.pack("!BB", 0x80 | opcode, 0x80 | length)
+        elif length < 65536:
+            header = struct.pack("!BBH", 0x80 | opcode, 0x80 | 126, length)
+        else:
+            header = struct.pack("!BBQ", 0x80 | opcode, 0x80 | 127, length)
+        self.writer.write(header + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+        await self.writer.drain()
+
+    async def recv(self) -> str:
+        message = b""
+        while True:
+            first, second = await self.reader.readexactly(2)
+            opcode, length = first & 0x0F, second & 0x7F
+            if length == 126:
+                (length,) = struct.unpack("!H", await self.reader.readexactly(2))
+            elif length == 127:
+                (length,) = struct.unpack("!Q", await self.reader.readexactly(8))
+            mask = await self.reader.readexactly(4) if second & 0x80 else b""
+            payload = await self.reader.readexactly(length)
+            if mask:
+                payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+            if opcode == 0x8:
+                raise ConnectionError("gateway closed the WebSocket")
+            if opcode == 0x9:
+                await self._frame(0xA, payload)
+                continue
+            if opcode in (0x1, 0x0, 0x2):
+                message += payload
+                if first & 0x80:
+                    return message.decode()
+
+    async def close(self) -> None:
+        try:
+            await self._frame(0x8, b"")
+        finally:
+            self.writer.close()
 
 
 def attach(home: str) -> dict[str, Any]:
@@ -94,15 +180,13 @@ def why(result: dict[str, Any]) -> str:
 
 
 async def run(home: str) -> int:
-    import websockets  # imported here so --help works without the dependency
-
     endpoint = attach(home)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     report = Report()
     project_id: str | None = None
 
-    async with websockets.connect(endpoint["url"], subprotocols=endpoint["protocols"],
-                                  max_size=None) as ws:
+    ws = await MiniWebSocket.connect(endpoint["url"], endpoint["protocols"])
+    try:
         rpc = Rpc(ws)
         base = await rpc.call("status")
         report.check("read status", base.get("ok") is True,
@@ -172,6 +256,8 @@ async def run(home: str) -> int:
         log = await rpc.call("events", {"after": base.get("event_cursor", 0), "limit": 100})
         types = [e.get("type") for e in log.get("events", [])]
         report.check("events written", len(types) > 0, ", ".join(dict.fromkeys(t for t in types if t)))
+    finally:
+        await ws.close()
 
     print(f"\n{'OK' if report.failures == 0 else 'FAILED'}: {report.failures} failing step(s)")
     return 0 if report.failures == 0 else 1
