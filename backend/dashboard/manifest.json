@@ -3,7 +3,7 @@
   "label": "Orchestrator",
   "description": "Visual multi-agent orchestration over the Hermes Kanban board: workflow DAGs, autonomy policy, Needs Attention, drift reconciliation and a bounded recovery advisor. Kanban stays the task engine.",
   "icon": "Workflow",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "tab": {
     "path": "/hermes-orchestrator",
     "position": "end",

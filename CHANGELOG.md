@@ -5,6 +5,41 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 0.5.0 — describe it, and an agent plans it
+
+The user path is now: give a project a name and a description of what you want, press **Plan & build**,
+and a Hermes agent plans it with the orchestrator's tools — visible as a session (where its questions land)
+and as a plan under the project. A **Settings** tab decides how much it may do on its own.
+
+### Added
+
+* **Planning from a description.** `project_plan_start` records a planning run and returns a brief built
+  by code (`backend/orchestrator/planning.py`) from the description, the effective settings and the tool
+  contract; the pane opens an ordinary agent session (`session.create`) and sends it (`prompt.submit`),
+  both keyed by the run id so a retried click reuses the session; `project_plan_record` stores which
+  session got the brief, or why sending failed. The orchestrator makes no model call of its own.
+* **Plans land in their project.** `define_workflow` (tool and RPC) takes `project_id`: the plan is filed
+  under the project in the same transaction, and a *new* workflow starts with the autonomy configured for
+  that project. An existing workflow is never re-moded by a settings change.
+* **Settings tab** with global values and per-project overrides, each shown with where it came from:
+  `default_autonomy` (manual / assisted / autonomous), `auto_plan_on_create` (off by default — it starts
+  an agent on your model), `planner_instructions` (bounded text, guidance not a rule change). Only a
+  person can change them (confirmed click); every value is validated against a declared spec.
+* Migration 6: `setting` and `project_run`.
+
+### Decided against
+
+* **A separate "resolve problems automatically" switch.** Self-repair is the autonomy mode, which the
+  policy enforces on every recovery action. A switch that could only reword the planner's prompt would be
+  a control without enforcement, so it was removed before it shipped.
+
+### Verified, and what is not
+
+* 362 Python tests, 21 payload + 9 i18n + 6 planning-sequence tests, typecheck, build, import/name/manifest
+  gates.
+* **Not run live by the developer:** the planning hand-over itself. It opens a real agent session on the
+  user's (paid) model, so the first live run is the user's own click.
+
 ## 0.4.0 — the two hinges the goal names, and the restart proof
 
 A project could be created and could not hold a plan; a workflow had a status column and no door to
