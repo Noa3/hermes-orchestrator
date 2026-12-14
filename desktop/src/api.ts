@@ -226,7 +226,13 @@ export interface DiagnosticsPayload {
   format: string
   generated_at: string
   versions: Record<string, string | number | null>
-  data: { directory: string; database_bytes: number | null; rows: Record<string, number | null> }
+  data: {
+    directory: string
+    database_bytes: number | null
+    rows: Record<string, number | null>
+    /** Copies kept before a migration changed the database (0.5.10+), oldest first. */
+    migration_backups?: Array<{ file: string; bytes: number }>
+  }
   probes: Array<{ id: string | null; status: string; detail: string }>
   probe_summary: Record<string, number> | null
   recent_problems: Array<{ event: number; type: string; at: string; workflow_id: string | null; reason: string }>

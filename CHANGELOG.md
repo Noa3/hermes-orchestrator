@@ -7,7 +7,23 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Added
+
+* **A copy before every migration.** When an update has to change an existing database's schema, the plugin
+  first copies it with SQLite's online backup into `backups/` next to the database
+  (`data-schema5-20261215T001500Z.db`), keeps the newest three, and goes on; a new database is not copied, a
+  current one not again. A failed copy is logged and shown, and does not block the update. *Diagnose* lists the
+  copies. 5 tests (each old release's database is copied with its old schema and rows; a new database is not;
+  pruning keeps three); without the copy, 4 fail.
+
 ### Tests
+
+* **Updating from an older release keeps everything, without duplicate work** (`tests/test_upgrade.py`, 13
+  tests). The fixtures were written by the real code of 0.1.0 (schema 3), 0.3.0 (schema 4) and 0.4.0 (schema 5),
+  run from git by `tools/make_upgrade_fixture.py`: a plan with two revisions, its first card created, the plan
+  paused, and a project holding it. The current code migrates each to schema 6 and then shows the same plan,
+  card and pause, resumes it, does **not** create the card again, takes a third revision, and accepts projects
+  and settings. Mutation-checked: a migration that resets plan states and drops bindings fails 9 of the 13.
 
 * **The autonomous promise with a real model** (`orchestrator.real-autonomous.e2e.ts`, opt-in like the other
   real-model spec): Autonomous in Settings, a project with a one-sentence description, one *Plan & build* click —

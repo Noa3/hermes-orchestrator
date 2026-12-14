@@ -707,6 +707,8 @@ var en = {
   "diag.size": "{mb} MB in {dir}",
   "diag.probes": "probes: {ok} ok, {other} not ok",
   "diag.noProblems": "No problem in the last 2000 events.",
+  "diag.noBackups": "No copy before a migration yet — one is made when an update changes the database.",
+  "diag.backups": "{count} copy/copies kept from before a migration, the newest: {newest} (in backups/ next to the database).",
   "diag.problems": "{count} problem(s) in the last 2000 events — the newest:",
   "diag.saved": "Offered as {file}.",
   "diag.note": "Not in the file: plans, prompts, task bodies, comments, payloads, tickets and keys; your home folder is written as ~. A problem’s reason can name a plan or a card by its title — read it before you share the file.",
@@ -1329,6 +1331,8 @@ var de = {
   "diag.size": "{mb} MB in {dir}",
   "diag.probes": "Prüfungen: {ok} in Ordnung, {other} nicht",
   "diag.noProblems": "Kein Problem in den letzten 2000 Ereignissen.",
+  "diag.noBackups": "Noch keine Kopie vor einer Migration — sie entsteht, wenn ein Update die Datenbank ändert.",
+  "diag.backups": "{count} Kopie(n) von vor einer Migration aufbewahrt, die neueste: {newest} (in backups/ neben der Datenbank).",
   "diag.problems": "{count} Problem(e) in den letzten 2000 Ereignissen — die neuesten:",
   "diag.saved": "Als {file} angeboten.",
   "diag.note": "Nicht in der Datei: Pläne, Prompts, Aufgabentexte, Kommentare, Nutzdaten, Tickets und Schlüssel; dein Home-Ordner steht als ~. Der Grund eines Problems kann einen Plan oder eine Karte beim Titel nennen — lies ihn, bevor du die Datei teilst.",
@@ -3890,6 +3894,10 @@ function DiagnosticsCard({ api }) {
         t("diag.probes", { ok: summary.ok ?? 0, other: (summary.degraded ?? 0) + (summary.missing ?? 0) + (summary.unknown ?? 0) })
       ] })
     ] }),
+    /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.35rem" }, children: (data.data.migration_backups ?? []).length === 0 ? t("diag.noBackups") : t("diag.backups", {
+      count: (data.data.migration_backups ?? []).length,
+      newest: (data.data.migration_backups ?? [])[(data.data.migration_backups ?? []).length - 1].file
+    }) }),
     /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.35rem" }, children: problems.length === 0 ? t("diag.noProblems") : t("diag.problems", { count: problems.length }) }),
     problems.slice(0, 5).map((p) => /* @__PURE__ */ jsxs2("div", { style: { ...S.mono, fontSize: 11, color: C.textMuted, marginTop: "0.15rem" }, children: [
       p.at.slice(0, 19).replace("T", " "),

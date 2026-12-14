@@ -11,9 +11,13 @@ what ran, so an old install upgrades in place and a fresh install replays the wh
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Callable
+
+logger = logging.getLogger(__name__)
 
 MIGRATIONS: list[tuple[int, str, str | Callable[[sqlite3.Connection], None]]] = []
 
@@ -287,6 +291,58 @@ def current_version(conn: sqlite3.Connection) -> int:
     return int(row[0]) if row and row[0] is not None else 0
 
 
+#: Where a copy of an older database is kept before it is migrated, next to the database itself.
+BACKUP_DIR = "backups"
+#: How many of those copies are kept (the newest).
+BACKUPS_KEPT = 3
+#: What the last copy attempt did, for the preflight and the diagnostics bundle.
+LAST_BACKUP: dict[str, object] = {}
+
+
+def _database_file(conn: sqlite3.Connection) -> Path | None:
+    for row in conn.execute("PRAGMA database_list").fetchall():
+        if row[1] == "main" and row[2]:
+            return Path(row[2])
+    return None
+
+
+def backup_before_migrating(conn: sqlite3.Connection, version: int) -> Path | None:
+    """Copy an existing database before a migration changes it: SQLite's online backup, so the copy is
+    consistent even while another process reads. A new database (version 0) has nothing to lose and is not
+    copied. A failed copy is logged and recorded, and the migration goes on — a full disk would stop it anyway,
+    and refusing to start would leave the person with no orchestrator at all."""
+    if version <= 0:
+        return None
+    source = _database_file(conn)
+    if source is None:
+        return None
+    folder = source.parent / BACKUP_DIR
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    target = folder / f"{source.stem}-schema{version}-{stamp}.db"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        copy = sqlite3.connect(target)
+        try:
+            conn.backup(copy)
+        finally:
+            copy.close()
+    except Exception as exc:
+        LAST_BACKUP.clear()
+        LAST_BACKUP.update(ok=False, error=f"{type(exc).__name__}: {exc}", schema=version)
+        logger.warning("could not copy the database before migrating it from schema %s: %s", version, exc)
+        return None
+    for old in sorted(folder.glob(f"{source.stem}-schema*.db"), key=lambda p: p.name.rsplit("-", 1)[-1],
+                      reverse=True)[BACKUPS_KEPT:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    LAST_BACKUP.clear()
+    LAST_BACKUP.update(ok=True, file=target.name, schema=version)
+    logger.info("copied the database to %s before migrating it from schema %s", target, version)
+    return target
+
+
 def apply_migrations(conn: sqlite3.Connection) -> int:
     """Bring the database to :data:`LATEST_VERSION`. Idempotent and safe from any process.
 
@@ -295,8 +351,10 @@ def apply_migrations(conn: sqlite3.Connection) -> int:
     """
     from .db import write_tx
 
-    if current_version(conn) >= LATEST_VERSION:
+    found = current_version(conn)
+    if found >= LATEST_VERSION:
         return LATEST_VERSION
+    backup_before_migrating(conn, found)
     with write_tx(conn) as tx:
         tx.execute(
             "CREATE TABLE IF NOT EXISTS schema_version ("

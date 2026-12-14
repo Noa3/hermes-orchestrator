@@ -1676,6 +1676,12 @@ function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
             {summary && <>{' · '}{t('diag.probes', { ok: summary.ok ?? 0, other: (summary.degraded ?? 0) + (summary.missing ?? 0) + (summary.unknown ?? 0) })}</>}
           </div>
           <div style={{ marginTop: '0.35rem' }}>
+            {(data.data.migration_backups ?? []).length === 0
+              ? t('diag.noBackups')
+              : t('diag.backups', { count: (data.data.migration_backups ?? []).length,
+                newest: (data.data.migration_backups ?? [])[(data.data.migration_backups ?? []).length - 1]!.file })}
+          </div>
+          <div style={{ marginTop: '0.35rem' }}>
             {problems.length === 0 ? t('diag.noProblems') : t('diag.problems', { count: problems.length })}
           </div>
           {problems.slice(0, 5).map((p) => (

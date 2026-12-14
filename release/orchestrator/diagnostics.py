@@ -87,7 +87,12 @@ def bundle() -> dict[str, Any]:
         "versions": {"plugin": f"{PLUGIN_ID} {VERSION}", "schema": schema, "hermes": _hermes_version(),
                      "python": sys.version.split()[0], "platform": platform.platform(terse=True)},
         "data": {"directory": _home_free(data_dir), "database_bytes": db_file.stat().st_size if db_file.exists() else None,
-                 "rows": counts},
+                 "rows": counts,
+                 # Copies kept before a migration changed the database (migrations.backup_before_migrating).
+                 "migration_backups": [{"file": f.name, "bytes": f.stat().st_size}
+                                       for f in sorted((db_file.parent / migrations_mod.BACKUP_DIR).glob("*.db"))]
+                 if (db_file.parent / migrations_mod.BACKUP_DIR).is_dir() else [],
+                 "last_backup": dict(migrations_mod.LAST_BACKUP) or None},
         "probes": [{"id": c.get("id"), "status": c.get("status"), "detail": str(c.get("detail") or "")[:200]}
                    for c in probes.get("checks") or []],
         "probe_summary": probes.get("summary"),

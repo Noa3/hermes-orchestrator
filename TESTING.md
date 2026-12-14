@@ -27,7 +27,7 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state on `feat/production-ready`: **475 tests, OK**; import gate **70 files, no forbidden
+Current verified state on `feat/production-ready`: **493 tests, OK**; import gate **70 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
 **104 pane tests** green; browser harness **42/42**; desktop E2E **green** in the real app.
 
@@ -87,6 +87,13 @@ Flakiness, counted: of the last seven full runs (both install variants) six were
 *the planning agent never stored a plan*, its session ended its turn without our tool call — came right after a
 version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
 fixed.
+
+### Updating from an older release
+
+`tests/test_upgrade.py` (part of the unit suite): databases written by the real code of 0.1.0, 0.3.0 and 0.4.0
+(`tests/fixtures/upgrade/*.sql`, made by `tools/make_upgrade_fixture.py <commit> <out.sql>` from git) are opened
+by the current code, migrated, and used: same plan, revisions, card and pause; resume; no second card; a third
+revision; projects and settings. When a release adds a schema version, add a fixture from the release before it.
 
 ### The autonomous promise with a real model (opt-in)
 
