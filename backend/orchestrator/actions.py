@@ -756,7 +756,7 @@ def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
             return {"workflow_id": new_id, "created": created, "revision": rev["revision"],
                     "content_hash": rev["content_hash"], "cursor": cursor,
                     "board": slug or before["board"]}
-        done = db_mod.with_write(run)
+        done: Any = db_mod.with_write(run)
     except store_mod.StaleRevisionError as exc:
         # The transaction rolled back, and with it the decision row it held. A lost race is exactly the
         # moment a trail exists for, so it is audited on its own terms (I5).
@@ -1108,7 +1108,7 @@ def import_board(*, origin: Origin, board: str | None = None, title: str | None 
                          "edges": len(graph.edges), "bound": bound, "total_on_board": page["total"],
                          "read_at": page["read_at"], "terminal_added": added_terminal})
             return {"workflow_id": wid, "revision": rev, "bound": bound, "cursor": cursor}
-        done = db_mod.with_write(run)
+        done: Any = db_mod.with_write(run)
     except store_mod.StaleRevisionError as exc:
         return _result(origin, "import_board", ok=False,
                        reason=f"this workflow changed between the read and the write: {exc}",
@@ -1826,7 +1826,7 @@ def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "
                      "kanban_writes": "none", "board_still_dispatches": True,
                      "resume_basis": None if paused else basis})
         return {"status_row": result, "cursor": cursor, "status": to, "basis_note": basis}
-    done = db_mod.with_write(run)
+    done: Any = db_mod.with_write(run)
     to = done["status"]
 
     return _result(origin, "pause_resume", ok=True,
@@ -1841,3 +1841,79 @@ def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "
                                           "exists and `draft` when none does. Kanban remains the source "
                                           f"of truth for the work itself (I7); this resume used: "
                                           f"{done['basis_note']}"})
+
+
+def set_policy(*, origin: Origin, workflow_id: str, mode: str,
+               limits: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Let a person change a workflow's autonomy, and record the mode it changed *from*.
+
+    Before this verb existed, ``store.set_policy`` was written and tested and nothing called it: every
+    workflow was Manual with the default limits forever, so a plan with more parallel cards than Manual
+    allows could be authored and could never start (finding A13). The only way out was editing SQLite by
+    hand — which is not a product.
+
+    Three rules make the door honest, and each is load-bearing:
+
+    * the mode governs every other action, so it must not require the *old* mode's permission — Manual
+      has to be releasable in Manual, or nothing is ever releasable;
+    * ``policy.check`` still answers, and answers *who*: only the person at the ``ui`` door, never an
+      agent and never the scheduled advisor (see ``policy._decide``, ACTION_SET_POLICY);
+    * the audit row carries the mode the change came from, so a reader can tell which limits were in
+      force when autonomy was widened. The decision is taken in its own transaction before the write,
+      because :func:`_decide` opens one and nesting write transactions is how a busy gateway deadlocks.
+    """
+    if not origin.confirmed:
+        denied = policy_mod.Decision(
+            action=policy_mod.ACTION_SET_POLICY, mode=policy_mod.MANUAL, allowed=False,
+            reason="autonomy changes only after a person ticked the acknowledgement "
+                   "(confirmed must be true)",
+            requires=(policy_mod.REQ_USER_CONFIRMATION,))
+        return _deny(origin, "policy.set", denied, workflow_id=workflow_id,
+                     unmet=(policy_mod.REQ_USER_CONFIRMATION,))
+
+    # A refusal for a workflow we do not have must not leave an audit row pointing at nothing, so
+    # existence is checked on a read-only connection before anything is decided or written.
+    probe = db_mod.connect()
+    try:
+        known = store_mod.get_workflow(probe, workflow_id) is not None
+    finally:
+        probe.close()
+    if not known:
+        denied = policy_mod.Decision(
+            action=policy_mod.ACTION_SET_POLICY, mode=policy_mod.MANUAL, allowed=False,
+            reason=f"no workflow {workflow_id!r} in this plugin's database")
+        return _deny(origin, "policy.set", denied, workflow_id=workflow_id)
+
+    decision = _decide(origin, policy_mod.ACTION_SET_POLICY, workflow_id=workflow_id,
+                       usage={"requested_mode": mode},
+                       context={"requested_mode": mode})
+    unmet = policy_mod.unmet_requires(decision, door=origin.door,
+                                      facts={"confirmed": origin.confirmed})
+    if not decision.allowed or unmet:
+        return _deny(origin, "policy.set", decision, workflow_id=workflow_id, unmet=unmet)
+
+    def run(conn):
+        before = store_mod.get_policy(conn, workflow_id)
+        try:
+            updated = store_mod.set_policy(conn, workflow_id, mode=mode, limits=limits,
+                                           actor=origin.actor)
+        except ValueError as exc:  # e.g. an unattended flag that contradicts the mode
+            return {"ok": False, "reason": f"{type(exc).__name__}: {exc}"}
+        events_mod.append_event(conn, source=origin.event_source, type="policy.set",
+                                source_ref=workflow_id, actor=origin.actor,
+                                payload={"before": before["mode"], "after": updated["mode"],
+                                         "limits": updated["limits"], "workflow_id": workflow_id})
+        return {"before": before["mode"], "after": updated["mode"], "limits": updated["limits"],
+                "unattended": updated["unattended"]}
+
+    done: Any = db_mod.with_write(run)
+    if not done.get("ok", True):
+        return _result(origin, "policy.set", ok=False, reason=str(done["reason"]),
+                       workflow_id=workflow_id, decision=decision)
+    return _result(origin, "policy.set", ok=True,
+                   reason=f"autonomy changed from {done['before']} to {done['after']}; "
+                          f"{decision.reason}",
+                   workflow_id=workflow_id, decision=decision,
+                   effect={"mode": done["after"], "previous_mode": done["before"],
+                           "limits": done["limits"], "unattended": done["unattended"]})
+

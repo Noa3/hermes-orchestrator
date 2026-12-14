@@ -30,8 +30,8 @@ from .actions import Origin
 from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_AGENT,
                       RPC_ATTENTION_REPLY,
                       RPC_CREATE_TASKS, RPC_DEFINE_WORKFLOW, RPC_EVENTS, RPC_HANDOFF,
-                      RPC_IMPORT_BOARD, RPC_PAUSE, RPC_PREFLIGHT, RPC_RECONCILE, RPC_STATUS,
-                      RPC_VALIDATE_REVISION)
+                      RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_RECONCILE,
+                      RPC_STATUS, RPC_VALIDATE_REVISION)
 
 
 def _str(params: dict[str, Any], key: str) -> str:
@@ -228,6 +228,33 @@ def pause_handler(params: dict[str, Any] | None = None, *, session_id: str | Non
         paused=bool(params["paused"]), reason=_str(params, "reason"))
 
 
+def policy_set_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                       ) -> dict[str, Any]:
+    """Change a workflow's autonomy mode and limits — a person's decision, never an agent's.
+
+    The mode governs every other verb, so it cannot be gated by itself (``policy._decide``,
+    ACTION_SET_POLICY: only the ``ui`` door, with a ticked acknowledgement). A truthy string is not an
+    acknowledgement: the same rule every other door learned in commit ``cb23527``.
+    """
+    params = params or {}
+    workflow_id = _str(params, "workflow_id")
+    if not workflow_id:
+        return {"ok": False, "error": "workflow_id is required"}
+    mode = _str(params, "mode")
+    if mode not in policy_mod.MODES:
+        return {"ok": False, "error": f"mode must be one of: {', '.join(policy_mod.MODES)}"}
+    if params.get("confirmed") is not True:
+        return {"ok": False,
+                "error": "confirmed must be true: raising autonomy changes what this plugin may do "
+                         "without asking again, so the pane has to say so before it is pressed"}
+    limits = params.get("limits")
+    if limits is not None and not isinstance(limits, dict):
+        return {"ok": False, "error": "limits must be an object of limit names to values"}
+    return actions_mod.set_policy(
+        origin=Origin.ui(rpc=RPC_POLICY_SET, confirmed=True, session_id=session_id),
+        workflow_id=workflow_id, mode=mode, limits=limits)
+
+
 def reconcile_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
                       **_kw: Any) -> dict[str, Any]:
     """Drift between the head revision and the board, read-only (§ 11)."""
@@ -312,6 +339,9 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
      "Answer a Needs Attention item by commenting on the exact task that raised it"),
     (RPC_PAUSE, pause_handler,
      "Pause or resume the orchestrator's own next step; ready Kanban tasks keep being dispatched"),
+    (RPC_POLICY_SET, policy_set_handler,
+     "Change a workflow's autonomy mode and limits (needs a confirmed click; audited with the mode it"
+     " came from, and unreachable for an agent or the scheduled advisor)"),
     (RPC_RECONCILE, reconcile_handler,
      "Read-only drift report: does the head revision still match the board (nothing is repaired here)"),
     (RPC_ADVISOR, advisor_handler,

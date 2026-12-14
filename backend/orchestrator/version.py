@@ -91,6 +91,7 @@ RPC_CREATE_TASKS = "create_tasks"
 RPC_HANDOFF = "handoff"
 RPC_ATTENTION_REPLY = "attention_reply"
 RPC_PAUSE = "pause"
+RPC_POLICY_SET = "policy_set"
 RPC_RECONCILE = "reconcile"
 RPC_ADVISOR = "advisor"
 RPC_ADVISOR_RUN = "advisor_run"
@@ -107,6 +108,7 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_HANDOFF,
     RPC_ATTENTION_REPLY,
     RPC_PAUSE,
+    RPC_POLICY_SET,
     RPC_RECONCILE,
     RPC_ADVISOR,
     RPC_ADVISOR_RUN,

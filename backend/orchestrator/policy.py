@@ -43,6 +43,11 @@ ACTION_PAUSE_RESUME = "pause_resume"
 #: table because it is a mutation with a blast radius: whoever can schedule the sweeper can schedule
 #: anything, so it is the user's decision in every mode and nobody's button in Unattended.
 ACTION_SCHEDULE_ADVISOR = "schedule_advisor_job"
+#: Changing the autonomy mode (and its limits) is the person's own act, not an action *inside* a mode.
+#: It is still a row on this table, because the table's job is to answer "may this happen?" for every
+#: mutation we serve — and "an agent may widen its own autonomy" must be a visible *no*, not an
+#: omission a reader has to notice. Only the ``ui`` door with a ticked acknowledgement can satisfy it.
+ACTION_SET_POLICY = "set_policy"
 
 #: The one sentence that has to be true whenever pause is offered. It lives here, next to the action it
 #: qualifies, because the UI, the RPC and the audit row must not be able to disagree about what pausing
@@ -56,7 +61,7 @@ ACTIONS: tuple[str, ...] = (
     ACTION_READ, ACTION_EDIT_DEFINITION, ACTION_APPLY_REVISION, ACTION_ASSIGN_AGENT, ACTION_SPLIT,
     ACTION_SKIP_CANCEL, ACTION_CREATE_RECOVERY, ACTION_NUDGE_DISPATCH, ACTION_GIT_WORKTREE,
     ACTION_NETWORK, ACTION_ANSWER_APPROVAL, ACTION_START_SESSION, ACTION_HANDOFF,
-    ACTION_REPLY_ATTENTION, ACTION_PAUSE_RESUME, ACTION_SCHEDULE_ADVISOR,
+    ACTION_REPLY_ATTENTION, ACTION_PAUSE_RESUME, ACTION_SCHEDULE_ADVISOR, ACTION_SET_POLICY,
 )
 
 USER_CALLER = "user"
@@ -358,6 +363,19 @@ def _decide(action: str, mode: str, limits: Limits, caller: str,
                            "on a clock is the user's decision, not a side effect of a tool call"), ()
         return True, (f"{mode}: the user may enable the named advisor job after reading what it does "
                       f"and does not do"), (REQ_USER_CONFIRMATION,)
+
+    if action == ACTION_SET_POLICY:
+        # The mode cannot govern its own change: a workflow locked to Manual must still be releasable,
+        # otherwise the only way out of the default would be editing SQLite by hand (A13). What the
+        # table *can* say is who may do it, and that is nobody but the person at the UI door.
+        if caller == ADVISOR_CALLER:
+            return False, ("a scheduled job never widens the autonomy it runs under; the person who "
+                           "owns the gateway decides that (ARCHITECTURE.md § 9)"), ()
+        if caller == AGENT_CALLER:
+            return False, ("an agent may not raise its own autonomy: a model writing \"confirmed\" into "
+                           "its arguments is not evidence that a human agreed (§ 10)"), ()
+        return True, (f"a person may change autonomy from {mode}; the change is audited with the mode "
+                      f"it came from"), (REQ_USER_CONFIRMATION,)
 
     return False, f"unknown action {action!r}: denied", ()
 
