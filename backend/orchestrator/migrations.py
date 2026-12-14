@@ -246,6 +246,32 @@ CREATE TABLE IF NOT EXISTS project_workflow (
 CREATE INDEX IF NOT EXISTS project_workflow_workflow ON project_workflow (workflow_id);
 """)))
 
+# 6 — settings (global defaults + per-project overrides) and planning runs. A setting is a declared key
+# (`settings.SPEC`); the table only stores values a person chose, so "no row" always means "the default".
+# A planning run records which Hermes session was asked to plan which project, so the pane can show it
+# after a restart instead of forgetting that an agent is working on the brief.
+MIGRATIONS.append((6, "settings and planning runs", _migration("""
+CREATE TABLE IF NOT EXISTS setting (
+    scope      TEXT NOT NULL,                 -- 'global' or a project_id
+    key        TEXT NOT NULL,
+    value      TEXT NOT NULL,                 -- JSON, validated against settings.SPEC before writing
+    updated_at TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    PRIMARY KEY (scope, key)
+);
+CREATE TABLE IF NOT EXISTS project_run (
+    run_id      TEXT PRIMARY KEY,
+    project_id  TEXT NOT NULL,
+    session_id  TEXT,                         -- the Hermes session that received the brief, once known
+    state       TEXT NOT NULL,                -- requested|submitted|failed
+    brief_hash  TEXT NOT NULL,                -- which version of the brief was sent
+    detail      TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS project_run_project ON project_run (project_id, created_at);
+""")))
+
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 

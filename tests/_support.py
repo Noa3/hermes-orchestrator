@@ -28,7 +28,7 @@ for host_module in ("plugins.plugin_storage", "hermes_cli", "cron.plugin_api"):
 
 from orchestrator import (  # noqa: E402,F401  (re-exported for the test modules)
     actions, api, db, events, hooks, idempotency, kanban_view, migrations, model, paths, policy,
-    advisor, preflight, reconcile, registry, rpc, store, tools, validate, version,
+    advisor, preflight, reconcile, registry, rpc, settings, store, tools, validate, version,
     views,
 )
 

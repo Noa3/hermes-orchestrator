@@ -32,8 +32,9 @@ from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_
                       RPC_CREATE_TASKS, RPC_DEFINE_WORKFLOW, RPC_EVENTS, RPC_HANDOFF,
                       RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_PROJECT_ARCHIVE,
                       RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_LINK, RPC_PROJECT_RENAME,
-                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_RECONCILE, RPC_STATUS,
-                      RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
+                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_RECONCILE, RPC_SETTINGS_SET,
+                      RPC_STATUS, RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
+from . import settings as settings_mod
 
 
 def _str(params: dict[str, Any], key: str) -> str:
@@ -389,6 +390,27 @@ def complete_workflow_handler(params: dict[str, Any] | None = None, *,
         workflow_id=workflow_id, reason=_str(params, "reason") or None)
 
 
+def settings_set_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                         ) -> dict[str, Any]:
+    """Change (or reset) one orchestrator setting — a person's decision, validated against SPEC."""
+    params = params or {}
+    key = _str(params, "key")
+    if not key:
+        return {"ok": False, "error": "key is required"}
+    if params.get("confirmed") is not True:
+        return {"ok": False,
+                "error": "confirmed must be true: settings decide what the orchestrator may do without "
+                         "asking again, so the pane has to say so before it is pressed"}
+    reset = params.get("reset", False)
+    if type(reset) is not bool:
+        return {"ok": False, "error": "reset must be true or false"}
+    if not reset and "value" not in params:
+        return {"ok": False, "error": "value is required unless reset is true"}
+    return settings_mod.write(
+        origin=Origin.ui(rpc=RPC_SETTINGS_SET, confirmed=True, session_id=session_id),
+        key=key, value=params.get("value"), project_id=_str(params, "project_id") or None, reset=reset)
+
+
 def reconcile_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
                       **_kw: Any) -> dict[str, Any]:
     """Drift between the head revision and the board, read-only (§ 11)."""
@@ -493,6 +515,9 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
      "Take a plan out of a project; the plan itself is untouched and the answer says so"),
     (RPC_WORKFLOW_COMPLETE, complete_workflow_handler,
      "Mark a workflow completed and report the bound cards the last board read still shows unfinished"),
+    (RPC_SETTINGS_SET, settings_set_handler,
+     "Change or reset one orchestrator setting (confirmed click; validated against the declared spec;"
+     " unreachable for an agent)"),
     (RPC_RECONCILE, reconcile_handler,
      "Read-only drift report: does the head revision still match the board (nothing is repaired here)"),
     (RPC_ADVISOR, advisor_handler,

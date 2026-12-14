@@ -1,0 +1,118 @@
+"""Orchestrator settings: one validated table, global defaults plus per-project overrides.
+
+Settings decide what "describe it and it gets built" is allowed to do on its own: the autonomy a new
+project starts with, whether planning starts the moment a project is created, and whether the advisor may
+apply its own recommendations. Because they widen what happens without a further click, they follow the
+same rule as the autonomy door: only a person can change them (the ``ui`` door with a literal ``true``),
+the server validates every value against a declared spec, and an unknown key is refused rather than
+stored — a typo must not silently become a setting nobody reads.
+"""
+
+import os
+import shutil
+import tempfile
+import unittest
+
+from _support import db, events, rpc, settings, store
+
+
+class SettingsCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self._data_dir = tempfile.mkdtemp(prefix="hermes-orchestrator-settings-")
+        self._saved_env = os.environ.get("HERMES_ORCHESTRATOR_DATA")
+        os.environ["HERMES_ORCHESTRATOR_DATA"] = self._data_dir
+        self.conn = db.connect(create=True)
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        if self._saved_env is None:
+            os.environ.pop("HERMES_ORCHESTRATOR_DATA", None)
+        else:
+            os.environ["HERMES_ORCHESTRATOR_DATA"] = self._saved_env
+        shutil.rmtree(self._data_dir, ignore_errors=True)
+
+    def effective(self, project_id: str | None = None) -> dict:
+        body = settings.read(project_id=project_id)
+        self.assertTrue(body["ok"], body)
+        return {row["key"]: row for row in body["settings"]}
+
+
+class Defaults(SettingsCase):
+    def test_every_declared_key_reads_back_with_its_default_and_source(self):
+        rows = self.effective()
+        self.assertEqual(set(rows), set(settings.SPEC))
+        for key, spec in settings.SPEC.items():
+            self.assertEqual(rows[key]["value"], spec.default, key)
+            self.assertEqual(rows[key]["source"], "default", key)
+
+    def test_the_defaults_never_spend_or_act_on_their_own(self):
+        # A fresh install must not start an agent, or apply a recommendation, without being told to.
+        self.assertIs(settings.SPEC["auto_plan_on_create"].default, False)
+        self.assertIs(settings.SPEC["auto_resolve"].default, False)
+
+
+class Writing(SettingsCase):
+    def test_refuses_without_literal_true(self):
+        out = rpc.settings_set_handler({"key": "default_autonomy", "value": "assisted"})
+        self.assertFalse(out["ok"])
+        self.assertIn("confirmed", out["error"])
+        self.assertEqual(self.effective()["default_autonomy"]["source"], "default")
+
+    def test_refuses_an_unknown_key_instead_of_storing_it(self):
+        out = rpc.settings_set_handler({"key": "defualt_autonomy", "value": "assisted", "confirmed": True})
+        self.assertFalse(out["ok"])
+        self.assertIn("unknown setting", out["error"])
+
+    def test_refuses_a_value_outside_the_declared_choices(self):
+        out = rpc.settings_set_handler({"key": "default_autonomy", "value": "reckless", "confirmed": True})
+        self.assertFalse(out["ok"])
+        self.assertEqual(self.effective()["default_autonomy"]["value"], "manual")
+
+    def test_refuses_a_string_where_a_boolean_is_declared(self):
+        # "false" is truthy; the same rule every door learned in cb23527.
+        out = rpc.settings_set_handler({"key": "auto_resolve", "value": "false", "confirmed": True})
+        self.assertFalse(out["ok"])
+
+    def test_a_global_write_is_read_back_and_audited(self):
+        out = rpc.settings_set_handler({"key": "default_autonomy", "value": "assisted", "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        row = self.effective()["default_autonomy"]
+        self.assertEqual((row["value"], row["source"]), ("assisted", "global"))
+        page = events.read_after(self.conn, after=0, limit=50)
+        self.assertIn("settings.changed", [e["type"] for e in page["events"]])
+
+    def test_a_project_override_wins_for_that_project_only(self):
+        a = db.with_write(lambda conn: store.create_project(conn, name="A"))["project_id"]
+        b = db.with_write(lambda conn: store.create_project(conn, name="B"))["project_id"]
+        rpc.settings_set_handler({"key": "default_autonomy", "value": "assisted", "confirmed": True})
+        out = rpc.settings_set_handler({"key": "default_autonomy", "value": "autonomous",
+                                        "project_id": a, "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(self.effective(a)["default_autonomy"]["value"], "autonomous")
+        self.assertEqual(self.effective(a)["default_autonomy"]["source"], "project")
+        self.assertEqual(self.effective(b)["default_autonomy"]["value"], "assisted")
+        self.assertEqual(self.effective(b)["default_autonomy"]["source"], "global")
+
+    def test_an_override_for_a_project_that_does_not_exist_is_refused(self):
+        out = rpc.settings_set_handler({"key": "default_autonomy", "value": "assisted",
+                                        "project_id": "pr-nope", "confirmed": True})
+        self.assertFalse(out["ok"])
+
+    def test_reset_removes_the_stored_value_and_falls_back(self):
+        rpc.settings_set_handler({"key": "auto_resolve", "value": True, "confirmed": True})
+        out = rpc.settings_set_handler({"key": "auto_resolve", "reset": True, "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        row = self.effective()["auto_resolve"]
+        self.assertEqual((row["value"], row["source"]), (False, "default"))
+
+    def test_text_settings_are_bounded(self):
+        out = rpc.settings_set_handler({"key": "planner_instructions", "value": "x" * 5000,
+                                        "confirmed": True})
+        self.assertFalse(out["ok"])
+        ok = rpc.settings_set_handler({"key": "planner_instructions", "value": "Prefer small steps.",
+                                       "confirmed": True})
+        self.assertTrue(ok["ok"], ok)
+
+
+if __name__ == "__main__":
+    unittest.main()

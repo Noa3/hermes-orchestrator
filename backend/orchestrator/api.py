@@ -100,6 +100,11 @@ def http_projects(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any
     return 200, views.projects(include_archived=include)
 
 
+def http_settings(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    from . import settings as settings_mod
+    return 200, settings_mod.read(project_id=str(query.get("project_id") or "") or None)
+
+
 def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     preview = str(query.get("preview", "1")).lower() not in ("0", "false", "no")
     body = views.board_view(query.get("board") or None,
@@ -156,6 +161,8 @@ ROUTES: tuple[dict[str, Any], ...] = (
      "summary": "Agent registry: host profiles as capability, board assignees as presence."},
     {"method": "GET", "path": "/projects", "handler": http_projects, "params": ("include_archived",),
      "summary": "Projects with their workflow counts; archived ones only when asked for."},
+    {"method": "GET", "path": "/settings", "handler": http_settings, "params": ("project_id",),
+     "summary": "Every orchestrator setting with its effective value and where it came from."},
     {"method": "GET", "path": "/board", "handler": http_board, "degradable": True,
      "params": ("board", "status", "assignee", "limit", "preview"),
      "summary": "Read-only Kanban page plus what an import would validate into."},

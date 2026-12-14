@@ -80,6 +80,10 @@
       "dest": "orchestrator/rpc.py"
     },
     {
+      "source": "backend/orchestrator/settings.py",
+      "dest": "orchestrator/settings.py"
+    },
+    {
       "source": "backend/orchestrator/store.py",
       "dest": "orchestrator/store.py"
     },

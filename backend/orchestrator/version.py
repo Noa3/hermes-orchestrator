@@ -100,6 +100,7 @@ RPC_PROJECT_DELETE = "project_delete"
 RPC_PROJECT_LINK = "project_link"
 RPC_PROJECT_UNLINK = "project_unlink"
 RPC_WORKFLOW_COMPLETE = "workflow_complete"
+RPC_SETTINGS_SET = "settings_set"
 RPC_RECONCILE = "reconcile"
 RPC_ADVISOR = "advisor"
 RPC_ADVISOR_RUN = "advisor_run"
@@ -125,6 +126,7 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_PROJECT_LINK,
     RPC_PROJECT_UNLINK,
     RPC_WORKFLOW_COMPLETE,
+    RPC_SETTINGS_SET,
     RPC_RECONCILE,
     RPC_ADVISOR,
     RPC_ADVISOR_RUN,

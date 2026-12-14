@@ -39,7 +39,9 @@ class ProjectSchema(unittest.TestCase):
         return {str(r["name"]) for r in rows}
 
     def test_migration_5_creates_the_project_tables(self):
-        self.assertEqual(migrations.LATEST_VERSION, 5)
+        # >= rather than ==: later migrations are expected, and pinning the latest number here would make
+        # every future schema step look like a regression of this one.
+        self.assertGreaterEqual(migrations.LATEST_VERSION, 5)
         tables = self._tables()
         self.assertIn("project", tables)
         self.assertIn("project_workflow", tables)

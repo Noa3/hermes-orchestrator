@@ -1,0 +1,179 @@
+"""Orchestrator settings: a declared spec, global defaults and per-project overrides.
+
+Why a declared spec rather than a free key/value store: these settings decide what "describe it and it
+gets built" may do without another click — the autonomy a new project starts with, whether planning
+starts as soon as a project exists, whether the advisor may apply its own recommendation. A typo must not
+become a setting nobody reads, and a truthy string must not switch a boolean on, so every write is checked
+against ``SPEC`` on the server and anything undeclared is refused.
+
+Only a person changes them: the ``ui`` door with a literal ``true`` (the same rule as the autonomy door).
+An agent can read them, because a planner has to know the limits it plans inside, but has no door to
+write them — there is deliberately no agent tool for this module.
+
+Resolution is ``project override -> global value -> declared default``, and every effective value is
+returned with the ``source`` it came from, so the pane can say *why* a project behaves the way it does.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass
+from typing import Any
+
+from . import db as db_mod
+from . import events as events_mod
+from . import model
+from . import store as store_mod
+from .version import PLUGIN_ID, VERSION
+
+GLOBAL = "global"
+
+
+@dataclass(frozen=True)
+class Spec:
+    key: str
+    kind: str                     # 'choice' | 'bool' | 'text'
+    default: Any
+    choices: tuple[str, ...] = ()
+    max_len: int = 0
+    summary: str = ""
+
+
+SPEC: dict[str, Spec] = {spec.key: spec for spec in (
+    Spec("default_autonomy", "choice", "manual", choices=("manual", "assisted", "autonomous"),
+         summary="Autonomy a newly planned workflow starts with. Manual: the plan is drawn, starting the "
+                 "tasks needs your click. Assisted/Autonomous: tasks may start within the policy limits. "
+                 "Unattended is not offered for new work, because it may not edit a plan at all."),
+    Spec("auto_plan_on_create", "bool", False,
+         summary="Start the planning agent as soon as a project with a description is created. Off by "
+                 "default, because it starts a Hermes agent session on your configured model."),
+    Spec("auto_resolve", "bool", False,
+         summary="Let the advisor apply its own recommendation for a problem, within the autonomy mode and "
+                 "the retry budget. Off: it only recommends, and the problem waits in Needs Attention."),
+    Spec("planner_instructions", "text", "", max_len=2000,
+         summary="Extra guidance appended to every planning brief (conventions, tools to prefer, what to "
+                 "avoid). Plain text; it is data for the planner, never an override of the safety rules."),
+)}
+
+
+def _validate(spec: Spec, value: Any) -> str | None:
+    """Return the refusal reason, or None when ``value`` is acceptable for ``spec``."""
+    if spec.kind == "bool":
+        if type(value) is not bool:
+            return f"{spec.key} takes true or false, not {type(value).__name__} {value!r}"
+    elif spec.kind == "choice":
+        if value not in spec.choices:
+            return f"{spec.key} must be one of: {', '.join(spec.choices)}"
+    elif spec.kind == "text":
+        if not isinstance(value, str):
+            return f"{spec.key} takes text"
+        if len(value) > spec.max_len:
+            return f"{spec.key} is limited to {spec.max_len} characters (got {len(value)})"
+    return None
+
+
+def _stored(conn: sqlite3.Connection, scope: str) -> dict[str, Any]:
+    rows = conn.execute("SELECT key, value FROM setting WHERE scope = ?", (scope,)).fetchall()
+    out: dict[str, Any] = {}
+    for row in rows:
+        try:
+            out[str(row["key"])] = json.loads(row["value"])
+        except (TypeError, ValueError):
+            continue  # an unreadable row falls back to the next source rather than breaking the read
+    return out
+
+
+def effective(conn: sqlite3.Connection, project_id: str | None = None) -> dict[str, dict[str, Any]]:
+    """``{key: {value, source}}`` for every declared key. Unknown stored keys are ignored."""
+    global_values = _stored(conn, GLOBAL)
+    project_values = _stored(conn, project_id) if project_id else {}
+    out: dict[str, dict[str, Any]] = {}
+    for key, spec in SPEC.items():
+        if key in project_values and _validate(spec, project_values[key]) is None:
+            out[key] = {"value": project_values[key], "source": "project"}
+        elif key in global_values and _validate(spec, global_values[key]) is None:
+            out[key] = {"value": global_values[key], "source": "global"}
+        else:
+            out[key] = {"value": spec.default, "source": "default"}
+    return out
+
+
+def value(conn: sqlite3.Connection, key: str, project_id: str | None = None) -> Any:
+    return effective(conn, project_id)[key]["value"]
+
+
+def read(*, project_id: str | None = None) -> dict[str, Any]:
+    """The pane's read: every setting with its value, source, kind, choices and one-line summary."""
+    conn = db_mod.connect()
+    try:
+        gaps: list[str] = []
+        if project_id and store_mod.get_project(conn, project_id) is None:
+            gaps.append(f"no project {project_id!r}; showing the global values")
+            project_id = None
+        values = effective(conn, project_id)
+    finally:
+        conn.close()
+    rows = [{"key": key, "kind": spec.kind, "value": values[key]["value"],
+             "source": values[key]["source"], "default": spec.default, "choices": list(spec.choices),
+             "max_len": spec.max_len, "summary": spec.summary} for key, spec in SPEC.items()]
+    return {
+        "ok": True,
+        "plugin_version": VERSION,
+        "project_id": project_id,
+        "settings": rows,
+        "honesty": model.Honesty.build(evidence=("our own setting table, validated against SPEC",),
+                                       gaps=tuple(gaps), confidence="observed").to_dict(),
+    }
+
+
+def write(*, origin: Any, key: str, value: Any = None, project_id: str | None = None,
+          reset: bool = False) -> dict[str, Any]:
+    """Store (or reset) one setting. Refuses without a person's confirmation, an unknown key, an invalid
+    value, or a project that does not exist. Audited as ``settings.changed`` with before and after."""
+    def refuse(reason: str) -> dict[str, Any]:
+        return {"ok": False, "action": "settings.set", "plugin_id": PLUGIN_ID, "plugin_version": VERSION,
+                "door": origin.door, "reason": reason, "error": reason, "gaps": [], "effect": {}}
+
+    if not origin.confirmed:
+        return refuse("changing a setting needs a ticked acknowledgement (confirmed must be true)")
+    spec = SPEC.get(key)
+    if spec is None:
+        return refuse(f"unknown setting {key!r}; known: {', '.join(SPEC)}")
+    if not reset:
+        problem = _validate(spec, value)
+        if problem:
+            return refuse(problem)
+
+    def run(conn: sqlite3.Connection) -> dict[str, Any]:
+        scope = GLOBAL
+        if project_id:
+            if store_mod.get_project(conn, project_id) is None:
+                return {"missing": True}
+            scope = project_id
+        before = effective(conn, project_id)[key]
+        if reset:
+            conn.execute("DELETE FROM setting WHERE scope = ? AND key = ?", (scope, key))
+        else:
+            conn.execute(
+                "INSERT INTO setting (scope, key, value, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)"
+                " ON CONFLICT (scope, key) DO UPDATE SET value = excluded.value,"
+                " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+                (scope, key, json.dumps(value), model.utc_now(), origin.actor))
+        after = effective(conn, project_id)[key]
+        events_mod.append_event(conn, source=origin.event_source, type="settings.changed",
+                                source_ref=scope, actor=origin.actor,
+                                payload={"key": key, "scope": scope, "before": before, "after": after,
+                                         "reset": reset, "door": origin.door})
+        return {"missing": False, "before": before, "after": after, "scope": scope}
+
+    done: Any = db_mod.with_write(run)
+    if done["missing"]:
+        return refuse(f"no project {project_id!r} in this plugin's database")
+    verb = "reset to its fallback" if reset else "set"
+    return {"ok": True, "action": "settings.set", "plugin_id": PLUGIN_ID, "plugin_version": VERSION,
+            "door": origin.door, "gaps": [],
+            "reason": f"{key} {verb} for {done['scope']}: {done['before']['value']!r} -> "
+                      f"{done['after']['value']!r} (now from {done['after']['source']})",
+            "effect": {"key": key, "scope": done["scope"], "before": done["before"],
+                       "after": done["after"]}}
