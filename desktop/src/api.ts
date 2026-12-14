@@ -18,10 +18,16 @@
 import { host, type PluginContext } from '@hermes/plugin-sdk'
 
 import {
+  archiveProjectParams,
   assignAgentParams,
+  createProjectParams,
   defineWorkflowParams,
+  deleteProjectParams,
   importBoardParams,
+  renameProjectParams,
+  restoreProjectParams,
   setPolicyParams,
+  type CreateProjectInput,
   type DefineWorkflowInput,
 } from './payloads'
 
@@ -123,6 +129,30 @@ export type StatusPayload = {
   event_cursor: number
   attention_totals: Record<string, number>
   kanban_now: { tasks: Record<string, number>; read_at: string | null; gaps: string[] }
+  honesty: Honesty
+}
+
+/** One project row from `views.projects()`: our own table plus the live count of plans it holds. */
+export type ProjectRow = {
+  project_id: string
+  name: string
+  description: string
+  goal: string
+  status: string
+  status_reason: string | null
+  created_at: string
+  last_activity: string
+  archived_at: string | null
+  repo_path: string | null
+  policy_mode: string
+  policy_limits: Record<string, number>
+  workflow_count: number
+}
+
+export type ProjectsPayload = {
+  ok: boolean
+  plugin_version: string
+  projects: ProjectRow[]
   honesty: Honesty
 }
 
@@ -424,6 +454,7 @@ export type Api = {
   detail(workflowId: string): Promise<DetailPayload>
   validate(workflowId: string): Promise<ValidateReport>
   agents(): Promise<AgentsPayload>
+  projects(input?: { includeArchived?: boolean }): Promise<ProjectsPayload>
   mutate: typeof mutations
   board(input: {
     board?: string
@@ -456,6 +487,10 @@ export function makeApi(ctx: PluginContext): Api {
         preview: input.preview === false ? '0' : '1',
       }),
     preflight: () => call<PreflightPayload>(ctx, '/preflight'),
+    projects: (input = {}) =>
+      call<ProjectsPayload>(ctx, '/projects', {
+        include_archived: input.includeArchived ? '1' : '0',
+      }),
     policy: () => call<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>(ctx, '/policy'),
     attention: (input = {}) =>
       call<AttentionPayload>(ctx, '/attention', {
@@ -479,6 +514,11 @@ export const RPC = {
   defineWorkflow: `plugin.${PLUGIN_ID}.define_workflow`,
   importBoard: `plugin.${PLUGIN_ID}.import_board`,
   assignAgent: `plugin.${PLUGIN_ID}.assign_agent`,
+  projectCreate: `plugin.${PLUGIN_ID}.project_create`,
+  projectRename: `plugin.${PLUGIN_ID}.project_rename`,
+  projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
+  projectRestore: `plugin.${PLUGIN_ID}.project_restore`,
+  projectDelete: `plugin.${PLUGIN_ID}.project_delete`,
 } as const
 
 /** One send for all four verbs: POST semantics over the gateway door, since this plugin has no POST
@@ -572,6 +612,17 @@ export const mutations = {
   /** Name the agent for one node. Refused for a node already bound to a task (Hermes has no re-assign). */
   assignAgent: (input: { workflowId: string; nodeId: string; assignee: string; reason?: string }) =>
     send(RPC.assignAgent, assignAgentParams(input)),
+
+  projectCreate: (input: CreateProjectInput) => send(RPC.projectCreate, createProjectParams(input)),
+  projectRename: (input: { projectId: string; name: string }) =>
+    send(RPC.projectRename, renameProjectParams(input)),
+  projectArchive: (input: { projectId: string; reason?: string }) =>
+    send(RPC.projectArchive, archiveProjectParams(input)),
+  projectRestore: (input: { projectId: string }) =>
+    send(RPC.projectRestore, restoreProjectParams(input)),
+  /** The one project verb that removes rows: its payload carries `intent: 'delete'` as a second lock. */
+  projectDelete: (input: { projectId: string }) =>
+    send(RPC.projectDelete, deleteProjectParams(input)),
 }
 
 /** The one polling rule the pane follows, stated once (ARCHITECTURE.md § 13): the cursor is a

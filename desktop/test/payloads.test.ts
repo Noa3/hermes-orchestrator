@@ -2,10 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  archiveProjectParams,
   assignAgentParams,
+  createProjectParams,
   defineWorkflowParams,
+  deleteProjectParams,
   importBoardParams,
   parseGraphText,
+  renameProjectParams,
+  restoreProjectParams,
   setPolicyParams,
 } from '../src/payloads'
 
@@ -50,6 +55,33 @@ test('importBoardParams confirms without inventing a board', () => {
 test('assignAgentParams names the node and the agent it was given', () => {
   assert.deepEqual(assignAgentParams({ workflowId: 'w', nodeId: 'n1', assignee: 'runa' }),
     { workflow_id: 'w', node_id: 'n1', assignee: 'runa', confirmed: true })
+})
+
+test('createProjectParams trims the name and omits empty extras', () => {
+  assert.deepEqual(createProjectParams({ name: '  Release notes  ' }),
+    { name: 'Release notes', confirmed: true })
+  assert.equal(createProjectParams({ name: 'X', goal: 'Ship' }).goal, 'Ship')
+})
+
+test('renameProjectParams sends the trimmed name and a literal true', () => {
+  assert.deepEqual(renameProjectParams({ projectId: 'pr-1', name: '  New  ' }),
+    { project_id: 'pr-1', name: 'New', confirmed: true })
+})
+
+test('archiveProjectParams carries a reason only when one was given', () => {
+  assert.equal('reason' in archiveProjectParams({ projectId: 'pr-1' }), false)
+  assert.equal(archiveProjectParams({ projectId: 'pr-1', reason: 'shipped' }).reason, 'shipped')
+})
+
+test('restoreProjectParams is the plain confirmed verb', () => {
+  assert.deepEqual(restoreProjectParams({ projectId: 'pr-1' }),
+    { project_id: 'pr-1', confirmed: true })
+})
+
+test('deleteProjectParams carries the second lock the handler demands', () => {
+  const params = deleteProjectParams({ projectId: 'pr-1' })
+  assert.equal(params.confirmed, true)
+  assert.equal(params.intent, 'delete')
 })
 
 test('parseGraphText accepts a plan with nodes and optional edges', () => {

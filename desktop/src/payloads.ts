@@ -74,6 +74,44 @@ export function assignAgentParams(input: AssignAgentInput): Record<string, unkno
   return params
 }
 
+// ── projects ───────────────────────────────────────────────────────────────────
+// Five verbs over the person's own filing system. Each carries the literal `true` the handler insists
+// on; `delete` carries a second lock, because it is the only one that removes rows and a tick alone
+// says "I meant to press this", not "I meant this".
+
+export interface CreateProjectInput {
+  name: string
+  goal?: string
+  description?: string
+  repoPath?: string
+}
+
+export function createProjectParams(input: CreateProjectInput): Record<string, unknown> {
+  const params: Record<string, unknown> = { name: input.name.trim(), confirmed: true }
+  if (input.goal) params.goal = input.goal
+  if (input.description) params.description = input.description
+  if (input.repoPath) params.repo_path = input.repoPath
+  return params
+}
+
+export function renameProjectParams(input: { projectId: string; name: string }): Record<string, unknown> {
+  return { project_id: input.projectId, name: input.name.trim(), confirmed: true }
+}
+
+export function archiveProjectParams(input: { projectId: string; reason?: string }): Record<string, unknown> {
+  const params: Record<string, unknown> = { project_id: input.projectId, confirmed: true }
+  if (input.reason) params.reason = input.reason
+  return params
+}
+
+export function restoreProjectParams(input: { projectId: string }): Record<string, unknown> {
+  return { project_id: input.projectId, confirmed: true }
+}
+
+export function deleteProjectParams(input: { projectId: string }): Record<string, unknown> {
+  return { project_id: input.projectId, intent: 'delete', confirmed: true }
+}
+
 /** Parse the graph the person typed into the create form. Returns the payload or the reason it cannot be
  *  sent — never throws, because a half-typed JSON document is a normal state of a form, not a crash. */
 export function parseGraphText(text: string):

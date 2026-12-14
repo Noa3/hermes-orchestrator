@@ -116,6 +116,10 @@ const VERB = {
   defineWorkflow: bare(RPC.defineWorkflow),
   importBoard: bare(RPC.importBoard),
   assignAgent: bare(RPC.assignAgent),
+  projectCreate: bare(RPC.projectCreate),
+  projectArchive: bare(RPC.projectArchive),
+  projectRestore: bare(RPC.projectRestore),
+  projectDelete: bare(RPC.projectDelete),
 } as const
 
 /** The four autonomy modes, in the order `policy.MODES` declares them. Hard-coded here (rather than read
@@ -823,6 +827,174 @@ function Field({
 // ----------------------------------------------------------------------------------------------
 // Panes
 // ----------------------------------------------------------------------------------------------
+
+/** The filing system, with its five doors: create, archive, restore, delete — and the list itself.
+ *
+ *  Why this sits above the panes rather than inside one: a project is what a person manages, so it must
+ *  be reachable from every tab. Archive comes before delete in the markup and in the advice, because
+ *  archiving hides a project and deletes nothing.
+ *
+ *  Two rules, both structural:
+ *
+ *  * one armed verb at a time (`pending`), so an acknowledgement belongs to exactly one target — the same
+ *    discipline `NodeControls` applies per node;
+ *  * the delete sentence says the plans are kept, because that is the fear a person actually has when
+ *    pressing it, and the backend's answer names them as `kept_workflows`.
+ */
+type ProjectAction = 'archive' | 'restore' | 'delete'
+
+function ProjectBar({ api }: { api: Api }): JSX.Element {
+  const t = useT()
+  const [read, reload] = useResource(() => api.projects({ includeArchived: true }), [])
+  const mutation = useMutation()
+  const [ack, setAck] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [name, setName] = useState('')
+  const [goal, setGoal] = useState('')
+  const [pending, setPending] = useState<{ kind: ProjectAction; id: string; name: string; count: number } | null>(null)
+
+  const rows = read.data?.projects ?? []
+  const busy = mutation.outcome.phase === 'running'
+  const settled = mutation.outcome.phase === 'settled'
+  const trimmed = name.trim()
+
+  const afterWrite = (): void => {
+    setAck(false)
+    setPending(null)
+    reload()
+  }
+
+  return (
+    <Card
+      title={t('project.title')}
+      right={
+        <button
+          type="button"
+          style={S.button}
+          onClick={() => {
+            setCreating(!creating)
+            setPending(null)
+            mutation.reset()
+          }}
+        >
+          {creating ? t('project.close') : t('project.new')}
+        </button>
+      }
+    >
+      {creating && (
+        <div style={S.cardBody}>
+          <Field label={t('project.name')} value={name} onChange={setName} placeholder="Release notes" />
+          <Field label={t('project.goal')} value={goal} onChange={setGoal} placeholder="Ship 0.4.0" />
+          {settled ? (
+            <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); afterWrite() }} />
+          ) : (
+            <ConfirmControl
+              ack={ack}
+              onAck={setAck}
+              disabled={trimmed === '' ? t('project.nameRequired') : null}
+              busy={busy}
+              buttonLabel={`Send ${VERB.projectCreate}`}
+              onClick={() => {
+                void mutation
+                  .run(
+                    () => api.mutate.projectCreate({ name: trimmed, goal: goal.trim() || undefined }),
+                    `${VERB.projectCreate} ${trimmed}`,
+                  )
+                  .then(afterWrite)
+              }}
+            >
+              {t('project.ack.create')}
+            </ConfirmControl>
+          )}
+        </div>
+      )}
+
+      {rows.length === 0 && !creating && <div style={S.empty}>{t('project.none')}</div>}
+
+      {rows.map((p) => (
+        <div key={p.project_id} style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
+            <strong>{p.name}</strong>
+            <span style={S.badge}>{t('project.plans', { count: p.workflow_count })}</span>
+            <span style={{ ...S.badge, ...(p.status === 'archived' ? S.badgeStale : undefined) }}>{p.status}</span>
+            <span style={{ ...S.mono, opacity: 0.6 }}>{p.project_id}</span>
+            {p.status === 'archived' ? (
+              <button
+                type="button"
+                style={S.button}
+                onClick={() => {
+                  setAck(false)
+                  setPending({ kind: 'restore', id: p.project_id, name: p.name, count: p.workflow_count })
+                }}
+              >
+                {t('project.restore')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                style={S.button}
+                onClick={() => {
+                  setAck(false)
+                  setPending({ kind: 'archive', id: p.project_id, name: p.name, count: p.workflow_count })
+                }}
+              >
+                {t('project.archive')}
+              </button>
+            )}
+            <button
+              type="button"
+              style={S.button}
+              onClick={() => {
+                setAck(false)
+                setPending({ kind: 'delete', id: p.project_id, name: p.name, count: p.workflow_count })
+              }}
+            >
+              {t('project.delete')}
+            </button>
+          </div>
+
+          {pending !== null && pending.id === p.project_id && (
+            <div style={{ marginTop: '0.4rem' }}>
+              {settled ? (
+                <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); afterWrite() }} />
+              ) : (
+                <ConfirmControl
+                  ack={ack}
+                  onAck={setAck}
+                  disabled={null}
+                  busy={busy}
+                  buttonLabel={
+                    pending.kind === 'archive'
+                      ? `Send ${VERB.projectArchive}`
+                      : pending.kind === 'restore'
+                        ? `Send ${VERB.projectRestore}`
+                        : `Send ${VERB.projectDelete}`
+                  }
+                  onClick={() => {
+                    const target = pending
+                    void mutation
+                      .run(
+                        () =>
+                          target.kind === 'archive'
+                            ? api.mutate.projectArchive({ projectId: target.id })
+                            : target.kind === 'restore'
+                              ? api.mutate.projectRestore({ projectId: target.id })
+                              : api.mutate.projectDelete({ projectId: target.id }),
+                        `${target.kind} ${target.id}`,
+                      )
+                      .then(afterWrite)
+                  }}
+                >
+                  {t(`project.ack.${pending.kind}`, { name: pending.name, count: pending.count })}
+                </ConfirmControl>
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+    </Card>
+  )
+}
 
 /** The plan template the form starts with: the smallest graph `validate.py` accepts — one task and one
  *  terminal — so the first press cannot fail on a schema detail the person could not have known. It is a
@@ -2455,6 +2627,12 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
       <div style={{ ...S.head, alignItems: 'flex-start', margin: '0.5rem 0 0' }}>
         <PauseControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} pausedMeans={pausedMeans} />
         <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
+      </div>
+
+      {/* The filing system sits above the panes: a project is what the person manages, so it must be
+          reachable from every tab rather than from one of them. */}
+      <div style={{ margin: '0.75rem 0' }}>
+        <ProjectBar api={api} />
       </div>
 
       <p style={S.note}>
