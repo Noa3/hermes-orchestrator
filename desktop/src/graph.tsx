@@ -18,6 +18,8 @@
 import { useId, useMemo, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 
+import { C, soft } from './theme'
+
 // ----------------------------------------------------------------------------------------------
 // Data contract (mirrors the Python read model; everything except nodes/edges is optional).
 export type GraphNode = { id: string; type: string; title?: string; assignee?: string | null }
@@ -72,14 +74,16 @@ const SMALL_FONT = 8.5
  *  feeds the collision grid is close to the rendered width instead of a guess. */
 const CHAR_W = 5.1
 
-const EDGE_STROKE = 'rgba(128,128,128,0.55)'
-const NODE_FILL = 'rgba(128,128,128,0.07)'
-const NODE_FILL_SELECTED = 'rgba(76,110,245,0.14)'
-const CHIP_FILL = 'rgba(128,128,128,0.18)'
-const CHIP_STROKE = 'rgba(128,128,128,0.34)'
-const LABEL_FILL = 'rgba(128,128,128,0.16)'
-/** Mid-luminance accent: legible on both the light and the dark app theme without knowing which. */
-const ACCENT = '#4C6EF5'
+// Every colour is a Hermes theme variable (theme.ts), so the graph repaints with the app's theme, its
+// light/dark mode and a live accent change — the same strokes and fills the host's own surfaces use.
+const EDGE_STROKE = C.strokeStrong
+const NODE_FILL = C.card
+const NODE_FILL_SELECTED = soft(C.primary, 14)
+const CHIP_FILL = C.subtle
+const CHIP_STROKE = C.stroke
+const LABEL_FILL = C.elevated
+/** The theme's own accent, so selection reads like selection anywhere else in Hermes. */
+const ACCENT = C.primary
 
 /** Arrowhead length in user units (markerUnits is userSpaceOnUse, so this is literal). */
 const ARROW = 9
@@ -91,30 +95,30 @@ const ARROW_INSET = 3
  * purpose: painting green or red for a state this pane does not know would assert a health signal
  * the read model never gave us.
  */
-const NEUTRAL = '#868E96'
+const NEUTRAL = C.textFaint
 const STATE_COLORS: Record<string, string> = {
-  done: '#0CA678',
-  completed: '#0CA678',
-  closed: '#0CA678',
-  merged: '#0CA678',
-  in_progress: '#1C7ED6',
-  active: '#1C7ED6',
-  running: '#1C7ED6',
-  claimed: '#1C7ED6',
-  in_review: '#7048E8',
-  review: '#7048E8',
-  needs_review: '#7048E8',
-  blocked: '#E03131',
-  failed: '#C92A2A',
-  error: '#C92A2A',
-  cancelled: '#E8590C',
-  waiting: '#F08C00',
-  pending: '#F08C00',
-  queued: '#F08C00',
-  ready: '#74B816',
-  todo: '#868E96',
-  backlog: '#868E96',
-  archived: '#868E96',
+  done: C.green,
+  completed: C.green,
+  closed: C.green,
+  merged: C.green,
+  in_progress: C.blue,
+  active: C.blue,
+  running: C.blue,
+  claimed: C.blue,
+  in_review: C.purple,
+  review: C.purple,
+  needs_review: C.purple,
+  blocked: C.red,
+  failed: C.destructive,
+  error: C.destructive,
+  cancelled: C.orange,
+  waiting: C.yellow,
+  pending: C.yellow,
+  queued: C.yellow,
+  ready: C.cyan,
+  todo: NEUTRAL,
+  backlog: NEUTRAL,
+  archived: NEUTRAL,
 }
 
 const WRAP: CSSProperties = {
@@ -139,9 +143,9 @@ const BADGE: CSSProperties = {
   padding: '0.1rem 0.45rem',
   borderRadius: 5,
   marginBottom: 6,
-  color: '#E8590C',
-  border: '1px solid rgba(232,89,12,0.5)',
-  background: 'rgba(232,89,12,0.12)',
+  color: C.orange,
+  border: `1px solid ${soft(C.orange, 50)}`,
+  background: soft(C.orange, 12),
 }
 // ----------------------------------------------------------------------------------------------
 
@@ -575,7 +579,7 @@ export function GraphCanvas(props: {
             orient="auto-start-reverse"
             markerUnits="userSpaceOnUse"
           >
-            <path d={`M0,0 L${ARROW},3 L0,6 Z`} fill={EDGE_STROKE} />
+            <path d={`M0,0 L${ARROW},3 L0,6 Z`} style={{ fill: EDGE_STROKE }} />
           </marker>
         </defs>
 
@@ -587,7 +591,7 @@ export function GraphCanvas(props: {
               y1={edge.y1}
               x2={edge.x2}
               y2={edge.y2}
-              stroke={EDGE_STROKE}
+              style={{ stroke: EDGE_STROKE }}
               strokeWidth={1.2}
               markerEnd={`url(#${markerId})`}
             />
@@ -606,7 +610,7 @@ export function GraphCanvas(props: {
                   width={width}
                   height={12}
                   rx={3}
-                  fill={LABEL_FILL}
+                  style={{ fill: LABEL_FILL }}
                 />
                 <text
                   x={edge.lx}
@@ -673,7 +677,7 @@ export function GraphCanvas(props: {
                     height={NODE_H + 8}
                     rx={9}
                     fill="none"
-                    stroke={ACCENT}
+                    style={{ stroke: ACCENT }}
                     strokeWidth={1.5}
                     strokeDasharray="3 3"
                     opacity={0.8}
@@ -685,8 +689,7 @@ export function GraphCanvas(props: {
                   width={NODE_W}
                   height={NODE_H}
                   rx={6}
-                  fill={isSelected ? NODE_FILL_SELECTED : NODE_FILL}
-                  stroke={isSelected ? ACCENT : color}
+                  style={{ fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : color }}
                   strokeWidth={isSelected ? 2 : 1}
                 />
                 <text
@@ -703,8 +706,7 @@ export function GraphCanvas(props: {
                   width={chipWidth}
                   height={14}
                   rx={4}
-                  fill={CHIP_FILL}
-                  stroke={CHIP_STROKE}
+                  style={{ fill: CHIP_FILL, stroke: CHIP_STROKE }}
                   strokeWidth={0.8}
                 />
                 <text
@@ -718,7 +720,7 @@ export function GraphCanvas(props: {
                 </text>
                 {stateText.length > 0 ? (
                   <g>
-                    <circle cx={left + 15} cy={top + 56} r={3.5} fill={color} />
+                    <circle cx={left + 15} cy={top + 56} r={3.5} style={{ fill: color }} />
                     <text
                       x={left + 23}
                       y={top + 59}

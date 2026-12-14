@@ -49,7 +49,24 @@
  * `register(ctx)` IS activation, and the teardown it returns/stores is disposer-based
  * (src/contrib/plugin.ts:119-121) — which is why every subscription and timer below is disposed.
  */
-import { host, ROUTES_AREA, SIDEBAR_NAV_AREA, usePluginI18n, useValue, type HermesPlugin, type PluginContext } from '@hermes/plugin-sdk'
+import {
+  Badge as HostBadge,
+  Button,
+  Checkbox,
+  host,
+  Input,
+  ROUTES_AREA,
+  SegmentedControl,
+  SIDEBAR_NAV_AREA,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  usePluginI18n,
+  useValue,
+  type HermesPlugin,
+  type PluginContext,
+} from '@hermes/plugin-sdk'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import { GraphCanvas, type GraphDoc as CanvasGraph, type ProjectionRow as CanvasProjection } from './graph'
@@ -58,6 +75,7 @@ import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
+import { C, FONT, RADIUS } from './theme'
 import {
   fetchActiveSessions,
   fetchStoredSessions,
@@ -172,65 +190,61 @@ const POLL_MS = 5000
 const LOG_WINDOW = 200
 // ----------------------------------------------------------------------------------------------
 
+/** The separator every list row and card section uses: the theme's faint stroke. */
+const LINE = `1px solid ${C.strokeFaint}`
+
+/** Layout only. Every colour, type face and radius comes from theme.ts (Hermes' own theme variables), and
+ *  controls are the host's components, so the pane follows the app's theme, light/dark mode and accent. */
 const S = {
-  page: { padding: '1.25rem 1.5rem 2rem', maxWidth: 1180, fontSize: 13, lineHeight: 1.5 } as const,
-  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '0.6rem' } as const,
-  title: { fontSize: 17, fontWeight: 600 } as const,
-  version: { fontFamily: 'ui-monospace, monospace', fontSize: 12, opacity: 0.7 } as const,
+  page: { padding: '1.25rem 1.5rem 2rem', maxWidth: 1180, fontSize: 13, lineHeight: 1.5, color: C.text } as const,
+  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem' } as const,
+  title: { fontSize: 17, fontWeight: 600, color: C.text } as const,
+  version: { fontFamily: FONT.mono, fontSize: 12, color: C.textMuted } as const,
   select: {
-    font: 'inherit', fontSize: 12, padding: '0.15rem 0.35rem', borderRadius: 6,
-    border: '1px solid rgba(128,128,128,0.45)', background: 'transparent', color: 'inherit',
+    font: 'inherit', fontSize: 12, padding: '0.2rem 0.4rem', borderRadius: RADIUS.sm, maxWidth: '100%',
+    border: `1px solid ${C.stroke}`, background: C.input, color: C.text,
   } as const,
-  badge: {
-    fontFamily: 'ui-monospace, monospace', fontSize: 11, padding: '0.1rem 0.45rem',
-    border: '1px solid rgba(128,128,128,0.45)', borderRadius: 999,
-  } as const,
-  badgeLive: { borderColor: 'rgba(60,160,90,0.7)' } as const,
-  badgeStale: { borderColor: 'rgba(200,140,40,0.8)' } as const,
-  badgeError: { borderColor: 'rgba(200,80,70,0.8)' } as const,
-  note: { margin: '0.6rem 0 1rem', opacity: 0.85, maxWidth: '78ch' } as const,
-  tabs: { display: 'flex', gap: '0.35rem', margin: '0 0 0.9rem', flexWrap: 'wrap' } as const,
-  tab: {
-    font: 'inherit', padding: '0.25rem 0.7rem', borderRadius: 6, cursor: 'pointer',
-    border: '1px solid rgba(128,128,128,0.45)', background: 'transparent',
-  } as const,
-  tabOn: { fontWeight: 600, borderColor: 'rgba(128,128,128,0.9)' } as const,
+  note: { margin: '0.6rem 0 1rem', color: C.textSecondary, maxWidth: '78ch' } as const,
   cols: { display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) minmax(260px, 340px)', gap: '1rem', alignItems: 'start' } as const,
   colsNarrow: { gridTemplateColumns: '1fr' } as const,
-  card: { border: '1px solid rgba(128,128,128,0.35)', borderRadius: 6, overflow: 'hidden', marginBottom: '0.9rem' } as const,
+  card: {
+    border: `1px solid ${C.stroke}`, borderRadius: RADIUS.lg, overflow: 'hidden', marginBottom: '0.9rem',
+    background: C.card,
+  } as const,
   cardHead: {
     display: 'flex', justifyContent: 'space-between', gap: '0.5rem', alignItems: 'center',
-    padding: '0.35rem 0.6rem', borderBottom: '1px solid rgba(128,128,128,0.25)',
-    fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.75,
+    padding: '0.4rem 0.65rem', borderBottom: LINE, color: C.textMuted,
+    fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em',
   } as const,
-  cardBody: { padding: '0.5rem 0.6rem' } as const,
+  cardBody: { padding: '0.5rem 0.65rem' } as const,
   rows: { display: 'grid' } as const,
-  row: { display: 'grid', gridTemplateColumns: 'minmax(110px, 34%) 1fr', gap: '0.6rem', padding: '0.28rem 0.6rem' } as const,
-  rowAlt: { borderTop: '1px solid rgba(128,128,128,0.18)' } as const,
-  label: { opacity: 0.7 } as const,
-  mono: { fontFamily: 'ui-monospace, monospace', wordBreak: 'break-word' } as const,
+  row: { display: 'grid', gridTemplateColumns: 'minmax(110px, 34%) 1fr', gap: '0.6rem', padding: '0.28rem 0.65rem' } as const,
+  rowAlt: { borderTop: LINE } as const,
+  label: { color: C.textMuted } as const,
+  mono: { fontFamily: FONT.mono, wordBreak: 'break-word' } as const,
   pick: {
-    display: 'block', width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer',
-    padding: '0.35rem 0.6rem', border: 'none', background: 'transparent',
+    display: 'block', width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer', color: C.text,
+    padding: '0.35rem 0.65rem', border: 'none', background: 'transparent',
   } as const,
-  pickOn: { fontWeight: 600, boxShadow: 'inset 2px 0 0 rgba(128,128,128,0.9)' } as const,
-  button: { font: 'inherit', padding: '0.28rem 0.65rem', borderRadius: 6, cursor: 'pointer', textTransform: 'none', letterSpacing: 'normal' } as const,
+  pickOn: { fontWeight: 600, background: C.subtle, boxShadow: `inset 2px 0 0 ${C.primary}` } as const,
   table: { width: '100%', borderCollapse: 'collapse', fontSize: 12 } as const,
-  th: { textAlign: 'left', fontWeight: 600, opacity: 0.7, padding: '0.25rem 0.4rem', fontSize: 11 } as const,
-  td: { padding: '0.25rem 0.4rem', borderTop: '1px solid rgba(128,128,128,0.18)', verticalAlign: 'top' } as const,
-  gaps: { margin: 0, paddingLeft: '1.1rem', opacity: 0.85 } as const,
-  empty: { padding: '0.6rem', opacity: 0.8 } as const,
+  th: { textAlign: 'left', fontWeight: 600, color: C.textMuted, padding: '0.25rem 0.4rem', fontSize: 11 } as const,
+  td: { padding: '0.25rem 0.4rem', borderTop: LINE, verticalAlign: 'top' } as const,
+  gaps: { margin: 0, paddingLeft: '1.1rem', color: C.textSecondary } as const,
+  empty: { padding: '0.6rem', color: C.textMuted } as const,
   chip: {
-    display: 'inline-block', fontFamily: 'ui-monospace, monospace', fontSize: 11, padding: '0 0.3rem',
-    border: '1px solid rgba(128,128,128,0.4)', borderRadius: 4, marginRight: '0.25rem',
+    display: 'inline-block', fontFamily: FONT.mono, fontSize: 11, padding: '0 0.3rem', background: C.subtle,
+    border: `1px solid ${C.stroke}`, borderRadius: RADIUS.sm, marginRight: '0.25rem',
   } as const,
 } as const
 
-type Tone = 'live' | 'stale' | 'error' | 'plain'
+type Tone = 'live' | 'stale' | 'error' | 'plain' | 'accent'
 
-function Badge({ tone, children }: { tone: Tone; children: React.ReactNode }): JSX.Element {
-  const toneStyle = tone === 'live' ? S.badgeLive : tone === 'stale' ? S.badgeStale : tone === 'error' ? S.badgeError : undefined
-  return <span style={{ ...S.badge, ...toneStyle }}>{children}</span>
+/** The host's own badge, so a status reads exactly like a status anywhere else in Hermes. */
+const BADGE_VARIANT = { live: 'success', stale: 'warn', error: 'destructive', plain: 'muted', accent: 'default' } as const
+
+function Badge({ tone, title, children }: { tone: Tone; title?: string; children: React.ReactNode }): JSX.Element {
+  return <HostBadge variant={BADGE_VARIANT[tone]} title={title}>{children}</HostBadge>
 }
 
 function Row({ label, value, alt }: { label: string; value: string; alt?: boolean }): JSX.Element {
@@ -534,7 +548,7 @@ function Gaps({ gaps, cap = 6 }: { gaps: string[]; cap?: number }): JSX.Element 
   if (gaps.length === 0) return null
   const shown = gaps.slice(0, cap)
   return (
-    <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+    <div style={{ ...S.cardBody, borderTop: LINE }}>
       <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
         {t('gaps.title')}
       </div>
@@ -634,7 +648,7 @@ function MutationOutcomeView({
   }
   if (outcome.transportError !== null) {
     return (
-      <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+      <div style={{ ...S.cardBody, borderTop: LINE }}>
         <Row label="transport" value={outcome.transportError} />
         <div style={{ ...S.empty, padding: '0.3rem 0 0' }}>
           No reply arrived, so this page cannot say whether anything was written. Nothing is claimed below;
@@ -651,7 +665,7 @@ function MutationOutcomeView({
   const requires = r.policy?.requires ?? []
   const breached = r.policy?.limits_breached ?? []
   return (
-    <div style={{ borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+    <div style={{ borderTop: LINE }}>
       <Row label={r.ok ? t('call.written') : t('call.refused')} value={r.reason} />
       {r.policy && (
         <Row
@@ -727,9 +741,9 @@ function MutationOutcomeView({
       <Gaps gaps={r.gaps} />
       {onDismiss && (
         <div style={{ ...S.cardBody, display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-          <button type="button" style={S.button} onClick={onDismiss}>
+          <Button variant="outline" size="sm" type="button" onClick={onDismiss}>
             Dismiss answer
-          </button>
+          </Button>
           <span style={{ opacity: 0.7, fontSize: 12 }}>
             hides this reply only — it does not send anything again or change what happened
           </span>
@@ -764,19 +778,25 @@ function ConfirmControl({
   onClick: () => void
   children: ReactNode
 }): JSX.Element {
+  const t = useT()
   const blocked = disabled !== null
   return (
-    <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
-      <label style={{ display: 'flex', gap: '0.45rem', alignItems: 'flex-start', cursor: blocked ? 'default' : 'pointer' }}>
-        <input type="checkbox" checked={ack} disabled={blocked || busy} onChange={(e) => onAck(e.target.checked)} />
+    <div style={{ ...S.cardBody, borderTop: LINE }}>
+      <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', cursor: blocked ? 'default' : 'pointer' }}>
+        <Checkbox
+          checked={ack}
+          disabled={blocked || busy}
+          onCheckedChange={(next) => onAck(next === true)}
+          style={{ marginTop: '0.15rem' }}
+        />
         <span>{children}</span>
       </label>
       {blocked && <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>{disabled}</div>}
-      <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginTop: '0.45rem' }}>
-        <button type="button" style={S.button} disabled={blocked || busy || !ack} onClick={onClick}>
-          {busy ? 'sending…' : buttonLabel}
-        </button>
-        {!blocked && !ack && <span style={{ opacity: 0.7, fontSize: 12 }}>tick the line above first</span>}
+      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.5rem' }}>
+        <Button type="button" variant="default" size="sm" disabled={blocked || busy || !ack} onClick={onClick}>
+          {busy ? t('confirm.sending') : buttonLabel}
+        </Button>
+        {!blocked && !ack && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('confirm.tickFirst')}</span>}
       </div>
     </div>
   )
@@ -797,20 +817,13 @@ function Field({
   placeholder?: string
   multiline?: boolean
 }): JSX.Element {
-  const style = {
-    font: 'inherit',
-    width: '100%',
-    boxSizing: 'border-box' as const,
-    padding: '0.25rem 0.35rem',
-    borderRadius: 4,
-  }
   return (
-    <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
+    <label style={{ display: 'grid', gap: '0.2rem', marginTop: '0.45rem' }}>
       <span style={S.label}>{label}</span>
       {multiline ? (
-        <textarea style={style} rows={3} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <Textarea size="sm" rows={3} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
       ) : (
-        <input style={style} type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <Input size="sm" type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
       )}
     </label>
   )
@@ -879,9 +892,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
     <Card
       title={t('project.title')}
       right={
-        <button
+        <Button variant="outline" size="sm"
           type="button"
-          style={S.button}
           onClick={() => {
             setCreating(!creating)
             setPending(null)
@@ -889,7 +901,7 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
           }}
         >
           {creating ? t('project.close') : t('project.new')}
-        </button>
+        </Button>
       }
     >
       {creating && (
@@ -954,15 +966,14 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
       {rows.length === 0 && !creating && <div style={S.empty}>{t('project.none')}</div>}
 
       {rows.map((p) => (
-        <div key={p.project_id} style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+        <div key={p.project_id} style={{ ...S.cardBody, borderTop: LINE }}>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
             <strong>{p.name}</strong>
-            <span style={S.badge}>{t('project.plans', { count: p.workflow_count })}</span>
-            <span style={{ ...S.badge, ...(p.status === 'archived' ? S.badgeStale : undefined) }}>{p.status}</span>
+            <Badge tone="plain">{t('project.plans', { count: p.workflow_count })}</Badge>
+            <Badge tone={p.status === 'archived' ? 'stale' : 'plain'}>{p.status}</Badge>
             <span style={{ ...S.mono, opacity: 0.6 }}>{p.project_id}</span>
-            <button
+            <Button variant="outline" size="sm"
               type="button"
-              style={S.button}
               onClick={() => {
                 setAck(false)
                 setRenameTo(p.name)
@@ -970,10 +981,9 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
               }}
             >
               {t('project.rename')}
-            </button>
-            <button
+            </Button>
+            <Button variant="outline" size="sm"
               type="button"
-              style={S.button}
               onClick={() => {
                 setAck(false)
                 setLinkWorkflow(workflows[0]?.workflow_id ?? '')
@@ -981,40 +991,37 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
               }}
             >
               {t('project.link')}
-            </button>
+            </Button>
             {p.status === 'archived' ? (
-              <button
+              <Button variant="outline" size="sm"
                 type="button"
-                style={S.button}
                 onClick={() => {
                   setAck(false)
                   setPending({ kind: 'restore', id: p.project_id, name: p.name, count: p.workflow_count })
                 }}
               >
                 {t('project.restore')}
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button variant="outline" size="sm"
                 type="button"
-                style={S.button}
                 onClick={() => {
                   setAck(false)
                   setPending({ kind: 'archive', id: p.project_id, name: p.name, count: p.workflow_count })
                 }}
               >
                 {t('project.archive')}
-              </button>
+              </Button>
             )}
-            <button
+            <Button variant="outline" size="sm"
               type="button"
-              style={S.button}
               onClick={() => {
                 setAck(false)
                 setPending({ kind: 'delete', id: p.project_id, name: p.name, count: p.workflow_count })
               }}
             >
               {t('project.delete')}
-            </button>
+            </Button>
           </div>
           {p.goal && <div style={{ opacity: 0.85, marginTop: '0.25rem', whiteSpace: 'pre-wrap' }}>{p.goal}</div>}
           <ProjectStatus project={p} live={live.data?.ok ? live.data.rows : null} onOpenWorkflow={onOpenWorkflow} />
@@ -1152,9 +1159,9 @@ function ProjectStatus({ project, live, onOpenWorkflow }: {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
-            style={{ height: 6, borderRadius: 3, background: 'rgba(128,128,128,0.25)', overflow: 'hidden', maxWidth: 420 }}
+            style={{ height: 6, borderRadius: 3, background: C.subtle, overflow: 'hidden', maxWidth: 420 }}
           >
-            <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent, #3fb950)' }} />
+            <div style={{ width: `${pct}%`, height: '100%', background: p.stuck > 0 ? C.yellow : C.primary }} />
           </div>
           <div style={{ opacity: 0.85, marginTop: '0.2rem' }}>
             {t('progress.line', { done: p.done, planned: p.planned, active: p.active, waiting: p.waiting,
@@ -1164,16 +1171,14 @@ function ProjectStatus({ project, live, onOpenWorkflow }: {
       )}
       {state !== 'none' && (
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap', marginTop: '0.25rem' }}>
-          <span style={{ ...S.badge, ...(state === 'waiting' || state === 'failed' ? S.badgeStale
-            : state === 'working' ? S.badgeLive : undefined) }}>
+          <Badge tone={state === 'failed' ? 'error' : state === 'waiting' ? 'stale' : state === 'working' ? 'live' : 'plain'}>
             {state === 'failed'
               ? t('agent.failed', { detail: run?.detail || '—' })
               : t(`agent.${state}`, { session })}
-          </span>
+          </Badge>
           {run?.session_id && (
-            <button
+            <Button variant="outline" size="sm"
               type="button"
-              style={S.button}
               onClick={() => {
                 setOpenError(null)
                 host.openSession(run.session_id as string).catch((error: unknown) =>
@@ -1181,7 +1186,7 @@ function ProjectStatus({ project, live, onOpenWorkflow }: {
               }}
             >
               {t('agent.open')}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -1189,9 +1194,9 @@ function ProjectStatus({ project, live, onOpenWorkflow }: {
       {p !== null && p.workflows.length > 0 && (
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
           {p.workflows.map((w) => (
-            <button key={w.workflow_id} type="button" style={S.button} onClick={() => onOpenWorkflow(w.workflow_id)}>
+            <Button variant="outline" size="sm" key={w.workflow_id} type="button" onClick={() => onOpenWorkflow(w.workflow_id)}>
               {t('project.showPlan', { title: w.title ?? w.workflow_id, done: w.done, planned: w.planned })}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -1222,15 +1227,14 @@ function PlanControl({ api, project, onChanged }: {
   return (
     <div style={{ marginTop: '0.35rem' }}>
       {!armed && project.status === 'active' && (
-        <button
+        <Button variant="outline" size="sm"
           type="button"
-          style={S.button}
           disabled={description === ''}
           title={description === '' ? t('plan.needsGoal') : undefined}
           onClick={() => { setArmed(true); setAck(false); setResult(null) }}
         >
           {t('plan.button')}
-        </button>
+        </Button>
       )}
       {armed && (
         result !== null ? (
@@ -1241,9 +1245,9 @@ function PlanControl({ api, project, onChanged }: {
                 : t('plan.failed', { stage: result.stage, error: result.error })}
             </div>
             <div style={S.cardBody}>
-              <button type="button" style={S.button} onClick={() => { setArmed(false); setResult(null) }}>
+              <Button variant="outline" size="sm" type="button" onClick={() => { setArmed(false); setResult(null) }}>
                 {t('project.close')}
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
@@ -1344,15 +1348,14 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
         const fallback = scope === null ? row.default : undefined
         const tooLong = row.kind === 'text' && typeof draft === 'string' && draft.length > row.max_len
         return (
-          <div key={row.key} style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+          <div key={row.key} style={{ ...S.cardBody, borderTop: LINE }}>
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
               <strong>{label}</strong>
-              <span style={{ ...S.badge, ...(row.source === 'default' ? undefined : S.badgeLive) }}>
+              <Badge tone={row.source === 'default' ? 'plain' : 'accent'}>
                 {t('settings.current', { value: show(row, row.value), source: sourceLabel(row.source) })}
-              </span>
-              <button
+              </Badge>
+              <Button variant="outline" size="sm"
                 type="button"
-                style={S.button}
                 disabled={busy}
                 onClick={() => {
                   mutation.reset()
@@ -1362,11 +1365,10 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
                 }}
               >
                 {t('settings.change')}
-              </button>
+              </Button>
               {row.source === ownSource && (
-                <button
+                <Button variant="outline" size="sm"
                   type="button"
-                  style={S.button}
                   disabled={busy}
                   onClick={() => {
                     mutation.reset()
@@ -1375,7 +1377,7 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
                   }}
                 >
                   {t('settings.reset', { fallback: fallback === undefined ? t('settings.source.global') : show(row, fallback) })}
-                </button>
+                </Button>
               )}
             </div>
             <div style={{ opacity: 0.8, marginTop: '0.25rem' }}>{t(`settings.key.${row.key}.summary`)}</div>
@@ -1501,7 +1503,7 @@ function CreateWorkflowForm({ api, onReload, onClose }: {
       {settled ? (
         <>
           <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
-          <button type="button" style={S.button} onClick={onClose}>{t('create.close')}</button>
+          <Button variant="outline" size="sm" type="button" onClick={onClose}>{t('create.close')}</Button>
         </>
       ) : (
         <ConfirmControl
@@ -1594,9 +1596,9 @@ function GraphPane({
           <CreateWorkflowForm api={api} onReload={reloadStatus} onClose={() => setCreating(false)} />
         ) : (
           <div style={S.cardBody}>
-            <button type="button" style={S.button} onClick={() => setCreating(true)}>
+            <Button variant="outline" size="sm" type="button" onClick={() => setCreating(true)}>
               {t('create.new')}
-            </button>
+            </Button>
           </div>
         )}
         {workflows.map((w) => (
@@ -1656,10 +1658,10 @@ function GraphPane({
         )}
         <ReadState read={detail} label={t('readState.workflowDetail')} />
         <Gaps gaps={detail.data?.projection.length === 0 ? ['no projection rows: derived node state has never been observed for this workflow'] : []} />
-        <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
-          <button type="button" style={S.button} onClick={() => { reloadDetail(); reloadReport() }}>
+        <div style={{ ...S.cardBody, borderTop: LINE }}>
+          <Button variant="outline" size="sm" type="button" onClick={() => { reloadDetail(); reloadReport() }}>
             {t('graph.rereadRevision')}
-          </button>
+          </Button>
         </div>
       </Card>
 
@@ -1668,9 +1670,9 @@ function GraphPane({
         right={
           <span>
             <Badge tone={log.tone}>{log.detail}</Badge>{' '}
-            <button type="button" style={{ ...S.button, padding: '0.1rem 0.5rem' }} onClick={() => log.setPaused(!log.paused)}>
-              {log.paused ? 'Resume' : 'Pause'}
-            </button>
+            <Button type="button" variant="ghost" size="xs" onClick={() => log.setPaused(!log.paused)}>
+              {log.paused ? t('log.resume') : t('log.pause')}
+            </Button>
           </span>
         }
       >
@@ -1703,7 +1705,7 @@ function GraphPane({
             </tbody>
           </table>
         )}
-        <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)', opacity: 0.8 }}>
+        <div style={{ ...S.cardBody, borderTop: LINE, opacity: 0.8 }}>
           Showing the last {log.events.length} rows of a window of {LOG_WINDOW}. Cursor semantics:{' '}
           <span style={S.mono}>position in the append-only log</span>, not a timestamp.
         </div>
@@ -1759,10 +1761,10 @@ function AgentsPane({ api }: { api: Api }): JSX.Element {
             </table>
           )}
           <Gaps gaps={data.gaps} />
-          <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
-            <button type="button" style={S.button} onClick={reload}>
+          <div style={{ ...S.cardBody, borderTop: LINE }}>
+            <Button variant="outline" size="sm" type="button" onClick={reload}>
               {t('agents.rereadRegistry')}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -1794,7 +1796,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
                 <select
                   value={board ?? ''}
                   onChange={(e) => setBoard(e.target.value === '' ? null : e.target.value)}
-                  style={{ font: 'inherit' }}
+                  style={S.select}
                 >
                   <option value="">{t('option.current')}</option>
                   {data.boards.map((b) => (
@@ -1803,9 +1805,9 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
                 </select>
               </label>
             )}
-            <button type="button" style={S.button} onClick={() => { reload(); setScoped() }}>
+            <Button variant="outline" size="sm" type="button" onClick={() => { reload(); setScoped() }}>
               {t('board.reread')}
-            </button>{' '}
+            </Button>{' '}
             <span style={{ opacity: 0.8 }}>
               {Object.entries(data.status_counts).map(([k, v]) => `${k} ${v}`).join(' · ') || t('board.noTasks')} · {t('board.readAt', { at: data.read_at.replace('T', ' ') })}
             </span>
@@ -1840,7 +1842,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
             </table>
           )}
           {data.import_preview && (
-            <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+            <div style={{ ...S.cardBody, borderTop: LINE }}>
               <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
                 Import preview — what these tasks would become
               </div>
@@ -1861,7 +1863,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
               a refusal the backend would only repeat, and offering a press that always fails is the fake
               control this project refuses to ship. */}
           {data.import_preview && (
-            <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+            <div style={{ ...S.cardBody, borderTop: LINE }}>
               {mutation.outcome.phase === 'settled' ? (
                 <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
               ) : (
@@ -1893,7 +1895,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
             </div>
           )}
           <Gaps gaps={data.gaps} />
-          <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)', opacity: 0.8 }}>{data.writes}</div>
+          <div style={{ ...S.cardBody, borderTop: LINE, opacity: 0.8 }}>{data.writes}</div>
         </>
       )}
     </Card>
@@ -1949,7 +1951,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
           <select
             value={nodeId ?? ''}
             onChange={(e) => select(e.target.value === '' ? null : e.target.value)}
-            style={{ font: 'inherit', maxWidth: '100%' }}
+            style={S.select}
           >
             <option value="">{t('option.select')}</option>
             {nodes.map((n) => (
@@ -1988,7 +1990,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
         />
       )}
       {node && related.length > 0 && (
-        <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+        <div style={{ ...S.cardBody, borderTop: LINE }}>
           <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
             Recent events naming this node
           </div>
@@ -2007,10 +2009,10 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
           actually contain — a node with no binding and no projection row says so instead of guessing.
         </div>
       )}
-      <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
-        <button type="button" style={S.button} onClick={reload}>
+      <div style={{ ...S.cardBody, borderTop: LINE }}>
+        <Button variant="outline" size="sm" type="button" onClick={reload}>
           {t('inspector.reread')}
-        </button>
+        </Button>
       </div>
     </Card>
   )
@@ -2052,9 +2054,7 @@ function PolicyControl({ api, workflow, reloadStatus }: {
 
   if (workflow === null) {
     return (
-      <span style={{ ...S.badge, cursor: 'default' }}>
-        {t('policy.noWorkflow')}
-      </span>
+      <Badge tone="plain">{t('policy.noWorkflow')}</Badge>
     )
   }
 
@@ -2063,7 +2063,7 @@ function PolicyControl({ api, workflow, reloadStatus }: {
 
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
-      <span style={S.badge}>{t('policy.current', { mode: current ?? 'unknown' })}</span>
+      <Badge tone="plain">{t('policy.current', { mode: current ?? 'unknown' })}</Badge>
       <span style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
         <select
           aria-label={t('policy.title')}
@@ -2138,7 +2138,7 @@ function CompleteControl({ api, workflow, reloadStatus }: {
   }, [workflow?.workflow_id])
 
   if (workflow === null) {
-    return <span style={{ ...S.badge, cursor: 'default' }}>{t('complete.noWorkflow')}</span>
+    return <Badge tone="plain">{t('complete.noWorkflow')}</Badge>
   }
 
   const busy = mutation.outcome.phase === 'running'
@@ -2146,7 +2146,9 @@ function CompleteControl({ api, workflow, reloadStatus }: {
 
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
-      <span style={S.badge}>{t('complete.status', { status: workflow.status ?? 'unknown' })}</span>
+      <Badge tone={workflow.status === 'completed' ? 'live' : 'plain'}>
+        {t('complete.status', { status: workflow.status ?? 'unknown' })}
+      </Badge>
       {mutation.outcome.phase === 'settled' ? (
         <div style={{ ...S.card, maxWidth: 620, marginBottom: 0 }}>
           <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
@@ -2216,9 +2218,7 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
 
   if (workflow === null) {
     return (
-      <span style={{ ...S.badge, cursor: 'default' }} title={t('control.noWorkflow')}>
-        pause: no workflow selected
-      </span>
+      <Badge tone="plain" title={t('control.noWorkflow')}>{t('control.pauseNoWorkflow')}</Badge>
     )
   }
 
@@ -2229,13 +2229,10 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
 
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
-      <span style={{ ...S.badge, ...(isPaused ? S.badgeStale : undefined) }}>
-        workflow status (re-read): {status ?? 'unknown'}
-      </span>
+      <Badge tone={isPaused ? 'stale' : 'plain'}>{t('control.statusReread', { status: status ?? 'unknown' })}</Badge>
       <span style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
-        <button
+        <Button variant="outline" size="sm"
           type="button"
-          style={S.button}
           disabled={busy}
           onClick={() => {
             setIntent(isPaused ? 'resume' : 'pause')
@@ -2244,7 +2241,7 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
           }}
         >
           {isPaused ? 'Resume our control plane' : 'Pause our control plane'}
-        </button>
+        </Button>
       </span>
       {mutation.outcome.phase === 'settled' && (
         <div style={{ ...S.card, maxWidth: 620, marginBottom: 0 }}>
@@ -2412,9 +2409,9 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
               : null
 
   return (
-    <div style={{ borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+    <div style={{ borderTop: LINE }}>
       {/* --- verb 1: create the Kanban task for this node ------------------------------------- */}
-      <div style={{ ...S.cardBody, borderBottom: '1px solid rgba(128,128,128,0.15)' }}>
+      <div style={{ ...S.cardBody, borderBottom: LINE }}>
         <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
           Write · {VERB.createTasks}
         </div>
@@ -2433,7 +2430,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
               // ticked again.
               setCreateAck(false)
             }}
-            style={{ font: 'inherit', maxWidth: '100%' }}
+            style={S.select}
           >
             {options.length === 0 ? (
               <option value="">{t('option.noAssignee')}</option>
@@ -2497,7 +2494,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
           `create_tasks` on purpose — both must send a name this pane actually read, never a typed one.
           The control disables itself for the three cases the backend would refuse, and says which:
           a bound node (Hermes has no re-assign), no options read, or no change. */}
-      <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+      <div style={{ ...S.cardBody, borderTop: LINE }}>
         <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
           {t('assign.title')}
         </div>
@@ -2539,21 +2536,17 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
       </div>
 
       {/* --- verb 2: handoff -------------------------------------------------------------------- */}
-      <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+      <div style={{ ...S.cardBody, borderTop: LINE }}>
         <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
           Write · {VERB.handoff}
         </div>
-        <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
-          {HANDOFF_KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              style={{ ...S.tab, ...(k === kind ? S.tabOn : undefined) }}
-              onClick={() => setKind(k)}
-            >
-              {k}
-            </button>
-          ))}
+        <div style={{ marginTop: '0.35rem', maxWidth: '100%', overflowX: 'auto' }}>
+          <SegmentedControl
+            sizing="content"
+            value={kind}
+            onChange={setKind}
+            options={HANDOFF_KINDS.map((k) => ({ id: k, label: k }))}
+          />
         </div>
         <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>{handoffBlurb(kind)}</div>
         {taskId !== null && <Row label="target task" value={taskId} />}
@@ -2569,7 +2562,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
                 value={reviewer}
                 disabled={options.length === 0}
                 onChange={(e) => setReviewer(e.target.value)}
-                style={{ font: 'inherit', maxWidth: '100%' }}
+                style={S.select}
               >
                 {options.length === 0 ? (
                   <option value="">{t('option.noReviewer')}</option>
@@ -2592,7 +2585,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
               value={parentId}
               disabled={linkableParents.length === 0}
               onChange={(e) => setParentId(e.target.value)}
-              style={{ font: 'inherit', maxWidth: '100%' }}
+              style={S.select}
             >
               {linkableParents.length === 0 ? (
                 <option value="">{t('option.noBoundParent')}</option>
@@ -2784,11 +2777,11 @@ function HostSessionsCards(): JSX.Element {
             </tbody>
           </table>
         )}
-        {gaps.length > 0 && <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>{gaps.join(' ')}</div>}
-        <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
-          <button type="button" style={S.button} onClick={refetch}>
+        {gaps.length > 0 && <div style={{ ...S.empty, borderTop: LINE }}>{gaps.join(' ')}</div>}
+        <div style={{ ...S.cardBody, borderTop: LINE }}>
+          <Button variant="outline" size="sm" type="button" onClick={refetch}>
             {t('sessions.rereadHost')}
-          </button>
+          </Button>
         </div>
       </Card>
     </>
@@ -2856,10 +2849,10 @@ function SessionPane({ api, workflowId }: { api: Api; workflowId: string | null 
         </table>
       )}
       {read.error !== null && <div style={S.empty}>{t('sessions.logFailed', { error: read.error })}</div>}
-      <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
-        <button type="button" style={S.button} onClick={reload}>
+      <div style={{ ...S.cardBody, borderTop: LINE }}>
+        <Button variant="outline" size="sm" type="button" onClick={reload}>
           {t('sessions.rereadLog')}
-        </button>
+        </Button>
       </div>
     </Card>
   )
@@ -2922,7 +2915,7 @@ function AttentionReply({ api, item, onSettled }: {
 
   const busy = mutation.outcome.phase === 'running'
   return (
-    <div style={{ borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+    <div style={{ borderTop: LINE }}>
       {mutation.outcome.phase === 'settled' && (
         <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
       )}
@@ -2999,29 +2992,27 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
               </Badge>
             )}
             <Badge tone="plain">{payload?.read_at ?? t('attention.readUnknown')}</Badge>
-            <button type="button" style={S.button} onClick={reload}>
+            <Button variant="outline" size="sm" type="button" onClick={reload}>
               {t('attention.reread')}
-            </button>
+            </Button>
           </span>
         }
       >
-        <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', ...S.cardBody }}>
-          {ATTENTION_FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              style={{ ...S.tab, ...(f === stateFilter ? S.tabOn : undefined) }}
-              onClick={() => setStateFilter(f)}
-            >
-              {/* Counts come from `totals`, never from the length of a page: the page is capped at 60. */}
-              {f}
-              {f !== 'all' && totals !== null ? ` (${totals[f] ?? 0})` : ''}
-            </button>
-          ))}
+        <div style={{ ...S.cardBody, maxWidth: '100%', overflowX: 'auto' }}>
+          {/* Counts come from `totals`, never from the length of a page: the page is capped at 60. */}
+          <SegmentedControl
+            sizing="content"
+            value={stateFilter}
+            onChange={setStateFilter}
+            options={ATTENTION_FILTERS.map((f) => ({
+              id: f,
+              label: `${f}${f !== 'all' && totals !== null ? ` (${totals[f] ?? 0})` : ''}`,
+            }))}
+          />
         </div>
         <ReadState read={attention} label={t('readState.attention')} />
         {payload?.controls.note && (
-          <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+          <div style={{ ...S.empty, borderTop: LINE }}>
             {payload.controls.note}
           </div>
         )}
@@ -3052,15 +3043,15 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
 
           {/* The three reply-availability cases, each with the backend's own words. */}
           {item.task_missing ? (
-            <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+            <div style={{ ...S.empty, borderTop: LINE }}>
               the Kanban task this item pointed at is gone — {item.routing_note}
             </div>
           ) : !item.replyable ? (
-            <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+            <div style={{ ...S.empty, borderTop: LINE }}>
               No reply box: {item.routing_note}
             </div>
           ) : item.state !== 'open' ? (
-            <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+            <div style={{ ...S.empty, borderTop: LINE }}>
               This item is {item.state}, so it is not offered a reply — the state filter shows it for history.
             </div>
           ) : (
@@ -3141,9 +3132,9 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
               : t('badge.backend.ok')}
         </Badge>
         <Badge tone={log.tone}>{log.detail}</Badge>
-        <button type="button" style={S.button} onClick={() => { reloadStatus(); reloadHealth() }}>
+        <Button variant="outline" size="sm" type="button" onClick={() => { reloadStatus(); reloadHealth() }}>
           {t('pane.reload')}
-        </button>
+        </Button>
       </div>
 
       {/* The control-plane pause, next to the workflow badges it belongs to (§ 9). It sits in its own row
@@ -3191,14 +3182,10 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
         cursor, plus one host push event for the session roster, and the badges above say which is which.
       </p>
 
-      <div style={S.tabs}>
+      <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} style={{ margin: '0 0 0.9rem' }}>
+        <TabsList aria-label={t('pane.title')} style={{ flexWrap: 'wrap', height: 'auto', justifyContent: 'flex-start' }}>
         {TABS.map((t2) => (
-          <button
-            key={t2}
-            type="button"
-            style={{ ...S.tab, ...(t2 === tab ? S.tabOn : undefined) }}
-            onClick={() => setTab(t2)}
-          >
+          <TabsTrigger key={t2} value={t2}>
             {t2 === 'graph'
               ? t('tab.graph')
               : t2 === 'board'
@@ -3210,13 +3197,14 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
                     : t2 === 'settings'
                       ? t('tab.settings')
                       : t('tab.sessions')}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+        </TabsList>
+      </Tabs>
 
       {status.error !== null && (
         <div style={S.empty}>
-          Status read failed — {status.error}
+          {t('status.readFailed', { error: status.error })}
           {status.gaps.length > 0 && ` · ${status.gaps.join(' · ')}`}
         </div>
       )}

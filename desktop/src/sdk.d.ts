@@ -18,7 +18,8 @@
  */
 
 declare module '@hermes/plugin-sdk' {
-  import type { ReactNode } from 'react'
+  import type { ComponentProps, CSSProperties, ReactNode } from 'react'
+  import type { JSX } from 'react/jsx-runtime'
 
   /** Window geometry + responsive posture, as `host.state.viewport` reports it.
    *  verified: /opt/hermes-agent/apps/desktop/src/sdk/viewport.ts:9 (interface ViewportRect) */
@@ -261,4 +262,70 @@ declare module '@hermes/plugin-sdk' {
    *  This is what binds the pane to the user's Hermes language instead of a control of our own.
    *  verified: /opt/hermes-agent/apps/desktop/src/i18n/plugin-i18n.ts:190-207 (`usePluginI18n`) */
   export function usePluginI18n(pluginId: string): PluginTranslate
+
+  // ── The host's own UI components ─────────────────────────────────────────────────────────────
+  // The pane draws its controls with these instead of hand-styled HTML, so it looks and behaves like
+  // the rest of Hermes Desktop: same shapes, focus rings, disabled states, and every colour from the
+  // active theme (light/dark, theme switch, live accent override). Props are declared only as far as
+  // the pane uses them. Paths are the running build's source (apps/desktop at 3158e0779a).
+
+  type HostButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' | 'chip' | 'ghost' | 'link' | 'text'
+  type HostButtonSize = 'default' | 'xs' | 'sm' | 'lg' | 'inline' | 'icon' | 'icon-xs' | 'icon-sm'
+
+  /** verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:1609; components/ui/button.tsx:17-61
+   *  (variants), :86 (`function Button`) */
+  export function Button(
+    props: ComponentProps<'button'> & { variant?: HostButtonVariant; size?: HostButtonSize; asChild?: boolean },
+  ): JSX.Element
+
+  /** verified: sdk/index.ts:1608; components/ui/badge.tsx:13-26 (variants), :37 (`export function Badge`) */
+  export function Badge(
+    props: ComponentProps<'span'> & {
+      variant?: 'default' | 'muted' | 'success' | 'warn' | 'destructive' | 'outline' | 'solid'
+      size?: 'default' | 'xs'
+      asChild?: boolean
+    },
+  ): JSX.Element
+
+  /** Radix checkbox. verified: sdk/index.ts:1610; components/ui/checkbox.tsx:10 (`function Checkbox`, props
+   *  of CheckboxPrimitive.Root) */
+  export function Checkbox(props: {
+    checked?: boolean | 'indeterminate'
+    onCheckedChange?: (checked: boolean | 'indeterminate') => void
+    disabled?: boolean
+    id?: string
+    'aria-label'?: string
+    style?: CSSProperties
+  }): JSX.Element
+
+  type HostControlSize = 'xs' | 'sm' | 'default' | 'lg'
+
+  /** verified: sdk/index.ts:1657; components/ui/input.tsx:9-19; components/ui/control.ts:14-19 (sizes) */
+  export function Input(
+    props: Omit<ComponentProps<'input'>, 'size' | 'prefix'> & { size?: HostControlSize; containerClassName?: string },
+  ): JSX.Element
+
+  /** verified: sdk/index.ts:1689; components/ui/textarea.tsx:7 */
+  export function Textarea(props: ComponentProps<'textarea'> & { size?: HostControlSize }): JSX.Element
+
+  /** One-row toggle for small mutually exclusive choices (the host's own filters use it).
+   *  verified: sdk/index.ts:1675; components/ui/segmented-control.tsx:6-29 */
+  export function SegmentedControl<T extends string>(props: {
+    options: ReadonlyArray<{ id: T; label: ReactNode }>
+    value: T
+    onChange: (id: T) => void
+    disabled?: boolean
+    sizing?: 'equal' | 'content'
+    className?: string
+  }): JSX.Element
+
+  /** Radix tabs (arrow-key navigation, roving focus). verified: sdk/index.ts:1688; components/ui/tabs.tsx:6-35 */
+  export function Tabs(props: {
+    value: string
+    onValueChange: (value: string) => void
+    children: ReactNode
+    style?: CSSProperties
+  }): JSX.Element
+  export function TabsList(props: { children: ReactNode; style?: CSSProperties; 'aria-label'?: string }): JSX.Element
+  export function TabsTrigger(props: { value: string; children: ReactNode; style?: CSSProperties; disabled?: boolean }): JSX.Element
 }
