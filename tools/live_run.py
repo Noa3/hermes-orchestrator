@@ -42,6 +42,14 @@ from live_smoke import MiniWebSocket, Report, attach, why  # noqa: E402
 DONE = "done"
 
 
+async def close_quietly(ws: MiniWebSocket) -> None:
+    """Close a socket the gateway may already have closed; a second close is not a failure of the run."""
+    try:
+        await ws.close()
+    except (ConnectionError, OSError):
+        pass
+
+
 def profile_model(profile: str) -> str:
     """The model a profile's workers run on, from its own config (``model.default`` or ``model``)."""
     root = Path.home() / ".hermes"
@@ -154,6 +162,9 @@ async def run(args: argparse.Namespace) -> int:
                      f"status={rrow.get('status')}")
 
         # --- the dispatcher and the worker: nothing of ours runs here, we only read --------------------
+        # The socket would sit idle for a minute or more, unanswered pings and all, and the gateway closes
+        # such a socket; close it ourselves and open a fresh one for the steps after the wait.
+        await close_quietly(ws)
         print(f"\n… waiting for Hermes' dispatcher to give {card} to {args.assignee} (up to {args.timeout}s)")
         deadline = time.monotonic() + args.timeout
         board_status = ""
@@ -175,12 +186,17 @@ async def run(args: argparse.Namespace) -> int:
         report.check("the work exists", written == line,
                      f"{target}: {written!r}" if written is not None else f"{target} not found")
 
-        await gw.plugin("reconcile", {"workflow_id": wid})
+        endpoint = attach(home)
+        ws = await MiniWebSocket.connect(endpoint["url"], endpoint["protocols"])
+        gw = Gateway(ws)
+        # No sweep and no reconcile call first: since 0.5.4 a plain status read asks the board itself, which
+        # is the claim under test — nothing of ours saw the card move.
         after = await gw.plugin("status", {"workflow_id": wid})
         arow = next((w for w in after.get("workflows", []) if w.get("workflow_id") == wid), {})
         projected = {p.get("node_id"): p.get("derived_state") for p in arow.get("projection") or []}
-        report.check("our projection saw it too", projected.get("write") == DONE,
-                     f"projection={projected} progress={arow.get('progress')}")
+        report.check("our reads see it without a sweep", projected.get("write") == DONE
+                     and (arow.get("progress") or {}).get("all_done") is True,
+                     f"projection={projected} basis={(arow.get('progress') or {}).get('basis')!r}")
 
         done = await gw.plugin("workflow_complete", {"workflow_id": wid, "confirmed": True})
         effect = done.get("effect") or {}
@@ -190,7 +206,7 @@ async def run(args: argparse.Namespace) -> int:
                      f"never_read={effect.get('never_read')}")
         print(f"\nproject {project_id} · workflow {wid} · card {card} · file {target}")
     finally:
-        await ws.close()
+        await close_quietly(ws)
 
     print(f"\n{'OK' if report.failures == 0 else 'FAILED'}: {report.failures} failing step(s)")
     return 0 if report.failures == 0 else 1
