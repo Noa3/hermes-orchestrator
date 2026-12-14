@@ -106,3 +106,9 @@ jobs:
         # desktop/check-externals.mjs explains that and checks the source specifiers separately, where
         # a regex does only match code.
         run: npm run check
+
+      - name: Pane unit tests (every desktop/test/*.test.ts)
+        working-directory: desktop
+        # Payload builders, the i18n register guard, the planning hand-over sequence and the agent-state
+        # mapping. Discovered by file name, so a new test file cannot be forgotten here.
+        run: npm test

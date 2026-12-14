@@ -127,6 +127,7 @@ def render_desktop_package_json() -> str:
             "watch": "node esbuild.config.mjs --watch",
             "typecheck": "tsc --noEmit",
             "check": "node check-externals.mjs",
+            "test": "node run-tests.mjs",
         },
         # Pinned to what the host app compiles with (apps/desktop/package.json: react 19.3.0,
         # @types/react 19.3.0, typescript 6.0.3) and to the esbuild the build was verified against

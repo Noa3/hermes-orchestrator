@@ -9,7 +9,8 @@
     "build": "node esbuild.config.mjs",
     "watch": "node esbuild.config.mjs --watch",
     "typecheck": "tsc --noEmit",
-    "check": "node check-externals.mjs"
+    "check": "node check-externals.mjs",
+    "test": "node run-tests.mjs"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
