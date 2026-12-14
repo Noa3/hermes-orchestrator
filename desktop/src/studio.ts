@@ -136,6 +136,29 @@ export function planRows(graph: StudioGraph | null, projection: readonly StudioP
   }))
 }
 
+/** What the board says about the cards bound to one workflow. A bound card the read did not return is
+ *  `missing` — never counted as any status — and `unread` says the read itself failed, so "not found" and
+ *  "could not look" are not confused. */
+export type BoardCounts = { bound: number; found: number; missing: number; unread: boolean; counts: Record<string, number> }
+
+export function boardCounts(
+  boundTaskIds: readonly (string | null | undefined)[],
+  cards: Readonly<Record<string, { status?: string | null }>> | null | undefined,
+  readFailed: boolean,
+): BoardCounts {
+  const ids = [...new Set(boundTaskIds.filter((id): id is string => typeof id === 'string' && id.length > 0))]
+  const counts: Record<string, number> = {}
+  let found = 0
+  for (const id of ids) {
+    const card = cards?.[id]
+    if (!card) continue
+    found += 1
+    const status = card.status ?? 'unknown'
+    counts[status] = (counts[status] ?? 0) + 1
+  }
+  return { bound: ids.length, found, missing: ids.length - found, unread: readFailed && found === 0 && ids.length > 0, counts }
+}
+
 export type StudioColumns = 'three' | 'canvas-first' | 'stacked'
 
 /** Layout by the width the studio actually has (the handoff: container, not screen; Hermes' own sidebar

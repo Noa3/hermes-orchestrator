@@ -5,6 +5,38 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+Pane only, apart from a developer-facing storage fix: reloading the Orchestrator tab after installing is enough.
+
+### Fixed
+
+* **The canvas badge reads the board correctly.** `kanban_now.tasks` holds the bound *cards* by id; the pane
+  declared and read it as counts per status. In the running app that never showed, because the real reader
+  always adds an informational note ("state is a read, not a subscription") and the pane took any note for
+  a failure — so the badge said "board unknown (see gaps)" for every workflow. It now counts this workflow's
+  own cards (`studio.boardCounts`, tested): "board: 1 of 2 done · 1 running · 0 blocked"; a bound card the
+  read did not return is reported as not on the board, and only a read that returned nothing while reporting
+  gaps is "unknown".
+* **Pause and resume keep their outcome.** After a pause was sent, the open panel re-derived its intent from
+  the new status, turned into a resume form and wiped the outcome; the header button, now reading "Resume",
+  closed that panel instead of opening one. Pause and resume are now separate header actions with a fixed
+  intent per panel, and a send that would not change anything is disabled with the reason.
+* **The studio fits its area.** The room was measured against the window and overshot by the page's bottom
+  padding — and in the desktop by the status bar under the route. It is now measured against the nearest
+  scrolling area, minus the padding.
+* **`HERMES_ORCHESTRATOR_DATA` is honoured inside Hermes' own Python too.** The README promises it as the
+  override; the resolver asked the host first, so in a shell inside Hermes' venv a scratch run wrote into the
+  active profile's real database. An explicit override now wins for the path *and* the connection
+  (`tests/test_paths.py`, red before the fix); without it nothing changes, and /preflight names the override.
+
+### Added
+
+* **Browser harness** (`npm --prefix desktop run harness`, `desktop/harness/`, `tools/pane_server.py`): the
+  unchanged `dist/plugin.js` in headless Chromium against the real backend handlers on a scratch database,
+  21 checks and screenshots — see TESTING.md. `react-dom` 19.3.0 is a dev dependency for it only.
+* The payload contract test also checks `Record<string, number>` values and one-line inline object types.
+
 ## 0.5.4 — a plan runs from "Start" to "Complete" on the real board, and the tab sees it
 
 Backend and pane: after installing, restart the gateway once and reload the Orchestrator tab.

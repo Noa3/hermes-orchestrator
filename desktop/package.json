@@ -10,12 +10,14 @@
     "watch": "node esbuild.config.mjs --watch",
     "typecheck": "tsc --noEmit",
     "check": "node check-externals.mjs",
-    "test": "node run-tests.mjs"
+    "test": "node run-tests.mjs",
+    "harness": "node harness/run.mjs"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
     "esbuild": "0.28.2",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "typescript": "6.0.3"
   },
   "peerDependencies": {

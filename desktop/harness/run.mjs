@@ -1,0 +1,385 @@
+// Browser harness: the SHIPPED dist/plugin.js in headless Chromium, against this repository's real backend.
+//
+// What it proves that the unit tests cannot: the bundle renders with real payloads (a payload/type mismatch crashed
+// the pane in the running desktop once), every studio control does what it says through the door the pane uses,
+// every tab renders, the layout holds at the widths the design names — and it leaves screenshots to look at.
+//
+//   build   harness/sdk.tsx (stand-in SDK) + boot.tsx + one shared React, import map → dist/plugin.js unchanged
+//   serve   tools/pane_server.py: the real GET routes and RPC verbs on a scratch database, stand-in board
+//   drive   chromium --headless over the DevTools protocol (Node's own WebSocket, no extra package)
+//
+// Usage: npm --prefix desktop run harness            (needs `npm run build` first and a chromium on PATH)
+//        HARNESS_CHROMIUM=/path/to/chrome npm --prefix desktop run harness
+// Exit 0 only when every check passed. Screenshots: desktop/harness/out/*.png
+import { build } from 'esbuild'
+import { spawn, spawnSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const desktop = join(here, '..')
+const repo = join(desktop, '..')
+const dist = join(here, 'dist')
+const out = join(here, 'out')
+const require = createRequire(import.meta.url)
+
+// --- build --------------------------------------------------------------------------------------------------
+function findChromium() {
+  if (process.env.HARNESS_CHROMIUM) return process.env.HARNESS_CHROMIUM
+  for (const name of ['chromium', 'chromium-browser', 'google-chrome-stable', 'google-chrome']) {
+    const found = spawnSync('which', [name], { encoding: 'utf8' })
+    if (found.status === 0 && found.stdout.trim()) return found.stdout.trim()
+  }
+  return null
+}
+
+async function buildHarness() {
+  if (!existsSync(join(desktop, 'dist', 'plugin.js'))) throw new Error('dist/plugin.js missing — run `npm run build` first')
+  rmSync(dist, { recursive: true, force: true })
+  mkdirSync(join(dist, 'gen'), { recursive: true })
+  // `react` is CommonJS: name every export so the import map can hand the pane real named bindings.
+  const reactNames = Object.keys(require('react')).filter((k) => /^[A-Za-z_$][\w$]*$/.test(k) && k !== 'default')
+  writeFileSync(join(dist, 'gen', 'react.js'),
+    `import React from 'react'\nexport default React\nexport { ${reactNames.join(', ')} } from 'react'\n`)
+  writeFileSync(join(dist, 'gen', 'jsx-runtime.js'), `export { jsx, jsxs, Fragment } from 'react/jsx-runtime'\n`)
+  await build({
+    entryPoints: {
+      react: join(dist, 'gen', 'react.js'),
+      'jsx-runtime': join(dist, 'gen', 'jsx-runtime.js'),
+      sdk: join(here, 'sdk.tsx'),
+      boot: join(here, 'boot.tsx'),
+    },
+    bundle: true, splitting: true, format: 'esm', outdir: dist, platform: 'browser', target: 'es2022',
+    jsx: 'automatic', external: ['/plugin.js'], logLevel: 'warning',
+    nodePaths: [join(desktop, 'node_modules')], define: { 'process.env.NODE_ENV': '"development"' },
+  })
+  copyFileSync(join(desktop, 'dist', 'plugin.js'), join(dist, 'plugin.js'))
+  writeFileSync(join(dist, 'index.html'), `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>orchestrator harness</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports": {"@hermes/plugin-sdk": "/sdk.js", "react": "/react.js",
+  "react/jsx-runtime": "/jsx-runtime.js"}}</script>
+<style>
+  /* Approximations of Hermes Desktop's theme variables — layout checks, not the final pixels. */
+  :root[data-theme=dark] { --ui-text-primary:#e7e7ea; --ui-text-secondary:#b7b8be; --ui-text-tertiary:#8e9097;
+    --ui-text-quaternary:#6c6e75; --ui-bg-card:#1c1d21; --ui-bg-elevated:#2a2b31; --ui-bg-tertiary:#26272c;
+    --ui-bg-secondary:#202125; --ui-bg-input:#fcfcfc; --ui-stroke-primary:#55575e; --ui-stroke-secondary:#34353b;
+    --ui-stroke-tertiary:#2a2b30; --chrome-action-hover:#2a2b31; --dt-primary:#4c7dff; --page-bg:#17181b;
+    --input-bg:#1f2024; color-scheme: dark; }
+  :root[data-theme=light] { --ui-text-primary:#1b1c1f; --ui-text-secondary:#43454b; --ui-text-tertiary:#6b6e75;
+    --ui-text-quaternary:#9a9ca2; --ui-bg-card:#ffffff; --ui-bg-elevated:#f2f3f5; --ui-bg-tertiary:#eef0f2;
+    --ui-bg-secondary:#f5f6f7; --ui-bg-input:#fcfcfc; --ui-stroke-primary:#b9bcc2; --ui-stroke-secondary:#dcdee2;
+    --ui-stroke-tertiary:#e8e9ec; --chrome-action-hover:#eef0f2; --dt-primary:#0053fd; --page-bg:#fafafa;
+    --input-bg:#ffffff; color-scheme: light; }
+  html, body { margin: 0; background: var(--page-bg); color: var(--ui-text-primary);
+    font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  /* As in Hermes Desktop: the route scrolls inside its own area, and a status bar sits under it. */
+  body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  #root { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  #statusbar { flex: 0 0 28px; border-top: 1px solid var(--ui-stroke-tertiary); font-size: 11px;
+    color: var(--ui-text-tertiary); padding: 5px 12px; box-sizing: border-box; }
+  /* The host's own input chrome class (its compiled CSS: background from the card colour, ring-coloured border). */
+  .desktop-input-chrome { background: var(--input-bg); border-color: var(--ui-stroke-secondary); }
+</style></head>
+<body><div id="root"></div><div id="statusbar">harness · not Hermes Desktop</div>
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'dark'</script>
+<script type="module" src="/boot.js"></script></body></html>
+`)
+}
+
+// --- serve --------------------------------------------------------------------------------------------------
+async function startServer(port) {
+  const child = spawn('python3', [join(repo, 'tools', 'pane_server.py'), '--port', String(port), '--static', dist,
+    '--seed', 'studio'], { stdio: ['ignore', 'pipe', 'pipe'] })
+  let stderr = ''
+  child.stderr.on('data', (d) => { stderr += d })
+  const ready = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`pane_server did not start: ${stderr}`)), 20000)
+    child.stdout.on('data', (d) => {
+      const line = String(d).split('\n').find((l) => l.includes('"ready"'))
+      if (line) { clearTimeout(timer); resolve(JSON.parse(line)) }
+    })
+    child.on('exit', (code) => reject(new Error(`pane_server exited ${code}: ${stderr}`)))
+  })
+  return { child, ready }
+}
+
+// --- drive (DevTools protocol) ------------------------------------------------------------------------------
+async function startChromium(binary) {
+  const profile = mkdtempSync(join(tmpdir(), 'orch-harness-'))
+  const child = spawn(binary, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--hide-scrollbars', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank'],
+    { stdio: ['ignore', 'ignore', 'pipe'] })
+  const port = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('chromium did not open a DevTools port')), 20000)
+    const poll = setInterval(() => {
+      const file = join(profile, 'DevToolsActivePort')
+      if (existsSync(file)) {
+        const [p] = readFileSync(file, 'utf8').split('\n')
+        if (p) { clearInterval(poll); clearTimeout(timer); resolve(Number(p)) }
+      }
+    }, 100)
+  })
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+  const page = targets.find((t) => t.type === 'page')
+  return { child, profile, wsUrl: page.webSocketDebuggerUrl }
+}
+
+class Page {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl)
+    this.id = 0
+    this.pending = new Map()
+    this.issues = []
+    this.ws.onmessage = (event) => {
+      const msg = JSON.parse(String(event.data))
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id)
+        this.pending.delete(msg.id)
+        msg.error ? reject(new Error(`${msg.error.message}`)) : resolve(msg.result)
+      } else if (msg.method === 'Runtime.exceptionThrown') {
+        const d = msg.params.exceptionDetails
+        this.issues.push(`exception: ${d.exception?.description ?? d.text}`)
+      } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        this.issues.push(`console.error: ${msg.params.args.map((a) => a.value ?? a.description).join(' ')}`)
+      } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
+        this.issues.push(`log: ${msg.params.entry.text} ${msg.params.entry.url ?? ''}`)
+      }
+    }
+  }
+  async open() {
+    await new Promise((resolve, reject) => { this.ws.onopen = resolve; this.ws.onerror = reject })
+    await this.call('Runtime.enable')
+    await this.call('Log.enable')
+    await this.call('Page.enable')
+  }
+  call(method, params = {}) {
+    const id = ++this.id
+    this.ws.send(JSON.stringify({ id, method, params }))
+    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }))
+  }
+  async size(width, height) {
+    await this.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+  }
+  async goto(url) {
+    await this.call('Page.navigate', { url })
+    await this.waitFor('document.documentElement.dataset.booted === "1"', 15000)
+  }
+  async js(expression) {
+    const r = await this.call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+    if (r.exceptionDetails) throw new Error(`js failed: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`)
+    return r.result.value
+  }
+  async waitFor(expression, timeout = 8000) {
+    const until = Date.now() + timeout
+    for (;;) {
+      if (await this.js(`Boolean(${expression})`).catch(() => false)) return true
+      if (Date.now() > until) throw new Error(`timed out waiting for: ${expression}`)
+      await new Promise((r) => setTimeout(r, 120))
+    }
+  }
+  /** A real mouse click at the centre of the first element matching `finder` (a JS expression). */
+  async click(finder) {
+    const box = await this.js(`(() => { const el = ${finder}; if (!el) return null; el.scrollIntoView({block: 'nearest'});
+      const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+    if (!box) throw new Error(`nothing to click: ${finder}`)
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await this.call('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 })
+    }
+    await new Promise((r) => setTimeout(r, 150))
+  }
+  async shot(name) {
+    const r = await this.call('Page.captureScreenshot', { format: 'png' })
+    writeFileSync(join(out, name), Buffer.from(r.data, 'base64'))
+  }
+  takeIssues() {
+    const list = this.issues
+    this.issues = []
+    return list
+  }
+}
+
+// Finders, kept to the visible text a person would read.
+const byText = (tag, text) => `[...document.querySelectorAll(${JSON.stringify(tag)})].find((e) => e.textContent.trim() === ${JSON.stringify(text)})`
+const byTextStart = (tag, text) => `[...document.querySelectorAll(${JSON.stringify(tag)})].find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}))`
+const hasText = (text) => `document.body.innerText.includes(${JSON.stringify(text)})`
+/** The send button whose label matches, and the checkbox of the panel that holds it (not any checkbox). */
+const sendButton = (pattern) => `[...document.querySelectorAll('button')].find((e) => /senden|send/.test(e.textContent) && ${pattern}.test(e.textContent))`
+const tickFor = (pattern) => `(() => { let n = ${sendButton(pattern)}; while (n && !n.querySelector('[role=checkbox]')) n = n.parentElement; return n && n.querySelector('[role=checkbox]') })()`
+
+// --- scenario -----------------------------------------------------------------------------------------------
+const results = []
+function check(name, ok, detail = '') {
+  results.push({ name, ok })
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(52)} ${String(detail).slice(0, 160)}`)
+}
+
+async function attempt(name, body) {
+  try {
+    const detail = await body()
+    check(name, true, detail ?? '')
+  } catch (error) {
+    check(name, false, error instanceof Error ? error.message : String(error))
+  }
+}
+
+async function scenario(page, base, seeded) {
+  const studio = `${base}/?locale=de&theme=dark`
+  await page.size(1920, 1080)
+  await page.goto(studio)
+
+  await attempt('the studio renders with real data (de, dark, 1920×1080)', async () => {
+    await page.waitFor(hasText('Verifizierter Fortschritt') + ' && ' + hasText('Release notes 0.5'))
+    await page.waitFor(hasText('25 %'))
+    return 'title, metric cards, 25 % from one done task of four'
+  })
+  await attempt('no exception or console error on load', async () => {
+    const issues = page.takeIssues()
+    if (issues.length) throw new Error(issues.join(' | '))
+  })
+  await attempt('the route neither scrolls nor overflows sideways', async () => {
+    await new Promise((r) => setTimeout(r, 300))
+    const m = await page.js(`(() => { const r = document.getElementById('root');
+      return { sw: r.scrollWidth, w: r.clientWidth, sh: r.scrollHeight, h: r.clientHeight } })()`)
+    if (m.sw > m.w + 1) throw new Error(`horizontal overflow ${m.sw} > ${m.w}`)
+    if (m.sh > m.h + 1) throw new Error(`the route scrolls ${m.sh} > ${m.h}`)
+    return `${m.sw}×${m.sh} in a ${m.w}×${m.h} route above a status bar`
+  })
+  await attempt('all four studio panels and the canvas are on screen', async () => {
+    const titles = ['Knoten-Inspektor', 'Aktivität', 'Graph', 'Projektplan', 'Reihenfolge']
+    const boxes = await page.js(`${JSON.stringify(titles)}.map((t) => { const el = [...document.querySelectorAll('span')]
+      .find((s) => s.textContent.trim().toLowerCase() === t.toLowerCase()); if (!el) return [t, null];
+      const r = el.getBoundingClientRect(); return [t, { top: Math.round(r.top), bottom: Math.round(r.bottom) }] })`)
+    const missing = boxes.filter(([, b]) => !b || b.bottom > 1080 || b.top < 0).map(([t]) => t)
+    if (missing.length) throw new Error(`not visible: ${missing.join(', ')}`)
+    return boxes.map(([t, b]) => `${t}@${b.top}`).join(' ')
+  })
+  await page.shot('studio-1920-dark-de.png')
+
+  await attempt('a plan row selects the node in the inspector', async () => {
+    await page.click(byTextStart('button', '2Write the feature section'))
+    await page.waitFor(`[...document.querySelectorAll('select')].some((s) => s.value === 'features')`)
+    return 'inspector select = features'
+  })
+
+  await attempt('Pause: opens a confirmation, sends nothing until ticked', async () => {
+    const before = await page.js('window.__harness.calls.length')
+    await page.click(byText('button', 'Pausieren'))
+    await page.waitFor(tickFor('/paused: true/'))
+    const send = await page.js(`(${sendButton('/paused: true/')}).disabled`)
+    if (send !== true) throw new Error(`the send button is not disabled before the tick (${send})`)
+    const calls = await page.js(`window.__harness.calls.slice(${before}).map((c) => c.method)`)
+    if (calls.some((m) => m.endsWith('.pause'))) throw new Error('a pause call was made before the tick')
+    return 'send disabled, no pause call'
+  })
+  await attempt('Pause: tick + send writes through the acting profile', async () => {
+    await page.click(tickFor('/paused: true/'))
+    await page.click(sendButton('/paused: true/'))
+    await page.waitFor(`window.__harness.calls.some((c) => c.method.endsWith('.pause'))`)
+    const call = await page.js(`window.__harness.calls.find((c) => c.method.endsWith('.pause'))`)
+    if (call.door !== 'profile' || call.route?.profile !== 'alpha') throw new Error(`went through ${call.door} ${JSON.stringify(call.route)}`)
+    if (call.params.confirmed !== true || call.params.paused !== true) throw new Error(JSON.stringify(call.params))
+    await page.waitFor(`${byText('button', 'Fortsetzen')}`)
+    const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/status?workflow_id=${seeded.workflow_id}`)).json()
+    if (status.workflows[0].status !== 'paused') throw new Error(`backend says ${status.workflows[0].status}`)
+    // The outcome stays readable in the panel that sent it; it does not turn into the opposite form.
+    if (await page.js(`Boolean(${sendButton('/paused: false/')})`)) throw new Error('the pause panel turned into a resume form')
+    await page.shot('studio-paused-outcome.png')
+    return 'requestProfile(alpha), confirmed: true; backend paused; outcome kept; button now "Fortsetzen"'
+  })
+  await attempt('Resume: the header opens a fresh resume panel, same door back', async () => {
+    await page.click(byText('button', 'Fortsetzen'))
+    await page.waitFor(tickFor('/paused: false/'))
+    await page.click(tickFor('/paused: false/'))
+    await page.click(sendButton('/paused: false/'))
+    await page.waitFor(`${byText('button', 'Pausieren')}`)
+    const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/status?workflow_id=${seeded.workflow_id}`)).json()
+    if (status.workflows[0].status === 'paused') throw new Error('backend still paused')
+    return `backend status ${status.workflows[0].status}`
+  })
+
+  await attempt('a worker finishing a card shows up on reload', async () => {
+    const res = await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: seeded.cards[1], status: 'done' }) })
+    if (!res.ok) throw new Error('board move refused')
+    await page.click(byText('button', 'Neu laden'))
+    await page.waitFor(hasText('50 %'))
+    return '25 % → 50 % after the card went done on the board'
+  })
+
+  for (const tab of ['Projekte', 'Board & Import', 'Agenten', 'Sitzungen', 'Needs Attention (0)', 'Einstellungen', 'Workflow']) {
+    await attempt(`tab "${tab}" renders without an error`, async () => {
+      await page.click(byText('button', tab))
+      await new Promise((r) => setTimeout(r, 700))
+      const issues = page.takeIssues()
+      if (issues.length) throw new Error(issues.join(' | '))
+      const crashed = await page.js(hasText('failed to render'))
+      if (crashed) throw new Error('error boundary text on screen')
+    })
+  }
+
+  await page.goto(studio)
+  await page.waitFor(hasText('Verifizierter Fortschritt'))
+  for (const [w, h, name] of [[3440, 1440, 'studio-3440-dark-de.png'], [1280, 800, 'studio-1280-dark-de.png'],
+    [1024, 768, 'studio-1024-dark-de.png']]) {
+    await attempt(`${w}×${h}: no sideways overflow`, async () => {
+      await page.size(w, h)
+      await new Promise((r) => setTimeout(r, 500))
+      const sw = await page.js('document.documentElement.scrollWidth')
+      await page.shot(name)
+      if (sw > w + 1) throw new Error(`scrollWidth ${sw} > ${w}`)
+      return `scrollWidth ${sw}`
+    })
+  }
+
+  await attempt('English, light theme renders', async () => {
+    await page.size(1920, 1080)
+    await page.goto(`${base}/?locale=en&theme=light`)
+    await page.waitFor(hasText('Verified progress'))
+    await page.shot('studio-1920-light-en.png')
+    const issues = page.takeIssues()
+    if (issues.length) throw new Error(issues.join(' | '))
+  })
+
+  await attempt('a profile without the backend: one notice, no controls', async () => {
+    await page.goto(`${base}/?locale=de&notInstalled=1&profile=code`)
+    await page.waitFor(hasText('nicht eingerichtet'))
+    const buttons = await page.js(`[...document.querySelectorAll('button')].map((b) => b.textContent.trim())`)
+    if (buttons.some((b) => /Pausieren|Abschließen|senden/.test(b))) throw new Error(`controls shown: ${buttons.join(', ')}`)
+    await page.shot('not-installed-de.png')
+    return `buttons: ${buttons.join(', ')}`
+  })
+}
+
+// --- main ---------------------------------------------------------------------------------------------------
+const binary = findChromium()
+if (!binary) {
+  console.log('SKIP  no chromium found (set HARNESS_CHROMIUM) — the harness did not run')
+  process.exit(process.env.CI ? 1 : 0)
+}
+mkdirSync(out, { recursive: true })
+await buildHarness()
+const port = 8700 + Math.floor(Math.random() * 200)
+const { child: server, ready } = await startServer(port)
+const browser = await startChromium(binary)
+const page = new Page(browser.wsUrl)
+let failed = true
+try {
+  await page.open()
+  await scenario(page, `http://127.0.0.1:${port}`, ready.seeded)
+  failed = results.some((r) => !r.ok)
+} catch (error) {
+  console.log(`FAIL  harness aborted: ${error instanceof Error ? error.stack : error}`)
+} finally {
+  page.ws.close()
+  const exited = new Promise((r) => browser.child.once('exit', r))
+  browser.child.kill()
+  server.kill()
+  await Promise.race([exited, new Promise((r) => setTimeout(r, 3000))])
+  rmSync(browser.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+}
+const passed = results.filter((r) => r.ok).length
+console.log(`\n${failed ? 'FAILED' : 'OK'}: ${passed}/${results.length} checks · screenshots in ${out}`)
+process.exit(failed ? 1 : 0)

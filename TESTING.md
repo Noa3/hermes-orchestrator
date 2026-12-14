@@ -27,9 +27,39 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state on `main`: **291 tests, OK**; import gate **43 files, no forbidden or unlisted
-imports**; manifest check silent (matching); `install.sh --dry-run` reports **27 files** and writes
-nothing; desktop `tsc --noEmit`, `build` and `check` green.
+Current verified state on `feat/production-ready`: **416 tests, OK**; import gate **60 files, no forbidden
+or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
+**70 pane tests** green; browser harness **21/21**.
+
+### The browser harness — the shipped pane, rendered, clicked
+
+```bash
+npm --prefix desktop run build && npm --prefix desktop run harness   # needs chromium (or HARNESS_CHROMIUM)
+```
+
+The unit tests check the pane's logic; none of them renders it. Twice a payload that did not match its
+declaration in `desktop/src/api.ts` type-checked, shipped, and broke the running desktop (a crash, then
+`[object Object]` in a badge). `desktop/harness/run.mjs` loads the **unchanged `dist/plugin.js`** into
+headless Chromium with one shared React, a stand-in for `@hermes/plugin-sdk` (`harness/sdk.tsx`: the
+host's behaviour, an approximation of its looks — a screenshot is a layout check, not the final pixels),
+and `tools/pane_server.py`, which answers the pane's GET routes and JSON-RPC verbs from **this repository's
+real handlers** on a scratch database. Only the outside is stood in for: the Kanban board (cards shaped by
+the real `kanban_view._shape`, moved by the harness as Hermes' dispatcher would), the profile list, and the
+host's session methods (recorded, never executed — nothing starts a model). The page frame mirrors the
+desktop: the route scrolls in its own area above a status bar.
+
+It checks: the studio renders real data with no exception or console error; the route neither scrolls nor
+overflows; all studio panels are on screen at 1920×1080; a plan row selects the node; Pause sends nothing
+before the tick, then writes through `requestProfile` of the acting profile with `confirmed: true`, keeps
+its outcome readable, and Resume opens a fresh panel; a card a worker finishes shows up on reload; every tab
+renders; no sideways overflow at 3440, 1280 and 1024 px; English and light theme render; a profile without
+the backend shows one notice and no controls. Screenshots land in `desktop/harness/out/`. It found, on its
+first runs, the pause panel turning into the opposite form after its own write, the studio overflowing by
+its own bottom padding, and the board badge reading the cards as counts.
+
+`tests/test_payload_contract.py` holds the declarations in `api.ts` against the real read models: a list
+must be a list, a required field present, a `Record<string, number>` numeric, and one-line inline object
+types are checked field by field.
 
 ## The matrix
 

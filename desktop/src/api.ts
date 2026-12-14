@@ -193,7 +193,9 @@ export type StatusPayload = {
   event_totals: EventCounts
   event_cursor: number
   attention_totals: Record<string, number>
-  kanban_now: { tasks: Record<string, number>; read_at: string | null; gaps: string[] }
+  /** `kanban_view.tasks_snapshot` of every bound card: the CARDS by task id, not counts. Declared as
+   *  `Record<string, number>` until 0.5.4, which drew "[object Object]" into the canvas badge. */
+  kanban_now: { tasks: Record<string, BoardTask>; read_at: string | null; gaps: string[] }
   honesty: Honesty
 }
 

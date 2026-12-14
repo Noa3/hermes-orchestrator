@@ -86,15 +86,22 @@ def connect(create: bool = True) -> sqlite3.Connection:
 
     ``create=False`` is the read path used by the API: an un-migrated database answers as empty
     rather than performing first-time init from a reader (PLUGIN_MINING.md P3).
+
+    An explicit ``HERMES_ORCHESTRATOR_DATA`` is honoured before the host's helper (``paths.resolve_data_dir``):
+    the connection and the path the preflight reports must be the same file.
     """
-    try:
-        conn = _host_connect()
-        _PROVENANCE["connection"] = "host:plugins.plugin_storage.plugin_db"
-    except Exception as exc:  # off-host: tests, lint, a developer checkout
-        path, provenance = resolve_data_dir()
+    path, provenance = resolve_data_dir()
+    if provenance.startswith("override:"):
         conn = _offline_connect(path / DB_FILENAME)
-        _PROVENANCE["connection"] = f"offline:{provenance}"
-        logger.debug("using offline sqlite resolver: %s", exc)
+        _PROVENANCE["connection"] = provenance
+    else:
+        try:
+            conn = _host_connect()
+            _PROVENANCE["connection"] = "host:plugins.plugin_storage.plugin_db"
+        except Exception as exc:  # off-host: tests, lint, a developer checkout
+            conn = _offline_connect(path / DB_FILENAME)
+            _PROVENANCE["connection"] = f"offline:{provenance}"
+            logger.debug("using offline sqlite resolver: %s", exc)
     if conn.row_factory is None:
         conn.row_factory = sqlite3.Row
     if create:

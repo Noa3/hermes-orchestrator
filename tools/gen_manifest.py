@@ -128,12 +128,16 @@ def render_desktop_package_json() -> str:
             "typecheck": "tsc --noEmit",
             "check": "node check-externals.mjs",
             "test": "node run-tests.mjs",
+            # The shipped bundle in headless Chromium against the real backend (tools/pane_server.py);
+            # needs `build` first and a chromium on PATH (or HARNESS_CHROMIUM).
+            "harness": "node harness/run.mjs",
         },
         # Pinned to what the host app compiles with (apps/desktop/package.json: react 19.3.0,
         # @types/react 19.3.0, typescript 6.0.3) and to the esbuild the build was verified against
         # (0.25.12). react stays a peer at runtime: the host supplies it, the bundle must not.
+        # react-dom is for the browser harness only (one React instance for the pane and the page).
         "devDependencies": {"@types/react": "19.3.0", "esbuild": "0.28.2", "react": "19.3.0",
-                            "typescript": "6.0.3"},
+                            "react-dom": "19.3.0", "typescript": "6.0.3"},
         "peerDependencies": {"@hermes/plugin-sdk": "*", "react": "19.3.0"},
         # Optional because the *host* satisfies them: npm 7+ auto-installs peers, and
         # @hermes/plugin-sdk is not on the registry (404 would break every clean install).

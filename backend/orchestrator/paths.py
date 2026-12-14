@@ -5,14 +5,15 @@ deleted by ``hermes plugins remove`` and rewritten by ``hermes plugins update``
 (plugins/plugin_storage.py module docstring). State goes to
 ``<hermes home>/plugin-data/hermes-orchestrator/``.
 
-Two resolvers, one provenance string:
+Two resolvers, one provenance string — and an explicit ``HERMES_ORCHESTRATOR_DATA`` before both
+(provenance ``override:``), because that is the override the README documents:
 
 ``host``     ``plugins.plugin_storage.plugin_data_dir`` — the sanctioned path, follows the active
              profile on every call, raises ``FileNotFoundError`` if the active named profile was
              deleted while a session stayed bound to it.
 ``offline``  used only when the host module is not importable: automated tests and a developer
-             reading the tree. It honours ``HERMES_ORCHESTRATOR_DATA``, else
-             ``$HERMES_HOME/plugin-data/hermes-orchestrator``, else ``~/.hermes/plugin-data/...``.
+             reading the tree. ``$HERMES_HOME/plugin-data/hermes-orchestrator``, else
+             ``~/.hermes/plugin-data/...``.
              No host path is invented — it mirrors the host layout so an offline test DB has the
              same shape as a real one.
 
@@ -46,7 +47,16 @@ def _offline_data_dir() -> Path:
 
 
 def resolve_data_dir() -> tuple[Path, str]:
-    """Return ``(data_dir, provenance)``. Provenance is rendered in /preflight, never guessed."""
+    """Return ``(data_dir, provenance)``. Provenance is rendered in /preflight, never guessed.
+
+    An explicit ``HERMES_ORCHESTRATOR_DATA`` wins over everything, including the host's helper: it is the
+    override the README documents, and a person who sets it means it. Until 0.5.4 the host was asked first and
+    the variable honoured only when Hermes was not importable — so inside Hermes' venv a dev server meant for a
+    scratch database wrote into the active profile's real one. Without the variable nothing changes.
+    """
+    override = os.environ.get(_OFFLINE_ENV, "").strip()
+    if override:
+        return Path(override).expanduser(), f"override:{_OFFLINE_ENV}"
     try:
         return _host_data_dir(), "host:plugins.plugin_storage.plugin_data_dir"
     except FileNotFoundError:

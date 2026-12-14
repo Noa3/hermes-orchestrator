@@ -76,7 +76,7 @@ import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
-import { metrics, planRows, studioColumns, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
+import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
 import {
   fetchActiveSessions,
@@ -573,14 +573,18 @@ function toCanvasProjection(rows: readonly ProjectionRow[]): CanvasProjection[] 
   }))
 }
 
-function statusTone(counts: Record<string, number> | undefined): { tone: Tone; text: string } {
-  const c = counts ?? {}
-  const total = Object.values(c).reduce((a, b) => a + b, 0)
-  if (total === 0) return { tone: 'plain', text: 'board: empty' }
-  const risky = (c.running ?? 0) + (c.blocked ?? 0)
-  return risky > 0
-    ? { tone: 'stale', text: `board: ${c.running ?? 0} running · ${c.blocked ?? 0} blocked` }
-    : { tone: 'plain', text: `board: ${total} task${total === 1 ? '' : 's'}` }
+/** The canvas badge: what the board says about this workflow's own cards (`studio.boardCounts`). */
+function boardBadge(read: BoardCounts, loaded: boolean, t: (key: string, vars?: Record<string, string | number>) => string): { tone: Tone; text: string } {
+  if (read.bound === 0) return { tone: 'plain', text: t('graph.noBoundTasks') }
+  if (!loaded || read.unread) return { tone: 'plain', text: t('graph.boardUnknown') }
+  if (read.missing > 0) return { tone: 'stale', text: t('graph.boardMissing', { missing: read.missing, bound: read.bound }) }
+  const c = read.counts
+  const done = c.done ?? 0
+  const risky = (c.blocked ?? 0) + (c.failed ?? 0)
+  return {
+    tone: risky > 0 ? 'stale' : done === read.found ? 'live' : 'plain',
+    text: t('graph.boardCards', { done, total: read.found, running: c.running ?? 0, blocked: risky }),
+  }
 }
 
 function Gaps({ gaps, cap = 6 }: { gaps: string[]; cap?: number }): JSX.Element | null {
@@ -1792,11 +1796,12 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
   const current = workflows.find((w) => w.workflow_id === workflowId) ?? null
   // The board badge reads `kanban_now`, which is our read of the tasks bound to this workflow. When
   // that read came back with gaps we say "unknown" rather than showing a confident zero.
+  // The read always carries an informational note ("state is a read, not a subscription"), so a note alone
+  // is not a failure: only a read that returned none of our cards while reporting gaps is "unknown".
   const now = status.data?.kanban_now
-  const bound = current?.bindings.length ?? 0
-  const board = now && now.gaps.length === 0 && bound > 0
-    ? statusTone(now.tasks)
-    : { tone: 'plain' as Tone, text: bound === 0 ? t('graph.noBoundTasks') : t('graph.boardUnknown') }
+  const read = boardCounts((current?.bindings ?? []).map((b) => b.kanban_task_id), now?.tasks,
+    (now?.gaps.length ?? 0) > 0)
+  const board = boardBadge(read, now !== undefined, t)
 
   return (
     <Card
@@ -2551,29 +2556,29 @@ function CompleteControl({ api, workflow, reloadStatus }: {
  *  The backend can answer `ok:false` for honest reasons — already paused, not paused, or a refusal — and
  *  in every one of those cases the status did not move, so painting the clicked value would be false
  *  (backend/orchestrator/actions.py:1225-1232). */
-function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
+function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent }: {
   api: Api
   workflow: WorkflowSummary | null
   reloadStatus: () => void
   pausedMeans: string
+  /** Chosen by the header button that opened this panel, and fixed for its lifetime: the panel's own write
+   *  moves the status, and a panel that re-derived its intent from the status would turn into the opposite
+   *  form the moment it succeeded, wiping the outcome the person is about to read (seen in the harness). */
+  intent: 'pause' | 'resume'
 }): JSX.Element {
   const t = useT()
   const mutation = useMutation()
   const [ack, setAck] = useState(false)
-  // The tick is per intent: switching from pause to resume asks the question again.
-  const [intent, setIntent] = useState<'pause' | 'resume'>('pause')
 
   const status = workflow?.status ?? null
   const isPaused = status === 'paused'
   const wantPaused = intent === 'pause'
 
-  // Selecting another workflow, or a re-read that moved the status, invalidates both the tick and an
-  // outcome that no longer describes this row.
+  // Selecting another workflow invalidates both the tick and an outcome that no longer describes this row.
   useEffect(() => {
     setAck(false)
-    setIntent(isPaused ? 'resume' : 'pause')
     mutation.reset()
-  }, [workflow?.workflow_id, isPaused])
+  }, [workflow?.workflow_id])
 
   if (workflow === null) {
     return (
@@ -2589,19 +2594,6 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
       <Badge tone={isPaused ? 'stale' : 'plain'}>{t('control.statusReread', { status: status ?? 'unknown' })}</Badge>
-      <span style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
-        <Button variant="outline" size="sm"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setIntent(isPaused ? 'resume' : 'pause')
-            setAck(false)
-            mutation.reset()
-          }}
-        >
-          {isPaused ? 'Resume our control plane' : 'Pause our control plane'}
-        </Button>
-      </span>
       {mutation.outcome.phase === 'settled' && (
         <div style={{ ...S.card, maxWidth: 620, marginBottom: 0 }}>
           <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
@@ -2613,7 +2605,9 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
           <ConfirmControl
             ack={ack}
             onAck={setAck}
-            disabled={null}
+            disabled={wantPaused === isPaused
+              ? t(wantPaused ? 'control.alreadyPaused' : 'control.alreadyRunning')
+              : null}
             busy={busy}
             buttonLabel={t('send.verb', { verb: `${VERB.pause} (paused: ${wantPaused ? 'true' : 'false'})` })}
             onClick={() => {
@@ -3476,16 +3470,30 @@ function NotSetUpHere({ profile }: { profile: string }): JSX.Element {
   )
 }
 
-/** The height from an element's top edge to the bottom of the window — the room the studio may fill, so the
- *  page itself does not scroll and every panel scrolls on its own (handoff V2 § 7). Re-measured on resize. */
-function useRoomBelow(minimum: number): [(el: HTMLDivElement | null) => void, number] {
+/** The height from an element's top edge to the bottom of the area that scrolls it — the room the studio may
+ *  fill, so the page itself does not scroll and every panel scrolls on its own (handoff V2 § 7). Measured
+ *  against the nearest scrolling ancestor, not the window: in Hermes Desktop the route sits above the status
+ *  bar, and the window's height would overshoot by exactly that bar. `reserve` is what still follows below the
+ *  element inside that area (the page's bottom padding). Re-measured on resize and after every render. */
+function useRoomBelow(minimum: number, reserve: number): [(el: HTMLDivElement | null) => void, number] {
   const [room, setRoom] = useState(0)
   const node = useRef<HTMLDivElement | null>(null)
   const measure = useCallback(() => {
     const el = node.current
     if (!el) return
-    setRoom(Math.max(minimum, Math.floor(window.innerHeight - el.getBoundingClientRect().top - 20)))
-  }, [minimum])
+    let area: HTMLElement | null = el.parentElement
+    while (area && area !== document.body) {
+      const overflow = getComputedStyle(area).overflowY
+      if ((overflow === 'auto' || overflow === 'scroll' || overflow === 'overlay') && area.clientHeight > 0) break
+      area = area.parentElement
+    }
+    const bottom = area && area !== document.body
+      ? area.getBoundingClientRect().top + area.clientHeight
+      : window.innerHeight
+    // The element's top as if the area were scrolled to the start, so a scrolled area does not shrink it.
+    const top = el.getBoundingClientRect().top + (area && area !== document.body ? area.scrollTop : window.scrollY)
+    setRoom(Math.max(minimum, Math.floor(bottom - top - reserve)))
+  }, [minimum, reserve])
   const ref = useCallback((el: HTMLDivElement | null) => {
     node.current = el
     measure()
@@ -3500,7 +3508,7 @@ function useRoomBelow(minimum: number): [(el: HTMLDivElement | null) => void, nu
   return [ref, room]
 }
 
-type HeaderAction = 'dry' | 'new' | 'pause' | 'policy' | 'complete'
+type HeaderAction = 'dry' | 'new' | 'pause' | 'resume' | 'policy' | 'complete'
 
 /** Grid areas per layout: the canvas gets the room, the side columns stay readable (handoff V2 § 7). */
 const STUDIO_GRID: Record<StudioColumns, React.CSSProperties> = {
@@ -3532,7 +3540,8 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
   const [tab, setTab] = useState<Tab>('graph')
   const [beat, setBeat] = useState(0)
   const [pageRef, pageWidth] = useElementWidth()
-  const [roomRef, room] = useRoomBelow(560)
+  // 32 px: the page's bottom padding (S.page, 2rem), plus 4 for rounding.
+  const [roomRef, room] = useRoomBelow(560, 36)
   const [openAction, setOpenAction] = useState<HeaderAction | null>(null)
   const log = useEventLog(api, workflowId)
 
@@ -3615,6 +3624,9 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
 
   const toggle = (action: HeaderAction): void => setOpenAction((now) => (now === action ? null : action))
   const paused = selectedWorkflow?.status === 'paused'
+  // Pause and resume are separate actions: after a pause the button reads "resume" and opens a fresh resume
+  // panel, instead of closing the pause panel that still shows its outcome.
+  const pauseAction: HeaderAction = paused ? 'resume' : 'pause'
   const noWorkflow = selectedWorkflow === null
 
   return (
@@ -3696,8 +3708,8 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
             disabled={noWorkflow} onClick={() => toggle('policy')}>{t('action.policy')}</Button>
           <Button type="button" size="sm" variant={openAction === 'complete' ? 'secondary' : 'outline'}
             disabled={noWorkflow} onClick={() => toggle('complete')}>{t('action.complete')}</Button>
-          <Button type="button" size="sm" variant={openAction === 'pause' ? 'secondary' : 'default'}
-            disabled={noWorkflow} onClick={() => toggle('pause')}>
+          <Button type="button" size="sm" variant={openAction === pauseAction ? 'secondary' : 'default'}
+            disabled={noWorkflow} onClick={() => toggle(pauseAction)}>
             {paused ? t('action.resume') : t('action.pause')}
           </Button>
         </div>
@@ -3709,16 +3721,17 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
           <CreateWorkflowForm api={api} onReload={reloadStatus} onClose={() => setOpenAction(null)} />
         </div>
       )}
-      {(openAction === 'pause' || openAction === 'policy' || openAction === 'complete') && (
+      {(openAction === 'pause' || openAction === 'resume' || openAction === 'policy' || openAction === 'complete') && (
         <div style={{ marginTop: '0.75rem' }}>
           <Card
-            title={openAction === 'pause' ? (paused ? t('action.resume') : t('action.pause'))
+            title={openAction === 'pause' ? t('action.pause') : openAction === 'resume' ? t('action.resume')
               : openAction === 'policy' ? t('action.policy') : t('action.complete')}
             right={<Button type="button" variant="ghost" size="xs" onClick={() => setOpenAction(null)}>{t('project.close')}</Button>}
           >
             <div style={S.cardBody}>
-              {openAction === 'pause' && (
-                <PauseControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} pausedMeans={pausedMeans} />
+              {(openAction === 'pause' || openAction === 'resume') && (
+                <PauseControl key={openAction} api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus}
+                  pausedMeans={pausedMeans} intent={openAction} />
               )}
               {openAction === 'policy' && <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />}
               {openAction === 'complete' && <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />}

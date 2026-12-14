@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { metrics, planRows, studioColumns, waves, type StudioGraph } from '../src/studio'
+import { boardCounts, metrics, planRows, studioColumns, waves, type StudioGraph } from '../src/studio'
 
 // A split into two parallel branches that merge, then a review: the shape every view below has to agree on.
 const graph: StudioGraph = {
@@ -75,4 +75,17 @@ test('the studio uses the width of its own container, not the screen', () => {
   assert.equal(studioColumns(760), 'canvas-first')
   assert.equal(studioColumns(759), 'stacked')
   assert.equal(studioColumns(0), 'stacked')
+})
+
+test('board counts: the cards of this workflow by status, a missing card is not counted as anything', () => {
+  const cards = { t1: { status: 'done' }, t2: { status: 'running' }, other: { status: 'blocked' } }
+  const read = boardCounts(['t1', 't2', 't3', 't1'], cards, true)
+  assert.deepEqual(read, { bound: 3, found: 2, missing: 1, unread: false, counts: { done: 1, running: 1 } })
+})
+
+test('board counts: a read that returned nothing while reporting gaps is unread, not "all missing"', () => {
+  assert.equal(boardCounts(['t1'], {}, true).unread, true)
+  // The same empty answer without a gap is a real answer: the card is not on the board.
+  assert.deepEqual(boardCounts(['t1'], {}, false), { bound: 1, found: 0, missing: 1, unread: false, counts: {} })
+  assert.deepEqual(boardCounts([], undefined, false), { bound: 0, found: 0, missing: 0, unread: false, counts: {} })
 })

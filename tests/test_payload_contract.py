@@ -28,21 +28,45 @@ from orchestrator import actions, db, store, views
 API_TS = REPO / "desktop" / "src" / "api.ts"
 
 
-def declared(type_name: str) -> dict[str, tuple[bool, bool]]:
-    """`{field: (is_list, required)}` for the top-level fields of one `export type X = { ... }` block."""
-    source = API_TS.read_text(encoding="utf-8")
-    match = re.search(rf"export type {type_name} = \{{\n(.*?)\n\}}\n", source, re.S)
-    assert match, f"no `export type {type_name} = {{ … }}` block in api.ts"
-    fields: dict[str, tuple[bool, bool]] = {}
-    for line in match.group(1).splitlines():
-        field = re.match(r"^  (\w+)(\??): (.+?)\s*$", line)  # exactly two spaces: top level only
+Field = tuple[bool, bool, str]  # (is_list, required, the declared type with null/undefined removed)
+
+
+def _fields(body: str, *, indent: str) -> dict[str, Field]:
+    fields: dict[str, Field] = {}
+    for line in body.splitlines():
+        field = re.match(rf"^{indent}(\w+)(\??): (.+?)\s*$", line)  # one indent level only
         if not field:
             continue
         name, optional, kind = field.groups()
-        kind = re.sub(r"\s*\|\s*null\b|\s*\|\s*undefined\b", "", kind).strip()
-        is_list = kind.endswith("[]") or kind.startswith(("Array<", "ReadonlyArray<"))
-        fields[name] = (is_list, optional != "?")
+        fields[name] = _field(optional, kind)
     return fields
+
+
+def _field(optional: str, kind: str) -> Field:
+    kind = re.sub(r"\s*\|\s*null\b|\s*\|\s*undefined\b", "", kind).strip()
+    is_list = kind.endswith("[]") or kind.startswith(("Array<", "ReadonlyArray<"))
+    return is_list, optional != "?", kind
+
+
+def inline_fields(kind: str) -> dict[str, Field] | None:
+    """The fields of a one-line inline object type (`{ a: X; b?: Y }`), or None for anything else."""
+    if not (kind.startswith("{") and kind.endswith("}")) or "{" in kind[1:-1]:
+        return None
+    fields: dict[str, Field] = {}
+    for part in kind[1:-1].split(";"):
+        field = re.match(r"^\s*(\w+)(\??): (.+?)\s*$", part)
+        if field:
+            name, optional, inner = field.groups()
+            fields[name] = _field(optional, inner)
+    return fields
+
+
+def declared(type_name: str) -> dict[str, Field]:
+    """`{field: (is_list, required, kind)}` for the top-level fields of one `export type X = { ... }` block."""
+    source = API_TS.read_text(encoding="utf-8")
+    match = re.search(rf"export type {type_name} = \{{\n(.*?)\n\}}\n", source, re.S)
+    assert match, f"no `export type {type_name} = {{ … }}` block in api.ts"
+    return _fields(match.group(1), indent="  ")
 
 
 class PayloadContract(unittest.TestCase):
@@ -77,20 +101,32 @@ class PayloadContract(unittest.TestCase):
     def assert_matches(self, type_name: str, payload: dict[str, Any]) -> None:
         self.assertIsInstance(payload, dict, type_name)
         self.assertTrue(payload.get("ok", True), f"{type_name}: the read failed: {payload.get('error')}")
-        for name, (is_list, required) in declared(type_name).items():
-            with self.subTest(payload=type_name, field=name):
+        self.assert_fields(type_name, declared(type_name), payload)
+
+    def assert_fields(self, where: str, fields: dict[str, Field], payload: dict[str, Any]) -> None:
+        for name, (is_list, required, kind) in fields.items():
+            with self.subTest(payload=where, field=name):
                 if name not in payload:
-                    self.assertFalse(required, f"{type_name}.{name} is declared required but never returned")
+                    self.assertFalse(required, f"{where}.{name} is declared required but never returned")
                     continue
                 value = payload[name]
                 if value is None:
                     continue
                 if is_list:
                     self.assertIsInstance(value, list,
-                                          f"{type_name}.{name} is declared a list but returned {type(value).__name__}")
-                else:
-                    self.assertNotIsInstance(value, list,
-                                             f"{type_name}.{name} is returned as a list but not declared as one")
+                                          f"{where}.{name} is declared a list but returned {type(value).__name__}")
+                    continue
+                self.assertNotIsInstance(value, list,
+                                         f"{where}.{name} is returned as a list but not declared as one")
+                if kind == "Record<string, number>":
+                    self.assertIsInstance(value, dict, f"{where}.{name}")
+                    wrong = {k: type(v).__name__ for k, v in value.items()
+                             if isinstance(v, bool) or not isinstance(v, (int, float))}
+                    self.assertFalse(wrong, f"{where}.{name} is declared Record<string, number> but holds {wrong}")
+                nested = inline_fields(kind)
+                if nested is not None:
+                    self.assertIsInstance(value, dict, f"{where}.{name} is declared an object")
+                    self.assert_fields(f"{where}.{name}", nested, value)
 
     def test_workflow_detail(self) -> None:
         self.assert_matches("DetailPayload", views.workflow_detail(self.wid))
@@ -106,11 +142,19 @@ class PayloadContract(unittest.TestCase):
     def test_projects(self) -> None:
         self.assert_matches("ProjectsPayload", views.projects())
 
-    def test_the_parser_sees_the_field_that_broke(self) -> None:
+    def test_the_parser_sees_the_fields_that_broke(self) -> None:
         # Guard on the guard: if the parser stopped reading api.ts, every check above would pass vacuously.
         fields = declared("DetailPayload")
         self.assertIn("events", fields)
         self.assertGreater(len(fields), 10)
+        # kanban_now is an inline object; its `tasks` must be looked into, or a wrong value type slips by.
+        nested = inline_fields(declared("StatusPayload")["kanban_now"][2])
+        self.assertIsNotNone(nested)
+        self.assertIn("tasks", nested or {})
+
+    def test_status_reads_a_bound_card(self) -> None:
+        # Without a bound card on the board, kanban_now.tasks is empty and its value type goes unchecked.
+        self.assertIn("t-1", views.status()["kanban_now"]["tasks"])
 
 
 if __name__ == "__main__":

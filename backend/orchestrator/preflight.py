@@ -90,12 +90,15 @@ def check_host_version() -> dict[str, Any]:
 def check_storage() -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     prov = db_mod.provenance()
+    resolver = str(prov["connection"])
     rows.append(_row("storage.resolver", "storage", "plugin_data_dir",
-                     OK if prov["connection"].startswith("host") else DEGRADED,
+                     OK if resolver.startswith(("host", "override")) else DEGRADED,
                      f"database file: {db_mod.database_file()}",
-                     f"{prov['connection']} (journal mode: {prov['journal_mode']})",
-                     None if prov["connection"].startswith("host")
-                     else "offline resolver used: valid for tests only, never the sanctioned path"))
+                     f"{resolver} (journal mode: {prov['journal_mode']})",
+                     None if resolver.startswith("host")
+                     else ("set explicitly by HERMES_ORCHESTRATOR_DATA: every profile this process serves shares"
+                           " this one database" if resolver.startswith("override")
+                           else "offline resolver used: valid for tests only, never the sanctioned path")))
     try:
         with db_mod.db() as conn:
             from .migrations import status as migration_status
