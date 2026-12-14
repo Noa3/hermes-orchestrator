@@ -301,6 +301,52 @@ async function scenario(page, base, seeded) {
     return `backend status ${status.workflows[0].status}`
   })
 
+  await attempt("a successful answer opens folded: its sentence, and the engine's report one click away", async () => {
+    const state = () => page.js(`[...document.querySelectorAll('[data-outcome]')].map((e) => e.dataset.outcome)`)
+    const before = await state()
+    if (!before.includes('folded') || before.includes('open')) throw new Error(`outcomes after resume: ${JSON.stringify(before)}`)
+    const tall = await page.js(`document.querySelector('[data-outcome="folded"]').getBoundingClientRect().height`)
+    await page.shot('outcome-folded-de.png')
+    await page.click(byText('button', 'Details'))
+    await page.waitFor(hasText('Richtlinie'))
+    if (!(await state()).includes('open')) throw new Error('Details did not open the report')
+    await page.click(byText('button', 'Weniger Details'))
+    if (!(await state()).includes('folded')) throw new Error('Weniger Details did not fold it again')
+    return `folded answer is ${Math.round(tall)} px tall`
+  })
+  await attempt('the running node shows its worker on the card, and only that one pulses', async () => {
+    const cards = await page.js(`[...document.querySelectorAll('svg g[role="button"]')].map((g) => ({
+      label: g.getAttribute('aria-label') || '',
+      text: g.textContent || '',
+      pulsing: g.querySelector('.hermes-graph-live') !== null,
+    }))`)
+    const running = cards.find((c) => c.label.startsWith('Write the feature section'))
+    if (!running) throw new Error(`no card for the running node: ${JSON.stringify(cards.map((c) => c.label))}`)
+    if (!/läuft \d+ (s|min) · Puls vor \d+ s/.test(running.text)) throw new Error(`card text: ${running.text}`)
+    if (!running.pulsing) throw new Error('the running node does not pulse')
+    const others = cards.filter((c) => c !== running && c.pulsing)
+    if (others.length) throw new Error(`other cards pulse: ${others.map((c) => c.label).join(' | ')}`)
+    if (!running.text.includes('@runa')) throw new Error(`no agent chip: ${running.text}`)
+    await page.shot('canvas-live-de.png')
+    return running.text
+  })
+  await attempt('the canvas stays readable: fit never shrinks past the floor, + and Einpassen work', async () => {
+    const scaleOf = () => page.js(`Number(document.querySelector('[data-canvas-scale]').dataset.canvasScale)`)
+    const fit = await scaleOf()
+    if (!(fit >= 0.8)) throw new Error(`fit scale ${fit} is below the readable floor`)
+    const wraps = await page.js(`(() => { const w = document.querySelector('[data-canvas-scale]'); return w.scrollWidth > w.clientWidth })()`)
+    const pageScrolls = await page.js(`document.documentElement.scrollWidth > document.documentElement.clientWidth`)
+    if (pageScrolls) throw new Error('the page scrolls sideways instead of the canvas')
+    await page.click(`[...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Vergrößern')`)
+    await new Promise((r) => setTimeout(r, 150))
+    const bigger = await scaleOf()
+    if (!(bigger > fit)) throw new Error(`+ did not enlarge: ${fit} → ${bigger}`)
+    await page.shot('canvas-zoomed-de.png')
+    await page.click(`[...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Einpassen'))`)
+    await new Promise((r) => setTimeout(r, 150))
+    if ((await scaleOf()) !== fit) throw new Error('Einpassen did not return to fit')
+    return `fit ${fit} (canvas scrolls: ${wraps}) · + → ${bigger}`
+  })
   await attempt('a worker finishing a card shows up on reload', async () => {
     const res = await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: seeded.cards[1], status: 'done' }) })
     if (!res.ok) throw new Error('board move refused')
@@ -322,6 +368,8 @@ async function scenario(page, base, seeded) {
   await attempt("the inspector shows the node's worker and opens its session in the worker's profile", async () => {
     // The board recorded attempt 1 of "features": running (session admitted), then done → outcome completed.
     await page.waitFor(hasText('Versuch 1: completed'))
+    const stillPulsing = await page.js(`document.querySelectorAll('.hermes-graph-live').length`)
+    if (stillPulsing !== 0) throw new Error(`${stillPulsing} node(s) still pulse after the card finished`)
     // The sentence wraps inside the inspector instead of running past its edge (seen clipped at 1920 × 1080).
     const overflow = await page.js(`(() => {
       const text = [...document.querySelectorAll('span')].find((e) => e.textContent.startsWith('Versuch 1: completed'))

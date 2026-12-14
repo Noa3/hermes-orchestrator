@@ -71,13 +71,14 @@ import {
 } from '@hermes/plugin-sdk'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { JSX } from 'react/jsx-runtime'
-import { GraphCanvas, type GraphDoc as CanvasGraph, type ProjectionRow as CanvasProjection } from './graph'
+import { GraphCanvas, type GraphDoc as CanvasGraph, type NodeActivity, type ProjectionRow as CanvasProjection } from './graph'
 import { interpolate, pluginLocaleBundles, translate, type Translate } from './i18n'
 import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
 import { workerLine, type RunNow } from './worker'
+import { zoomStep, type CanvasZoom } from './zoom'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
@@ -122,6 +123,7 @@ import {
   type StatusPayload,
   type ValidateReport,
   type WorkflowSummary,
+  type VerificationItem,
 } from './api'
 
 /**
@@ -587,6 +589,21 @@ function useEventLog(api: Api, workflowId: string | null): {
 
 /** `null` means absent in our payloads and `undefined` means absent on the canvas; the mapping is
  *  spelled out instead of a cast, so a field that appears with a value can never be swallowed. */
+/** Each bound node's worker as one short card line (`worker.ts` decides the state, the translator the words).
+ *  A later attempt is numbered, so a retry does not read like the first try. */
+function nodeActivity(items: readonly VerificationItem[], t: Translate): Record<string, NodeActivity> {
+  const out: Record<string, NodeActivity> = {}
+  for (const item of items) {
+    const line = workerLine(item.run ?? null)
+    if (!line) continue
+    const kind = line.key.slice('worker.'.length)
+    const text = t(`worker.node.${kind}`, line.vars)
+    out[item.node_id] = { text: item.run && item.run.attempt > 1 ? `#${item.run.attempt} ${text}` : text,
+      tone: line.tone, live: line.tone === 'live' }
+  }
+  return out
+}
+
 function toCanvasGraph(graph: GraphDoc | null): CanvasGraph | null {
   if (graph === null) return null
   return {
@@ -728,6 +745,10 @@ function MutationOutcomeView({
   onDismiss?: () => void
 }): JSX.Element | null {
   const t = useT()
+  // A successful answer opens folded: its sentence and the ids it wrote, the engine's full report (policy,
+  // requirements, Kanban writes, gaps) one click away. A refusal opens unfolded — there the report is what to
+  // do next. Folding hides nothing that is not one click away, and rewords nothing.
+  const [open, setOpen] = useState(false)
   if (outcome.phase === 'idle') return null
   if (outcome.phase === 'running') {
     // Unknown-outcome state (§ 15): the request is out there and we refuse to imply anything about it.
@@ -748,8 +769,31 @@ function MutationOutcomeView({
   const ids = effectTaskIds(r.effect)
   const requires = r.policy?.requires ?? []
   const breached = r.policy?.limits_breached ?? []
+  const dismissButton = onDismiss && (
+    <Button variant="outline" size="sm" type="button" onClick={onDismiss}>
+      {t('call.dismiss')}
+    </Button>
+  )
+  if (r.ok && !open) {
+    return (
+      <div style={{ borderTop: LINE }} data-outcome="folded">
+        <div style={{ ...S.cardBody, display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+          <Badge tone="live">{t('call.written')}</Badge>
+          <span title={r.reason} style={{ flex: 1, minWidth: 0, overflow: 'hidden', display: '-webkit-box',
+            WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.4 }}>{r.reason}</span>
+        </div>
+        <div style={{ ...S.cardBody, paddingTop: 0, display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {ids.length > 0 && <span style={{ ...S.mono, color: C.textMuted }}>{ids.join(', ')}</span>}
+          <Button variant="ghost" size="sm" type="button" aria-expanded={false} onClick={() => setOpen(true)}>
+            {t('call.details')}
+          </Button>
+          {dismissButton}
+        </div>
+      </div>
+    )
+  }
   return (
-    <div style={{ borderTop: LINE }}>
+    <div style={{ borderTop: LINE }} data-outcome="open">
       <Row label={r.ok ? t('call.written') : t('call.refused')} value={r.reason} />
       {r.policy && (
         <Row
@@ -823,12 +867,15 @@ function MutationOutcomeView({
         </>
       )}
       <Gaps gaps={r.gaps} />
-      {onDismiss && (
-        <div style={{ ...S.cardBody, display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-          <Button variant="outline" size="sm" type="button" onClick={onDismiss}>
-            {t('call.dismiss')}
-          </Button>
-          <span style={{ color: C.textMuted, fontSize: 12 }}>{t('call.dismissNote')}</span>
+      {(onDismiss || r.ok) && (
+        <div style={{ ...S.cardBody, display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {r.ok && (
+            <Button variant="ghost" size="sm" type="button" aria-expanded onClick={() => setOpen(false)}>
+              {t('call.lessDetails')}
+            </Button>
+          )}
+          {dismissButton}
+          {onDismiss && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('call.dismissNote')}</span>}
         </div>
       )}
     </div>
@@ -1845,12 +1892,29 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
   const read = boardCounts((current?.bindings ?? []).map((b) => b.kanban_task_id), now?.tasks,
     (now?.gaps.length ?? 0) > 0)
   const board = boardBadge(read, now !== undefined, t)
+  // How large the plan is drawn: "fit" by default (the column, between a readable floor and a cap), or a step
+  // the person chose. − / + step from the scale actually drawn, which the canvas reports back.
+  const [zoom, setZoom] = useState<CanvasZoom>('fit')
+  const [drawnScale, setDrawnScale] = useState(1)
+  const hasGraph = (detail.data?.head_graph?.nodes.length ?? 0) > 0
 
   return (
     <Card
       title={t('graph.graph')}
       right={
-        <span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+          {hasGraph && (
+            <span role="group" aria-label={t('zoom.group')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
+              <Button variant="ghost" size="xs" type="button" aria-label={t('zoom.out')} title={t('zoom.out')}
+                onClick={() => setZoom(zoomStep(drawnScale, -1))}>−</Button>
+              <Button variant={zoom === 'fit' ? 'outline' : 'ghost'} size="xs" type="button" title={t('zoom.fitHint')}
+                aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')}>
+                {t('zoom.fit')} · {Math.round(drawnScale * 100)} %
+              </Button>
+              <Button variant="ghost" size="xs" type="button" aria-label={t('zoom.in')} title={t('zoom.in')}
+                onClick={() => setZoom(zoomStep(drawnScale, 1))}>+</Button>
+            </span>
+          )}
           <Badge tone={board.tone}>{board.text}</Badge> <Badge tone="plain">rev {current?.head?.revision ?? 0}</Badge>
         </span>
       }
@@ -1859,6 +1923,9 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
         <GraphCanvas
           graph={toCanvasGraph(detail.data?.head_graph ?? null)}
           projection={toCanvasProjection(detail.data?.projection ?? [])}
+          activity={nodeActivity(detail.data?.verification?.items ?? [], t)}
+          zoom={zoom}
+          onScale={setDrawnScale}
           selectedId={nodeId}
           onSelectNode={onSelectNode}
           t={t}

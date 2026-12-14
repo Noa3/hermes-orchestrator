@@ -9,6 +9,19 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **Node cards that say who is on them, live.** Every card on the canvas has a status edge in its state's
+  colour, an agent chip (`@runa`) beside its type, and — for a node with a worker — the worker's line from the
+  board's run record: *läuft 3 min · Puls vor 20 s*, *übernommen · Worker startet*, *seit 7 min kein Puls*,
+  *completed · vor 2 min*, a retry numbered (*#2 …*). Only a running attempt with a recent heartbeat pulses,
+  and not under `prefers-reduced-motion`.
+* **A canvas that stays readable.** *Fit* no longer shrinks a wide plan to the column at any cost: it stops at a
+  readable floor (80 %) and the canvas scrolls inside its panel; **− / Einpassen · NN % / +** in the canvas
+  header zoom on purpose (`desktop/src/zoom.ts`, tested).
+* **Answers that do not take over the page.** A successful write's answer opens folded — the engine's own
+  sentence on two lines and the ids it wrote — with its full report (policy, requirements, Kanban writes,
+  gaps) behind **Details**. A refusal still opens unfolded, because there the report is what to do next.
+  Before, resuming a workflow put a half-screen report above the studio.
+
 * **Install without Node.js.** `release/` holds the prebuilt package (agent half + pane), so
   `hermes --profile alpha plugins install Noa3/hermes-orchestrator#release --enable` is the whole install —
   Hermes names the plugin from `plugin.yaml`, puts the agent half into the bot and the pane into the app (where

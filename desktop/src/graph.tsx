@@ -15,11 +15,12 @@
  * Determinism rule for this whole file: whenever the algorithm has a free choice, it takes the
  * lowest node id. A re-render must never shuffle the diagram.
  */
-import { useId, useMemo, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import type { Translate } from './i18n'
 
 import { C, soft } from './theme'
+import { canvasScale, type CanvasZoom } from './zoom'
 
 // ----------------------------------------------------------------------------------------------
 // Data contract (mirrors the Python read model; everything except nodes/edges is optional).
@@ -38,6 +39,10 @@ export type ProjectionRow = {
 
 /** A placed node: the input node plus its centre in layout space and its layer index. */
 export type GraphLayoutNode = GraphNode & { x: number; y: number; depth: number }
+
+/** What a node's worker is doing, already worded by the caller (`worker.ts` + the pane's translator): one short
+ *  line drawn on the card. `live` marks a running attempt with a recent heartbeat — the only state that pulses. */
+export type NodeActivity = { text: string; tone: 'live' | 'stale' | 'error' | 'plain'; live: boolean }
 
 /**
  * The content bounding box (`x`/`y` are always the origin, node coordinates are absolute inside
@@ -59,10 +64,7 @@ export type GraphLayout = {
 // Geometry. Fixed box size keeps the collision maths and the layer pitch trivial; text is clipped
 // rather than the box grown, so a column never pushes the canvas wider than one node per layer.
 const NODE_W = 180
-/** The drawing scales with its panel, but never past this: a two-node plan must not fill a wide screen with
- *  30 px type. */
-const MAX_SCALE = 1.5
-const NODE_H = 66
+const NODE_H = 76
 const COL_GAP = 56
 const ROW_GAP = 18
 const PAD = 16
@@ -70,6 +72,7 @@ const PAD = 16
 const TITLE_MAX = 28 // "truncated with an ellipsis at ~28 chars"
 const CHIP_MAX = 16
 const STATE_MAX = 24
+const LINE_MAX = 30 // the worker line: fits the card at the small mono size
 const CONDITION_MAX = 22
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
@@ -88,6 +91,8 @@ const CHIP_STROKE = C.stroke
 const LABEL_FILL = C.elevated
 /** The theme's own accent, so selection reads like selection anywhere else in Hermes. */
 const ACCENT = C.primary
+/** The four tones of a worker line, from the same theme roles the host's badges use. */
+const TONE_COLORS = { live: C.green, stale: C.yellow, error: C.destructive, plain: C.textMuted } as const
 
 /** Arrowhead length in user units (markerUnits is userSpaceOnUse, so this is literal). */
 const ARROW = 9
@@ -129,7 +134,8 @@ const WRAP: CSSProperties = {
   width: '100%',
   maxWidth: '100%',
   minWidth: 0, // a flex child with min-width:auto would let a wide SVG push the pane sideways
-  overflowX: 'hidden',
+  // A plan wider than the column at a readable scale scrolls here instead of shrinking past legibility.
+  overflow: 'auto',
 }
 
 const EMPTY_TEXT: CSSProperties = {
@@ -505,10 +511,16 @@ export function GraphCanvas(props: {
   selectedId?: string | null
   onSelectNode?: (id: string) => void
   emptyReason?: string
+  /** Per node id: its worker's latest attempt as one line (absent for a node no worker has touched). */
+  activity?: Record<string, NodeActivity>
+  /** `'fit'` (default): the column's width, between a readable floor and a cap (`zoom.ts`); or a fixed scale. */
+  zoom?: CanvasZoom
+  /** Told the scale actually drawn, so the caller's − / + step from it. */
+  onScale?: (scale: number) => void
   /** The pane's translator, so labels and screen-reader descriptions follow the Hermes language. */
   t: Translate
 }): JSX.Element {
-  const { graph, projection, selectedId, onSelectNode, emptyReason, t } = props
+  const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = 'fit', onScale, t } = props
 
   const layout = useMemo(() => {
     if (!graph) return null
@@ -526,6 +538,20 @@ export function GraphCanvas(props: {
   )
 
   const [focusedId, setFocusedId] = useState<string | null>(null)
+
+  // The column's width, re-measured whenever it changes (a tab switch, a resized window), for "fit".
+  const box = useRef<HTMLDivElement | null>(null)
+  const [boxWidth, setBoxWidth] = useState(0)
+  const drawn = layout !== null
+  useEffect(() => {
+    const el = box.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver((entries) => setBoxWidth(entries[0]?.contentRect.width ?? 0))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [drawn])
+  const scale = layout ? canvasScale(zoom, boxWidth, layout.result.width) : 1
+  useEffect(() => { onScale?.(scale) }, [scale, onScale])
 
   // useId gives ':' characters, which are legal in an id attribute but hostile inside url(#…), so
   // the marker reference keeps only the safe characters. Two panes on screen must not share one id.
@@ -558,7 +584,7 @@ export function GraphCanvas(props: {
   }
 
   return (
-    <div style={WRAP}>
+    <div style={WRAP} ref={box} data-canvas-scale={scale.toFixed(2)}>
       {result.cyclic ? (
         <div style={BADGE}>
           Cycle detected — one back edge is broken to place every node; this graph is not valid yet.
@@ -572,9 +598,14 @@ export function GraphCanvas(props: {
         preserveAspectRatio="xMidYMin meet"
         role="group"
         aria-label={t('graphCanvas.aria', { count: result.nodes.length })}
-        style={{ display: 'block', width: '100%', height: 'auto', maxWidth: result.width * MAX_SCALE, margin: '0 auto' }}
+        width={Math.round(result.width * scale)}
+        height={Math.round(result.height * scale)}
+        style={{ display: 'block', flex: 'none', margin: '0 auto' }}
       >
         <defs>
+          <style>{`@keyframes hermes-graph-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
+            .hermes-graph-live { animation: hermes-graph-pulse 1.6s ease-in-out infinite }
+            @media (prefers-reduced-motion: reduce) { .hermes-graph-live { animation: none } }`}</style>
           <marker
             id={markerId}
             viewBox={`0 0 ${ARROW} 6`}
@@ -636,6 +667,7 @@ export function GraphCanvas(props: {
           {result.nodes.map((node) => {
             const row = projectionRows.get(node.id)
             const color = stateColor(row?.derived_state)
+            const doing = activity?.[node.id] ?? null
             const isSelected = selectedId != null && selectedId === node.id
             const isFocused = focusedId === node.id && !isSelected
             const left = node.x - NODE_W / 2
@@ -643,6 +675,9 @@ export function GraphCanvas(props: {
             const title = clip(node.title ?? node.id, TITLE_MAX)
             const typeText = clip(node.type, CHIP_MAX)
             const chipWidth = Math.min(NODE_W - 24, typeText.length * CHAR_W + 12)
+            // The agent the node is meant for, beside its type — the card says who, not only what.
+            const agentText = node.assignee ? clip(`@${node.assignee}`, Math.max(0, Math.floor((NODE_W - 30 - chipWidth) / CHAR_W) - 2)) : ''
+            const agentWidth = agentText.length > 1 ? agentText.length * CHAR_W + 12 : 0
             // derived_state carries the colour; lease_state is text only, because this pane has no
             // colour vocabulary for leasing and inventing one would read as a second health signal.
             const stateParts = row
@@ -652,11 +687,17 @@ export function GraphCanvas(props: {
                 ].filter((part): part is string => typeof part === 'string' && part.length > 0)
               : []
             const stateText = clip(stateParts.join('  ·  '), STATE_MAX)
+            // The worker line replaces the lease detail when there is a worker: it is the same question
+            // ("is anyone on this?") answered from the run record instead of the claim column.
+            const lineText = doing ? clip(doing.text, LINE_MAX) : stateText
+            const lineColor = doing ? TONE_COLORS[doing.tone] : color
             const describe = [
               node.title ?? node.id,
               t('graphCanvas.type', { type: node.type }),
+              node.assignee ? t('graphCanvas.agent', { agent: node.assignee }) : null,
               row?.derived_state ? t('graphCanvas.state', { state: row.derived_state }) : null,
-              row?.lease_state ? t('graphCanvas.lease', { lease: row.lease_state }) : null,
+              row?.lease_state && !doing ? t('graphCanvas.lease', { lease: row.lease_state }) : null,
+              doing ? doing.text : null,
               isSelected ? t('graphCanvas.selected') : null,
             ]
               .filter((part): part is string => typeof part === 'string' && part.length > 0)
@@ -695,20 +736,23 @@ export function GraphCanvas(props: {
                   width={NODE_W}
                   height={NODE_H}
                   rx={6}
-                  style={{ fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : color }}
+                  style={{ fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : C.stroke }}
                   strokeWidth={isSelected ? 2 : 1}
                 />
+                {/* The status edge: the card's state at a glance, in the same colour as its state dot. */}
+                <rect x={left + 1.5} y={top + 7} width={3} height={NODE_H - 14} rx={1.5}
+                  style={{ fill: row?.derived_state ? color : C.stroke }} />
                 <text
-                  x={left + 11}
-                  y={top + 19}
+                  x={left + 13}
+                  y={top + 20}
                   fill="currentColor"
                   style={{ fontSize: 11.5, fontWeight: 600 }}
                 >
                   {title}
                 </text>
                 <rect
-                  x={left + 11}
-                  y={top + 26}
+                  x={left + 13}
+                  y={top + 28}
                   width={chipWidth}
                   height={14}
                   rx={4}
@@ -716,24 +760,35 @@ export function GraphCanvas(props: {
                   strokeWidth={0.8}
                 />
                 <text
-                  x={left + 11 + chipWidth / 2}
-                  y={top + 36}
+                  x={left + 13 + chipWidth / 2}
+                  y={top + 38}
                   textAnchor="middle"
                   fill="currentColor"
                   style={{ fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.8 }}
                 >
                   {typeText}
                 </text>
-                {stateText.length > 0 ? (
+                {agentWidth > 0 ? (
                   <g>
-                    <circle cx={left + 15} cy={top + 56} r={3.5} style={{ fill: color }} />
+                    <rect x={left + 17 + chipWidth} y={top + 28} width={agentWidth} height={14} rx={7}
+                      style={{ fill: soft(C.primary, 10), stroke: soft(C.primary, 35) }} strokeWidth={0.8} />
+                    <text x={left + 17 + chipWidth + agentWidth / 2} y={top + 38} textAnchor="middle" fill="currentColor"
+                      style={{ fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.9 }}>
+                      {agentText}
+                    </text>
+                  </g>
+                ) : null}
+                {lineText.length > 0 ? (
+                  <g>
+                    <circle cx={left + 17} cy={top + 59} r={3.5} style={{ fill: lineColor }}
+                      className={doing?.live ? 'hermes-graph-live' : undefined} />
                     <text
-                      x={left + 23}
-                      y={top + 59}
+                      x={left + 25}
+                      y={top + 62}
                       fill="currentColor"
                       style={{ fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.85 }}
                     >
-                      {stateText}
+                      {lineText}
                     </text>
                   </g>
                 ) : null}

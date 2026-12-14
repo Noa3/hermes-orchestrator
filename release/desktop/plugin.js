@@ -16,10 +16,10 @@ import {
   usePluginI18n,
   useValue
 } from "@hermes/plugin-sdk";
-import { createContext, useCallback, useContext, useEffect, useMemo as useMemo2, useRef, useState as useState2, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect as useEffect2, useMemo as useMemo2, useRef as useRef2, useState as useState2, useSyncExternalStore } from "react";
 
 // src/graph.tsx
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 // src/theme.ts
 var v = (name, fallback) => `var(${name}, ${fallback})`;
@@ -64,17 +64,33 @@ function soft(color, percent = 12) {
   return `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 }
 
+// src/zoom.ts
+var MIN_FIT = 0.8;
+var MAX_FIT = 1.5;
+var ZOOM_STEPS = [0.5, 0.65, 0.8, 1, 1.25, 1.5, 2];
+function canvasScale(zoom, boxWidth, contentWidth) {
+  if (zoom !== "fit") return zoom;
+  if (boxWidth <= 0 || contentWidth <= 0) return 1;
+  return Math.min(MAX_FIT, Math.max(MIN_FIT, boxWidth / contentWidth));
+}
+function zoomStep(current, direction) {
+  const smallest = ZOOM_STEPS[0] ?? 1;
+  const largest = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? 1;
+  if (direction > 0) return ZOOM_STEPS.find((s) => s > current + 1e-6) ?? largest;
+  return [...ZOOM_STEPS].reverse().find((s) => s < current - 1e-6) ?? smallest;
+}
+
 // src/graph.tsx
 import { jsx, jsxs } from "react/jsx-runtime";
 var NODE_W = 180;
-var MAX_SCALE = 1.5;
-var NODE_H = 66;
+var NODE_H = 76;
 var COL_GAP = 56;
 var ROW_GAP = 18;
 var PAD = 16;
 var TITLE_MAX = 28;
 var CHIP_MAX = 16;
 var STATE_MAX = 24;
+var LINE_MAX = 30;
 var CONDITION_MAX = 22;
 var MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 var SMALL_FONT = 8.5;
@@ -86,6 +102,7 @@ var CHIP_FILL = C.subtle;
 var CHIP_STROKE = C.stroke;
 var LABEL_FILL = C.elevated;
 var ACCENT = C.primary;
+var TONE_COLORS = { live: C.green, stale: C.yellow, error: C.destructive, plain: C.textMuted };
 var ARROW = 9;
 var ARROW_INSET = 3;
 var NEUTRAL = C.textFaint;
@@ -118,7 +135,8 @@ var WRAP = {
   maxWidth: "100%",
   minWidth: 0,
   // a flex child with min-width:auto would let a wide SVG push the pane sideways
-  overflowX: "hidden"
+  // A plan wider than the column at a readable scale scrolls here instead of shrinking past legibility.
+  overflow: "auto"
 };
 var EMPTY_TEXT = {
   fontSize: 12,
@@ -383,7 +401,7 @@ function projectionByNode(rows) {
   return map;
 }
 function GraphCanvas(props) {
-  const { graph, projection, selectedId, onSelectNode, emptyReason, t } = props;
+  const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = "fit", onScale, t } = props;
   const layout = useMemo(() => {
     if (!graph) return null;
     const normalized = normalizeGraph(graph);
@@ -397,6 +415,20 @@ function GraphCanvas(props) {
     [layout]
   );
   const [focusedId, setFocusedId] = useState(null);
+  const box = useRef(null);
+  const [boxWidth, setBoxWidth] = useState(0);
+  const drawn = layout !== null;
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return void 0;
+    const observer = new ResizeObserver((entries) => setBoxWidth(entries[0]?.contentRect.width ?? 0));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [drawn]);
+  const scale = layout ? canvasScale(zoom, boxWidth, layout.result.width) : 1;
+  useEffect(() => {
+    onScale?.(scale);
+  }, [scale, onScale]);
   const markerId = `hermes-graph-arrow-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
   if (!layout) {
     return /* @__PURE__ */ jsx("div", { style: WRAP, children: /* @__PURE__ */ jsx("div", { style: EMPTY_TEXT, children: emptyReason && emptyReason.trim().length > 0 ? emptyReason : t("graphCanvas.empty") }) });
@@ -411,7 +443,7 @@ function GraphCanvas(props) {
       select(id);
     }
   };
-  return /* @__PURE__ */ jsxs("div", { style: WRAP, children: [
+  return /* @__PURE__ */ jsxs("div", { style: WRAP, ref: box, "data-canvas-scale": scale.toFixed(2), children: [
     result.cyclic ? /* @__PURE__ */ jsx("div", { style: BADGE, children: "Cycle detected — one back edge is broken to place every node; this graph is not valid yet." }) : null,
     /* @__PURE__ */ jsxs(
       "svg",
@@ -420,22 +452,29 @@ function GraphCanvas(props) {
         preserveAspectRatio: "xMidYMin meet",
         role: "group",
         "aria-label": t("graphCanvas.aria", { count: result.nodes.length }),
-        style: { display: "block", width: "100%", height: "auto", maxWidth: result.width * MAX_SCALE, margin: "0 auto" },
+        width: Math.round(result.width * scale),
+        height: Math.round(result.height * scale),
+        style: { display: "block", flex: "none", margin: "0 auto" },
         children: [
-          /* @__PURE__ */ jsx("defs", { children: /* @__PURE__ */ jsx(
-            "marker",
-            {
-              id: markerId,
-              viewBox: `0 0 ${ARROW} 6`,
-              markerWidth: ARROW,
-              markerHeight: 6,
-              refX: ARROW,
-              refY: 3,
-              orient: "auto-start-reverse",
-              markerUnits: "userSpaceOnUse",
-              children: /* @__PURE__ */ jsx("path", { d: `M0,0 L${ARROW},3 L0,6 Z`, style: { fill: EDGE_STROKE } })
-            }
-          ) }),
+          /* @__PURE__ */ jsxs("defs", { children: [
+            /* @__PURE__ */ jsx("style", { children: `@keyframes hermes-graph-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
+            .hermes-graph-live { animation: hermes-graph-pulse 1.6s ease-in-out infinite }
+            @media (prefers-reduced-motion: reduce) { .hermes-graph-live { animation: none } }` }),
+            /* @__PURE__ */ jsx(
+              "marker",
+              {
+                id: markerId,
+                viewBox: `0 0 ${ARROW} 6`,
+                markerWidth: ARROW,
+                markerHeight: 6,
+                refX: ARROW,
+                refY: 3,
+                orient: "auto-start-reverse",
+                markerUnits: "userSpaceOnUse",
+                children: /* @__PURE__ */ jsx("path", { d: `M0,0 L${ARROW},3 L0,6 Z`, style: { fill: EDGE_STROKE } })
+              }
+            )
+          ] }),
           /* @__PURE__ */ jsx("g", { children: edges.map((edge) => /* @__PURE__ */ jsx(
             "line",
             {
@@ -480,6 +519,7 @@ function GraphCanvas(props) {
           /* @__PURE__ */ jsx("g", { children: result.nodes.map((node) => {
             const row = projectionRows.get(node.id);
             const color = stateColor(row?.derived_state);
+            const doing = activity?.[node.id] ?? null;
             const isSelected = selectedId != null && selectedId === node.id;
             const isFocused = focusedId === node.id && !isSelected;
             const left = node.x - NODE_W / 2;
@@ -487,16 +527,22 @@ function GraphCanvas(props) {
             const title = clip(node.title ?? node.id, TITLE_MAX);
             const typeText = clip(node.type, CHIP_MAX);
             const chipWidth = Math.min(NODE_W - 24, typeText.length * CHAR_W + 12);
+            const agentText = node.assignee ? clip(`@${node.assignee}`, Math.max(0, Math.floor((NODE_W - 30 - chipWidth) / CHAR_W) - 2)) : "";
+            const agentWidth = agentText.length > 1 ? agentText.length * CHAR_W + 12 : 0;
             const stateParts = row ? [
               row.derived_state ?? null,
               row.lease_state ? t("graphCanvas.lease", { lease: row.lease_state }) : null
             ].filter((part) => typeof part === "string" && part.length > 0) : [];
             const stateText = clip(stateParts.join("  ·  "), STATE_MAX);
+            const lineText = doing ? clip(doing.text, LINE_MAX) : stateText;
+            const lineColor = doing ? TONE_COLORS[doing.tone] : color;
             const describe = [
               node.title ?? node.id,
               t("graphCanvas.type", { type: node.type }),
+              node.assignee ? t("graphCanvas.agent", { agent: node.assignee }) : null,
               row?.derived_state ? t("graphCanvas.state", { state: row.derived_state }) : null,
-              row?.lease_state ? t("graphCanvas.lease", { lease: row.lease_state }) : null,
+              row?.lease_state && !doing ? t("graphCanvas.lease", { lease: row.lease_state }) : null,
+              doing ? doing.text : null,
               isSelected ? t("graphCanvas.selected") : null
             ].filter((part) => typeof part === "string" && part.length > 0).join(", ");
             return /* @__PURE__ */ jsxs(
@@ -535,15 +581,26 @@ function GraphCanvas(props) {
                       width: NODE_W,
                       height: NODE_H,
                       rx: 6,
-                      style: { fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : color },
+                      style: { fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : C.stroke },
                       strokeWidth: isSelected ? 2 : 1
+                    }
+                  ),
+                  /* @__PURE__ */ jsx(
+                    "rect",
+                    {
+                      x: left + 1.5,
+                      y: top + 7,
+                      width: 3,
+                      height: NODE_H - 14,
+                      rx: 1.5,
+                      style: { fill: row?.derived_state ? color : C.stroke }
                     }
                   ),
                   /* @__PURE__ */ jsx(
                     "text",
                     {
-                      x: left + 11,
-                      y: top + 19,
+                      x: left + 13,
+                      y: top + 20,
                       fill: "currentColor",
                       style: { fontSize: 11.5, fontWeight: 600 },
                       children: title
@@ -552,8 +609,8 @@ function GraphCanvas(props) {
                   /* @__PURE__ */ jsx(
                     "rect",
                     {
-                      x: left + 11,
-                      y: top + 26,
+                      x: left + 13,
+                      y: top + 28,
                       width: chipWidth,
                       height: 14,
                       rx: 4,
@@ -564,24 +621,58 @@ function GraphCanvas(props) {
                   /* @__PURE__ */ jsx(
                     "text",
                     {
-                      x: left + 11 + chipWidth / 2,
-                      y: top + 36,
+                      x: left + 13 + chipWidth / 2,
+                      y: top + 38,
                       textAnchor: "middle",
                       fill: "currentColor",
                       style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.8 },
                       children: typeText
                     }
                   ),
-                  stateText.length > 0 ? /* @__PURE__ */ jsxs("g", { children: [
-                    /* @__PURE__ */ jsx("circle", { cx: left + 15, cy: top + 56, r: 3.5, style: { fill: color } }),
+                  agentWidth > 0 ? /* @__PURE__ */ jsxs("g", { children: [
+                    /* @__PURE__ */ jsx(
+                      "rect",
+                      {
+                        x: left + 17 + chipWidth,
+                        y: top + 28,
+                        width: agentWidth,
+                        height: 14,
+                        rx: 7,
+                        style: { fill: soft(C.primary, 10), stroke: soft(C.primary, 35) },
+                        strokeWidth: 0.8
+                      }
+                    ),
                     /* @__PURE__ */ jsx(
                       "text",
                       {
-                        x: left + 23,
-                        y: top + 59,
+                        x: left + 17 + chipWidth + agentWidth / 2,
+                        y: top + 38,
+                        textAnchor: "middle",
+                        fill: "currentColor",
+                        style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.9 },
+                        children: agentText
+                      }
+                    )
+                  ] }) : null,
+                  lineText.length > 0 ? /* @__PURE__ */ jsxs("g", { children: [
+                    /* @__PURE__ */ jsx(
+                      "circle",
+                      {
+                        cx: left + 17,
+                        cy: top + 59,
+                        r: 3.5,
+                        style: { fill: lineColor },
+                        className: doing?.live ? "hermes-graph-live" : void 0
+                      }
+                    ),
+                    /* @__PURE__ */ jsx(
+                      "text",
+                      {
+                        x: left + 25,
+                        y: top + 62,
                         fill: "currentColor",
                         style: { fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.85 },
-                        children: stateText
+                        children: lineText
                       }
                     )
                   ] }) : null
@@ -820,6 +911,8 @@ var en = {
   "call.noReply": "No reply arrived, so this page cannot say whether anything was written. Nothing is claimed below; reload and read the state itself. Pressing again is safe — {handoff} and {create} answer a repeat with “already performed” — but that is the backend’s guarantee, not evidence from this pane.",
   "call.limitBreached": "limit breached: {limit}",
   "call.dismiss": "Dismiss answer",
+  "call.details": "Details",
+  "call.lessDetails": "Fewer details",
   "call.dismissNote": "hides this reply only — it does not send anything again or change what happened",
   "graph.validationHead": "Validation of the stored revision",
   "graph.gapNoProjection": "no projection rows: the state of these nodes has never been observed for this workflow",
@@ -895,6 +988,16 @@ var en = {
   "graphCanvas.type": "type {type}",
   "graphCanvas.state": "state {state}",
   "graphCanvas.selected": "selected",
+  "zoom.group": "Canvas size",
+  "zoom.out": "Zoom out",
+  "zoom.in": "Zoom in",
+  "zoom.fit": "Fit",
+  "zoom.fitHint": "Fit the plan to the column — never smaller than readable; a wider plan scrolls",
+  "graphCanvas.agent": "agent {agent}",
+  "worker.node.running": "running {for} · beat {beat} ago",
+  "worker.node.claimed": "claimed · worker starting",
+  "worker.node.quiet": "no heartbeat for {quiet}",
+  "worker.node.ended": "{outcome} · {ago} ago",
   "dry.title": "What would happen? — dry run",
   "dry.intro": "Shows what starting this plan would do — which tasks appear, in what order, for whom, what your click settles, where work will queue and what can go wrong — without creating anything and without calling a model.",
   "dry.run": "Show dry run",
@@ -1362,6 +1465,8 @@ var de = {
   "call.noReply": "Es kam keine Antwort, daher kann diese Seite nicht sagen, ob etwas geschrieben wurde. Unten wird nichts behauptet; neu laden und den Zustand selbst lesen. Erneutes Drücken ist sicher — {handoff} und {create} beantworten eine Wiederholung mit „bereits ausgeführt“ —, aber das ist eine Zusage des Backends, kein Beleg aus diesem Pane.",
   "call.limitBreached": "Grenze überschritten: {limit}",
   "call.dismiss": "Antwort ausblenden",
+  "call.details": "Details",
+  "call.lessDetails": "Weniger Details",
   "call.dismissNote": "blendet nur diese Antwort aus — es wird nichts erneut gesendet und nichts am Geschehenen geändert",
   "graph.validationHead": "Prüfung der gespeicherten Revision",
   "graph.gapNoProjection": "keine Projektionszeilen: der Zustand dieser Knoten wurde für diesen Workflow noch nie beobachtet",
@@ -1437,6 +1542,16 @@ var de = {
   "graphCanvas.type": "Typ {type}",
   "graphCanvas.state": "Zustand {state}",
   "graphCanvas.selected": "ausgewählt",
+  "zoom.group": "Größe der Zeichenfläche",
+  "zoom.out": "Verkleinern",
+  "zoom.in": "Vergrößern",
+  "zoom.fit": "Einpassen",
+  "zoom.fitHint": "Den Plan an die Spalte anpassen — nie kleiner als lesbar; ein breiterer Plan scrollt",
+  "graphCanvas.agent": "Agent {agent}",
+  "worker.node.running": "läuft {for} · Puls vor {beat}",
+  "worker.node.claimed": "übernommen · Worker startet",
+  "worker.node.quiet": "seit {quiet} kein Puls",
+  "worker.node.ended": "{outcome} · vor {ago}",
   "dry.title": "Was würde passieren? — Probelauf",
   "dry.intro": "Zeigt, was ein Start dieses Plans bewirken würde — welche Aufgaben entstehen, in welcher Reihenfolge, für wen, was dein Klick klärt, wo sich Arbeit staut und was schiefgehen kann — ohne etwas anzulegen und ohne ein Modell aufzurufen.",
   "dry.run": "Probelauf anzeigen",
@@ -2634,8 +2749,8 @@ function Slot({ grow, children }) {
 }
 function useResource(load, deps) {
   const [state, setState] = useState2({ data: null, loading: false, error: null, gaps: [], at: null });
-  const alive = useRef(true);
-  useEffect(() => {
+  const alive = useRef2(true);
+  useEffect2(() => {
     alive.current = true;
     return () => {
       alive.current = false;
@@ -2663,7 +2778,7 @@ function useResource(load, deps) {
       }
     );
   }, deps);
-  useEffect(() => {
+  useEffect2(() => {
     run();
   }, [run]);
   return [state, run];
@@ -2671,7 +2786,7 @@ function useResource(load, deps) {
 var IDLE_MUTATION = { phase: "idle", label: null, result: null, transportError: null };
 function useMutation() {
   const [outcome, setOutcome] = useState2(IDLE_MUTATION);
-  const inFlight = useRef(false);
+  const inFlight = useRef2(false);
   const run = useCallback(async (fn, label) => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -2714,10 +2829,10 @@ function useEventLog(api, workflowId) {
   const [tone, setTone] = useState2("plain");
   const [detail, setDetail] = useState2("starting");
   const [paused, setPaused] = useState2(false);
-  const inflight = useRef(false);
-  const timer = useRef(null);
-  const alive = useRef(true);
-  useEffect(() => {
+  const inflight = useRef2(false);
+  const timer = useRef2(null);
+  const alive = useRef2(true);
+  useEffect2(() => {
     alive.current = true;
     setEvents([]);
     setCursor(0);
@@ -2727,7 +2842,7 @@ function useEventLog(api, workflowId) {
       timer.current = null;
     };
   }, [workflowId]);
-  useEffect(() => {
+  useEffect2(() => {
     if (paused) {
       setTone("stale");
       setDetail("paused by you");
@@ -2766,6 +2881,21 @@ function useEventLog(api, workflowId) {
     };
   }, [api, workflowId, cursor, paused]);
   return { events, cursor, tone, detail, paused, setPaused };
+}
+function nodeActivity(items, t) {
+  const out = {};
+  for (const item of items) {
+    const line = workerLine(item.run ?? null);
+    if (!line) continue;
+    const kind = line.key.slice("worker.".length);
+    const text = t(`worker.node.${kind}`, line.vars);
+    out[item.node_id] = {
+      text: item.run && item.run.attempt > 1 ? `#${item.run.attempt} ${text}` : text,
+      tone: line.tone,
+      live: line.tone === "live"
+    };
+  }
+  return out;
 }
 function toCanvasGraph(graph) {
   if (graph === null) return null;
@@ -2863,6 +2993,7 @@ function MutationOutcomeView({
   onDismiss
 }) {
   const t = useT();
+  const [open, setOpen] = useState2(false);
   if (outcome.phase === "idle") return null;
   if (outcome.phase === "running") {
     return /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("call.sent", { label: outcome.label ?? t("call.theRequest") }) });
@@ -2878,7 +3009,29 @@ function MutationOutcomeView({
   const ids = effectTaskIds(r.effect);
   const requires = r.policy?.requires ?? [];
   const breached = r.policy?.limits_breached ?? [];
-  return /* @__PURE__ */ jsxs2("div", { style: { borderTop: LINE }, children: [
+  const dismissButton = onDismiss && /* @__PURE__ */ jsx2(Button, { variant: "outline", size: "sm", type: "button", onClick: onDismiss, children: t("call.dismiss") });
+  if (r.ok && !open) {
+    return /* @__PURE__ */ jsxs2("div", { style: { borderTop: LINE }, "data-outcome": "folded", children: [
+      /* @__PURE__ */ jsxs2("div", { style: { ...S.cardBody, display: "flex", alignItems: "flex-start", gap: "0.5rem" }, children: [
+        /* @__PURE__ */ jsx2(Badge, { tone: "live", children: t("call.written") }),
+        /* @__PURE__ */ jsx2("span", { title: r.reason, style: {
+          flex: 1,
+          minWidth: 0,
+          overflow: "hidden",
+          display: "-webkit-box",
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical",
+          lineHeight: 1.4
+        }, children: r.reason })
+      ] }),
+      /* @__PURE__ */ jsxs2("div", { style: { ...S.cardBody, paddingTop: 0, display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap" }, children: [
+        ids.length > 0 && /* @__PURE__ */ jsx2("span", { style: { ...S.mono, color: C.textMuted }, children: ids.join(", ") }),
+        /* @__PURE__ */ jsx2(Button, { variant: "ghost", size: "sm", type: "button", "aria-expanded": false, onClick: () => setOpen(true), children: t("call.details") }),
+        dismissButton
+      ] })
+    ] });
+  }
+  return /* @__PURE__ */ jsxs2("div", { style: { borderTop: LINE }, "data-outcome": "open", children: [
     /* @__PURE__ */ jsx2(Row, { label: r.ok ? t("call.written") : t("call.refused"), value: r.reason }),
     r.policy && /* @__PURE__ */ jsx2(
       Row,
@@ -2922,9 +3075,10 @@ function MutationOutcomeView({
       ] }, i)) })
     ] }),
     /* @__PURE__ */ jsx2(Gaps, { gaps: r.gaps }),
-    onDismiss && /* @__PURE__ */ jsxs2("div", { style: { ...S.cardBody, display: "flex", gap: "0.4rem", alignItems: "center" }, children: [
-      /* @__PURE__ */ jsx2(Button, { variant: "outline", size: "sm", type: "button", onClick: onDismiss, children: t("call.dismiss") }),
-      /* @__PURE__ */ jsx2("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("call.dismissNote") })
+    (onDismiss || r.ok) && /* @__PURE__ */ jsxs2("div", { style: { ...S.cardBody, display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap" }, children: [
+      r.ok && /* @__PURE__ */ jsx2(Button, { variant: "ghost", size: "sm", type: "button", "aria-expanded": true, onClick: () => setOpen(false), children: t("call.lessDetails") }),
+      dismissButton,
+      onDismiss && /* @__PURE__ */ jsx2("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("call.dismissNote") })
     ] })
   ] });
 }
@@ -3326,7 +3480,7 @@ function SettingsPane({ api }) {
   const [editing, setEditing] = useState2(null);
   const [draft, setDraft] = useState2("");
   const [ack, setAck] = useState2(false);
-  useEffect(() => {
+  useEffect2(() => {
     setEditing(null);
     setAck(false);
     mutation.reset();
@@ -3539,8 +3693,8 @@ var DRY_SEVERITY_TONE = { error: "error", warning: "stale", info: "plain" };
 function DryRunCard({ api, workflowId }) {
   const t = useT();
   const [state, setState] = useState2({ phase: "idle" });
-  const asked = useRef(workflowId);
-  useEffect(() => {
+  const asked = useRef2(workflowId);
+  useEffect2(() => {
     asked.current = workflowId;
     setState({ phase: "idle" });
   }, [workflowId]);
@@ -3651,11 +3805,57 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
     (now?.gaps.length ?? 0) > 0
   );
   const board = boardBadge(read, now !== void 0, t);
+  const [zoom, setZoom] = useState2("fit");
+  const [drawnScale, setDrawnScale] = useState2(1);
+  const hasGraph = (detail.data?.head_graph?.nodes.length ?? 0) > 0;
   return /* @__PURE__ */ jsxs2(
     Card,
     {
       title: t("graph.graph"),
-      right: /* @__PURE__ */ jsxs2("span", { children: [
+      right: /* @__PURE__ */ jsxs2("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3rem", flexWrap: "wrap" }, children: [
+        hasGraph && /* @__PURE__ */ jsxs2("span", { role: "group", "aria-label": t("zoom.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
+          /* @__PURE__ */ jsx2(
+            Button,
+            {
+              variant: "ghost",
+              size: "xs",
+              type: "button",
+              "aria-label": t("zoom.out"),
+              title: t("zoom.out"),
+              onClick: () => setZoom(zoomStep(drawnScale, -1)),
+              children: "−"
+            }
+          ),
+          /* @__PURE__ */ jsxs2(
+            Button,
+            {
+              variant: zoom === "fit" ? "outline" : "ghost",
+              size: "xs",
+              type: "button",
+              title: t("zoom.fitHint"),
+              "aria-pressed": zoom === "fit",
+              onClick: () => setZoom("fit"),
+              children: [
+                t("zoom.fit"),
+                " · ",
+                Math.round(drawnScale * 100),
+                " %"
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsx2(
+            Button,
+            {
+              variant: "ghost",
+              size: "xs",
+              type: "button",
+              "aria-label": t("zoom.in"),
+              title: t("zoom.in"),
+              onClick: () => setZoom(zoomStep(drawnScale, 1)),
+              children: "+"
+            }
+          )
+        ] }),
         /* @__PURE__ */ jsx2(Badge, { tone: board.tone, children: board.text }),
         " ",
         /* @__PURE__ */ jsxs2(Badge, { tone: "plain", children: [
@@ -3669,6 +3869,9 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
           {
             graph: toCanvasGraph(detail.data?.head_graph ?? null),
             projection: toCanvasProjection(detail.data?.projection ?? []),
+            activity: nodeActivity(detail.data?.verification?.items ?? [], t),
+            zoom,
+            onScale: setDrawnScale,
             selectedId: nodeId,
             onSelectNode,
             t,
@@ -3879,7 +4082,7 @@ function OrderPanel({ graph, projection, nodeId, onSelectNode }) {
 }
 function useElementWidth() {
   const [width, setWidth] = useState2(0);
-  const observer = useRef(null);
+  const observer = useRef2(null);
   const ref = useCallback((el) => {
     observer.current?.disconnect();
     observer.current = null;
@@ -3893,7 +4096,7 @@ function useElementWidth() {
     watch.observe(el);
     observer.current = watch;
   }, []);
-  useEffect(() => () => observer.current?.disconnect(), []);
+  useEffect2(() => () => observer.current?.disconnect(), []);
   return [ref, width];
 }
 function AgentsPane({ api }) {
@@ -4135,7 +4338,7 @@ function PolicyControl({ api, workflow, reloadStatus }) {
   const [ack, setAck] = useState2(false);
   const current = workflow?.policy.mode ?? null;
   const [mode, setMode] = useState2(current ?? "manual");
-  useEffect(() => {
+  useEffect2(() => {
     setAck(false);
     setMode(current ?? "manual");
     mutation.reset();
@@ -4190,7 +4393,7 @@ function CompleteControl({ api, workflow, reloadStatus }) {
   const t = useT();
   const mutation = useMutation();
   const [ack, setAck] = useState2(false);
-  useEffect(() => {
+  useEffect2(() => {
     setAck(false);
     mutation.reset();
   }, [workflow?.workflow_id]);
@@ -4230,7 +4433,7 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent }) {
   const status = workflow?.status ?? null;
   const isPaused = status === "paused";
   const wantPaused = intent === "pause";
-  useEffect(() => {
+  useEffect2(() => {
     setAck(false);
     mutation.reset();
   }, [workflow?.workflow_id]);
@@ -4307,14 +4510,14 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
     return edges.filter((e) => e.target === node.id).map((e) => ({ nodeId: e.source, taskId: boundByNode.get(e.source) ?? null }));
   }, [edges, bindings, node.id]);
   const linkableParents = parentOptions.filter((o) => o.taskId !== null);
-  useEffect(() => {
+  useEffect2(() => {
     setAssignee("");
     setCreateAck(false);
     setAssignAck(false);
     create.reset();
     assign.reset();
   }, [node.id]);
-  useEffect(() => {
+  useEffect2(() => {
     setHandoffAck(false);
     setBody("");
     setSummary("");
@@ -4645,7 +4848,7 @@ function AttentionReply({ api, item, onSettled }) {
   const mutation = useMutation();
   const [text, setText] = useState2("");
   const [ack, setAck] = useState2(false);
-  useEffect(() => {
+  useEffect2(() => {
     setText("");
     setAck(false);
     mutation.reset();
@@ -4822,7 +5025,7 @@ function OrchestratorChoiceCard() {
   const [rows, setRows] = useState2(null);
   const [failure, setFailure] = useState2(null);
   const [round, setRound] = useState2(0);
-  useEffect(() => {
+  useEffect2(() => {
     let live = true;
     setFailure(null);
     const profileRoutes = host2.profileRoutes;
@@ -4902,7 +5105,7 @@ function OrchestratorChoiceCard() {
 }
 function useRoomBelow(minimum, reserve) {
   const [room, setRoom] = useState2(0);
-  const node = useRef(null);
+  const node = useRef2(null);
   const measure = useCallback(() => {
     const el = node.current;
     if (!el) return;
@@ -4920,11 +5123,11 @@ function useRoomBelow(minimum, reserve) {
     node.current = el;
     measure();
   }, [measure]);
-  useEffect(() => {
+  useEffect2(() => {
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [measure]);
-  useEffect(() => {
+  useEffect2(() => {
     measure();
   });
   return [ref, room];
@@ -4980,7 +5183,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     [effectiveId, log.cursor]
   );
   const cardsOut = (selectedWorkflow?.bindings.length ?? 0) > 0 && selectedWorkflow?.progress?.all_done !== true;
-  useEffect(() => {
+  useEffect2(() => {
     if (!cardsOut || tab !== "graph") return void 0;
     const timer = setInterval(() => {
       setBeat((b) => b + 1);
