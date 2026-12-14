@@ -153,3 +153,25 @@ export function parseGraphText(text: string):
     },
   }
 }
+
+// ── settings ───────────────────────────────────────────────────────────────────
+
+export interface SettingInput {
+  key: string
+  /** Omitted when `reset` is true: a reset removes the stored value, it does not send one. */
+  value?: string | boolean
+  /** Absent for the global value; a project id for that project's override. */
+  projectId?: string | null
+  reset?: boolean
+}
+
+/** One setting change. The value keeps its JSON type (a boolean stays a boolean): the server refuses a
+ *  truthy string where a boolean is declared, so a builder that stringified would turn a switch into a
+ *  refusal every time. */
+export function settingsSetParams(input: SettingInput): Record<string, unknown> {
+  const params: Record<string, unknown> = { key: input.key, confirmed: true }
+  if (input.projectId) params.project_id = input.projectId
+  if (input.reset) params.reset = true
+  else params.value = input.value
+  return params
+}

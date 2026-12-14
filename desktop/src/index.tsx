@@ -84,6 +84,7 @@ import {
   type GraphNode,
   type MutationResult,
   type ProjectionRow,
+  type SettingRow,
   type StatusPayload,
   type ValidateReport,
   type WorkflowSummary,
@@ -115,6 +116,7 @@ const VERB = {
   projectLink: bare(RPC.projectLink),
   projectUnlink: bare(RPC.projectUnlink),
   workflowComplete: bare(RPC.workflowComplete),
+  settingsSet: bare(RPC.settingsSet),
 } as const
 
 /** The four autonomy modes, in the order `policy.MODES` declares them. Hard-coded here (rather than read
@@ -1060,6 +1062,178 @@ function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[]
           )}
         </div>
       ))}
+    </Card>
+  )
+}
+
+/** The orchestrator's settings, scoped globally or to one project.
+ *
+ *  Every row shows the value in force *and where it came from* (built-in default, global value, or this
+ *  project only), because "why does this project start tasks on its own?" must be answerable from the
+ *  screen. Editing is the same discipline as every other write: one armed row at a time, a sentence that
+ *  names both ends of the change, a literal `true`, and the stored value re-read afterwards rather than
+ *  painted from the selection — the server validates against its declared spec and may refuse.
+ */
+function SettingsPane({ api }: { api: Api }): JSX.Element {
+  const t = useT()
+  const [scope, setScope] = useState<string | null>(null)
+  const [projects] = useResource(() => api.projects(), [])
+  const [read, reload] = useResource(() => api.settings({ projectId: scope }), [scope])
+  const mutation = useMutation()
+  const [editing, setEditing] = useState<{ key: string; reset: boolean } | null>(null)
+  const [draft, setDraft] = useState<string | boolean>('')
+  const [ack, setAck] = useState(false)
+
+  useEffect(() => {
+    setEditing(null)
+    setAck(false)
+    mutation.reset()
+  }, [scope])
+
+  const projectRows = projects.data?.projects ?? []
+  const scopeName = scope === null
+    ? t('settings.scope.global')
+    : t('settings.scope.project', { name: projectRows.find((p) => p.project_id === scope)?.name ?? scope })
+  const show = (row: SettingRow, v: string | boolean): string =>
+    row.kind === 'bool'
+      ? (v ? t('settings.on') : t('settings.off'))
+      : row.kind === 'choice'
+        ? t(`settings.choice.${String(v)}`)
+        : String(v) === '' ? t('settings.empty') : String(v)
+  const sourceLabel = (s: SettingRow['source']): string => t(`settings.source.${s}`)
+  const ownSource: SettingRow['source'] = scope === null ? 'global' : 'project'
+  const busy = mutation.outcome.phase === 'running'
+
+  return (
+    <Card title={t('settings.title')} right={<Badge tone="plain">{scopeName}</Badge>}>
+      <div style={S.cardBody}>{t('settings.intro')}</div>
+      <div style={S.cardBody}>
+        <label style={S.version}>
+          {t('settings.scope.label')}{' '}
+          <select
+            aria-label={t('settings.scope.label')}
+            style={S.select}
+            value={scope ?? ''}
+            disabled={busy}
+            onChange={(e) => setScope(e.target.value === '' ? null : e.target.value)}
+          >
+            <option value="">{t('settings.scope.global')}</option>
+            {projectRows.map((p) => (
+              <option key={p.project_id} value={p.project_id}>{t('settings.scope.project', { name: p.name })}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {read.data === null && <ReadState read={read} label={t('settings.title')} />}
+      {read.data?.settings.map((row) => {
+        const label = t(`settings.key.${row.key}.label`)
+        const armed = editing?.key === row.key
+        const fallback = scope === null ? row.default : undefined
+        const tooLong = row.kind === 'text' && typeof draft === 'string' && draft.length > row.max_len
+        return (
+          <div key={row.key} style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
+              <strong>{label}</strong>
+              <span style={{ ...S.badge, ...(row.source === 'default' ? undefined : S.badgeLive) }}>
+                {t('settings.current', { value: show(row, row.value), source: sourceLabel(row.source) })}
+              </span>
+              <button
+                type="button"
+                style={S.button}
+                disabled={busy}
+                onClick={() => {
+                  mutation.reset()
+                  setAck(false)
+                  setDraft(row.value)
+                  setEditing({ key: row.key, reset: false })
+                }}
+              >
+                {t('settings.change')}
+              </button>
+              {row.source === ownSource && (
+                <button
+                  type="button"
+                  style={S.button}
+                  disabled={busy}
+                  onClick={() => {
+                    mutation.reset()
+                    setAck(false)
+                    setEditing({ key: row.key, reset: true })
+                  }}
+                >
+                  {t('settings.reset', { fallback: fallback === undefined ? t('settings.source.global') : show(row, fallback) })}
+                </button>
+              )}
+            </div>
+            <div style={{ opacity: 0.8, marginTop: '0.25rem' }}>{t(`settings.key.${row.key}.summary`)}</div>
+
+            {armed && (
+              <div style={{ marginTop: '0.4rem' }}>
+                {mutation.outcome.phase === 'settled' ? (
+                  <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setEditing(null) }} />
+                ) : (
+                  <>
+                    {!editing.reset && row.kind === 'choice' && (
+                      <select aria-label={label} style={S.select} value={String(draft)} disabled={busy}
+                        onChange={(e) => { setDraft(e.target.value); setAck(false) }}>
+                        {row.choices.map((c) => <option key={c} value={c}>{t(`settings.choice.${c}`)}</option>)}
+                      </select>
+                    )}
+                    {!editing.reset && row.kind === 'bool' && (
+                      <select aria-label={label} style={S.select} value={draft ? 'on' : 'off'} disabled={busy}
+                        onChange={(e) => { setDraft(e.target.value === 'on'); setAck(false) }}>
+                        <option value="on">{t('settings.on')}</option>
+                        <option value="off">{t('settings.off')}</option>
+                      </select>
+                    )}
+                    {!editing.reset && row.kind === 'text' && (
+                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v); setAck(false) }} multiline />
+                    )}
+                    <ConfirmControl
+                      ack={ack}
+                      onAck={setAck}
+                      busy={busy}
+                      disabled={
+                        editing.reset
+                          ? null
+                          : tooLong
+                            ? t('settings.tooLong', { max: row.max_len })
+                            : draft === row.value
+                              ? t('settings.unchanged')
+                              : null
+                      }
+                      buttonLabel={t('settings.send')}
+                      onClick={() => {
+                        const target = editing
+                        void mutation
+                          .run(
+                            () => api.mutate.setSetting(target.reset
+                              ? { key: row.key, projectId: scope, reset: true }
+                              : { key: row.key, projectId: scope, value: draft }),
+                            `${VERB.settingsSet} ${row.key}`,
+                          )
+                          .then(() => {
+                            setAck(false)
+                            reload()
+                          })
+                      }}
+                    >
+                      {editing.reset
+                        ? t('settings.ack.reset', {
+                          label,
+                          scope: scopeName,
+                          fallback: fallback === undefined ? t('settings.source.global') : show(row, fallback),
+                        })
+                        : t('settings.ack.set', { label, scope: scopeName, from: show(row, row.value), to: show(row, draft) })}
+                    </ConfirmControl>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )
+      })}
+      {read.data && <Gaps gaps={read.data.honesty.gaps} />}
     </Card>
   )
 }
@@ -2502,7 +2676,7 @@ function HostStateCard({ viewport }: { viewport: { width: number; height: number
   )
 }
 
-const TABS = ['graph', 'board', 'agents', 'sessions', 'attention'] as const
+const TABS = ['graph', 'board', 'agents', 'sessions', 'attention', 'settings'] as const
 type Tab = (typeof TABS)[number]
 
 /** The four states this filter offers. `open`, `resolved` and `dismissed` are the backend's own
@@ -2799,7 +2973,9 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
                   ? t('tab.agents')
                   : t2 === 'attention'
                     ? t('tab.attention', { count: status.data?.attention_totals.open ?? 0 })
-                    : t('tab.sessions')}
+                    : t2 === 'settings'
+                      ? t('tab.settings')
+                      : t('tab.sessions')}
           </button>
         ))}
       </div>
@@ -2837,6 +3013,7 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
             </>
           )}
           {tab === 'attention' && <AttentionView api={api} workflowId={effectiveId} />}
+          {tab === 'settings' && <SettingsPane api={api} />}
         </div>
         <div>
           {tab === 'graph' && (

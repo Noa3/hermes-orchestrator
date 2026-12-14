@@ -114,5 +114,24 @@ class Writing(SettingsCase):
         self.assertTrue(ok["ok"], ok)
 
 
+class PaneWording(unittest.TestCase):
+    """The pane renders `settings.key.<key>.label/summary` and `settings.choice.<c>` from the backend's
+    SPEC. A setting added here without its wording in both locales would show a raw key in the UI, so
+    this reads the register and fails on the gap."""
+
+    def test_every_declared_setting_has_pane_wording_in_both_locales(self):
+        import pathlib
+        import re
+        source = (pathlib.Path(__file__).resolve().parents[1] / "desktop" / "src" / "i18n.ts").read_text()
+        en, de = source.split("const de: Messages = {", 1)
+        for name, block in (("en", en), ("de", de)):
+            keys = set(re.findall(r"^\s*'([^']+)':", block, flags=re.M))
+            for key, spec in settings.SPEC.items():
+                for needed in (f"settings.key.{key}.label", f"settings.key.{key}.summary"):
+                    self.assertIn(needed, keys, f"{name} lacks {needed}")
+                for choice in spec.choices:
+                    self.assertIn(f"settings.choice.{choice}", keys, f"{name} lacks settings.choice.{choice}")
+
+
 if __name__ == "__main__":
     unittest.main()

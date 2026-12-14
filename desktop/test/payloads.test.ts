@@ -15,6 +15,7 @@ import {
   renameProjectParams,
   restoreProjectParams,
   setPolicyParams,
+  settingsSetParams,
 } from '../src/payloads'
 
 // These tests live outside `src/` on purpose: `src/` is what `tsc --noEmit` type-checks against the
@@ -117,4 +118,19 @@ test('parseGraphText refuses a document without a nodes array', () => {
   const bad = parseGraphText('{"edges": []}')
   assert.equal(bad.ok, false)
   if (!bad.ok) assert.match(bad.error, /nodes/)
+})
+
+test('settingsSetParams keeps a boolean a boolean, and confirms', () => {
+  const params = settingsSetParams({ key: 'auto_resolve', value: false })
+  assert.equal(params.value, false)
+  assert.equal(typeof params.value, 'boolean')
+  assert.equal(params.confirmed, true)
+  assert.equal('project_id' in params, false, 'a global write carries no project id')
+})
+
+test('settingsSetParams sends no value on reset, and scopes to a project when given one', () => {
+  const params = settingsSetParams({ key: 'default_autonomy', reset: true, projectId: 'pr-1' })
+  assert.equal('value' in params, false)
+  assert.equal(params.reset, true)
+  assert.equal(params.project_id, 'pr-1')
 })

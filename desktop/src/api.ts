@@ -30,7 +30,9 @@ import {
   renameProjectParams,
   restoreProjectParams,
   setPolicyParams,
+  settingsSetParams,
   type CreateProjectInput,
+  type SettingInput,
   type DefineWorkflowInput,
 } from './payloads'
 
@@ -150,6 +152,26 @@ export type ProjectRow = {
   policy_mode: string
   policy_limits: Record<string, number>
   workflow_count: number
+}
+
+/** One setting from `settings.read()`: its effective value and where that value came from. */
+export type SettingRow = {
+  key: string
+  kind: 'choice' | 'bool' | 'text'
+  value: string | boolean
+  source: 'project' | 'global' | 'default'
+  default: string | boolean
+  choices: string[]
+  max_len: number
+  summary: string
+}
+
+export type SettingsPayload = {
+  ok: boolean
+  plugin_version: string
+  project_id: string | null
+  settings: SettingRow[]
+  honesty: Honesty
 }
 
 export type ProjectsPayload = {
@@ -458,6 +480,7 @@ export type Api = {
   validate(workflowId: string): Promise<ValidateReport>
   agents(): Promise<AgentsPayload>
   projects(input?: { includeArchived?: boolean }): Promise<ProjectsPayload>
+  settings(input?: { projectId?: string | null }): Promise<SettingsPayload>
   mutate: typeof mutations
   board(input: {
     board?: string
@@ -490,6 +513,8 @@ export function makeApi(ctx: PluginContext): Api {
         preview: input.preview === false ? '0' : '1',
       }),
     preflight: () => call<PreflightPayload>(ctx, '/preflight'),
+    settings: (input = {}) =>
+      call<SettingsPayload>(ctx, '/settings', input.projectId ? { project_id: input.projectId } : {}),
     projects: (input = {}) =>
       call<ProjectsPayload>(ctx, '/projects', {
         include_archived: input.includeArchived ? '1' : '0',
@@ -525,6 +550,7 @@ export const RPC = {
   projectLink: `plugin.${PLUGIN_ID}.project_link`,
   projectUnlink: `plugin.${PLUGIN_ID}.project_unlink`,
   workflowComplete: `plugin.${PLUGIN_ID}.workflow_complete`,
+  settingsSet: `plugin.${PLUGIN_ID}.settings_set`,
 } as const
 
 /** One send for all four verbs: POST semantics over the gateway door, since this plugin has no POST
@@ -639,6 +665,9 @@ export const mutations = {
   /** Finish a workflow. The answer names the bound cards that still look unfinished, as gaps. */
   completeWorkflow: (input: { workflowId: string; reason?: string }) =>
     send(RPC.workflowComplete, completeWorkflowParams(input)),
+
+  /** Change or reset one setting. The backend validates the value against its declared spec. */
+  setSetting: (input: SettingInput) => send(RPC.settingsSet, settingsSetParams(input)),
 }
 
 /** The one polling rule the pane follows, stated once (ARCHITECTURE.md § 13): the cursor is a
