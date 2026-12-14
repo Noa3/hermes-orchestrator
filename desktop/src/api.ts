@@ -289,7 +289,9 @@ export type DetailPayload = {
   bindings: BindingRow[]
   projection: ProjectionRow[]
   recent_decisions: Array<Record<string, unknown>>
-  events: EventRow[]
+  /** `events_mod.counts` — totals for this workflow, NOT the rows: the rows are `/events`. Declared as a list
+   *  until 0.5.4, which let `d.events.filter(...)` type-check and crash the inspector on a real payload. */
+  events: EventCounts
 }
 
 export type Finding = {

@@ -21,6 +21,15 @@ Backend and pane: after installing, restart the gateway once and reload the Orch
   (`reconcile.board_projection`, `sweep_workflow(apply=False)`); the progress `basis` names the read time.
   A GET still writes nothing. `workflow_complete` reads the board before deciding and records what it
   read. An unreadable board keeps the stored state and says so — it never turns into "nothing outstanding".
+* **The studio no longer crashes when a workflow is selected** ("d.events.filter is not a function").
+  `DetailPayload.events` was declared a list of event rows since the first scaffold, while the backend has
+  always returned the workflow's event *counts*; TypeScript believed the declaration, and the inspector's
+  `d.events.filter(...)` shipped. The old layout rarely reached it; the studio selects a workflow on open, so
+  every real profile hit it. The type now says what the backend returns (TypeScript then flagged the exact
+  line), and the inspector takes a node's events from the event log the page already reads. New guard,
+  `tests/test_payload_contract.py`: it reads the payload types from `api.ts` and holds them against the real
+  read models — a field declared as a list must come back as one, a required field must be present. With the
+  old declaration restored it fails with "DetailPayload.events is declared a list but returned dict".
 * **The preflight no longer reports an installed pane as missing in a profile.** It looked for the desktop
   half under the profile home; the app loads it from the app root, which is where `install.sh` puts it.
 

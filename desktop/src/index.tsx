@@ -2277,7 +2277,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
   )
 }
 
-function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
+function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events }: {
   api: Api
   workflowId: string | null
   nodeId: string | null
@@ -2285,6 +2285,8 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
   /** The page's /status reload. A write changes bindings and possibly the workflow status, both of which
    *  the header badges read from /status, so a settled verb re-reads the detail AND that. */
   reloadStatus: () => void
+  /** The page's event log for this workflow (`/events` rows). The detail payload carries only counts. */
+  events: readonly EventRow[]
 }): JSX.Element {
   const t = useT()
   const [detail, reload] = useResource(
@@ -2313,7 +2315,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
   const node = nodes.find((n) => n.id === nodeId) ?? null
   const projection = d.projection.find((p) => p.node_id === nodeId) ?? null
   const binding = d.bindings.find((b) => b.node_id === nodeId) ?? null
-  const related = d.events.filter((e) => e.node_id === nodeId).slice(0, 8)
+  const related = [...events].reverse().filter((e) => e.node_id === nodeId).slice(0, 8)
 
   return (
     <Card
@@ -3706,6 +3708,7 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
               nodeId={effectiveNode}
               onSelectNode={selectNode}
               reloadStatus={reloadStatus}
+              events={log.events}
             />
             <ActivityCard log={log} nodeId={effectiveNode} />
           </div>
