@@ -19,6 +19,7 @@ import logging
 from typing import Any
 
 try:  # normal package import (the loader imports us as a package)
+    from .orchestrator import actions as _actions
     from .orchestrator import db as _db
     from .orchestrator import events as _events
     from .orchestrator import hooks as _hooks
@@ -54,6 +55,7 @@ except ImportError:  # pragma: no cover - loaded as a loose module by an older l
     _rpc = _importlib.import_module(f"{_PKG}.rpc")
     _version = _importlib.import_module(f"{_PKG}.version")
     _events = _importlib.import_module(f"{_PKG}.events")
+    _actions = _importlib.import_module(f"{_PKG}.actions")
 
 LOG = logging.getLogger("hermes.orchestrator")
 
@@ -78,6 +80,18 @@ def register(ctx) -> None:  # noqa: D401 - the host's entry point
     _apply_schema()
 
     stages = REGISTRATION["stages"]
+
+    # The one seam through which any write leaves this plugin. Bound before the registrars run, so a
+    # handler reached in the same breath as registration already has its door; cleared on unload, so a
+    # reload can never dispatch through a stale ctx (ARCHITECTURE.md § 3). Without it every verb still
+    # answers — with a refusal naming the missing handle — which is why a missing dispatch_tool is a
+    # reported state and not a load failure: the read half of the plugin is genuinely usable.
+    dispatch = getattr(ctx, "dispatch_tool", None)
+    _actions.set_handles(dispatch=dispatch if callable(dispatch) else None)
+    stages["mutation_door"] = dict(_actions.handle_status())
+    if not stages["mutation_door"]["dispatch_bound"]:
+        REGISTRATION["errors"].append("mutations: ctx has no dispatch_tool()")
+
     for key, module in (("hooks", _hooks), ("tools", _tools), ("rpc", _rpc)):
         try:
             stages[key] = module.register_all(ctx)
@@ -107,7 +121,8 @@ def register(ctx) -> None:  # noqa: D401 - the host's entry point
 
 
 def _on_unload() -> None:
-    """Unload hook. Appends one line; never raises (the host is tearing down)."""
+    """Unload hook. Closes the write door, appends one line; never raises (the host is tearing down)."""
+    _actions.clear_handles()
     try:
         def _write(conn):
             return _events.append_event(conn, source="plugin", type="plugin.unloaded",

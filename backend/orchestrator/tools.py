@@ -1,12 +1,18 @@
-"""Three agent-facing tools, all read-only, all under our own prefix.
+"""Six agent-facing tools under our own prefix: three read-only, three of them a write door.
 
 The tool registry has no namespace mechanism (``tools/registry.py:600-630``, verified), so isolation is
 by name: everything we contribute starts with ``orchestrator_``. ``override`` stays False — we replace
 no built-in, and the host would demand ``allow_tool_override`` if we tried.
 
 Each handler takes ``(args, **kw)`` and returns a JSON string, matching the shape bundled plugins use
-(``plugins/web/xai/x_search.py:335``). No handler mutates anything; the one tool that touches policy
-only *asks* the policy engine whether an apply would be permitted, and records the decision.
+(``plugins/web/xai/x_search.py:335``). The three write handlers do write, through
+:mod:`orchestrator.actions`, which is the single place a Kanban mutation is decided: it reads the facts,
+asks the policy engine, audits the answer either way, and only then dispatches the tool.
+
+What this door cannot do is confirm. An agent calling a tool is not a person pressing a button, so
+``explicit_user_confirmation`` is unreachable from here (ARCHITECTURE.md § 10): a Manual-mode workflow
+answers with the refusal and names the requirement instead of accepting the agent's word for it. The
+schemas say so, because a tool description is the only documentation an agent gets.
 """
 
 from __future__ import annotations
@@ -14,12 +20,15 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
+from . import actions as actions_mod
 from . import db as db_mod
 from . import events as events_mod
 from . import policy as policy_mod
 from . import store as store_mod
 from . import views
-from .version import TOOL_READ_EVENTS, TOOL_READ_STATUS, TOOL_VALIDATE_REVISION
+from .actions import Origin
+from .version import (TOOL_CREATE_TASKS, TOOL_HANDOFF, TOOL_READ_EVENTS, TOOL_READ_STATUS,
+                      TOOL_REPLY_ATTENTION, TOOL_VALIDATE_REVISION)
 
 TOOLSET = "orchestrator"
 
@@ -135,10 +144,150 @@ def validate_handler(args: dict[str, Any], **_kw: Any) -> str:
     return _dumps(out)
 
 
+# --- orchestrator_create_tasks -------------------------------------------------
+
+CREATE_TASKS_SCHEMA = {
+    "name": TOOL_CREATE_TASKS,
+    "description": (
+        "Create the Kanban tasks for the task nodes of a workflow's head revision that do not exist on"
+        " the board yet, and bind each one to its node. Nodes are created parent-first so"
+        " kanban_create's own parent gating can do the scheduling; we never dispatch a worker and never"
+        " write a status column. The assignee comes from the plan or from your argument — there is no"
+        " default assignee and none is invented. In Manual and Assisted modes this tool refuses, because"
+        " the confirmation the product requires can only come from a person in the desktop, never from"
+        " an agent call: that refusal is the correct answer, do not retry it with different arguments."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "workflow_id": {"type": "string", "description": "Workflow whose nodes should become tasks."},
+            "node_ids": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Only these nodes. Omit to consider every task node in the head revision.",
+            },
+            "assignees": {
+                "type": "object",
+                "additionalProperties": {"type": "string"},
+                "description": ("node_id -> profile name, for nodes whose plan carries no assignee. A"
+                                " name the Registry probe does not know fails V6 before anything is"
+                                " written."),
+            },
+        },
+        "required": ["workflow_id"],
+    },
+}
+
+
+def create_tasks_handler(args: dict[str, Any], **_kw: Any) -> str:
+    args = args or {}
+    workflow_id = str(args.get("workflow_id") or "")
+    if not workflow_id:
+        return _dumps({"ok": False, "error": "workflow_id is required"})
+    node_ids = args.get("node_ids")
+    assignees = args.get("assignees") if isinstance(args.get("assignees"), dict) else None
+    return _dumps(actions_mod.create_tasks(
+        workflow_id, origin=Origin.tool(tool=TOOL_CREATE_TASKS),
+        node_ids=[str(n) for n in node_ids] if isinstance(node_ids, list) else None,
+        assignees={str(k): str(v) for k, v in (assignees or {}).items()}))
+
+
+# --- orchestrator_handoff -----------------------------------------------------
+
+HANDOFF_SCHEMA = {
+    "name": TOOL_HANDOFF,
+    "description": (
+        "Hand work to another profile's task using only the four verbs the host actually offers:"
+        " comment (write on a bound task — the channel the host feeds into the next worker turn),"
+        " link (add a parent/child dependency between two bound tasks), review (kanban_request_review,"
+        " which is also the only sanctioned change of owner: the host reassigns the task to the"
+        " reviewer), unblock (the only wake from blocked). There is no re-assign, no archive and no"
+        " status edit — they do not exist as orchestrator-callable tools. Refused outright when the"
+        " target task is not bound to this workflow: another profile's task is not ours to write to in"
+        " any autonomy mode. A paused workflow refuses every handoff."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "workflow_id": {"type": "string", "description": "Workflow that owns the target node."},
+            "kind": {"type": "string", "enum": list(actions_mod.HANDOFF_KINDS),
+                     "description": "Which of the four verbs to use."},
+            "node_id": {"type": "string", "description": "Target node; resolved to its bound task."},
+            "task_id": {"type": "string",
+                        "description": "Or the Kanban task id directly. It must be bound to this workflow."},
+            "parent_node_id": {"type": "string", "description": "kind=link: parent endpoint node."},
+            "parent_task_id": {"type": "string", "description": "kind=link: parent endpoint task."},
+            "child_node_id": {"type": "string", "description": "kind=link: child endpoint node."},
+            "child_task_id": {"type": "string", "description": "kind=link: child endpoint task."},
+            "body": {"type": "string", "description": "kind=comment: the text to post."},
+            "summary": {"type": "string",
+                        "description": "kind=review: what was done, as the host requires it."},
+            "reviewer": {"type": "string",
+                         "description": ("kind=review: the profile to hand to. The host reassigns the"
+                                         " task to it before review dispatch — name it only when the"
+                                         " user meant a change of owner.")},
+        },
+        "required": ["workflow_id", "kind"],
+    },
+}
+
+
+def handoff_handler(args: dict[str, Any], **_kw: Any) -> str:
+    args = args or {}
+    workflow_id = str(args.get("workflow_id") or "")
+    if not workflow_id:
+        return _dumps({"ok": False, "error": "workflow_id is required"})
+    text = {k: (str(args[k]) if args.get(k) is not None else None)
+            for k in ("node_id", "task_id", "parent_node_id", "parent_task_id", "child_node_id",
+                      "child_task_id", "body", "summary", "reviewer")}
+    return _dumps(actions_mod.handoff(workflow_id, origin=Origin.tool(tool=TOOL_HANDOFF),
+                                      kind=str(args.get("kind") or ""), **text))
+
+
+# --- orchestrator_reply_attention ---------------------------------------------
+
+REPLY_ATTENTION_SCHEMA = {
+    "name": TOOL_REPLY_ATTENTION,
+    "description": (
+        "Answer one Needs Attention item by posting a kanban_comment on the exact task that raised it."
+        " Routing is the comment: the host decides which worker wakes up, and the plugin's own session"
+        " is never written to. The text is signed with the workflow, node and item it answers, because"
+        " the author identity the board records is the host process's, not the user's. Items with no"
+        " readable task are refused rather than answered into the void. This tool can neither pause nor"
+        " resume a workflow — those are human controls."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "attention_id": {"type": "integer", "description": "The open Needs Attention item."},
+            "text": {"type": "string", "description": "The reply, posted verbatim plus a provenance footer."},
+            "resolve": {"type": "boolean",
+                        "description": "Mark the item resolved once the comment is accepted (default true)."},
+        },
+        "required": ["attention_id", "text"],
+    },
+}
+
+
+def reply_attention_handler(args: dict[str, Any], **_kw: Any) -> str:
+    args = args or {}
+    raw = args.get("attention_id")
+    try:
+        attention_id = int(raw)
+    except (TypeError, ValueError):
+        return _dumps({"ok": False, "error": "attention_id must be an integer"})
+    return _dumps(actions_mod.reply_attention(
+        attention_id, origin=Origin.tool(tool=TOOL_REPLY_ATTENTION), text=str(args.get("text") or ""),
+        resolve=bool(args.get("resolve", True))))
+
+
 TOOLS: tuple[tuple[str, dict, Callable[..., str]], ...] = (
     (TOOL_READ_STATUS, STATUS_SCHEMA, status_handler),
     (TOOL_READ_EVENTS, EVENTS_SCHEMA, events_handler),
     (TOOL_VALIDATE_REVISION, VALIDATE_SCHEMA, validate_handler),
+    (TOOL_CREATE_TASKS, CREATE_TASKS_SCHEMA, create_tasks_handler),
+    (TOOL_HANDOFF, HANDOFF_SCHEMA, handoff_handler),
+    (TOOL_REPLY_ATTENTION, REPLY_ATTENTION_SCHEMA, reply_attention_handler),
 )
 
 
@@ -151,8 +300,13 @@ def register_all(ctx) -> dict[str, Any]:
             skipped.append({"tool": name, "reason": "ctx has no register_tool()"})
             continue
         try:
+            # The full description goes to the host on purpose: it is where the honesty lives ("this
+            # tool refuses in Manual mode because a person has to confirm"), and the host stores
+            # ``description or schema["description"]`` verbatim (tools/registry.py:845) while clipping
+            # only for its own listings (tools/deferral.py:703). Truncating here would cut the refusal
+            # rule out of the text an agent reads before it calls.
             handle = ctx.register_tool(name=name, toolset=TOOLSET, schema=schema, handler=handler,
-                                       description=schema["description"][:200])
+                                       description=schema["description"])
             if handle is None:
                 skipped.append({"tool": name, "reason": "registry refused the name (already claimed)"})
             else:

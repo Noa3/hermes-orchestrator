@@ -107,5 +107,61 @@ class GraphRules(unittest.TestCase):
                             validate.validate_graph(other, caller="user").content_hash)
 
 
+class RegistryProbe(unittest.TestCase):
+    """V6 distinguishes "the probe says no" from "the probe cannot answer" (§ 7 V6).
+
+    Both bugs lived here at once: the probe was read under a key the Registry never produces, so
+    assignee existence was silently unchecked while the report looked clean.
+    """
+
+    def test_every_probe_shape_is_understood(self):
+        self.assertIsNone(validate.probe_assignees(None))
+        self.assertIsNone(validate.probe_assignees({}))
+        self.assertIsNone(validate.probe_assignees({"assignees": [], "observed_assignees": []}))
+        self.assertIsNone(validate.probe_assignees({"assignees": ["   "]}))
+        self.assertEqual(validate.probe_assignees({"assignees": ["coder", " reviewer "]}),
+                         {"coder", "reviewer"})
+        self.assertEqual(validate.probe_assignees({"agents": [{"name": "coder"},
+                                                              {"profile": "qa"}, "plain"]}),
+                         {"coder", "qa", "plain"})
+        self.assertEqual(validate.probe_assignees({"observed_assignees": ["worker"]}), {"worker"})
+        self.assertEqual(
+            validate.probe_assignees({"capabilities": {"coder": ["kanban_comment"]}}), {"coder"})
+
+    def assigned(self, assignee):
+        return model.Graph(
+            nodes=(model.Node(id="n1", type="task", title="Do", assignee=assignee),
+                   model.Node(id="end", type="terminal", title="Done")),
+            edges=(model.Edge(source="n1", target="end"),))
+
+    def test_known_assignee_raises_no_v6(self):
+        report = validate.validate_graph(self.assigned("coder"), registry={"assignees": ["coder"]},
+                                        caller="user")
+        self.assertNotIn("V6", [f.rule for f in report.findings], report.to_dict())
+
+    def test_unknown_assignee_is_a_hard_error(self):
+        errs, _ = rules(validate.validate_graph(self.assigned("ghost"),
+                                                registry={"assignees": ["coder"]}, caller="user"))
+        self.assertIn("V6", errs)
+
+    def test_profile_without_a_needed_tool_is_a_hard_error(self):
+        node = model.Node(id="n1", type="task", title="Do", assignee="coder",
+                          limits={"required_tools": ["kanban_comment"]})
+        g = model.Graph(nodes=(node, model.Node(id="end", type="terminal", title="Done")),
+                        edges=(model.Edge(source="n1", target="end"),))
+        report = validate.validate_graph(g, registry={"capabilities": {"coder": ["file_read"]}},
+                                         caller="user")
+        self.assertIn("V6", [f.rule for f in report.errors])
+
+    def test_a_probe_that_cannot_answer_is_a_gap_not_a_failure(self):
+        for probe in ({}, {"ok": True}, None):
+            report = validate.validate_graph(self.assigned("coder"), registry=probe, caller="user")
+            errs, warns = rules(report)
+            with self.subTest(probe=probe):
+                self.assertNotIn("V6", errs, "an unusable probe must not read as a broken plan")
+                self.assertIn("V6", warns, "nor as a checked one")
+                self.assertTrue(any("was NOT checked" in g for g in report.gaps), report.gaps)
+
+
 if __name__ == "__main__":
     unittest.main()

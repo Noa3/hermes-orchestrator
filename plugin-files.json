@@ -16,6 +16,10 @@
       "dest": "orchestrator/__init__.py"
     },
     {
+      "source": "backend/orchestrator/actions.py",
+      "dest": "orchestrator/actions.py"
+    },
+    {
       "source": "backend/orchestrator/api.py",
       "dest": "orchestrator/api.py"
     },

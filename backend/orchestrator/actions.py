@@ -1,0 +1,1271 @@
+"""The mutation door: the only place this plugin changes anything outside its own tables.
+
+Everything here goes through Hermes' own Kanban tools via ``ctx.dispatch_tool`` — the door documented
+tool by tool in ``COMPATIBILITY.md`` ("The mutation door, tool by tool"). We never open Kanban's
+database for writing, never touch ``tasks.status``/``claim_lock``/``claim_expires``/``worker_pid``, and
+never call ``claim_task`` or a spawn helper (ARCHITECTURE.md § 2 I2, § 9). If a change is not
+expressible as one of the verified tools — ``kanban_create``, ``kanban_link``, ``kanban_comment``,
+``kanban_request_review``, ``kanban_unblock`` — this product does not offer that change.
+
+The order of operations is the product, not plumbing:
+
+1. **Read the facts** — our own rows, plus one fresh read of the board where the answer matters.
+2. **Gate** on our control-plane state: a paused workflow performs no mutation (§ 8, § 9).
+3. **Validate** the head revision with the same validator that guards ``store.put_revision`` (§ 7).
+4. **Decide** with :mod:`orchestrator.policy`, write the audit row — denials included (I5) — and then
+   ask :func:`orchestrator.policy.unmet_requires` which requirement this call cannot honestly
+   evidence. A requirement is satisfied by evidence we hold, not by a model asserting it.
+5. **Claim** an idempotency key, and for creates also write the ``node_task_intent`` row, *before*
+   the effect (§ 7: a lost reply must still be findable).
+6. **Dispatch** with an explicit ``task_id`` and an explicit ``board`` slug (I7: never whatever board
+   the process happened to have current), and ``idempotency_key=op_id`` for creates.
+7. **Interpret** the reply: ``registry.dispatch`` returns failures as values, so a reply we cannot
+   parse counts as a failed mutation, never as a success.
+8. **Settle**: binding row, event, and the ledger's ``done``/``failed`` state. A refusal or a failure
+   raises a Needs Attention item (§ 12) instead of disappearing.
+
+Why the claim and the effect are *separate* transactions: ``idempotency.begin`` documents that it
+should commit together with the effect, which is right for a local effect. Ours is a tool call that may
+start a worker, so holding ``BEGIN IMMEDIATE`` across it would block the host's own writers for as long
+as that takes. The crash window that opens is closed three times over: Kanban dedupes on the
+``idempotency_key`` we pass (which is our ``op_id``), the intent row plus the marker in the task body
+make an orphan findable, and a claim left ``started`` by a crash is reclaimed rather than wedging the
+button forever (:data:`STALE_CLAIM_S`).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Mapping
+
+from . import db as db_mod
+from . import events as events_mod
+from . import idempotency
+from . import kanban_view
+from . import model
+from . import policy as policy_mod
+from . import registry as registry_mod
+from . import store as store_mod
+from . import validate as validate_mod
+from . import views as views_mod
+from .version import PLUGIN_ID, VERSION
+
+logger = logging.getLogger(__name__)
+
+# Verified tool names (tools/toolsets.py:48-53; _TOOLS at tools/kanban_tools.py:1332-1348). Argument
+# names below are the declared schema properties, because _kanban_handler rejects an undeclared one.
+KANBAN_CREATE = "kanban_create"
+KANBAN_LINK = "kanban_link"
+KANBAN_COMMENT = "kanban_comment"
+KANBAN_REVIEW = "kanban_request_review"
+KANBAN_UNBLOCK = "kanban_unblock"
+KANBAN_LIST = "kanban_list"
+MUTATION_TOOLS: tuple[str, ...] = (KANBAN_CREATE, KANBAN_LINK, KANBAN_COMMENT, KANBAN_REVIEW,
+                                   KANBAN_UNBLOCK)
+HANDOFF_KINDS: tuple[str, ...] = ("comment", "link", "review", "unblock")
+
+# ``workflow.status = 'paused'`` stops *us*, and the sentence the UI shows says what it does not stop.
+# Owned by policy.py so the engine and every pane quote the same sentence; kept here because callers
+# of this module read it off the action they just called.
+PAUSE_SCOPE = policy_mod.PAUSE_SCOPE
+PAUSE_GATE = "the workflow is paused: no Kanban work is created or changed until it is resumed"
+
+# A claim older than this with no settle is treated as a crashed attempt and reclaimed. The point is
+# only that a crash must never require a database edit to clear the button.
+STALE_CLAIM_S = 900
+
+_DISPATCH: Callable[[str, dict[str, Any]], Any] | None = None
+
+#: Why a mutation cannot leave this process. Reported verbatim by the preflight row, the refusal and
+#: ``handle_status()``, because "the door is shut here" is a fact the operator is owed, not a stack trace.
+_HANDLE_NOTE = ("no mutation handle is bound in this process (register(ctx) has not run, or the "
+                "plugin was unloaded)")
+
+
+# --- the handle, injected by the gateway adapter --------------------------------
+
+def set_handles(*, dispatch: Callable[[str, dict[str, Any]], Any] | None = None) -> None:
+    """Bind ``ctx.dispatch_tool`` for this process.
+
+    Module-level, because our handlers are reached from three doors (tool handler, RPC, HTTP) inside
+    one process, and because the plugin half may not keep ``ctx`` alive past its own registration
+    (ARCHITECTURE.md § 3). Only ``dispatch`` is bindable: there is no verified way for a plugin to
+    push into another profile's session, so no seam for one is offered here — the Kanban comment *is*
+    the routing channel, and it is the host that wakes the worker.
+    """
+    global _DISPATCH
+    if dispatch is not None:
+        _DISPATCH = dispatch
+
+
+def clear_handles() -> None:
+    """Unload path: afterwards every mutation refuses with the reason instead of pretending."""
+    global _DISPATCH
+    _DISPATCH = None
+
+
+def handle_status() -> dict[str, Any]:
+    """Reported by the preflight table, so "the door is shut here" stays a visible fact."""
+    return {"dispatch_bound": _DISPATCH is not None,
+            "note": "ctx.dispatch_tool bound" if _DISPATCH is not None else _HANDLE_NOTE}
+
+
+def probe_mutation_door() -> dict[str, Any]:
+    """Read-only probe: does ``kanban_list`` answer in *this* process?
+
+    ``kanban_list`` has no required argument, is orchestrator-only, and only reads, so it answers the
+    one question that matters — was the Kanban tool module loaded here at all. ``limit: 1`` keeps the
+    probe cheap enough to run inside a preflight report; nothing is written, so ``preflight.report()``
+    keeps its promise of being side-effect free.
+    """
+    if _DISPATCH is None:
+        return {"ok": False, "status": "missing", "detail": _HANDLE_NOTE,
+                "evidence": "orchestrator.actions.handle_status()"}
+    result = _call(KANBAN_LIST, {"limit": 1})
+    if result.get("ok"):
+        return {"ok": True, "status": "ok",
+                "detail": f"{KANBAN_LIST} answered through ctx.dispatch_tool, so the mutation tools "
+                          f"are reachable from this process",
+                "evidence": f"dispatch_tool({KANBAN_LIST!r}, {{\"limit\": 1}}) -> ok"}
+    error = str(result.get("error") or "no reason given")
+    status = "missing" if "nknown tool" in error else "degraded"
+    return {"ok": False, "status": status, "detail": f"{KANBAN_LIST} refused: {error[:300]}",
+            "evidence": f"dispatch_tool({KANBAN_LIST!r}, {{}}) -> {error[:160]}"}
+
+
+# --- origin --------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Origin:
+    """Who is asking, through which door, and what a person demonstrably confirmed.
+
+    ``confirmed`` is set only by :meth:`ui`, i.e. by an RPC the desktop page sent after a human clicked
+    the button that said what it does. :meth:`tool` cannot set it, which is the whole design: a model
+    writing "the user confirmed" into its arguments is not evidence (§ 10).
+    """
+
+    door: str = policy_mod.DOOR_UI
+    caller: str = policy_mod.USER_CALLER
+    actor: str = "user"
+    source_ref: str = ""
+    confirmed: bool = False
+    advisor_reason: str | None = None
+    session_id: str | None = None
+
+    @classmethod
+    def ui(cls, *, rpc: str, actor: str = "user", confirmed: bool = False,
+           advisor_reason: str | None = None,
+           session_id: str | None = None) -> "Origin":
+        return cls(policy_mod.DOOR_UI, policy_mod.USER_CALLER, actor or "user", f"rpc:{rpc}",
+                   bool(confirmed), advisor_reason, str(session_id) if session_id else None)
+
+    @classmethod
+    def tool(cls, *, tool: str, actor: str = "agent") -> "Origin":
+        return cls(policy_mod.DOOR_TOOL, policy_mod.AGENT_CALLER, actor or "agent", f"tool:{tool}",
+                   False, None)
+
+    @property
+    def event_source(self) -> str:
+        """The § 6 ``source`` column value for anything this call writes."""
+        return "ui" if self.door == policy_mod.DOOR_UI else "tool"
+
+
+# --- plumbing ------------------------------------------------------------------
+
+def _call(tool: str, args: Mapping[str, Any]) -> dict[str, Any]:
+    """One tool dispatch, always answering ``{"ok": bool, ...}``.
+
+    ``registry.dispatch`` never raises: an unknown tool, a rejected argument and a handler exception all
+    come back as ``{"error": …}`` text. Trusting "the call returned" would report mutations that did
+    not happen, so the payload is parsed and ``ok`` must be literally ``True``.
+    """
+    if _DISPATCH is None:
+        return {"ok": False, "error": f"{_HANDLE_NOTE}; nothing was sent to {tool}"}
+    payload = {k: v for k, v in dict(args).items() if v is not None}
+    try:
+        raw = _DISPATCH(tool, payload)
+    except Exception as exc:  # defensive: dispatch is documented not to raise; a plugin must not crash
+        logger.warning("%s dispatch raised %s", tool, type(exc).__name__)
+        return {"ok": False, "unparsed": True,
+                "error": f"{tool} raised {type(exc).__name__}: {exc}; outcome unknown"}
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8", "replace")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return {"ok": False, "unparsed": True,
+                    "error": f"{tool} replied with text that is not JSON ({raw[:160]!r}); treated as a "
+                             f"failed mutation because the outcome is unknown"}
+    if not isinstance(raw, dict):
+        return {"ok": False, "unparsed": True,
+                "error": f"{tool} replied with {type(raw).__name__}, expected a JSON object"}
+    if raw.get("ok") is not True:
+        reason = raw.get("error") or raw.get("message") or f"{tool} refused without giving a reason"
+        return {"ok": False, "error": str(reason), "raw": raw}
+    return {"ok": True, "data": raw}
+
+
+def _result(origin: Origin, action: str, *, ok: bool, reason: str, workflow_id: str | None = None,
+            decision: policy_mod.Decision | None = None, effect: Mapping[str, Any] | None = None,
+            gaps: tuple[str, ...] | list[str] = (), **extra: Any) -> dict[str, Any]:
+    """Uniform mutation answer for all three doors: the decision, the effect, what is unknown."""
+    gap_list = list(dict.fromkeys(str(g) for g in gaps))
+    out: dict[str, Any] = {
+        "ok": bool(ok),
+        "action": action,
+        "plugin_id": PLUGIN_ID,
+        "plugin_version": VERSION,
+        "door": origin.door,
+        "actor": origin.actor,
+        "reason": reason,
+        "workflow_id": workflow_id,
+        "gaps": gap_list,
+        "honesty": model.Honesty.build(
+            evidence=("policy decision audited in policy_decision",
+                      "effect read back from the Kanban tool's own reply"),
+            gaps=tuple(gap_list), confidence="observed" if ok else "inferred").to_dict(),
+    }
+    if decision is not None:
+        out["policy"] = decision.to_dict()
+    if effect is not None:
+        out["effect"] = dict(effect)
+    out.update({k: v for k, v in extra.items() if v is not None})
+    return out
+
+
+def _deny(origin: Origin, action: str, decision: policy_mod.Decision, *, workflow_id: str | None,
+          unmet: tuple[str, ...] | list[str] = (), gaps: tuple[str, ...] | list[str] = (),
+          **extra: Any) -> dict[str, Any]:
+    """A refusal the UI shows verbatim: the policy sentence plus the requirement that was missing."""
+    reason = decision.reason
+    if unmet:
+        reason = f"{decision.reason} — unmet requirement: {', '.join(unmet)}"
+    return _result(origin, action, ok=False, reason=reason, workflow_id=workflow_id,
+                   decision=decision, gaps=list(gaps) + [f"requirement: {u}" for u in unmet], **extra)
+
+
+def _decide(origin: Origin, action: str, *, workflow_id: str, usage: dict[str, Any],
+            context: dict[str, Any]) -> policy_mod.Decision:
+    """Decide against the workflow's own mode and write the audit row (denials included, I5)."""
+    def run(conn):
+        pol = store_mod.get_policy(conn, workflow_id)
+        limits = policy_mod.Limits.from_json(pol.get("limits"))
+        decision = policy_mod.check(action, mode=pol["mode"], limits=limits, caller=origin.caller,
+                                    context=usage)
+        store_mod.record_decision(conn, decision, workflow_id=workflow_id,
+                                  context={"door": origin.door, "source_ref": origin.source_ref,
+                                           "mode_source": pol["source"],
+                                           **({"session": origin.session_id} if origin.session_id
+                                              else {}), **context})
+        return decision
+    return db_mod.with_write(run)
+
+
+def _blocked(origin: Origin, action: str, *, workflow_id: str, usage: dict[str, Any],
+             facts: dict[str, Any], context: dict[str, Any]
+             ) -> tuple[policy_mod.Decision, list[str], dict[str, Any] | None]:
+    """The decision plus this call's unmet requirements, or a refusal object ready to return."""
+    decision = _decide(origin, action, workflow_id=workflow_id, usage=usage, context=context)
+    unmet = policy_mod.unmet_requires(decision, door=origin.door, facts=facts)
+    if not decision.allowed or unmet:
+        return decision, unmet, {}
+    return decision, unmet, None
+
+
+def open_attention(conn, *, workflow_id: str, node_id: str | None, kanban_task_id: str | None,
+                   cause_class: str, problem: str, observed_cause: str, tried: Any = (),
+                   options: Any = (), recommendation: str | None = None,
+                   mode_context: str | None = None) -> tuple[int, bool]:
+    """Raise a Needs Attention item, or find the open one (§ 12).
+
+    The partial unique index on ``(workflow_id, node_id, cause_class) WHERE state='open'`` means a
+    repeating failure does not spam the list — the existing item is returned, and the caller says so.
+    """
+    row = conn.execute(
+        "SELECT id FROM attention WHERE workflow_id = ? AND IFNULL(node_id,'') = ?"
+        " AND cause_class = ? AND state = 'open'",
+        (workflow_id, node_id or "", cause_class)).fetchone()
+    if row:
+        return int(row["id"]), False
+    cur = conn.execute(
+        "INSERT INTO attention (workflow_id, node_id, kanban_task_id, cause_class, problem,"
+        " observed_cause, tried, options, recommendation, mode_context, state, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)",
+        (workflow_id, node_id, kanban_task_id, cause_class, problem, observed_cause,
+         model.canonical_json([str(t) for t in tried]),
+         model.canonical_json([str(o) for o in options]), recommendation, mode_context,
+         model.utc_now()))
+    return int(cur.lastrowid or 0), True
+
+
+def attention_row(conn, attention_id: int) -> dict[str, Any] | None:
+    """One attention item, decoded for the UI and for :func:`reply_attention`."""
+    row = conn.execute("SELECT * FROM attention WHERE id = ?", (int(attention_id),)).fetchone()
+    if row is None:
+        return None
+    out = dict(row)
+    for key in ("tried", "options"):
+        try:
+            out[key] = json.loads(out.get(key) or "[]")
+        except ValueError:
+            out[key] = []
+    return out
+
+
+def _read_context(workflow_id: str) -> dict[str, Any]:
+    """Everything a mutation needs about a workflow, read in one transaction. ``{}`` if absent."""
+    with db_mod.db() as conn:
+        row = store_mod.get_workflow(conn, workflow_id)
+        if row is None:
+            return {}
+        head = row.get("head_revision")
+        graph = model.Graph.from_dict(row["head_graph"]) if head else model.Graph((), ())
+        bindings = {b["node_id"]: str(b["kanban_task_id"]) for b in conn.execute(
+            "SELECT node_id, kanban_task_id FROM node_task_binding WHERE workflow_id = ?",
+            (workflow_id,)).fetchall()}
+        pol = store_mod.get_policy(conn, workflow_id)
+        mode = pol["mode"]
+        limits = pol.get("limits")
+        board = row.get("board")
+        status = row.get("status")
+    return {"row": row, "head": head, "head_revision": int(head["revision"]) if head else 0,
+            "content_hash": str(head["content_hash"]) if head else "", "graph": graph,
+            "bindings": bindings, "mode": mode, "limits": limits, "board": board, "status": status}
+
+
+def _pin_board(workflow_id: str, ctx: dict[str, Any]) -> tuple[str | None, list[str]]:
+    """The board slug this workflow's mutations will name explicitly (I7).
+
+    A workflow created without a board still has to act somewhere. We resolve it through the host's own
+    resolver rather than guessing, and if the host cannot tell us we refuse to act at all instead of
+    letting the call land on "whatever board is current".
+    """
+    if ctx.get("board"):
+        return str(ctx["board"]), []
+    slug, gaps = kanban_view.current_board()
+    if slug:
+        return slug, [f"the workflow carries no board of its own; mutations are pinned to the board "
+                      f"the host currently resolves ({slug!r})"]
+    return None, gaps + ["no board could be resolved, so no mutation is attempted (I7)"]
+
+
+def _topo(graph: model.Graph) -> list[model.Node]:
+    """Deterministic parent-before-child order, ties broken by id, so two runs agree."""
+    by_id = {n.id: n for n in graph.nodes}
+    indeg = {n.id: len(graph.incoming(n.id)) for n in graph.nodes}
+    ready = sorted([n for n in graph.nodes if indeg[n.id] == 0], key=lambda n: n.id)
+    order: list[model.Node] = []
+    while ready:
+        node = ready.pop(0)
+        order.append(node)
+        for edge in graph.outgoing(node.id):
+            if edge.target not in indeg:
+                continue
+            indeg[edge.target] -= 1
+            if indeg[edge.target] == 0:
+                ready.append(by_id[edge.target])
+        ready.sort(key=lambda n: n.id)
+    placed = {n.id for n in order}
+    order.extend(by_id[i] for i in sorted(indeg) if i not in placed)  # a cycle: the validator said so
+    return order
+
+
+def _marker(workflow_id: str, node_id: str, content_hash: str) -> str:
+    return f"{PLUGIN_ID}:{workflow_id}:{node_id}:{(content_hash or '')[:12]}"
+
+
+def _body_with_marker(node: model.Node, *, workflow_id: str, content_hash: str) -> str:
+    """Task body plus the reconciliation marker (§ 7: a create whose reply we lost is findable)."""
+    marker = _marker(workflow_id, node.id, content_hash)
+    body = (node.prompt or "").strip()
+    footer = (f"\n\n---\n`{marker}`\n"
+              f"Created by the {PLUGIN_ID} plugin from revision {(content_hash or '')[:12]}. Kanban "
+              f"owns this task; the plugin mirrors it and never writes its status.")
+    return (body + footer).strip()
+
+
+def _stale(created_at: Any) -> bool:
+    """True when a claim is old enough to be a crashed attempt rather than a live one."""
+    if not created_at:
+        return False
+    try:
+        ts = datetime.fromisoformat(str(created_at).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) - ts > timedelta(seconds=STALE_CLAIM_S)
+
+
+def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[str, Any] | None
+           ) -> dict[str, Any]:
+    """Claim the idempotency key, and for creates write the intent row in the same transaction.
+
+    Returns ``{"ok": True, "replay": …}`` when the mutation must not be attempted again, or
+    ``{"ok": False, "kind": …, "reason": …}`` when something else owns the key.
+    """
+    def run(conn):
+        try:
+            begun = idempotency.begin(conn, op_id=op, caller=caller, request=request)
+        except idempotency.ConflictError as exc:
+            return {"ok": False, "kind": "conflict", "reason": str(exc)}
+        except idempotency.InFlightError:
+            row = idempotency.peek(conn, op)
+            started = row["created_at"] if row else None
+            if row and row["state"] == "started" and _stale(started):
+                idempotency.fail(conn, op, f"reclaimed: this claim sat unresolved for more than "
+                                           f"{STALE_CLAIM_S}s, so the attempt that took it never came "
+                                           f"back")
+                begun = idempotency.begin(conn, op_id=op, caller=caller, request=request)
+            else:
+                return {"ok": False, "kind": "in_flight",
+                        "reason": f"an earlier attempt at this exact mutation is still in flight "
+                                  f"(started {started})"}
+        if begun.get("replay") is not None:
+            return {"ok": True, "replay": begun["replay"]}
+        if intent:
+            now = model.utc_now()
+            conn.execute(
+                "INSERT OR REPLACE INTO node_task_intent (op_id, workflow_id, node_id,"
+                " deterministic_title, marker, status, kanban_task_id, created_at, updated_at)"
+                " VALUES (?, ?, ?, ?, ?, 'planned', NULL, ?, ?)",
+                (op, intent["workflow_id"], intent["node_id"], intent["title"], intent["marker"],
+                 now, now))
+        return {"ok": True, "replay": None}
+    return db_mod.with_write(run)
+
+
+def _settle(op: str, *, ok: bool, result: Mapping[str, Any] | None = None, error: str | None = None,
+            binding: Mapping[str, Any] | None = None, event: Mapping[str, Any] | None = None,
+            intent_status: str | None = None, intent_task_id: str | None = None,
+            attention: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Close the ledger and record what the tool actually did, in one transaction."""
+    def run(conn):
+        if ok:
+            if intent_status:
+                conn.execute("UPDATE node_task_intent SET status=?, kanban_task_id=IFNULL(?, kanban_task_id),"
+                             " updated_at=? WHERE op_id=?",
+                             (intent_status, intent_task_id, model.utc_now(), op))
+            if binding:
+                conn.execute(
+                    "INSERT OR REPLACE INTO node_task_binding (workflow_id, node_id, kanban_task_id,"
+                    " board, op_id, bound_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (binding["workflow_id"], binding["node_id"], binding["kanban_task_id"],
+                     binding.get("board"), op, model.utc_now()))
+            if event:
+                events_mod.append_event(conn, source=event["source"], type=event["type"],
+                                        source_ref=event.get("source_ref"),
+                                        payload=event.get("payload"),
+                                        **{k: v for k, v in event.items()
+                                           if k in ("workflow_id", "node_id", "kanban_task_id", "board",
+                                                    "actor", "reason", "session_id", "profile", "host",
+                                                    "run_id")})
+            try:
+                idempotency.complete(conn, op, result or {})
+            except idempotency.UnknownOperation:
+                logger.warning("%s settled without a claim to close", op)
+            return {"settled": "done"}
+        if intent_status:
+            conn.execute("UPDATE node_task_intent SET status=?, updated_at=? WHERE op_id=?",
+                         (intent_status, model.utc_now(), op))
+        if attention:
+            att_id, created = open_attention(conn, **attention)
+            if event:
+                events_mod.append_event(conn, source=event["source"], type=event["type"],
+                                        source_ref=event.get("source_ref"),
+                                        payload=dict(event.get("payload") or {}) | {"attention_id": att_id},
+                                        **{k: v for k, v in event.items()
+                                           if k in ("workflow_id", "node_id", "kanban_task_id", "board",
+                                                    "actor", "reason")})
+            try:
+                idempotency.fail(conn, op, error or "failed")
+            except idempotency.UnknownOperation:
+                logger.warning("%s failed without a claim to close", op)
+            return {"settled": "failed", "attention_id": att_id, "attention_created": created}
+        try:
+            idempotency.fail(conn, op, error or "failed")
+        except idempotency.UnknownOperation:
+            logger.warning("%s failed without a claim to close", op)
+        return {"settled": "failed"}
+    return db_mod.with_write(run)
+
+
+# --- 1. import a board as a workflow -------------------------------------------
+
+def import_board(*, origin: Origin, board: str | None = None, title: str | None = None,
+                 status: str | None = None, assignee: str | None = None, limit: int = 200,
+                 add_terminal: bool = True) -> dict[str, Any]:
+    """Turn the read-only board view into a workflow we can act on.
+
+    Nothing is written to Kanban: ``tasks`` and ``task_links`` are read with ``mode=ro`` and only our
+    own rows appear — a revision, plus a binding from each imported node to the task that already
+    exists. Without this step there is no workflow to apply anything to, which is why this is a
+    mutation of ours and not a button that opens an editor. Node ids come from
+    :func:`orchestrator.views._safe_node_id`, the same helper the board view's ``import_preview`` uses,
+    so what the preview promised and what the import stored are the same nodes.
+    """
+    page = kanban_view.task_list(board=board, status=status, assignee=assignee, limit=limit)
+    gaps = list(page["gaps"])
+    tasks = [t for t in page["tasks"] if t.get("id")]
+    slug = str(page.get("board") or "") or None
+    if not slug:
+        slug, resolve_gaps = kanban_view.current_board()
+        gaps += resolve_gaps
+    if not tasks:
+        return _result(origin, "import_board", ok=False,
+                       reason=f"nothing to import: {gaps[0] if gaps else 'the board is empty'}",
+                       gaps=gaps)
+
+    links = kanban_view.parents_by_child([str(t["id"]) for t in tasks], board=board)
+    gaps += links["gaps"]
+    parents = links["parents"]
+
+    nodes = [model.Node(
+        id=views_mod._safe_node_id(str(t["id"])), type="task",
+        title=str(t.get("title") or t["id"])[:140],
+        assignee=str(t.get("assignee") or "") or None, board=slug,
+        metadata={"kanban_task_id": str(t["id"]), "kanban_status": t.get("status"),
+                  "source": "board-import", "imported_at": page["read_at"]})
+        for t in tasks]
+    known = {n.id for n in nodes}
+    edges = [model.Edge(source=views_mod._safe_node_id(str(p)), target=views_mod._safe_node_id(str(c)),
+                        kind="finish_to_start")
+             for c, ps in parents.items()
+             for p in ps
+             if views_mod._safe_node_id(str(c)) in known and views_mod._safe_node_id(str(p)) in known]
+    dropped = sum(len(ps) for ps in parents.values()) - len(edges)
+    if dropped:
+        gaps.append(f"{dropped} Kanban link(s) point at tasks outside this import and are not drawn; "
+                    f"they still gate the task on the board")
+
+    added_terminal = False
+    if add_terminal:
+        sinks = sorted({n.id for n in nodes} - {e.source for e in edges})
+        if sinks and not any(e.target == "orchestrator-terminal" for e in edges):
+            nodes.append(model.Node(id="orchestrator-terminal", type="terminal",
+                                    title="Imported board complete",
+                                    metadata={"source": "board-import",
+                                              "note": "added by the importer: a straight board import "
+                                                      "has no explicit end, and § 7 requires one. A "
+                                                      "control node never claims a task."}))
+            edges.extend(model.Edge(source=s, target="orchestrator-terminal") for s in sinks)
+            added_terminal = True
+    graph = model.Graph(nodes=tuple(nodes), edges=tuple(edges))
+
+    probe = registry_mod.registry()
+    if not probe.get("ok"):
+        gaps.append(f"Registry probe incomplete: {probe.get('gaps')} — assignee existence (V6) is a "
+                    f"warning here, not a check")
+    boards, board_gaps = kanban_view.list_boards()
+    gaps += board_gaps
+    report = validate_mod.validate_graph(
+        graph, registry=probe, boards=boards or None, workflow_board=slug, caller=origin.caller)
+    if not report.ok:
+        return _result(origin, "import_board", ok=False,
+                       reason="the Validator refused this import, so nothing was stored: "
+                              + "; ".join(f"{f.rule}: {f.message}" for f in report.errors[:5]),
+                       gaps=list(report.gaps) + gaps, validation=report.to_dict(),
+                       effect={"kanban_writes": "none", "our_writes": "none"})
+
+    try:
+        def run(conn):
+            wf = store_mod.ensure_workflow(conn, key=f"board:{slug or 'current'}",
+                                           title=title or f"Kanban board {slug or 'current'}",
+                                           board=slug, actor=origin.actor)
+            wid = wf["id"]
+            rev = store_mod.put_revision(conn, wid, graph,
+                                         base_revision=store_mod.head_revision(conn, wid),
+                                         actor=origin.actor, validation=report)
+            bound = 0
+            for node in graph.nodes:
+                tid = str(node.metadata.get("kanban_task_id") or "")
+                if not tid:
+                    continue
+                if conn.execute("SELECT 1 FROM node_task_binding WHERE workflow_id=? AND node_id=?",
+                                (wid, node.id)).fetchone():
+                    continue
+                conn.execute(
+                    "INSERT OR REPLACE INTO node_task_binding (workflow_id, node_id, kanban_task_id,"
+                    " board, op_id, bound_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (wid, node.id, tid, slug,
+                     idempotency.derive_op_id("import", wid, node.id, tid), model.utc_now()))
+                bound += 1
+            cursor = events_mod.append_event(
+                conn, source=origin.event_source, source_ref=origin.source_ref,
+                type="orchestrator.board.imported", workflow_id=wid, board=slug, actor=origin.actor,
+                reason=f"imported {len(tasks)} task(s) from board {slug!r} as revision {rev['revision']}",
+                payload={"board": slug, "revision": rev["revision"],
+                         "content_hash": rev["content_hash"], "nodes": len(graph.nodes),
+                         "edges": len(graph.edges), "bound": bound, "total_on_board": page["total"],
+                         "read_at": page["read_at"], "terminal_added": added_terminal})
+            return {"workflow_id": wid, "revision": rev, "bound": bound, "cursor": cursor}
+        done = db_mod.with_write(run)
+    except store_mod.StaleRevisionError as exc:
+        return _result(origin, "import_board", ok=False,
+                       reason=f"this workflow changed between the read and the write: {exc}",
+                       gaps=gaps, effect={"kanban_writes": "none", "our_writes": "none"})
+    except store_mod.InvalidGraphError as exc:
+        return _result(origin, "import_board", ok=False, reason=str(exc), gaps=gaps,
+                       validation=report.to_dict(),
+                       effect={"kanban_writes": "none", "our_writes": "none"})
+
+    rev = done["revision"]
+    return _result(origin, "import_board", ok=True,
+                   reason=f"imported {len(tasks)} board task(s) as revision {rev['revision']} of "
+                          f"{done['workflow_id']}; {done['bound']} node(s) bound to tasks that already "
+                          f"exist",
+                   workflow_id=done["workflow_id"], gaps=gaps,
+                   effect={"kanban_writes": "none — tasks and task_links were read with uri mode=ro",
+                           "our_writes": f"workflow row, revision {rev['revision']}, "
+                                         f"{done['bound']} binding row(s), event {done['cursor']}",
+                           "terminal_node_added": added_terminal},
+                   revision=rev["revision"], content_hash=rev["content_hash"],
+                   nodes=len(graph.nodes), edges=len(graph.edges), bound=done["bound"],
+                   validation=report.to_dict())
+
+
+# --- 2. create the tasks a revision describes ----------------------------------
+
+def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None = None,
+                 assignees: Mapping[str, str] | None = None, op_id: str | None = None
+                 ) -> dict[str, Any]:
+    """Materialise unbound task nodes as Kanban tasks, through ``kanban_create``.
+
+    This is "assign an agent" in the only sense Hermes supports it: the assignee is fixed at creation,
+    because there is no re-assign tool (COMPATIBILITY.md, "What does not exist"). Nodes are created in
+    parent-first order and only once their parents are bound, so a dependency is never released ungated;
+    one failed create stops the batch instead of letting the rest of the graph lose its gating.
+
+    ``assignees`` is the dialog's explicit choice per node. Passing it is what satisfies
+    ``user_choice`` in Manual mode — an assignee that merely happens to sit in the definition is not a
+    pick the user made just now, so we say so rather than pretending.
+    """
+    ctx = _read_context(workflow_id)
+    if not ctx:
+        return _result(origin, "create_tasks", ok=False,
+                       reason=f"workflow {workflow_id!r} does not exist", workflow_id=workflow_id)
+    gaps: list[str] = []
+    graph: model.Graph = ctx["graph"]
+    if not ctx["head"]:
+        return _result(origin, "create_tasks", ok=False,
+                       reason="this workflow has no revision yet: import a board or store a definition "
+                              "first", workflow_id=workflow_id)
+
+    order = [n for n in _topo(graph) if n.is_task]
+    wanted = [str(n) for n in (node_ids or [])]
+    unknown = sorted(set(wanted) - {n.id for n in graph.nodes})
+    if unknown:
+        return _result(origin, "create_tasks", ok=False,
+                       reason=f"revision {ctx['head_revision']} has no node(s): {', '.join(unknown)}",
+                       workflow_id=workflow_id)
+    selected = [n for n in order if (not wanted or n.id in set(wanted))
+                and n.id not in ctx["bindings"]]
+    if not selected:
+        return _result(origin, "create_tasks", ok=False,
+                       reason="nothing to create: every selected task node is already bound to a "
+                              "Kanban task", workflow_id=workflow_id,
+                       effect={"created": [], "skipped": [], "bindings": len(ctx["bindings"])})
+
+    gated = _paused(origin, policy_mod.ACTION_APPLY_REVISION, ctx=ctx, workflow_id=workflow_id,
+                    usage={"width": len(selected)}, context={"nodes": [n.id for n in selected]})
+    if gated:
+        gated["gaps"] = gaps + list(gated["gaps"])
+        gated["effect"] = dict(gated.get("effect") or {}) | {"created": [], "skipped": []}
+        return gated
+
+    board, board_gaps = _pin_board(workflow_id, ctx)
+    gaps += board_gaps
+    if board is None:
+        return _result(origin, "create_tasks", ok=False, reason="no board could be resolved, so "
+                                                                "nothing was created",
+                       workflow_id=workflow_id, gaps=gaps)
+
+    probe = registry_mod.registry()
+    if not probe.get("ok"):
+        probe = kanban_view.assignee_probe(board=board)
+    if not validate_mod.probe_assignees(probe):
+        gaps.append(f"no Registry probe of assignees ({probe.get('gaps')}), so Autonomous assignment "
+                    f"cannot be justified and V6 is a warning only")
+    known = validate_mod.probe_assignees(probe) or set()
+
+    planned = [n.id for n in selected]
+    decision = _decide(origin, policy_mod.ACTION_APPLY_REVISION, workflow_id=workflow_id,
+                       usage={"width": len(selected)},
+                       context={"nodes": planned, "board": board, "door": origin.door,
+                                "mode": ctx["mode"]})
+    unmet = policy_mod.unmet_requires(decision, door=origin.door, facts={
+        "confirmed": origin.confirmed, "advisor_reason": origin.advisor_reason})
+    if not decision.allowed or unmet:
+        return _deny(origin, "create_tasks", decision, workflow_id=workflow_id, unmet=unmet, gaps=gaps,
+                     effect={"planned": planned, "created": [], "skipped": []})
+
+    report = validate_mod.validate_graph(
+        graph, limits=policy_mod.Limits.from_json(ctx["limits"]), mode=ctx["mode"], registry=probe,
+        bindings=dict(ctx["bindings"]), boards=[board], workflow_board=board, caller=origin.caller)
+    if not report.ok:
+        errors = [f"{f.rule}: {f.message}" for f in report.errors]
+        _raise_attention(
+            workflow_id=workflow_id, node_id=None, kanban_task_id=None,
+            cause_class="apply_refused_by_validator",
+            problem=f"applying revision {ctx['head_revision']} was refused",
+            observed_cause="; ".join(errors)[:500],
+            tried=["validate the head revision against the current Registry probe before any "
+                   "Kanban call"],
+            options=["fix the definition and store a new revision",
+                     "import a board that already has the missing links"],
+            recommendation="the Validator is the gate; nothing is created until it agrees",
+            mode_context=f"{ctx['mode']} via {origin.door}")
+        return _result(origin, "create_tasks", ok=False,
+                       reason="the Validator refused this revision, so no Kanban task was created: "
+                              + "; ".join(errors[:5]),
+                       workflow_id=workflow_id, gaps=gaps + list(report.gaps),
+                       validation=report.to_dict(),
+                       effect={"created": [], "skipped": [], "kanban_writes": "none"})
+
+    bindings = dict(ctx["bindings"])
+    created: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    for node in selected:
+        gated = [e.source for e in graph.incoming(node.id)
+                 if (graph.node(e.source) is not None and graph.node(e.source).is_task
+                     and e.source not in bindings)]
+        if gated:
+            skipped.append({"node_id": node.id, "reason": f"parent task node(s) {gated} are not bound "
+                                                          f"to a Kanban task, so this one would be "
+                                                          f"created ungated"})
+            continue
+
+        assignee = str((assignees or {}).get(node.id) or node.assignee or "").strip()
+        if not assignee:
+            skipped.append({"node_id": node.id,
+                            "reason": "no assignee was chosen and the node has none; Kanban never "
+                                      "dispatches an unassigned task"})
+            continue
+
+        node_decision = _decide(origin, policy_mod.ACTION_ASSIGN_AGENT, workflow_id=workflow_id,
+                               usage={"registry_confirmed": assignee in known, "assignee": assignee},
+                               context={"node_id": node.id, "board": board})
+        node_unmet = policy_mod.unmet_requires(node_decision, door=origin.door, facts={
+            "confirmed": origin.confirmed,
+            "assignee_chosen": bool((assignees or {}).get(node.id)),
+            "advisor_reason": origin.advisor_reason,
+            "registry_confirmed": assignee in known})
+        if not node_decision.allowed or node_unmet:
+            skipped.append({"node_id": node.id, "assignee": assignee,
+                            "reason": (node_decision.reason
+                                       + (f" — unmet: {', '.join(node_unmet)}" if node_unmet else "")),
+                            "policy": node_decision.to_dict()})
+            continue
+
+        op = (f"{op_id}:{node.id}" if op_id else
+              idempotency.derive_op_id("create", workflow_id, str(ctx["head_revision"]), node.id,
+                                       assignee))[:128]
+        marker = _marker(workflow_id, node.id, ctx["content_hash"])
+        request = {"tool": KANBAN_CREATE, "title": node.title, "assignee": assignee, "board": board,
+                   "parents": sorted(bindings[e.source] for e in graph.incoming(node.id)
+                                     if bindings.get(e.source)),
+                   "marker": marker}
+        claim = _claim(op, caller=origin.caller, request=request,
+                       intent={"workflow_id": workflow_id, "node_id": node.id,
+                               "title": node.title[:200], "marker": marker})
+        if not claim.get("ok"):
+            skipped.append({"node_id": node.id, "reason": claim["reason"], "kind": claim["kind"]})
+            continue
+        if claim.get("replay") is not None:
+            replay = claim["replay"]
+            if isinstance(replay, dict) and replay.get("task_id"):
+                bindings[node.id] = str(replay["task_id"])
+            skipped.append({"node_id": node.id,
+                            "reason": f"replayed: this exact create already produced task "
+                                      f"{replay.get('task_id') if isinstance(replay, dict) else replay}",
+                            "kind": "replay"})
+            continue
+
+        args = {"title": node.title[:200], "assignee": assignee, "board": board,
+                "body": _body_with_marker(node, workflow_id=workflow_id,
+                                          content_hash=ctx["content_hash"]),
+                "idempotency_key": op,
+                "parents": sorted(bindings[e.source] for e in graph.incoming(node.id)
+                                  if bindings.get(e.source)) or None}
+        outcome = _call(KANBAN_CREATE, args)
+        data = outcome.get("data") or {}
+        task_id = str(data.get("task_id") or "") if outcome.get("ok") else ""
+        event = {"source": origin.event_source, "source_ref": origin.source_ref,
+                 "workflow_id": workflow_id, "node_id": node.id, "board": board,
+                 "actor": origin.actor, "kanban_task_id": task_id or None}
+        if not outcome.get("ok") or not task_id:
+            error = outcome.get("error") or f"{KANBAN_CREATE} returned ok without a task_id"
+            event.update({"type": "orchestrator.task.create_failed", "reason": error[:500],
+                          "payload": {"attempted_args": {k: v for k, v in args.items()
+                                                         if k != "body"},
+                                      "outcome_unknown": bool(outcome.get("unparsed"))}})
+            settled = _settle(op, ok=False, error=error,
+                              intent_status="orphaned" if outcome.get("unparsed") else "planned",
+                              event=event,
+                              attention={"workflow_id": workflow_id, "node_id": node.id,
+                                         "kanban_task_id": None,
+                                         "cause_class": f"create_failed:{node.id}",
+                                         "problem": f"node {node.id} could not be created as a Kanban "
+                                                    f"task",
+                                         "observed_cause": error[:500],
+                                         "tried": [f"dispatch_tool({KANBAN_CREATE}) with the board "
+                                                   f"pinned to {board!r} and idempotency_key=op_id"],
+                                         "options": ["fix the cause and press Apply again — the claim "
+                                                     "is replayable once it failed",
+                                                     "create the task on the board yourself and import "
+                                                     "the board so the node binds to it"],
+                                         "recommendation": ("the reply from kanban_create is quoted "
+                                                            "verbatim; nothing was retried automatically"),
+                                         "mode_context": f"{ctx['mode']} via {origin.door}"})
+            skipped.append({"node_id": node.id, "reason": error[:300], "kind": "tool_refused",
+                            "attention_id": settled.get("attention_id")})
+            break  # children of this node would be created without their parent's gating
+
+        bindings[node.id] = task_id
+        event.update({"type": "orchestrator.task.created",
+                      "reason": f"created {task_id} for node {node.id} on board {board!r}",
+                      "payload": {"assignee": assignee, "status": data.get("status"),
+                                  "gated": data.get("gated"), "gated_by": data.get("gated_by"),
+                                  "board": board, "revision": ctx["head_revision"],
+                                  "content_hash": ctx["content_hash"], "op_id": op,
+                                  "marker": marker}})
+        _settle(op, ok=True, result={"task_id": task_id, "status": data.get("status")},
+                intent_status="bound", intent_task_id=task_id,
+                binding={"workflow_id": workflow_id, "node_id": node.id, "kanban_task_id": task_id,
+                         "board": board},
+                event=event)
+        created.append({"node_id": node.id, "task_id": task_id, "assignee": assignee,
+                        "status": data.get("status"), "gated": data.get("gated")})
+
+    if created and ctx["status"] == "draft":
+        # The first task that exists is the moment this workflow is running, and we say so once.
+        db_mod.with_write(lambda conn: store_mod.set_status(
+            conn, workflow_id, "running",
+            reason=f"first Kanban task created through {origin.source_ref}",
+            actor=origin.actor, source=origin.event_source))
+
+    ok = bool(created)
+    reason = (f"created {len(created)} Kanban task(s) on board {board!r}"
+              + (f"; {len(skipped)} node(s) not created" if skipped else "")
+              if ok else
+              (f"nothing was created: {skipped[0]['reason'] if skipped else 'no node was selected'}"))
+    return _result(origin, "create_tasks", ok=ok, reason=reason, workflow_id=workflow_id,
+                   decision=decision, gaps=gaps,
+                   effect={"tool": KANBAN_CREATE, "board": board, "created": created,
+                           "skipped": skipped, "bindings_now": len(bindings),
+                           "kanban_writes": f"{len(created)} kanban_create call(s); no status column "
+                                            f"was written by us"},
+                   created=created, skipped=skipped)
+
+
+# --- 3. handoffs ----------------------------------------------------------------
+
+def _paused(origin: Origin, action: str, *, ctx: dict[str, Any], workflow_id: str,
+            usage: dict[str, Any], context: dict[str, Any]) -> dict[str, Any] | None:
+    """The control-plane gate every mutation passes (§ 8, § 9).
+
+    A paused workflow performs no mutation — that is what the pause button is *for*, since this plugin
+    has no authority to stop Hermes' dispatcher. Returns ``None`` when the call may continue.
+    """
+    if str(ctx.get("status")) != "paused":
+        return None
+    decision = _decide(origin, action, workflow_id=workflow_id, usage=usage,
+                       context={"gate": "paused", **context})
+    return _result(origin, action, ok=False, reason=PAUSE_GATE, workflow_id=workflow_id,
+                   decision=decision, gaps=[PAUSE_SCOPE],
+                   effect={"paused": True, "kanban_writes": "none",
+                           "resume_with": f"rpc {RPC_HINT_PAUSE}"})
+
+
+RPC_HINT_PAUSE = "orchestrator.pause (paused: false)"
+
+
+def _resolve_task(ctx: dict[str, Any], *, task_id: str | None, node_id: str | None
+                  ) -> tuple[str | None, bool, str | None]:
+    """A Kanban task for this workflow, whether it is bound, and why it could not be resolved.
+
+    ``why`` is only about *resolving* a target (nothing named, or a node this revision does not have).
+    An unbound task is reported as ``bound=False`` rather than refused here, because refusing it is the
+    caller's message to give: an unbound task belongs to whoever created it, and we will not comment on
+    it, link it, move it to review or unblock it whatever the autonomy mode says. That is what
+    ``task_bound_to_workflow`` means in § 10.
+    """
+    bound = set(ctx["bindings"].values())
+    if task_id:
+        tid = str(task_id)
+        return tid, tid in bound, None
+    if node_id:
+        tid = ctx["bindings"].get(str(node_id))
+        if not tid:
+            return None, False, (f"node {node_id} is not bound to a Kanban task, so there is nothing "
+                                 f"to hand off to")
+        return tid, True, None
+    return None, False, "name the node (node_id) or the Kanban task (task_id) this handoff targets"
+
+
+def handoff(workflow_id: str, *, origin: Origin, kind: str, node_id: str | None = None,
+            task_id: str | None = None, parent_node_id: str | None = None,
+            parent_task_id: str | None = None, child_node_id: str | None = None,
+            child_task_id: str | None = None, body: str | None = None, summary: str | None = None,
+            reviewer: str | None = None, op_id: str | None = None) -> dict[str, Any]:
+    """Write to a bound task, using only the four verified verbs.
+
+    ``comment`` is the handoff channel the host itself documents for cross-task writing; ``link`` adds a
+    dependency edge after the fact; ``review`` moves a task to review and — the only sanctioned change
+    of owner — reassigns it to ``reviewer``; ``unblock`` is the only wake from ``blocked``. There is no
+    fifth: no re-assign, no archive, no status edit (COMPATIBILITY.md).
+    """
+    if kind not in HANDOFF_KINDS:
+        return _result(origin, "handoff", ok=False,
+                       reason=f"unknown handoff kind {kind!r}; this product offers "
+                              f"{', '.join(HANDOFF_KINDS)}", workflow_id=workflow_id)
+    ctx = _read_context(workflow_id)
+    if not ctx:
+        return _result(origin, "handoff", ok=False, reason=f"workflow {workflow_id!r} does not exist",
+                       workflow_id=workflow_id)
+    gaps: list[str] = []
+    gated = _paused(origin, policy_mod.ACTION_HANDOFF, ctx=ctx, workflow_id=workflow_id,
+                    usage={"task_bound_to_workflow": True, "kind": kind}, context={"kind": kind})
+    if gated:
+        return gated
+
+    board, board_gaps = _pin_board(workflow_id, ctx)
+    gaps += board_gaps
+    if board is None:
+        return _result(origin, "handoff", ok=False,
+                       reason="no board could be resolved, so nothing was written to Kanban; a "
+                              "mutation without an explicit board would land on whatever the process "
+                              "has current (I7)", workflow_id=workflow_id, gaps=gaps)
+
+    if kind == "link":
+        parent, parent_bound, why = _resolve_task(ctx, task_id=parent_task_id, node_id=parent_node_id)
+        if why:
+            return _result(origin, "handoff", ok=False, reason=why, workflow_id=workflow_id, gaps=gaps)
+        child, child_bound, why = _resolve_task(ctx, task_id=child_task_id, node_id=child_node_id)
+        if why:
+            return _result(origin, "handoff", ok=False, reason=why, workflow_id=workflow_id, gaps=gaps)
+        target, bound = child, bool(parent_bound and child_bound)
+        unbound_reason = (f"task {parent if not parent_bound else child} is not bound to this workflow, "
+                          f"so it belongs to whoever created it and we do not link against it")
+    else:
+        target, bound, why = _resolve_task(ctx, task_id=task_id, node_id=node_id)
+        if why:
+            return _result(origin, "handoff", ok=False, reason=why, workflow_id=workflow_id, gaps=gaps)
+        unbound_reason = (f"task {target} is not bound to this workflow, so it belongs to whoever "
+                          f"created it and we do not write to it")
+    if not bound:
+        # Structural, not a matter of mode: § 2 ownership says another profile's task is not ours to
+        # change, whatever the autonomy setting says.
+        return _result(origin, "handoff", ok=False, reason=unbound_reason, workflow_id=workflow_id,
+                       gaps=gaps + [f"import the board or bind the task to a workflow first"])
+
+    node_for_target = next((n for n, t in ctx["bindings"].items() if t == target), None)
+
+    if kind == "comment" and not (body or "").strip():
+        return _result(origin, "handoff", ok=False,
+                       reason="a comment handoff needs the text to write; nothing was sent",
+                       workflow_id=workflow_id, gaps=gaps)
+    if kind == "review" and not (summary or "").strip():
+        return _result(origin, "handoff", ok=False,
+                       reason="kanban_request_review needs a summary of what was done; nothing was sent",
+                       workflow_id=workflow_id, gaps=gaps)
+
+    usage = {"task_bound_to_workflow": bound, "kind": kind}
+    decision = _decide(origin, policy_mod.ACTION_HANDOFF, workflow_id=workflow_id, usage=usage,
+                       context={"target_task": target, "board": board, "kind": kind})
+    unmet = policy_mod.unmet_requires(decision, door=origin.door, facts={
+        "confirmed": origin.confirmed, "task_bound_to_workflow": bound,
+        "advisor_reason": origin.advisor_reason})
+    if not decision.allowed or unmet:
+        return _deny(origin, "handoff", decision, workflow_id=workflow_id, unmet=unmet,
+                     gaps=gaps, effect={"target_task": target, "kanban_writes": "none"})
+
+    args: dict[str, Any] = {"board": board}
+    tool = {"comment": KANBAN_COMMENT, "link": KANBAN_LINK, "review": KANBAN_REVIEW,
+            "unblock": KANBAN_UNBLOCK}[kind]
+    if kind == "comment":
+        args.update({"task_id": target, "body": body.strip()})
+    elif kind == "link":
+        args.update({"parent_id": parent, "child_id": child})
+    elif kind == "review":
+        args.update({"task_id": target, "summary": summary.strip()})
+        if reviewer:
+            args["reviewer"] = reviewer
+            gaps.append(f"kanban_request_review reassigns the task to {reviewer!r} before review "
+                        f"dispatch — that is the host's own reassignment, not ours")
+    else:
+        args.update({"task_id": target})
+
+    payload_for_hash = {k: v for k, v in args.items() if k != "body"} | {
+        "body": args.get("body") or args.get("summary") or ""}
+    op = (op_id or idempotency.derive_op_id("handoff", workflow_id, kind, str(target),
+                                            str(payload_for_hash)))[:128]
+    claim = _claim(op, caller=origin.caller, request={"tool": tool, **payload_for_hash}, intent=None)
+    if not claim.get("ok"):
+        return _result(origin, "handoff", ok=False, reason=claim["reason"], workflow_id=workflow_id,
+                       decision=decision, gaps=gaps, effect={"kanban_writes": "none"})
+    if claim.get("replay") is not None:
+        return _result(origin, "handoff", ok=True,
+                       reason="this identical handoff was already performed; nothing was written twice",
+                       workflow_id=workflow_id, decision=decision, gaps=gaps,
+                       effect={"replay": claim["replay"], "kanban_writes": "none this call"})
+
+    outcome = _call(tool, args)
+    event = {"source": origin.event_source, "source_ref": origin.source_ref,
+             "workflow_id": workflow_id, "node_id": node_for_target, "kanban_task_id": target,
+             "board": board, "actor": origin.actor, "profile": reviewer,
+             "type": f"orchestrator.handoff.{kind}",
+             "payload": {"tool": tool, "args": {k: v for k, v in args.items() if k != "body"},
+                         "reply": outcome.get("data") if outcome.get("ok") else None}}
+    if not outcome.get("ok"):
+        error = str(outcome.get("error"))
+        event["reason"] = error[:500]
+        settled = _settle(op, ok=False, error=error, event=event,
+                          attention={"workflow_id": workflow_id, "node_id": node_for_target,
+                                     "kanban_task_id": target,
+                                     "cause_class": f"handoff_failed:{kind}",
+                                     "problem": f"the {kind} handoff on task {target} was refused",
+                                     "observed_cause": error[:500],
+                                     "tried": [f"dispatch_tool({tool}) with task_id and board explicit"],
+                                     "options": ["correct the text or the target and try again",
+                                                 "let the profile that owns the task decide"],
+                                     "recommendation": "the host's refusal is quoted verbatim",
+                                     "mode_context": f"{ctx['mode']} via {origin.door}"})
+        return _result(origin, "handoff", ok=False,
+                       reason=f"{tool} refused: {error[:300]}", workflow_id=workflow_id,
+                       decision=decision, gaps=gaps,
+                       effect={"target_task": target, "kanban_writes": "none accepted",
+                               "attention_id": settled.get("attention_id")})
+
+    data = outcome.get("data") or {}
+    event["reason"] = f"{kind} handoff written on task {target}"
+    _settle(op, ok=True, result={k: v for k, v in data.items() if isinstance(v, (str, int, float, bool))},
+            event=event)
+    effect_note = {"comment": f"comment {data.get('comment_id') or '(id not returned)'} on task {target}",
+                   "link": f"{args.get('parent_id')} → {args.get('child_id')} dependency added",
+                   "review": f"task {target} moved to review (status read back: {data.get('status')})",
+                   "unblock": f"task {target} unblocked (status read back: {data.get('status') or data.get('new_status')})"}[kind]
+    return _result(origin, "handoff", ok=True,
+                   reason=f"{kind} handoff written: {effect_note}", workflow_id=workflow_id,
+                   decision=decision, gaps=gaps,
+                   effect={"tool": tool, "target_task": target, "board": board,
+                           "kanban_writes": effect_note, "reply": data})
+
+
+# --- 4. Needs Attention replies -------------------------------------------------
+
+def reply_attention(attention_id: int, *, origin: Origin, text: str, resolve: bool = True
+                    ) -> dict[str, Any]:
+    """Answer a Needs Attention item on the task that raised it (§ 12).
+
+    The reply is a ``kanban_comment`` on the attention item's own task, which is the routing: the host
+    feeds comments into the next worker's context, and the host — not we — decides who wakes up. The
+    author identity is derived by the host from the process (#19713), so we never claim to sign it as a
+    person; we sign the *text* with the workflow and node it came from so a reader can trace it. If the
+    item is not bound to a task, the policy denies the reply and the item stays open: an answer that
+    goes nowhere is worse than none.
+    """
+    with db_mod.db() as conn:
+        item = attention_row(conn, attention_id)
+        workflow_id = item["workflow_id"] if item else None
+    if item is None:
+        return _result(origin, "reply_attention", ok=False,
+                       reason=f"attention item {attention_id} does not exist",
+                       workflow_id=None)
+    ctx = _read_context(str(workflow_id))
+    gaps: list[str] = []
+    if not ctx:
+        return _result(origin, "reply_attention", ok=False,
+                       reason=f"workflow {workflow_id!r} does not exist", workflow_id=str(workflow_id))
+    if not ctx.get("board"):
+        pinned, board_gaps = _pin_board(str(workflow_id), ctx)
+        gaps += board_gaps
+        ctx["board"] = pinned
+    task_id = (str(item.get("kanban_task_id") or "")
+               or ctx["bindings"].get(str(item.get("node_id") or "")) or None)
+    if task_id:
+        # Answer something that is still there: an archived task would swallow the reply silently.
+        read = kanban_view.tasks_snapshot([task_id], board=ctx.get("board"))
+        gaps += read["gaps"]
+        if read["missing"]:
+            gaps.append(f"task {task_id} is not on the board any more, so a comment there would be "
+                        f"dropped; the item stays open")
+            task_id = None
+    routes_to_task = bool(task_id)
+    if not routes_to_task:
+        gaps.append("this item has no Kanban task we can read, so there is nowhere to route a reply "
+                    "and nothing was sent (§ 12: an item without a task is answered by a human on the "
+                    "board, not by us)")
+
+    if not (text or "").strip():
+        return _result(origin, "reply_attention", ok=False,
+                       reason="the reply is empty; the attention item is unchanged",
+                       workflow_id=str(workflow_id), gaps=gaps)
+
+    decision = _decide(origin, policy_mod.ACTION_REPLY_ATTENTION, workflow_id=str(workflow_id),
+                       usage={"routes_to_task": routes_to_task},
+                       context={"attention_id": int(attention_id), "task": task_id})
+    unmet = policy_mod.unmet_requires(decision, door=origin.door,
+                                      facts={"routes_to_task": routes_to_task,
+                                             "confirmed": origin.confirmed})
+    if not decision.allowed or unmet:
+        return _deny(origin, "reply_attention", decision, workflow_id=str(workflow_id),
+                     unmet=unmet, gaps=gaps,
+                     effect={"attention_id": int(attention_id), "state": item["state"],
+                             "kanban_writes": "none"})
+
+    if not ctx.get("board"):
+        return _result(origin, "reply_attention", ok=False,
+                       reason="no board could be resolved for this workflow, so the reply would go to "
+                              "whatever board the process happens to have current — refused (I7)",
+                       workflow_id=str(workflow_id), decision=decision, gaps=gaps,
+                       effect={"attention_id": int(attention_id), "state": item["state"],
+                               "kanban_writes": "none"})
+    footer = (f"\n\n— reply from the {PLUGIN_ID} plugin for workflow {workflow_id}"
+              + (f", node {item['node_id']}" if item.get("node_id") else "")
+              + f", attention item {attention_id}. The plugin wrote this text on the user's behalf; "
+                f"the author identity is the host's.")
+    args = {"task_id": task_id, "body": text.strip() + footer, "board": ctx.get("board")}
+    op = idempotency.derive_op_id("attention_reply", str(attention_id), text.strip())
+    claim = _claim(op, caller=origin.caller, request={"tool": KANBAN_COMMENT, **args}, intent=None)
+    if not claim.get("ok"):
+        return _result(origin, "reply_attention", ok=False, reason=claim["reason"],
+                       workflow_id=str(workflow_id), decision=decision, gaps=gaps)
+    if claim.get("replay") is not None:
+        return _result(origin, "reply_attention", ok=True,
+                       reason="this exact reply was already posted; it was not posted twice",
+                       workflow_id=str(workflow_id), decision=decision, gaps=gaps,
+                       effect={"replay": claim["replay"], "attention_id": int(attention_id)})
+
+    outcome = _call(KANBAN_COMMENT, args)
+    session_id = None
+    if task_id:
+        snap = kanban_view.tasks_snapshot([task_id], board=ctx.get("board"))
+        session_id = (snap["tasks"].get(task_id) or {}).get("session_id")
+        gaps += snap["gaps"]
+    event = {"source": origin.event_source, "source_ref": origin.source_ref,
+             "workflow_id": str(workflow_id), "node_id": item.get("node_id"),
+             "kanban_task_id": task_id, "board": ctx.get("board"), "actor": origin.actor,
+             "session_id": session_id,
+             "type": "attention.reply.sent" if outcome.get("ok") else "attention.reply.failed",
+             "payload": {"attention_id": int(attention_id), "resolved": bool(resolve),
+                         "comment_id": (outcome.get("data") or {}).get("comment_id"),
+                         "routed_to_session": bool(session_id)}}
+    if not outcome.get("ok"):
+        error = str(outcome.get("error"))
+        event["reason"] = error[:500]
+        _settle(op, ok=False, error=error, event=event)
+        return _result(origin, "reply_attention", ok=False,
+                       reason=f"{KANBAN_COMMENT} refused: {error[:300]} — the attention item stays "
+                              f"open",
+                       workflow_id=str(workflow_id), decision=decision, gaps=gaps,
+                       effect={"attention_id": int(attention_id), "state": "open",
+                               "kanban_writes": "none accepted", "task_id": task_id})
+
+    comment_id = (outcome.get("data") or {}).get("comment_id")
+    resolution = (f"replied on task {task_id}"
+                  + (f" (comment {comment_id})" if comment_id else "")
+                  + ("" if resolve else "; item left open deliberately"))
+    event["reason"] = resolution
+
+    def settle(conn):
+        if resolve:
+            conn.execute("UPDATE attention SET state='resolved', resolved_at=?, resolution=?"
+                         " WHERE id=? AND state='open'",
+                         (model.utc_now(), resolution, int(attention_id)))
+        events_mod.append_event(conn, source=event["source"], type=event["type"],
+                                source_ref=event["source_ref"], payload=event["payload"],
+                                workflow_id=event["workflow_id"], node_id=event["node_id"],
+                                kanban_task_id=event["kanban_task_id"], board=event["board"],
+                                session_id=event["session_id"], actor=event["actor"],
+                                reason=event["reason"])
+        try:
+            idempotency.complete(conn, op, {"comment_id": comment_id, "task_id": task_id})
+        except idempotency.UnknownOperation:
+            logger.warning("%s settled without a claim to close", op)
+    db_mod.with_write(settle)
+
+    return _result(origin, "reply_attention", ok=True,
+                   reason=f"reply written on task {task_id}; "
+                          f"{'item resolved' if resolve else 'item left open'}",
+                   workflow_id=str(workflow_id), decision=decision,
+                   gaps=gaps + ([] if session_id else
+                                ["the bound task carries no session_id right now, so the reply is on "
+                                 "the task only — the next worker reads it there; no session deep link "
+                                 "is claimed"]),
+                   effect={"tool": KANBAN_COMMENT, "task_id": task_id, "comment_id": comment_id,
+                           "session_id": session_id, "board": ctx.get("board"),
+                           "attention_state": "resolved" if resolve else item["state"],
+                           "kanban_writes": f"one comment on task {task_id}",
+                           "routing_note": "comments are how the host hands context to the next worker; "
+                                           "we do not wake sessions or push into them"})
+
+
+# --- 5. pause / resume the control plane ---------------------------------------
+
+def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "") -> dict[str, Any]:
+    """Pause or resume *our* next step, and say out loud what that does not stop.
+
+    This writes our own ``workflow.status`` and nothing else. There is deliberately no Kanban call
+    here: ``kanban_block`` and ``kanban_schedule`` are run-lifecycle tools belonging to the worker that
+    holds the run, and forging a blocker on another profile's card would be both a lie and a second
+    scheduler (§ 9, COMPATIBILITY.md "Pause/resume"). Tasks that are already ``ready`` keep being
+    dispatched by Hermes; the UI states that, and the policy refuses to run this at all unless the
+    caller says it understood it.
+    """
+    ctx = _read_context(workflow_id)
+    if not ctx:
+        return _result(origin, "pause_resume", ok=False,
+                       reason=f"workflow {workflow_id!r} does not exist", workflow_id=workflow_id)
+    current = str(ctx["status"])
+    if paused and current == "paused":
+        return _result(origin, "pause_resume", ok=False,
+                       reason="already paused; nothing changed", workflow_id=workflow_id,
+                       effect={"status": current, "kanban_writes": "none"})
+    if not paused and current != "paused":
+        return _result(origin, "pause_resume", ok=False,
+                       reason=f"this workflow is not paused (status {current!r}), so there is nothing "
+                              f"to resume", workflow_id=workflow_id,
+                       effect={"status": current, "kanban_writes": "none"})
+
+    decision = _decide(origin, policy_mod.ACTION_PAUSE_RESUME, workflow_id=workflow_id,
+                       usage={"user_understands_board_keeps_running": origin.confirmed,
+                              "paused": bool(paused)},
+                       context={"from_status": current})
+    unmet = policy_mod.unmet_requires(decision, door=origin.door,
+                                      facts={"understands_board_scope": origin.confirmed,
+                                             "confirmed": origin.confirmed})
+    if not decision.allowed or unmet:
+        return _deny(origin, "pause_resume", decision, workflow_id=workflow_id, unmet=unmet,
+                     gaps=[PAUSE_SCOPE], effect={"status": current, "kanban_writes": "none"})
+
+    to = "paused" if paused else ("running" if ctx["head"] else "validated")
+    text = (reason or ("paused from the desktop control" if paused
+                       else "resumed from the desktop control"))[:400]
+
+    def run(conn):
+        result = store_mod.set_status(conn, workflow_id, to, reason=text, actor=origin.actor,
+                                      source=origin.event_source)
+        cursor = events_mod.append_event(
+            conn, source=origin.event_source, source_ref=origin.source_ref,
+            type="orchestrator.control.paused" if paused else "orchestrator.control.resumed",
+            workflow_id=workflow_id, board=ctx["board"], actor=origin.actor, reason=text,
+            payload={"from_status": current, "to_status": to, "scope": PAUSE_SCOPE,
+                     "kanban_writes": "none", "board_still_dispatches": True})
+        return {"status_row": result, "cursor": cursor}
+    done = db_mod.with_write(run)
+
+    return _result(origin, "pause_resume", ok=True,
+                   reason=f"{'paused' if paused else 'resumed'} our control plane for {workflow_id}"
+                          f" (status {current!r} → {to!r}); {PAUSE_SCOPE}",
+                   workflow_id=workflow_id, decision=decision, gaps=[PAUSE_SCOPE],
+                   effect={"status": to, "previous_status": current,
+                           "kanban_writes": "none — this writes our workflow row only",
+                           "board_still_dispatches": True, "event_id": done["cursor"],
+                           "restore_note": "resuming sets the status to running; we do not guess the "
+                                          "status the workflow had before the pause — Kanban is the "
+                                          "source of truth for the work itself (I7)"})

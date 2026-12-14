@@ -188,6 +188,25 @@ def check_board() -> list[dict[str, Any]]:
     return rows
 
 
+def check_mutation_door() -> dict[str, Any]:
+    """Can this process actually perform a mutation, or only observe?
+
+    The question a user asks on first start is "can I press Apply and will it work", and a read-only
+    gateway answers no — the Kanban tool module is orchestrator-gated and may not have been loaded
+    here. The probe dispatches ``kanban_list``, which takes no arguments and only reads, so the check
+    stays side-effect free: ``report()`` keeps its promise that nothing is written.
+    """
+    from . import actions  # imported here: actions → views → preflight closes the ring otherwise
+
+    probe = actions.probe_mutation_door()
+    status = OK if probe.get("ok") else (MISSING if probe.get("status") == "missing" else DEGRADED)
+    return _row("mutations.door", "gateway", "mutate Kanban through ctx.dispatch_tool", status,
+                str(probe.get("detail", "")), str(probe.get("evidence", "")),
+                None if probe.get("ok") else
+                "the read-only surfaces keep working; Apply, handoffs and replies refuse with this "
+                "reason until the door is open in the process that serves them")
+
+
 def check_dispatcher() -> dict[str, Any]:
     try:
         from hermes_cli.kanban_db_dispatch import dispatch_once  # allow-listed import
@@ -252,8 +271,8 @@ def report(ctx: Any = None, *, served_by: str = "gateway") -> dict[str, Any]:
     rows: list[dict[str, Any]] = [check_host_version()]
     rows += check_storage()
     rows += check_context(ctx)
-    rows += [check_hooks(), check_tools(ctx), check_dispatcher(), check_desktop_half(),
-             check_variant(), check_cron_advisor()]
+    rows += [check_hooks(), check_tools(ctx), check_dispatcher(), check_mutation_door(),
+             check_desktop_half(), check_variant(), check_cron_advisor()]
     rows += check_board()
     counts = {status: sum(1 for r in rows if r["status"] == status)
               for status in (OK, DEGRADED, MISSING, UNKNOWN)}

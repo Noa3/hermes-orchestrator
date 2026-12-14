@@ -1,20 +1,31 @@
-"""Plugin RPC: the frontend's door into our Python half.
+"""Plugin RPC: the frontend's door into our Python half, read and write.
 
 ``ctx.register_rpc(name, handler)`` serves the handler as ``plugin.<plugin_id>.<name>`` with the
 namespace forced by the host (``hermes_cli/plugin_rpc.py:18``), and the handler is called as
 ``handler(params, *, session_id, **kwargs)``. The return value must be JSON-encodable; every handler
-here returns exactly what ``views`` produced, with nothing extra attached.
+here returns exactly what ``views`` or ``actions`` produced, with nothing extra attached.
 
-These three methods are read-only. When step 7 adds mutations they get their own handlers so that the
-audit path (idempotency key + policy decision) is visible in the code, not buried in a generic "exec".
+The three read methods are followed by the four verbs the desktop can actually press: create the plan's
+tasks, hand work over, answer a Needs Attention item, and pause or resume. They are separate handlers
+rather than one generic "exec" so the audit path — idempotency key, policy decision, effect read-back —
+is visible in the code and each verb's parameters stay honest about what they mean. This door is the
+only one where ``confirmed`` can be true, because a click here followed a button that stated its effect
+(ARCHITECTURE.md § 10); the same verb through an agent tool cannot produce that evidence.
 """
 
 from __future__ import annotations
 
 from typing import Any, Callable
 
+from . import actions as actions_mod
 from . import views
-from .version import RPC_EVENTS, RPC_PREFLIGHT, RPC_STATUS
+from .actions import Origin
+from .version import (RPC_ATTENTION_REPLY, RPC_CREATE_TASKS, RPC_EVENTS, RPC_HANDOFF, RPC_PAUSE,
+                      RPC_PREFLIGHT, RPC_STATUS)
+
+
+def _str(params: dict[str, Any], key: str) -> str:
+    return str(params.get(key) if params.get(key) is not None else "")
 
 
 def status_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
@@ -39,10 +50,82 @@ def preflight_handler(params: dict[str, Any] | None = None, *, session_id: str |
     return views.preflight_report(persist=bool(params.get("persist", True)), served_by="rpc")
 
 
+# --- the four verbs the desktop can press --------------------------------------
+
+def create_tasks_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                         **_kw: Any) -> dict[str, Any]:
+    params = params or {}
+    workflow_id = _str(params, "workflow_id")
+    if not workflow_id:
+        return {"ok": False, "error": "workflow_id is required"}
+    raw_ids = params.get("node_ids")
+    raw_assignees = params.get("assignees")
+    return actions_mod.create_tasks(
+        workflow_id,
+        origin=Origin.ui(rpc=RPC_CREATE_TASKS, confirmed=bool(params.get("confirmed")),
+                         session_id=session_id),
+        node_ids=[str(n) for n in raw_ids] if isinstance(raw_ids, list) else None,
+        assignees={str(k): str(v) for k, v in raw_assignees.items()}
+        if isinstance(raw_assignees, dict) else None)
+
+
+def handoff_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                    **_kw: Any) -> dict[str, Any]:
+    params = params or {}
+    workflow_id = _str(params, "workflow_id")
+    if not workflow_id:
+        return {"ok": False, "error": "workflow_id is required"}
+    fields = {k: (_str(params, k) or None)
+              for k in ("node_id", "task_id", "parent_node_id", "parent_task_id", "child_node_id",
+                        "child_task_id", "body", "summary", "reviewer")}
+    return actions_mod.handoff(workflow_id,
+                               origin=Origin.ui(rpc=RPC_HANDOFF, confirmed=bool(params.get("confirmed")),
+                                                session_id=session_id),
+                               kind=_str(params, "kind"), **fields)
+
+
+def attention_reply_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                            **_kw: Any) -> dict[str, Any]:
+    params = params or {}
+    try:
+        attention_id = int(params.get("attention_id"))
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "attention_id is required and must be an integer"}
+    return actions_mod.reply_attention(
+        attention_id,
+        origin=Origin.ui(rpc=RPC_ATTENTION_REPLY, confirmed=True, session_id=session_id),
+        text=_str(params, "text"), resolve=bool(params.get("resolve", True)))
+
+
+def pause_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                  **_kw: Any) -> dict[str, Any]:
+    params = params or {}
+    workflow_id = _str(params, "workflow_id")
+    if not workflow_id:
+        return {"ok": False, "error": "workflow_id is required"}
+    if "paused" not in params:
+        return {"ok": False, "error": "paused (true or false) is required — the verb is never implied"}
+    # ``confirmed`` here means the person read that pausing stops *our* next step and not the host's
+    # dispatch of tasks that are already ready. PAUSE_SCOPE is the sentence the button shows.
+    return actions_mod.set_pause(
+        workflow_id,
+        origin=Origin.ui(rpc=RPC_PAUSE, confirmed=bool(params.get("confirmed")),
+                         session_id=session_id),
+        paused=bool(params["paused"]), reason=_str(params, "reason"))
+
+
 RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
     (RPC_STATUS, status_handler, "Workflows, mode, event totals and a fresh read of bound Kanban tasks"),
     (RPC_EVENTS, events_handler, "One page of the append-only event log from a cursor"),
     (RPC_PREFLIGHT, preflight_handler, "Capability probe: what this build can actually see, with evidence"),
+    (RPC_CREATE_TASKS, create_tasks_handler,
+     "Create this plan's unbound task nodes on the board as their own tasks (needs a confirmed click)"),
+    (RPC_HANDOFF, handoff_handler,
+     "comment / link / review / unblock against tasks bound to this workflow, never anyone else's"),
+    (RPC_ATTENTION_REPLY, attention_reply_handler,
+     "Answer a Needs Attention item by commenting on the exact task that raised it"),
+    (RPC_PAUSE, pause_handler,
+     "Pause or resume the orchestrator's own next step; ready Kanban tasks keep being dispatched"),
 )
 
 

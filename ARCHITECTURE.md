@@ -286,6 +286,24 @@ a hidden button). One audit row per decision, including the denials.
 | Network use beyond policy allowlist | no | no | no | no |
 | Answer a Hermes approval prompt | never | never | never | never |
 | Start a new session/agent | confirm | auto | auto ≤ max agents | auto ≤ max agents |
+| Hand off inside a workflow (`kanban_comment` / `_link` / `_request_review` / `_unblock`) | after explicit confirm of the target task *and* the text | Advisor proposes, user confirms before anything is written | auto only inside the workflow the node is bound to; an unbound task is refused | same as Autonomous |
+| Reply to a Needs Attention item | allowed, and only routed to the task that raised it | same | same | same |
+| Pause / resume this workflow's control plane | yes, with the scope acknowledged | yes, same tick | yes, same tick | yes, same tick |
+
+Three things those last rows encode, and they are enforced in `policy._decide` rather than in the UI:
+
+* **The door is part of the decision.** `unmet_requires` knows two doors. `explicit_user_confirmation` and
+  `user_choice` can only ever be satisfied through `ui` — a click on a button that stated the effect. Through the
+  `tool` door (`orchestrator_handoff`, called by a model) the same requirement is unreachable by construction, so a
+  model cannot confirm on the user's behalf: the honest result there is a refusal naming the unmet requirement, not
+  a silent pass.
+* **The Advisor never writes.** `orchestrator_advisor` is denied on every row above. It is a scheduled reader whose
+  output is a recommendation and an attention item; giving it the handoff door would put an unattended writer on
+  someone else's task.
+* **Pause is the human's switch.** `orchestrator_pause` is refused for `agent` *and* `advisor` callers: neither may
+  pause the machinery it is itself subject to (§ 9). It writes exactly one column, our own `workflow.status`, and the
+  acknowledgement the button requires is the sentence that already-ready Kanban tasks keep being dispatched — the
+  host's dispatcher is not ours to stop.
 
 Hard limits (all enforced in C10, none advisory): max agents, max parallel nodes, max wall-clock per node and per
 workflow, token and cost budgets per node and workflow, retry budget, allowed models, allowed providers, allowed

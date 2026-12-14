@@ -21,7 +21,8 @@ from . import preflight as preflight_mod
 from . import registry as registry_mod
 from . import store as store_mod
 from . import validate as validate_mod
-from .version import VERSION
+from .version import (PLUGIN_ID, RPC_ATTENTION_REPLY, RPC_PAUSE, TOOL_REPLY_ATTENTION,
+                      VERSION)
 
 
 def _fail(exc: BaseException, *, gap: str) -> dict[str, Any]:
@@ -72,9 +73,11 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                     "events": events_mod.counts(conn, workflow_id=wid),
                     "bindings": _bindings(conn, wid),
                     "projection": _projection(conn, wid),
+                    "attention": _attention_counts(conn, wid),
                 })
             totals = events_mod.counts(conn)
             cursor = events_mod.latest(conn)
+            attention_totals = _attention_totals(conn)
     except Exception as exc:
         return _fail(exc, gap="our own database could not be read; nothing here is inferred")
 
@@ -89,6 +92,7 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
         "not_found": missing,
         "event_totals": totals,
         "event_cursor": cursor,
+        "attention_totals": attention_totals,
         "kanban_now": {"tasks": board["tasks"], "read_at": board.get("read_at"),
                        "gaps": list(board.get("gaps", []))},
         "honesty": model.Honesty.build(
@@ -236,6 +240,134 @@ def agents() -> dict[str, Any]:
                   "distinct tasks.assignee read from the board with uri mode=ro"),
         gaps=tuple(out.get("gaps", [])), confidence="observed").to_dict()
     return out
+
+
+# --- needs attention (§ 12) ---------------------------------------------------
+
+ATTENTION_STATES = ("open", "resolved", "dismissed")
+
+
+def _attention_counts(conn, workflow_id: str) -> dict[str, int]:
+    """How many items a workflow has in each state. Cheap enough to sit inside /status."""
+    out = {state: 0 for state in ATTENTION_STATES}
+    for row in conn.execute("SELECT state, COUNT(*) AS n FROM attention WHERE workflow_id = ?"
+                            " GROUP BY state", (workflow_id,)).fetchall():
+        if row["state"] in out:
+            out[row["state"]] = int(row["n"])
+    return out
+
+
+def _attention_totals(conn) -> dict[str, int]:
+    out = {state: 0 for state in ATTENTION_STATES}
+    for row in conn.execute("SELECT state, COUNT(*) AS n FROM attention GROUP BY state").fetchall():
+        if row["state"] in out:
+            out[row["state"]] = int(row["n"])
+    out["workflows_with_open_items"] = int(conn.execute(
+        "SELECT COUNT(DISTINCT workflow_id) FROM attention WHERE state = 'open'").fetchone()[0] or 0)
+    return out
+
+
+def attention(*, workflow_id: str | None = None, state: str = "open",
+              limit: int = 60) -> dict[str, Any]:
+    """The Needs Attention list, with a fresh read of the task each item points at.
+
+    Two facts decide whether an item can be answered from the pane, and both are reads, not
+    assumptions: the item's ``kanban_task_id`` must still exist on the board, and that task must carry
+    a ``session_id`` — the column the host writes, and the only evidence in this build that a comment
+    reaches a worker at all. An item whose task is gone or has no session is shown as unanswerable
+    rather than being offered a reply box that would post into nowhere (§ 12, COMPATIBILITY.md).
+    """
+    wanted = (state or "open").strip().lower()
+    gaps: list[str] = []
+    if wanted != "all" and wanted not in ATTENTION_STATES:
+        gaps.append(f"state {state!r} is not one of {', '.join(ATTENTION_STATES)} or 'all';"
+                    f" showing open items")
+        wanted = "open"
+    size = max(1, min(int(limit or 60), 200))
+    try:
+        with db_mod.db() as conn:
+            sql = ("SELECT a.*, w.title AS workflow_title, w.board AS workflow_board,"
+                   " w.status AS workflow_status FROM attention a"
+                   " LEFT JOIN workflow w ON w.id = a.workflow_id")
+            args: list[Any] = []
+            clauses = []
+            if wanted != "all":
+                clauses.append("a.state = ?")
+                args.append(wanted)
+            if workflow_id:
+                clauses.append("a.workflow_id = ?")
+                args.append(workflow_id)
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY a.created_at DESC LIMIT ?"
+            args.append(size)
+            rows = [dict(r) for r in conn.execute(sql, args).fetchall()]
+            totals = _attention_totals(conn)
+    except Exception as exc:
+        return _fail(exc, gap="the attention table could not be read; nothing here is inferred")
+
+    for row in rows:
+        for key in ("tried", "options"):
+            try:
+                row[key] = json.loads(row.get(key) or "[]")
+            except ValueError:
+                row[key] = []
+                gaps.append(f"attention item {row.get('id')} has unreadable {key}")
+
+    # One read per board, not per item: items may sit on different boards because each workflow pins
+    # its own, and reading the wrong board would report a live task as missing.
+    by_board: dict[str, list[str]] = {}
+    for row in rows:
+        if row.get("kanban_task_id"):
+            by_board.setdefault(str(row.get("workflow_board") or ""), []).append(
+                str(row["kanban_task_id"]))
+    tasks: dict[str, Any] = {}
+    read_at: list[str] = []
+    for board, ids in by_board.items():
+        snap = kanban_view.tasks_snapshot(ids, board=(board or None))
+        tasks.update(snap["tasks"])
+        if snap.get("read_at"):
+            read_at.append(str(snap["read_at"]))
+        gaps.extend(snap.get("gaps", []))
+    if by_board and "" in by_board:
+        gaps.append("at least one workflow has no board recorded, so its task was read from the"
+                    " host's current board")
+
+    items = []
+    for row in rows:
+        task = tasks.get(str(row.get("kanban_task_id") or ""))
+        session_id = str((task or {}).get("session_id") or "")
+        items.append({
+            **row,
+            "task_now": task,
+            "task_missing": bool(row.get("kanban_task_id")) and task is None,
+            "replyable": bool(task is not None and session_id),
+            "reply_door": [f"plugin.{PLUGIN_ID}.{RPC_ATTENTION_REPLY}", TOOL_REPLY_ATTENTION],
+            "routing_note": ("the reply is a kanban_comment on this task; the host decides which"
+                             " worker sees it" if task is not None else
+                             "no Kanban task to route to — answering would post into nowhere"),
+        })
+    gaps = list(dict.fromkeys(gaps))
+    return {
+        "ok": True,
+        "plugin_version": VERSION,
+        "state": wanted,
+        "workflow_id": workflow_id,
+        "items": items,
+        "totals": totals,
+        "controls": {
+            "paused_means": policy_mod.PAUSE_SCOPE,
+            "pause_via": [f"plugin.{PLUGIN_ID}.{RPC_PAUSE}"],
+            "note": ("pausing stops the orchestrator's next step only; tasks the host already marked"
+                     " ready keep being dispatched"),
+        },
+        "read_at": sorted(read_at)[-1] if read_at else None,
+        "gaps": gaps,
+        "honesty": model.Honesty.build(
+            evidence=("our own attention table",
+                      "sqlite read of the board with uri mode=ro for the task each item names"),
+            gaps=tuple(gaps), confidence="observed").to_dict(),
+    }
 
 
 # --- board import preview -----------------------------------------------------

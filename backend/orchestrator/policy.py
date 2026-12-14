@@ -36,10 +36,23 @@ ACTION_GIT_WORKTREE = "git_worktree"
 ACTION_NETWORK = "network_use"
 ACTION_ANSWER_APPROVAL = "answer_approval"
 ACTION_START_SESSION = "start_session"
+ACTION_HANDOFF = "handoff"
+ACTION_REPLY_ATTENTION = "reply_attention"
+ACTION_PAUSE_RESUME = "pause_resume"
+
+#: The one sentence that has to be true whenever pause is offered. It lives here, next to the action it
+#: qualifies, because the UI, the RPC and the audit row must not be able to disagree about what pausing
+#: means: our next step stops, the host's dispatcher does not (§ 9, § 10).
+PAUSE_SCOPE = (
+    "Paused means this plugin will not create or change Kanban work for this workflow. It does not "
+    "stop Hermes' dispatcher from dispatching tasks that are already ready — that engine is the "
+    "host's, and taking it over would be a second scheduler (ARCHITECTURE.md § 9)."
+)
 ACTIONS: tuple[str, ...] = (
     ACTION_READ, ACTION_EDIT_DEFINITION, ACTION_APPLY_REVISION, ACTION_ASSIGN_AGENT, ACTION_SPLIT,
     ACTION_SKIP_CANCEL, ACTION_CREATE_RECOVERY, ACTION_NUDGE_DISPATCH, ACTION_GIT_WORKTREE,
-    ACTION_NETWORK, ACTION_ANSWER_APPROVAL, ACTION_START_SESSION,
+    ACTION_NETWORK, ACTION_ANSWER_APPROVAL, ACTION_START_SESSION, ACTION_HANDOFF,
+    ACTION_REPLY_ATTENTION, ACTION_PAUSE_RESUME,
 )
 
 USER_CALLER = "user"
@@ -47,9 +60,34 @@ AGENT_CALLER = "agent"
 ADVISOR_CALLER = "advisor"
 CALLERS: tuple[str, ...] = (USER_CALLER, AGENT_CALLER, ADVISOR_CALLER)
 
+# Which door the request arrived through. ``ui`` is the desktop pane talking to our RPC — a click by
+# the person logged into the gateway. ``tool`` is an agent calling one of our registered tools. The
+# distinction decides one thing only: whether ``explicit_user_confirmation`` can be satisfied at all.
+# A model passing ``confirmed: true`` is not evidence that a human clicked anything, so that
+# requirement is unreachable from ``tool`` by construction (spec R: authorisation is not a button the
+# server cannot see).
+DOOR_UI = "ui"
+DOOR_TOOL = "tool"
+DOORS: tuple[str, ...] = (DOOR_UI, DOOR_TOOL)
+
+# The ``requires`` vocabulary from § 10, as constants so the table above and the executor below agree
+# on the exact strings.
+REQ_USER_CONFIRMATION = "explicit_user_confirmation"
+REQ_USER_CHOICE = "user_choice"
+REQ_ADVISOR_RECOMMENDATION = "advisor_recommendation"
+REQ_INLINE_REPORT = "inline_report_for_veto"
+REQ_REGISTRY_PROBE = "registry_probe_confirms_capability"
+REQ_POLICY_LIMITS = "within_policy_limits"
+REQ_TASK_BOUND = "task_bound_to_workflow"
+REQ_ROUTED_TO_TASK = "routed_to_task"
+REQ_BOARD_SCOPE = "user_understands_board_keeps_running"
+REQ_PATH_PREVIEW = "path_preview"
+
 _APPROVAL_NEVER = "answering a Hermes approval prompt is out of scope in every mode (I5)"
 _UNATTENDED_EDIT = "Unattended never edits a workflow definition: the cron advisor only advises, " \
                    "so a schedule can never rewrite the plan (ARCHITECTURE.md § 9)"
+_ADVISOR_NEVER_WRITES = "the cron advisor never writes to another profile's task; it raises a " \
+                        "Needs Attention item instead (ARCHITECTURE.md § 9)"
 
 
 @dataclass(frozen=True)
@@ -258,7 +296,90 @@ def _decide(action: str, mode: str, limits: Limits, caller: str,
             return True, "Manual: confirm before starting an agent", ("explicit_user_confirmation",)
         return True, f"{mode} may start an agent within max_agents", ("within_policy_limits",)
 
+    if action == ACTION_HANDOFF:
+        if caller == ADVISOR_CALLER:
+            return False, _ADVISOR_NEVER_WRITES, ()
+        if mode == MANUAL:
+            return True, ("Manual: a handoff writes to another profile's task, so the user confirms "
+                          "the target and the text first"), (REQ_USER_CONFIRMATION,)
+        if mode == ASSISTED:
+            return True, ("Assisted: the Advisor proposes the handoff, the user confirms it before "
+                          "anything is written"), (REQ_ADVISOR_RECOMMENDATION, REQ_USER_CONFIRMATION)
+        if not usage.get("task_bound_to_workflow"):
+            return False, ("Autonomous may only hand off inside a workflow this node belongs to; an "
+                           "unbound Kanban task belongs to whoever created it"), (REQ_TASK_BOUND,)
+        return True, "auto inside the bound workflow", ()
+
+    if action == ACTION_REPLY_ATTENTION:
+        if caller == ADVISOR_CALLER:
+            return False, ("a scheduled job never answers a human's question on a human's behalf; "
+                           "it leaves the item open and summarises it"), ()
+        if not usage.get("routes_to_task"):
+            return False, ("the reply has nowhere to go: this attention item is not routed to a Kanban "
+                           "task we can see, so nothing was sent"), (REQ_ROUTED_TO_TASK,)
+        return True, f"{mode} may answer an attention item on the task that raised it", \
+            (REQ_ROUTED_TO_TASK,)
+
+    if action == ACTION_PAUSE_RESUME:
+        if caller in (ADVISOR_CALLER, AGENT_CALLER):
+            return False, ("pause and resume are the human's control over the control plane: neither an "
+                           "agent nor the advisor may pause the machinery it is itself subject to "
+                           "(ARCHITECTURE.md § 9)"), ()
+        if not usage.get("user_understands_board_keeps_running"):
+            return False, ("the caller did not acknowledge the scope: pausing gates our own next step "
+                           "only, it does not stop Hermes from dispatching tasks that are already "
+                           "ready"), (REQ_BOARD_SCOPE,)
+        return True, ("the user paused or resumed our control plane after reading what that does and "
+                      "does not change on the board"), (REQ_BOARD_SCOPE,)
+
     return False, f"unknown action {action!r}: denied", ()
+
+
+def unmet_requires(decision: Decision, *, door: str, facts: Mapping[str, Any]) -> list[str]:
+    """Which of ``decision.requires`` this call cannot honestly claim.
+
+    One place decides this, because it is the security-relevant part: a requirement is satisfied only
+    by evidence the executor actually holds, and an unrecognised requirement is never assumed
+    satisfied. ``explicit_user_confirmation`` and ``user_choice`` are reachable from the ``ui`` door
+    only — the desktop page asks a person, and the click is what we see.
+    """
+    unmet: list[str] = []
+    for req in decision.requires:
+        if req == REQ_USER_CONFIRMATION:
+            if door != DOOR_UI or not facts.get("confirmed"):
+                unmet.append(req)
+        elif req == REQ_USER_CHOICE:
+            if door != DOOR_UI or not facts.get("assignee_chosen"):
+                unmet.append(req)
+        elif req == REQ_ADVISOR_RECOMMENDATION:
+            if not str(facts.get("advisor_reason") or "").strip():
+                unmet.append(req)
+        elif req == REQ_INLINE_REPORT:
+            # Satisfied by construction: every mutation result carries the effect it performed and
+            # the pause button that stops the next one, which is what "report so it can be vetoed"
+            # means for a request/response tool.
+            continue
+        elif req == REQ_REGISTRY_PROBE:
+            if not facts.get("registry_confirmed"):
+                unmet.append(req)
+        elif req == REQ_POLICY_LIMITS:
+            if decision.limits_breached:
+                unmet.append(req)
+        elif req == REQ_TASK_BOUND:
+            if not facts.get("task_bound_to_workflow"):
+                unmet.append(req)
+        elif req == REQ_ROUTED_TO_TASK:
+            if not facts.get("routes_to_task"):
+                unmet.append(req)
+        elif req == REQ_BOARD_SCOPE:
+            if not facts.get("understands_board_scope"):
+                unmet.append(req)
+        elif req == REQ_PATH_PREVIEW:
+            if not facts.get("path_previewed"):
+                unmet.append(req)
+        else:
+            unmet.append(req)
+    return unmet
 
 
 def check(action: str, *, mode: str = MANUAL, limits: Limits | None = None, caller: str = AGENT_CALLER,

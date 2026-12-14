@@ -56,17 +56,41 @@ HOOK_KANBAN: tuple[str, ...] = (
 TOOL_READ_STATUS = "orchestrator_status"
 TOOL_READ_EVENTS = "orchestrator_events"
 TOOL_VALIDATE_REVISION = "orchestrator_validate_revision"
+TOOL_CREATE_TASKS = "orchestrator_create_tasks"
+TOOL_HANDOFF = "orchestrator_handoff"
+TOOL_REPLY_ATTENTION = "orchestrator_reply_attention"
 TOOL_NAMES: tuple[str, ...] = (
     TOOL_READ_STATUS,
     TOOL_READ_EVENTS,
     TOOL_VALIDATE_REVISION,
+    TOOL_CREATE_TASKS,
+    TOOL_HANDOFF,
+    TOOL_REPLY_ATTENTION,
 )
+
+# There is deliberately no ``orchestrator_set_pause``. Pausing is the human's control over the
+# control plane (ARCHITECTURE.md § 10): its policy row requires that a person understood the scope,
+# and no argument a model passes can be evidence of that. Registering a tool whose happy path an
+# agent can never reach would be the fake button the spec forbids, so pause/resume is served only
+# as the RPC below, which the desktop page calls after its own confirmation step.
 
 # Gateway RPC served for our own desktop pane (plugin.<plugin_id>.<name>).
 RPC_STATUS = "status"
 RPC_EVENTS = "events"
 RPC_PREFLIGHT = "preflight"
-RPC_NAMES: tuple[str, ...] = (RPC_STATUS, RPC_EVENTS, RPC_PREFLIGHT)
+RPC_CREATE_TASKS = "create_tasks"
+RPC_HANDOFF = "handoff"
+RPC_ATTENTION_REPLY = "attention_reply"
+RPC_PAUSE = "pause"
+RPC_NAMES: tuple[str, ...] = (
+    RPC_STATUS,
+    RPC_EVENTS,
+    RPC_PREFLIGHT,
+    RPC_CREATE_TASKS,
+    RPC_HANDOFF,
+    RPC_ATTENTION_REPLY,
+    RPC_PAUSE,
+)
 
 # The named cron advisor for Unattended mode. Created only when a workflow's policy opts in, and
 # it advises — it never dispatches (ARCHITECTURE.md § 9).

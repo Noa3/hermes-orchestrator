@@ -21,7 +21,7 @@ SCRATCH = Path(tempfile.mkdtemp(prefix="hro-tests-"))
 os.environ["HERMES_ORCHESTRATOR_DATA"] = str(SCRATCH)
 
 from orchestrator import (  # noqa: E402,F401  (re-exported for the test modules)
-    api, db, events, hooks, idempotency, kanban_view, migrations, model, paths, policy,
+    actions, api, db, events, hooks, idempotency, kanban_view, migrations, model, paths, policy,
     preflight,
     registry, rpc, store, tools, validate, views, version,
 )

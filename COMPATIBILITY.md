@@ -475,6 +475,89 @@ So:
 Requirements this puts on the install docs: the profile must enable the `kanban` toolset, and must list our
 plugin in `plugins.enabled`. We detect both and say so plainly in the UI instead of failing quietly.
 
+### The mutation door, tool by tool — verified in step 7 before any write path was written
+
+Everything below was read in the installed tree (`/opt/hermes-agent`), because "assignment and handoffs" is
+exactly where an invented API would look plausible and then corrupt a board.
+
+**How `dispatch_tool` behaves.** `ctx.dispatch_tool(name, args, **kwargs)` is a thin forward to
+`registry.dispatch(name, args, scope=self._manager.scope_key, **kwargs)`; when the process has a CLI ref it
+injects `parent_agent`, and in gateway mode `_cli_ref is None` and "tools degrade gracefully"
+(`hermes_cli/plugins_context.py:574-583`). `registry.dispatch`
+(`tools/registry.py:1014-1048`) does four things and nothing else:
+
+1. `hosted_tool_refusal(name)` — "deny-by-default in a hosted scope, **before any handler**" (`:1018-1019`);
+2. `get_entry(name, scope=…)`; a name nobody registered returns `tool_error("Unknown tool: …")` (`:1020-1022`);
+3. `check_tool_args` against the entry's own schema (`:1023-1026`);
+4. call the handler, bridging `is_async` via `run_async()`, and **"every exception returned as
+   `{"error": …}`"** (`:1027-1048`).
+
+Two consequences we build on. First, `dispatch` never evaluates the tool's `check_fn`: the `kanban`
+toolset's visibility gate (`tools/kanban_tools.py:80-99`, `_check_kanban_mode` / `_check_kanban_orchestrator_mode`)
+decides what a *model* is offered, not whether the entry exists — the bundled module registers all fifteen
+tools at import (`tools/kanban_tools.py:1332-1348`). So "the toolset is OFF" is not the shut door; the shut
+door is "the module was never imported in this process", and it arrives as `Unknown tool: kanban_create`.
+Second, and more dangerous: **a failure is a return value, not an exception.** A caller that does not inspect
+the payload believes it succeeded, so our executor parses the JSON, requires `ok === true`, and treats
+anything it cannot parse as a failed mutation that we report and log.
+
+**Handler contract.** `handler(args: dict, **kw) -> str`. Success is `json.dumps({"ok": True, …})` (`_ok`,
+`tools/kanban_tools.py:351-352`; `_ok_landed` also returns the `status` the task *actually* landed in,
+`:355-361`, "routing may not leave it in the requested status"). Failure is `tool_error(msg)`. Unknown keys
+are rejected **before** any effect: `"{tool}: unknown parameter(s): … Nothing changed.""
+(`_kanban_handler` `:152-176`, `_check` `:122-128`), with a per-tool allow-list `_UNDECLARED_ARGS` of
+`{session_id, project_id}` for `kanban_create` (`:130-134`). Our argument builders therefore send schema
+properties and nothing else.
+
+**`task_id` is never implicit for us.** `_default_task_id` / `_require_task_id` (`:189-217`) resolve a default
+*only* for a dispatcher-spawned worker (`HERMES_KANBAN_TASK` + `_is_dispatcher_owned_worker`) and otherwise
+reject with "Pass an explicit task_id; discover task ids with kanban_list". A worker scoped to another card is
+refused (`_enforce_worker_task_ownership` `:266-278`), a `delegate_task` child may not mutate at all
+(`_reject_delegated_child_mutation` `:179-187`), and the orchestrator-only tools refuse when
+`HERMES_KANBAN_TASK` is set (`_require_orchestrator_tool` `:317-325`). The in-tree wording settles our case:
+"CLI / human / orchestrator paths (no `HERMES_KANBAN_TASK`) legitimately pass `expected_run_id=None` and are
+unaffected" (`:286-288`). Our plugin is loaded in the gateway/desktop process, where that variable is not set
+— so we are the orchestrator path, and we always pass `task_id` explicitly.
+
+**Every Kanban tool takes an optional `board`.** `_schema()` appends `"board": _board_schema_prop()` to the
+properties of every tool schema (`tools/kanban_tools_schemas.py:37-46`), and the description is explicit that
+the default is the env-pinned active board — "HERMES_KANBAN_DB env → HERMES_KANBAN_BOARD env → the `current`
+symlink … → `default`" and "Pass an explicit slug only when the caller … needs to override the env-pinned
+active board for this one call" (`:16-24`). `_handle_create` honours it twice over: `with _board(args.get("board"))`
+and `board=args.get("board")` into `create_task`, "Board-project inheritance must read the board this call
+opened, not the session's current board" (`tools/kanban_tools.py:1150,1170-1171`). This is what lets us honour
+I7: a workflow carries a board slug, and every mutation we make passes it, instead of silently writing to
+whatever board the gateway process happened to have current.
+
+| Tool (required args) | Verified effect and return | Fact we depend on |
+| --- | --- | --- |
+| `kanban_create` — `title`, `assignee` | `kanban_db.create_task` → `{"ok", "task_id", …, "gated", "gated_by", "subscribed"}` (`:1126-1192`) | Status is `ready` unless a parent is not done (`todo`); `triage=True` forces `triage` (`hermes_cli/kanban_db.py:1136-1141`). "Tasks without an assignee are never dispatched" (schema `tools/kanban_tools_schemas.py:397+`). `idempotency_key`: "an existing non-archived task with the key is returned instead of a duplicate" (`kanban_db.py:1140-1141`) — our second dedupe layer under our own ledger. `initial_status` is a declared property with `enum: [running, blocked]` (schema `:470-480`) — `blocked` "skip[s] the brief running-to-blocked transition", so a parked-at-birth task is available if a later step needs it |
+| `kanban_link` — `parent_id`, `child_id` | `link_tasks` → `{"ok", "gated", "gated_by"?}`; cycle, self-link and a running child raise `ValueError` → tool error (`:1312-1329`) | Dependency edge after the fact; "A running child is rejected unless the active owning worker is linking its own card" (schema `:549+`) |
+| `kanban_unblock` — `task_id` | `unblock_task` → `ready` when all parents are done, else `todo`; otherwise `"could not unblock … (not blocked or unknown)"` (`:1298-1310`) | Orchestrator-only; it is the only sanctioned wake from `blocked` |
+| `kanban_comment` — `task_id`, `body` | `add_comment` → `{"ok", "task_id", "comment_id"}` (`:981-1003`) | Author is `_persisted_identity()` (`:85-98`), **never** `args["author"]` (#19713), because comments are injected into the next worker's system prompt. In-tree: "Cross-task commenting stays unrestricted — it is the handoff channel between tasks" |
+| `kanban_request_review` — `summary` (+`reviewer`) | moves the task to `review`, "not a blocker"; returns the landed status (`:906-950`) | Schema: "When provided, the task is **reassigned to that profile** before review dispatch" (`tools/kanban_tools_schemas.py:250-260`) |
+
+**What does not exist, and therefore will not be faked.** The toolset has no `kanban_assign`, no re-assign, no
+`kanban_update`, no `kanban_archive` — the complete list is `tools/toolsets.py:48-53` and `_TOOLS`
+(`tools/kanban_tools.py:1332-1348`). `kanban_schedule` parks a task as `scheduled`, but it is a
+run-lifecycle tool (`_RUN_LIFECYCLE_TOOLS` `:110-113`) whose own wording is "Park **your** task … this ends the
+current run", so it belongs to the worker holding the run, not to us. Hence, in this product:
+
+* **Assign** = create the task for the chosen profile (`kanban_create` + `assignee`). Assignment is fixed at
+  creation, and the UI says so instead of offering a re-assign dropdown that nothing could serve.
+* **Handoff** = the two channels Hermes itself documents: a `kanban_comment` on the receiving task (the durable
+  cross-task channel) and, when the point of a handoff is to change who runs it, `kanban_request_review` with
+  `reviewer=<profile>`, which is a review transition and is named that way in the UI.
+* **Pause / resume** = our control plane only: `workflow.status`, the policy gate in front of every mutation,
+  and the advisor's skip list. It does **not** stop the native dispatcher from dispatching tasks that are
+  already `ready`, and the confirmation text says exactly that rather than implying a board effect we cannot
+  perform (I5, and § 9's "no second scheduler").
+
+**Probing the door without touching it.** `kanban_list` (required: none, orchestrator-only, read-only) is the
+probe: a dict/JSON with rows means the door is open in this process, `Unknown tool:` means the module is not
+loaded here, and any other `error` is quoted verbatim as the reason. That is
+`orchestrator.preflight.check_mutation_door`, reported as `kanban.mutate` in the preflight table.
+
 ### What the host already gates on our routes, and what stays ours
 
 *Corrected in step 3 after mining `hermes-relay` and `kanban-gantt`; the earlier claim here ("the host does not

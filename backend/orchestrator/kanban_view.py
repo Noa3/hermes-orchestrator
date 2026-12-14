@@ -26,10 +26,13 @@ from pathlib import Path
 from typing import Any, Iterable
 
 # Verified to exist on the tasks table; anything else is not readable through this module.
+# ``session_id`` is in the list because a Needs Attention reply has to be routed back to the session
+# that asked (column declared at ``hermes_cli/kanban_db.py:866``); it is an id, not content, and the
+# sessions pane already reads the same class of identifier through the host's own session API.
 TASK_COLUMNS: tuple[str, ...] = (
     "id", "title", "assignee", "status", "priority", "created_by", "created_at", "started_at",
     "completed_at", "workspace_kind", "branch_name", "consecutive_failures", "claim_expires",
-    "worker_pid",
+    "worker_pid", "session_id",
 )
 EXCLUDED_COLUMNS: tuple[str, ...] = ("body", "result", "workspace_path", "tenant", "claim_lock")
 
@@ -78,6 +81,28 @@ def list_boards() -> tuple[list[str], list[str]]:
     if current and current not in slugs:
         slugs.append(current)
     return slugs, gaps
+
+
+def current_board() -> tuple[str | None, list[str]]:
+    """The board the host itself would open, via its own resolver — never a guessed default.
+
+    A workflow that carries no board of its own still has to name one in every mutation, and
+    ARCHITECTURE.md § 2 I7 says an action may not act on "whatever board is current" silently. This
+    returns the slug *plus* the gaps in that knowledge, so the caller can pin it and say in the audit
+    trail which board it resolved and how.
+    """
+    try:
+        kanban_db = _kanban_db()
+    except Exception as exc:
+        return None, [f"current board unknown: hermes_cli.kanban_db not importable "
+                      f"({type(exc).__name__})"]
+    try:
+        slug = kanban_db.get_current_board()  # :424
+    except Exception as exc:
+        return None, [f"current board unknown: get_current_board() raised {type(exc).__name__}"]
+    if not slug:
+        return None, ["the host reports no current board"]
+    return str(slug), []
 
 
 def open_board_ro(board: str | None = None) -> sqlite3.Connection:
@@ -167,6 +192,42 @@ def task_list(*, board: str | None = None, status: str | None = None,
     return {"tasks": [_shape(r) for r in rows], "total": int(total), "board": board,
             "limit": cap, "returned": len(rows), "read_at": _now(),
             "gaps": ["state is a read, not a subscription; the next render reads again"]}
+
+
+def parents_by_child(task_ids: Iterable[str], *, board: str | None = None) -> dict[str, Any]:
+    """Parent links for the given tasks, read from ``task_links``.
+
+    The dependency graph is Kanban's, not ours (ARCHITECTURE.md § 4), so an imported workflow gets
+    its edges by reading the host's own link table — ``task_links(parent_id, child_id)``, declared at
+    ``hermes_cli/kanban_db.py:886-890`` and written only by ``link_tasks`` (:1312). Read-only, same
+    ``mode=ro`` connection as every other read here; a board without the table yields a gap, not an
+    invented edge list.
+    """
+    ids = sorted({t for t in task_ids if t})
+    if not ids:
+        return {"parents": {}, "gaps": []}
+    try:
+        conn = open_board_ro(board)
+    except BoardUnavailable as exc:
+        return {"parents": {}, "gaps": [str(exc)]}
+    try:
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(task_links)")}
+        if not {"parent_id", "child_id"} <= cols:
+            return {"parents": {}, "gaps": ["task_links table not present on this board"]}
+        placeholders = ", ".join("?" * len(ids))
+        rows = conn.execute(
+            f"SELECT parent_id, child_id FROM task_links WHERE child_id IN ({placeholders})",
+            ids).fetchall()
+    except sqlite3.Error as exc:
+        return {"parents": {}, "gaps": [f"link read failed: {type(exc).__name__}: {exc}"]}
+    finally:
+        conn.close()
+    parents: dict[str, list[str]] = {}
+    for row in rows:
+        parents.setdefault(str(row["child_id"]), [])
+        if str(row["parent_id"]) not in parents[str(row["child_id"])]:
+            parents[str(row["child_id"])].append(str(row["parent_id"]))
+    return {"parents": {k: sorted(v) for k, v in sorted(parents.items())}, "gaps": []}
 
 
 def _shape(row: sqlite3.Row) -> dict[str, Any]:

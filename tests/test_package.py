@@ -28,6 +28,13 @@ class FakeContext:
         self.rpc: list[tuple[str, object]] = []
         self.unload: list[object] = []
         self.warnings: list[str] = []
+        self.dispatches: list[tuple[str, dict]] = []
+
+    def dispatch_tool(self, tool_name, args, **kwargs):
+        """The host's one write seam (hermes_cli/plugins_context.py:574). Records the call and answers
+        like ``tools/registry.py`` does when the handler is fine: a JSON string, ok true."""
+        self.dispatches.append((tool_name, dict(args)))
+        return json.dumps({"ok": True, "tasks": [], "total": 0, "board": "default"})
 
     def register_tool(self, *args, **kwargs):
         self.tools.append({"args": args, "kwargs": kwargs})
@@ -66,11 +73,30 @@ class Registration(unittest.TestCase):
         self.assertEqual(stage["plugin_id"], version.PLUGIN_ID)
         self.assertEqual(stage["version"], version.VERSION)
         self.assertEqual(stage["errors"], [], f"registration reported errors: {stage['errors']}")
+        door = stage["stages"].get("mutation_door") or {}
+        self.assertTrue(door.get("dispatch_bound"),
+                        f"register(ctx) did not bind ctx.dispatch_tool: {door}")
         names = [t["kwargs"].get("name") or t["args"][0] for t in ctx.tools]
         self.assertEqual(sorted(names), sorted(version.TOOL_NAMES))
         self.assertEqual(sorted(name for name, _ in ctx.hooks), sorted(version.HOOK_KANBAN))
         self.assertEqual(sorted(name for name, _ in ctx.rpc), sorted(version.RPC_NAMES))
         self.assertTrue(ctx.unload, "without on_unload the plugin leaks its connections on reload")
+
+    def test_unload_closes_the_write_door(self):
+        # A reload must never be able to mutate through the previous ctx: after on_unload runs, every
+        # verb refuses with the reason instead of dispatching on a stale context.
+        module = load_plugin_entry()
+        ctx = FakeContext()
+        module.register(ctx)
+        self.assertTrue(module._actions.handle_status()["dispatch_bound"])
+        for callback in ctx.unload:
+            callback()
+        self.assertFalse(module._actions.handle_status()["dispatch_bound"])
+        # probe_mutation_door is the honest read of the seam: with the handle cleared it reports
+        # "missing" and dispatches nothing, which is what a host operator sees in the preflight table.
+        probe = module._actions.probe_mutation_door()
+        self.assertEqual(probe["status"], "missing", probe)
+        self.assertEqual(ctx.dispatches, [], "a closed door must not reach the host")
 
     def test_registered_hook_handlers_never_raise_into_the_host(self):
         # A hook callback runs inside the host's own dispatch loop; raising there would break the

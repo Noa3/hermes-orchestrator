@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from . import policy
 from .model import CONTROL_NODE_TYPES, Graph, Node, utc_now
@@ -168,6 +168,35 @@ def _reachability_depth(graph: Graph) -> int:
     return max(depth.values(), default=0)
 
 
+def probe_assignees(registry: Mapping[str, Any] | None) -> set[str] | None:
+    """The assignee names a Registry probe actually knows, or ``None`` when it knows nothing.
+
+    ``None`` means "this probe cannot answer", which V6 must report as a gap rather than treat as an
+    empty set: an empty set would make every assignee in the plan fail V6 and read as a validation
+    failure instead of a missing capability. The three shapes a probe arrives in are all accepted,
+    because they come from three different host reads — the profile/agent list (``agents[].name``),
+    the board's own ``distinct tasks.assignee`` history (``observed_assignees``), and the plain
+    ``assignees`` list of :func:`orchestrator.kanban_view.assignee_probe`.
+    """
+    if registry is None:
+        return None
+    names: set[str] = set()
+    for key in ("assignees", "observed_assignees", "agents"):
+        for item in registry.get(key) or ():
+            if isinstance(item, str):
+                if item.strip():
+                    names.add(item.strip())
+            elif isinstance(item, Mapping):
+                for field in ("name", "assignee", "profile"):
+                    value = item.get(field)
+                    if isinstance(value, str) and value.strip():
+                        names.add(value.strip())
+    capabilities = registry.get("capabilities")
+    if isinstance(capabilities, Mapping):
+        names.update(str(k).strip() for k in capabilities if str(k).strip())
+    return names or None
+
+
 def validate_graph(
     graph: Graph,
     *,
@@ -257,13 +286,12 @@ def validate_graph(
             continue
 
     # V6 — the assignee must exist in the CURRENT probe (P8: never assumed).
-    known = None
-    if registry is not None:
-        known = set(registry.get("assignees") or ())
+    known = probe_assignees(registry)
+    if known is not None:
         for node in graph.nodes:
             if not node.is_task or not node.assignee or node.assignee == "unassigned":
                 continue
-            if known is not None and node.assignee not in known:
+            if node.assignee not in known:
                 add(Finding("V6", f"assignee {node.assignee!r} for node {node.id} is not in the "
                                   f"current Registry probe", (node.id,)))
             else:
@@ -275,10 +303,10 @@ def validate_graph(
                         add(Finding("V6", f"assignee {node.assignee!r} profile does not enable the "
                                           f"tools node {node.id} needs: {lacking}", (node.id,)))
     else:
-        gaps.append("Registry probe unavailable: V6 (assignee exists + profile tools) was NOT "
-                    "checked. The revision is not applied until it is.")
-        add(Finding("V6", "assignee existence not verified: no Registry probe in this call",
-                    severity="warning"))
+        gaps.append("Registry probe carries no assignee names: V6 (assignee exists + profile tools) "
+                    "was NOT checked. The revision is not applied until it is.")
+        add(Finding("V6", "assignee existence not verified: this Registry probe carries no assignee "
+                          "names to check against", severity="warning"))
 
     # V7 — one bound Kanban task per node.
     if bindings:

@@ -7,8 +7,12 @@ tests and in the gateway process it may not be. So the routes are declared here 
 handlers, and ``build_router()`` — the only function that touches FastAPI — wires that table to an
 ``APIRouter`` at call time. CI can therefore assert the exact public surface without a web framework.
 
-Handlers are read-only in this build. The mutation surface arrives with the apply/recovery paths (step 7),
-each behind an idempotency key, and they will be added to this same table so the gate stays honest.
+Handlers are read-only, and that is the design rather than a phase: every mutation goes through
+``ctx.register_rpc`` (``orchestrator/rpc.py``), because that is the channel the desktop actually uses, the
+one whose ``session_id`` we can audit, and the only door the host documents for a plugin to act on the
+user's behalf (``hermes_cli/plugin_rpc.py:18``). A POST route here would open a second mutation surface
+behind authentication we do not control, reachable without the click that ``confirmed`` stands for
+(ARCHITECTURE.md § 3, § 16).
 """
 
 from __future__ import annotations
@@ -91,6 +95,12 @@ def http_policy(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return 200, views.policy_view(query.get("mode") or None)
 
 
+def http_attention(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    return 200, views.attention(workflow_id=query.get("workflow_id") or None,
+                                state=query.get("state") or "open",
+                                limit=_int(query.get("limit"), 60))
+
+
 ROUTES: tuple[dict[str, Any], ...] = (
     {"method": "GET", "path": "/health", "handler": http_health, "params": (),
      "summary": "Liveness and plugin version."},
@@ -115,6 +125,9 @@ ROUTES: tuple[dict[str, Any], ...] = (
      "summary": "Read-only Kanban page plus what an import would validate into."},
     {"method": "GET", "path": "/policy", "handler": http_policy, "params": ("mode",),
      "summary": "The autonomy table as the engine enforces it, plus stored policies."},
+    {"method": "GET", "path": "/attention", "handler": http_attention,
+     "params": ("workflow_id", "state", "limit"),
+     "summary": "Needs Attention items, each with a live read of the task it points at."},
 )
 
 
