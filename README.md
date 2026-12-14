@@ -124,16 +124,30 @@ that a translation keeps its English placeholders. Backend sentences that arrive
 `gaps[]`, `policy.requires[]`) are rendered verbatim and are intentionally *not* translated: the UI has no
 sentence of its own to substitute for the engine's refusal.
 
+## Look and theme
+
+The pane is drawn with **Hermes Desktop's own components and theme**, so it looks like part of the app and
+follows it: light/dark mode, a different theme, and a live accent change repaint the Orchestrator tab too.
+
+* Controls are the host's components from `@hermes/plugin-sdk` — `Button`, `Badge`, `Checkbox`, `Input`,
+  `Textarea`, `Tabs`, `SegmentedControl` — declared in [`desktop/src/sdk.d.ts`](desktop/src/sdk.d.ts) with
+  the host source line that proves each exists.
+* Every colour, type face and radius comes from [`desktop/src/theme.ts`](desktop/src/theme.ts), which reads
+  the variables the host paints on every theme switch (`--ui-*` surfaces, strokes, text tiers and status
+  colours; `--dt-*` tokens), each with a neutral fallback for an older host.
+* `desktop/test/theme.test.ts` fails if a literal colour appears anywhere else in the pane.
+
 ## Run the tests
 
 No pytest, no network, no Hermes install:
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_*.py'   # 295 tests
+python3 -m unittest discover -s tests -p 'test_*.py'   # 366 tests
 python3 tools/check_imports.py                         # no sockets/threads/subprocesses; imports allow-listed
 python3 tools/check_names.py backend                   # no call site names something undefined
 npm --prefix desktop run typecheck
 npm --prefix desktop run check                         # bundle keeps only host-provided specifiers external
+npm --prefix desktop test                              # every desktop/test/*.test.ts (payloads, i18n, theme, …)
 ```
 
 The suite is hermetic on purpose: it pins `HERMES_HOME` and `HERMES_ORCHESTRATOR_DATA` to a scratch

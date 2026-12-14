@@ -5,6 +5,20 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+Pane only — the backend is unchanged, so the version stays 0.5.1 and no gateway restart is needed;
+reload the Orchestrator tab.
+
+### Changed
+
+* **The pane looks like Hermes Desktop and follows its theme.** Controls are the host's own components
+  (`Button`, `Badge`, `Checkbox`, `Input`, `Textarea`, `Tabs`, `SegmentedControl`); every colour, type face
+  and radius is a host theme variable (`desktop/src/theme.ts`), so light/dark mode, a theme switch and a
+  live accent change repaint the tab. The graph's states use the theme's semantic colours. 74 literal
+  colours are gone, and `desktop/test/theme.test.ts` keeps it that way.
+* Eight sentences that bypassed translation now have keys in both locales.
+
 ## 0.5.1 — see the project move, and survive an update
 
 ### Added

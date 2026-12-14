@@ -130,16 +130,31 @@ und dass eine Übersetzung die Platzhalter des englischen Originals behält. Sä
 *nicht* übersetzt: die Oberfläche hat keinen eigenen Satz, den sie an die Stelle der Ablehnung des Motors
 setzen dürfte.
 
+## Aussehen und Theme
+
+Das Pane wird mit **den Komponenten und dem Theme von Hermes Desktop** gezeichnet. Es sieht dadurch aus
+wie ein Teil der App und folgt ihr: Hell-/Dunkelmodus, ein anderes Theme und eine Akzentfarben-Änderung
+färben den Orchestrator-Tab mit um.
+
+* Bedienelemente sind die Host-Komponenten aus `@hermes/plugin-sdk` — `Button`, `Badge`, `Checkbox`,
+  `Input`, `Textarea`, `Tabs`, `SegmentedControl` —, deklariert in [`desktop/src/sdk.d.ts`](desktop/src/sdk.d.ts)
+  mit der Host-Quellzeile, die belegt, dass es sie gibt.
+* Jede Farbe, Schrift und Rundung kommt aus [`desktop/src/theme.ts`](desktop/src/theme.ts). Das Modul liest
+  die Variablen, die der Host bei jedem Theme-Wechsel neu setzt (`--ui-*` für Flächen, Linien, Textstufen und
+  Statusfarben; `--dt-*`), jeweils mit einem neutralen Ersatzwert für ältere Hosts.
+* `desktop/test/theme.test.ts` schlägt fehl, sobald irgendwo sonst im Pane eine feste Farbe steht.
+
 ## Tests ausführen
 
 Kein pytest, kein Netz, keine Hermes-Installation nötig:
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_*.py'   # 295 Tests
+python3 -m unittest discover -s tests -p 'test_*.py'   # 366 Tests
 python3 tools/check_imports.py                         # keine Sockets/Threads/Subprozesse; Importe allow-listed
 python3 tools/check_names.py backend                   # kein Aufruf nennt etwas Undefiniertes
 npm --prefix desktop run typecheck
 npm --prefix desktop run check                         # das Bundle hält nur Host-Specifier external
+npm --prefix desktop test                              # jede desktop/test/*.test.ts (Payloads, i18n, Theme, …)
 ```
 
 Die Suite ist absichtlich hermetisch: sie pinnt `HERMES_HOME` und `HERMES_ORCHESTRATOR_DATA` auf ein
