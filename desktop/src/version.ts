@@ -2,4 +2,4 @@
 //
 // The pane compares this against the version the backend reports, so a stale API is visible
 // instead of silently answered. Both halves of that comparison come from one constant.
-export const VERSION = '0.5.8'
+export const VERSION = '0.5.9'
