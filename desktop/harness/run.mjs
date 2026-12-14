@@ -466,6 +466,89 @@ async function scenario(page, base, seeded) {
     if (issues.length) throw new Error(issues.join(' | '))
     return seen.join(', ')
   })
+  await attempt('the project list searches by name, goal or id, and says when nothing matches', async () => {
+    const made = await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
+      method: 'plugin.hermes-orchestrator.project_create',
+      params: { name: 'Backup-Konzept', goal: 'Sicherungen planen', confirmed: true } }) })).json()
+    if (!made.result?.ok) throw new Error(`second project not created: ${JSON.stringify(made.result).slice(0, 200)}`)
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Projekte'))`)
+    await page.waitFor(`document.querySelector('input[aria-label="Projekte durchsuchen"]')`, 8000)
+    const type = (text) => page.js(`(() => { const el = document.querySelector('input[aria-label="Projekte durchsuchen"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(text)});
+      el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    const names = () => page.js(`[...document.querySelectorAll('strong')].map((e) => e.textContent).filter((t) => t === 'Release notes 0.5' || t === 'Backup-Konzept')`)
+    const both = await names()
+    if (both.length !== 2) throw new Error(`before searching: ${JSON.stringify(both)}`)
+    await type('sicherungen')
+    await page.waitFor(hasText('1 von 2'))
+    const found = await names()
+    if (JSON.stringify(found) !== '["Backup-Konzept"]') throw new Error(`searching "sicherungen": ${JSON.stringify(found)}`)
+    await page.shot('projects-search-de.png')
+    await type('quantencomputer')
+    await page.waitFor(hasText('Kein Projekt passt zu „quantencomputer“.'))
+    await type('')
+    if ((await names()).length !== 2) throw new Error('clearing the search did not bring both back')
+    return 'goal word finds one of two ("1 von 2"); no match is said; clearing shows both'
+  })
+
+  await attempt('a project goes out as a file, comes back as a new project, and duplicates — none of it with cards or autonomy', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Projekte'))`)
+    await page.waitFor(hasText('Release notes 0.5'))
+    // Downloads are recorded instead of saved (the desktop routes them to its native save dialog).
+    await page.js(`(() => { window.__downloads = []; HTMLAnchorElement.prototype.click = function () {
+      window.__downloads.push({ name: this.download, href: this.href }) } })()`)
+    const inCard = (projectName, buttonText) => `(() => { const title = [...document.querySelectorAll('strong')].find((e) => e.textContent === ${JSON.stringify(projectName)});
+      let n = title; while (n && ![...n.querySelectorAll('button')].some((b) => b.textContent.trim() === ${JSON.stringify(buttonText)})) n = n.parentElement;
+      return n && [...n.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(buttonText)}) })()`
+    await page.click(inCard('Release notes 0.5', 'Exportieren'))
+    await page.waitFor('window.__downloads.length === 1')
+    const download = await page.js('window.__downloads[0]')
+    if (!/^release-notes-0-5\.\d{4}-\d\d-\d\d\.orchestrator\.json$/.test(download.name)) throw new Error(`file name: ${download.name}`)
+    const text = await page.js(`fetch(window.__downloads[0].href).then((r) => r.text())`)
+    const doc = JSON.parse(text)
+    if (doc.format !== 'hermes-orchestrator.project' || doc.workflows.length < 1) throw new Error(`export: ${text.slice(0, 200)}`)
+    for (const card of seeded.cards) if (text.includes(card)) throw new Error(`the export carries card ${card}`)
+    await page.waitFor(hasText('Als release-notes-0-5.'))
+
+    // Back in as a new project: the picked file is read and checked before anything is sent.
+    await page.js(`(() => { const input = document.querySelector('input[type=file][aria-label="Ein Projekt aus einer Exportdatei importieren"]');
+      const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(text)}], 'export.json', { type: 'application/json' }));
+      input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`document.querySelector('[data-import-panel]') && document.querySelector('[data-import-panel]').textContent.includes('aus export.json')`)
+    await page.js(`(() => { const el = document.querySelector('[data-import-panel] input[type="text"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Release notes (Import)');
+      el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await page.shot('projects-import-de.png')
+    await page.click(tickFor('/project_import/'))
+    await page.click(sendButton('/project_import/'))
+    await page.waitFor(`[...document.querySelectorAll('strong')].some((e) => e.textContent === 'Release notes (Import)')`, 10000)
+
+    // Duplicate: the same, in one step.
+    await page.click(inCard('Release notes 0.5', 'Duplizieren'))
+    await page.waitFor(sendButton('/project_duplicate/'))
+    await page.click(tickFor('/project_duplicate/'))
+    await page.click(sendButton('/project_duplicate/'))
+    await page.waitFor(`[...document.querySelectorAll('strong')].some((e) => e.textContent === 'Release notes 0.5 (Kopie)')`, 10000)
+
+    const projects = (await (await fetch(`${base}/api/plugins/hermes-orchestrator/projects`)).json()).projects
+    const copies = projects.filter((p) => p.name === 'Release notes (Import)' || p.name === 'Release notes 0.5 (Kopie)')
+    if (copies.length !== 2 || copies.some((p) => p.workflow_count !== doc.workflows.length)) {
+      throw new Error(`copies: ${JSON.stringify(copies.map((p) => [p.name, p.workflow_count]))}`)
+    }
+    const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/status`)).json()
+    const imported = status.workflows.filter((w) => String(w.key ?? '').includes('@pr_'))
+    if (imported.length !== 2 * doc.workflows.length) throw new Error(`imported plans: ${imported.length}`)
+    if (imported.some((w) => w.status !== 'draft' || (w.bindings ?? []).length > 0 || (w.policy?.mode ?? 'manual') !== 'manual')) {
+      throw new Error(`an imported plan is not a fresh draft: ${JSON.stringify(imported.map((w) => [w.status, (w.bindings ?? []).length, w.policy?.mode]))}`)
+    }
+    return `${download.name} (${doc.workflows.length} plan, no card ids) → imported and duplicated: 2 new projects, `
+      + `${imported.length} plans, all drafts in Manual without cards`
+  })
+
   // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------
   await attempt('a plan at the size limit (57 nodes) is drawn within 1.5 s and stays readable', async () => {
     // The largest plan the Validator admits (V5: 60 nodes, depth 24, fan-out 4), stored through the RPC door.
@@ -520,7 +603,7 @@ async function scenario(page, base, seeded) {
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim() === 'Workflow')`)
     // The seeded plan with its running card (the limit plan above is the newest, so it is the default now).
     await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      const option = [...sel.options].find((o) => o.textContent.startsWith('Release notes 0.5'));
+      const option = [...sel.options].find((o) => o.value === ${JSON.stringify(seeded.workflow_id)});
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, option.value);
       sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await page.waitFor(`[...document.querySelectorAll('svg g[role="button"]')].some((g) => (g.getAttribute('aria-label') || '').startsWith('Write the feature section'))`, 10000)

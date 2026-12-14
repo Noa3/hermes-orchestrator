@@ -800,6 +800,24 @@ var en = {
   "project.title": "Projects",
   "project.none": "No project yet. A project is your filing system: it holds plans, and deleting it deletes none of them.",
   "project.new": "New project",
+  "project.export": "Export",
+  "project.exportHint": "Save this project as a file: its plans with every revision and its settings — no Kanban cards, no autonomy",
+  "project.exported": "Offered as {file} — the plans with every revision; no Kanban bindings, no autonomy.",
+  "project.exportFailed": "Export failed: {error}",
+  "project.duplicate": "Duplicate",
+  "project.copyName": "{name} (copy)",
+  "project.ack.duplicate": "I understand this creates a new project “{to}” with copies of the {count} plan(s) of “{name}”; the copies start as drafts in Manual, without Kanban cards.",
+  "project.import": "Import",
+  "project.importPick": "Import a project from an export file",
+  "project.importPreview": "{plans} plan(s) with {revisions} revision(s) from {file}",
+  "project.importLeavesOut": "Never carried by a file: Kanban cards (an imported plan starts unbound), autonomy (every plan starts in Manual), events, Needs Attention items and planning runs.",
+  "project.importInvalid": "This file cannot be imported: {reason}",
+  "project.ack.import": "I understand this creates project “{to}” with {plans} plan(s) from this file; they start as drafts in Manual, without Kanban cards.",
+  "project.importClose": "Close",
+  "project.search": "Search projects",
+  "project.searchPlaceholder": "Search by name, goal or id",
+  "project.searchCount": "{shown} of {total}",
+  "project.searchNone": "No project matches “{query}”.",
   "project.name": "Name",
   "project.goal": "What should be built? (a sentence or two is enough; the planner reads it)",
   "project.ack.createAndPlan": "I understand this opens a project in this plugin’s own database and — because “Plan automatically” is on in Settings — immediately starts a Hermes agent session that plans it on my configured model, which may cost tokens.",
@@ -1367,6 +1385,24 @@ var de = {
   "project.title": "Projekte",
   "project.none": "Noch kein Projekt. Ein Projekt ist deine Ablage: es hält Pläne, und es zu löschen löscht keinen davon.",
   "project.new": "Neues Projekt",
+  "project.export": "Exportieren",
+  "project.exportHint": "Dieses Projekt als Datei sichern: seine Pläne mit allen Revisionen und seine Einstellungen — keine Kanban-Karten, keine Autonomie",
+  "project.exported": "Als {file} angeboten — die Pläne mit allen Revisionen; keine Kanban-Bindungen, keine Autonomie.",
+  "project.exportFailed": "Export fehlgeschlagen: {error}",
+  "project.duplicate": "Duplizieren",
+  "project.copyName": "{name} (Kopie)",
+  "project.ack.duplicate": "Ich verstehe, dass dies ein neues Projekt „{to}“ mit Kopien der {count} Plan/Pläne von „{name}“ anlegt; die Kopien beginnen als Entwürfe im Modus Manuell, ohne Kanban-Karten.",
+  "project.import": "Importieren",
+  "project.importPick": "Ein Projekt aus einer Exportdatei importieren",
+  "project.importPreview": "{plans} Plan/Pläne mit {revisions} Revision(en) aus {file}",
+  "project.importLeavesOut": "Was eine Datei nie mitbringt: Kanban-Karten (ein importierter Plan beginnt ungebunden), Autonomie (jeder Plan beginnt im Modus Manuell), Ereignisse, Needs-Attention-Einträge und Planungsläufe.",
+  "project.importInvalid": "Diese Datei kann nicht importiert werden: {reason}",
+  "project.ack.import": "Ich verstehe, dass dies das Projekt „{to}“ mit {plans} Plan/Plänen aus dieser Datei anlegt; sie beginnen als Entwürfe im Modus Manuell, ohne Kanban-Karten.",
+  "project.importClose": "Schließen",
+  "project.search": "Projekte durchsuchen",
+  "project.searchPlaceholder": "Nach Name, Ziel oder ID suchen",
+  "project.searchCount": "{shown} von {total}",
+  "project.searchNone": "Kein Projekt passt zu „{query}“.",
   "project.name": "Name",
   "project.goal": "Was soll gebaut werden? (ein, zwei Sätze genügen; der Planer liest das)",
   "project.ack.createAndPlan": 'Ich verstehe, dass dies ein Projekt in der Datenbank dieses Plugins anlegt und — weil „Automatisch planen" in den Einstellungen an ist — sofort eine Hermes-Agentensitzung startet, die es mit meinem Modell plant, was Tokens kosten kann.',
@@ -1921,6 +1957,16 @@ function createProjectParams(input) {
 function renameProjectParams(input) {
   return { project_id: input.projectId, name: input.name.trim(), confirmed: true };
 }
+function importProjectParams(input) {
+  const params = { document: input.document, confirmed: true };
+  if (input.name && input.name.trim()) params.name = input.name.trim();
+  return params;
+}
+function duplicateProjectParams(input) {
+  const params = { project_id: input.projectId, confirmed: true };
+  if (input.name && input.name.trim()) params.name = input.name.trim();
+  return params;
+}
 function archiveProjectParams(input) {
   const params = { project_id: input.projectId, confirmed: true };
   if (input.reason) params.reason = input.reason;
@@ -2288,6 +2334,43 @@ function readSides(value) {
   const { left, right } = value;
   return typeof left === "number" && Number.isFinite(left) && typeof right === "number" && Number.isFinite(right) ? { left, right } : null;
 }
+function matchesProject(project, query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = [project.name, project.goal ?? "", project.description ?? "", project.project_id].join("\n").toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
+// src/transfer.ts
+var EXPORT_FORMAT = "hermes-orchestrator.project";
+var EXPORT_FORMAT_VERSION = 1;
+function exportFileName(name, isoDate) {
+  const slug = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "project";
+  return `${slug}.${isoDate.slice(0, 10)}.orchestrator.json`;
+}
+function readExport(text) {
+  let doc;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: "not JSON" };
+  }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { ok: false, reason: "not a JSON object" };
+  const d = doc;
+  if (d.format !== EXPORT_FORMAT) return { ok: false, reason: `not an orchestrator project export (${String(d.format ?? "no format")})` };
+  if (d.format_version !== EXPORT_FORMAT_VERSION) {
+    return { ok: false, reason: `format version ${String(d.format_version)}; this pane reads ${EXPORT_FORMAT_VERSION}` };
+  }
+  const project = d.project;
+  const name = typeof project?.name === "string" ? project.name.trim() : "";
+  if (!name) return { ok: false, reason: "the export names no project" };
+  const plans = Array.isArray(d.workflows) ? d.workflows : null;
+  if (plans === null) return { ok: false, reason: "the export has no list of plans" };
+  const revisions = plans.reduce((n, p) => n + (Array.isArray(p?.revisions) ? p.revisions.length : 0), 0);
+  const notIncluded = Array.isArray(d.not_included) ? d.not_included.map(String) : [];
+  const { ok: _ok, ...document2 } = d;
+  return { ok: true, document: document2, name, plans: plans.length, revisions, notIncluded };
+}
 
 // src/host-sessions.ts
 var SESSIONS_CHANGED = "sessions.changed";
@@ -2531,6 +2614,7 @@ function makeApi(ctx) {
       limit: input.limit
     }),
     workerTrail: (input) => call(ctx, "/worker-trail", { task_id: input.taskId, board: input.board ?? void 0 }),
+    projectExport: (projectId) => call(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call(ctx, "/worker-trail", { task_ids: input.taskIds.join(","), board: input.board ?? void 0 }),
     mutate: mutations
   };
@@ -2547,6 +2631,8 @@ var RPC = {
   assignAgent: `plugin.${PLUGIN_ID}.assign_agent`,
   projectCreate: `plugin.${PLUGIN_ID}.project_create`,
   projectRename: `plugin.${PLUGIN_ID}.project_rename`,
+  projectImport: `plugin.${PLUGIN_ID}.project_import`,
+  projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
   projectRestore: `plugin.${PLUGIN_ID}.project_restore`,
   projectDelete: `plugin.${PLUGIN_ID}.project_delete`,
@@ -2614,6 +2700,8 @@ var mutations = {
   assignAgent: (input) => send(RPC.assignAgent, assignAgentParams(input)),
   projectCreate: (input) => send(RPC.projectCreate, createProjectParams(input)),
   projectRename: (input) => send(RPC.projectRename, renameProjectParams(input)),
+  projectImport: (input) => send(RPC.projectImport, importProjectParams(input)),
+  projectDuplicate: (input) => send(RPC.projectDuplicate, duplicateProjectParams(input)),
   projectArchive: (input) => send(RPC.projectArchive, archiveProjectParams(input)),
   projectRestore: (input) => send(RPC.projectRestore, restoreProjectParams(input)),
   /** The one project verb that removes rows: its payload carries `intent: 'delete'` as a second lock. */
@@ -2648,6 +2736,8 @@ var VERB = {
   assignAgent: bare(RPC.assignAgent),
   projectCreate: bare(RPC.projectCreate),
   projectRename: bare(RPC.projectRename),
+  projectImport: bare(RPC.projectImport),
+  projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
   projectRestore: bare(RPC.projectRestore),
   projectDelete: bare(RPC.projectDelete),
@@ -3296,7 +3386,30 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
   const [pending, setPending] = useState2(null);
   const [renameTo, setRenameTo] = useState2("");
   const [linkWorkflow, setLinkWorkflow] = useState2("");
-  const rows = read.data?.projects ?? [];
+  const [query, setQuery] = useState2("");
+  const [importing, setImporting] = useState2(null);
+  const [importName, setImportName] = useState2("");
+  const fileInput = useRef2(null);
+  const [exported, setExported] = useState2(null);
+  const exportProject = async (p) => {
+    try {
+      const doc = await api.projectExport(p.project_id);
+      if (!doc.ok) throw new Error(String(doc.error ?? "the backend refused the export"));
+      const { ok: _ok, ...content } = doc;
+      const file = exportFileName(p.name, (/* @__PURE__ */ new Date()).toISOString());
+      const url = URL.createObjectURL(new Blob([JSON.stringify(content, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 6e4);
+      setExported({ id: p.project_id, text: t("project.exported", { file }) });
+    } catch (error) {
+      setExported({ id: p.project_id, text: t("project.exportFailed", { error: error instanceof Error ? error.message : String(error) }) });
+    }
+  };
+  const allRows = read.data?.projects ?? [];
+  const rows = allRows.filter((p) => matchesProject(p, query));
   const busy = mutation.outcome.phase === "running";
   const settled = mutation.outcome.phase === "settled";
   const trimmed = name.trim();
@@ -3310,21 +3423,90 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
     Card,
     {
       title: t("project.title"),
-      right: /* @__PURE__ */ jsx2(
-        Button,
-        {
-          variant: "outline",
-          size: "sm",
-          type: "button",
-          onClick: () => {
-            setCreating(!creating);
-            setPending(null);
-            mutation.reset();
-          },
-          children: creating ? t("project.close") : t("project.new")
-        }
-      ),
+      right: /* @__PURE__ */ jsxs2("span", { style: { display: "inline-flex", gap: "0.4rem" }, children: [
+        /* @__PURE__ */ jsx2(
+          "input",
+          {
+            ref: fileInput,
+            type: "file",
+            accept: ".json,application/json",
+            style: { display: "none" },
+            "aria-label": t("project.importPick"),
+            onChange: (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              void file.text().then((text) => {
+                const preview = readExport(text);
+                setImporting({ file: file.name, preview });
+                setImportName(preview.ok ? preview.name : "");
+                setAck(false);
+                mutation.reset();
+              });
+            }
+          }
+        ),
+        /* @__PURE__ */ jsx2(
+          Button,
+          {
+            variant: "outline",
+            size: "sm",
+            type: "button",
+            title: t("project.importPick"),
+            onClick: () => fileInput.current?.click(),
+            children: t("project.import")
+          }
+        ),
+        /* @__PURE__ */ jsx2(
+          Button,
+          {
+            variant: "outline",
+            size: "sm",
+            type: "button",
+            onClick: () => {
+              setCreating(!creating);
+              setPending(null);
+              mutation.reset();
+            },
+            children: creating ? t("project.close") : t("project.new")
+          }
+        )
+      ] }),
       children: [
+        importing !== null && /* @__PURE__ */ jsxs2("div", { "data-import-panel": true, style: S.cardBody, children: [
+          !importing.preview.ok ? /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted }, children: t("project.importInvalid", { reason: importing.preview.reason }) }) : settled ? /* @__PURE__ */ jsx2(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+            mutation.reset();
+            setImporting(null);
+            afterWrite();
+          } }) : /* @__PURE__ */ jsxs2(Fragment, { children: [
+            /* @__PURE__ */ jsx2("div", { children: t("project.importPreview", { plans: importing.preview.plans, revisions: importing.preview.revisions, file: importing.file }) }),
+            /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.2rem" }, children: t("project.importLeavesOut") }),
+            /* @__PURE__ */ jsx2(Field, { label: t("project.name"), value: importName, onChange: setImportName }),
+            /* @__PURE__ */ jsx2(
+              ConfirmControl,
+              {
+                ack,
+                onAck: setAck,
+                disabled: importName.trim() === "" ? t("project.nameRequired") : null,
+                busy,
+                buttonLabel: t("send.verb", { verb: VERB.projectImport }),
+                onClick: () => {
+                  const preview = importing.preview;
+                  if (!preview.ok) return;
+                  void mutation.run(
+                    () => api.mutate.projectImport({ document: preview.document, name: importName.trim() }),
+                    `${VERB.projectImport} ${importing.file}`
+                  ).then(() => reload());
+                },
+                children: importing.preview.ok ? t("project.ack.import", { to: importName.trim(), plans: importing.preview.plans }) : ""
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx2(Button, { variant: "ghost", size: "sm", type: "button", onClick: () => {
+            setImporting(null);
+            mutation.reset();
+          }, children: t("project.importClose") }) })
+        ] }),
         creating && /* @__PURE__ */ jsxs2("div", { style: S.cardBody, children: [
           /* @__PURE__ */ jsx2(Field, { label: t("project.name"), value: name, onChange: setName, placeholder: t("project.namePlaceholder") }),
           /* @__PURE__ */ jsx2(
@@ -3385,7 +3567,22 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
             }
           )
         ] }),
-        rows.length === 0 && !creating && /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("project.none") }),
+        allRows.length > 1 && /* @__PURE__ */ jsxs2("div", { style: { ...S.cardBody, display: "flex", gap: "0.6rem", alignItems: "center", flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx2("div", { style: { flex: "1 1 16rem", maxWidth: 420 }, children: /* @__PURE__ */ jsx2(
+            Input,
+            {
+              size: "sm",
+              type: "search",
+              value: query,
+              "aria-label": t("project.search"),
+              placeholder: t("project.searchPlaceholder"),
+              onChange: (e) => setQuery(e.target.value)
+            }
+          ) }),
+          query.trim() !== "" && /* @__PURE__ */ jsx2("span", { style: { color: C.textMuted, fontSize: 13 }, children: t("project.searchCount", { shown: rows.length, total: allRows.length }) })
+        ] }),
+        allRows.length === 0 && !creating && /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("project.none") }),
+        allRows.length > 0 && rows.length === 0 && /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("project.searchNone", { query: query.trim() }) }),
         rows.map((p) => /* @__PURE__ */ jsxs2("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
           /* @__PURE__ */ jsxs2("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
             /* @__PURE__ */ jsx2("strong", { children: p.name }),
@@ -3398,8 +3595,39 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
                 variant: "outline",
                 size: "sm",
                 type: "button",
+                title: t("project.exportHint"),
+                onClick: () => {
+                  void exportProject(p);
+                },
+                children: t("project.export")
+              }
+            ),
+            /* @__PURE__ */ jsx2(
+              Button,
+              {
+                variant: "outline",
+                size: "sm",
+                type: "button",
                 onClick: () => {
                   setAck(false);
+                  mutation.reset();
+                  setImporting(null);
+                  setRenameTo(t("project.copyName", { name: p.name }));
+                  setPending({ kind: "duplicate", id: p.project_id, name: p.name, count: p.workflow_count });
+                },
+                children: t("project.duplicate")
+              }
+            ),
+            /* @__PURE__ */ jsx2(
+              Button,
+              {
+                variant: "outline",
+                size: "sm",
+                type: "button",
+                onClick: () => {
+                  setAck(false);
+                  mutation.reset();
+                  setImporting(null);
                   setRenameTo(p.name);
                   setPending({ kind: "rename", id: p.project_id, name: p.name, count: p.workflow_count });
                 },
@@ -3414,6 +3642,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
                 type: "button",
                 onClick: () => {
                   setAck(false);
+                  mutation.reset();
+                  setImporting(null);
                   setLinkWorkflow(workflows[0]?.workflow_id ?? "");
                   setPending({ kind: "link", id: p.project_id, name: p.name, count: p.workflow_count });
                 },
@@ -3428,6 +3658,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
                 type: "button",
                 onClick: () => {
                   setAck(false);
+                  mutation.reset();
+                  setImporting(null);
                   setPending({ kind: "restore", id: p.project_id, name: p.name, count: p.workflow_count });
                 },
                 children: t("project.restore")
@@ -3440,6 +3672,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
                 type: "button",
                 onClick: () => {
                   setAck(false);
+                  mutation.reset();
+                  setImporting(null);
                   setPending({ kind: "archive", id: p.project_id, name: p.name, count: p.workflow_count });
                 },
                 children: t("project.archive")
@@ -3453,12 +3687,15 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
                 type: "button",
                 onClick: () => {
                   setAck(false);
+                  mutation.reset();
+                  setImporting(null);
                   setPending({ kind: "delete", id: p.project_id, name: p.name, count: p.workflow_count });
                 },
                 children: t("project.delete")
               }
             )
           ] }),
+          exported !== null && exported.id === p.project_id && /* @__PURE__ */ jsx2("div", { "data-exported": true, style: { color: C.textMuted, fontSize: 12, marginTop: "0.2rem" }, children: exported.text }),
           p.goal && /* @__PURE__ */ jsx2("div", { style: { opacity: 0.85, marginTop: "0.25rem", whiteSpace: "pre-wrap" }, children: p.goal }),
           /* @__PURE__ */ jsx2(ProjectStatus, { project: p, live: live.data?.ok ? live.data.rows : null, onOpenWorkflow }),
           /* @__PURE__ */ jsx2(PlanControl, { api, project: p, onChanged: reload }),
@@ -3485,19 +3722,19 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
                 }
               )
             ] })),
-            pending.kind === "rename" && /* @__PURE__ */ jsx2(Field, { label: t("project.name"), value: renameTo, onChange: setRenameTo }),
+            (pending.kind === "rename" || pending.kind === "duplicate") && /* @__PURE__ */ jsx2(Field, { label: t("project.name"), value: renameTo, onChange: setRenameTo }),
             /* @__PURE__ */ jsx2(
               ConfirmControl,
               {
                 ack,
                 onAck: setAck,
-                disabled: pending.kind === "link" && workflows.length === 0 ? t("project.noWorkflows") : pending.kind === "link" && linkWorkflow === "" ? t("project.pickWorkflow") : pending.kind === "rename" && renameTo.trim() === "" ? t("project.nameRequired") : pending.kind === "rename" && renameTo.trim() === pending.name ? t("project.renameSame") : null,
+                disabled: pending.kind === "link" && workflows.length === 0 ? t("project.noWorkflows") : pending.kind === "link" && linkWorkflow === "" ? t("project.pickWorkflow") : (pending.kind === "rename" || pending.kind === "duplicate") && renameTo.trim() === "" ? t("project.nameRequired") : pending.kind === "rename" && renameTo.trim() === pending.name ? t("project.renameSame") : null,
                 busy,
-                buttonLabel: pending.kind === "archive" ? t("send.verb", { verb: VERB.projectArchive }) : pending.kind === "restore" ? t("send.verb", { verb: VERB.projectRestore }) : pending.kind === "rename" ? t("send.verb", { verb: VERB.projectRename }) : pending.kind === "link" ? t("send.verb", { verb: VERB.projectLink }) : t("send.verb", { verb: VERB.projectDelete }),
+                buttonLabel: pending.kind === "archive" ? t("send.verb", { verb: VERB.projectArchive }) : pending.kind === "restore" ? t("send.verb", { verb: VERB.projectRestore }) : pending.kind === "rename" ? t("send.verb", { verb: VERB.projectRename }) : pending.kind === "link" ? t("send.verb", { verb: VERB.projectLink }) : pending.kind === "duplicate" ? t("send.verb", { verb: VERB.projectDuplicate }) : t("send.verb", { verb: VERB.projectDelete }),
                 onClick: () => {
                   const target = pending;
                   void mutation.run(
-                    () => target.kind === "archive" ? api.mutate.projectArchive({ projectId: target.id }) : target.kind === "restore" ? api.mutate.projectRestore({ projectId: target.id }) : target.kind === "rename" ? api.mutate.projectRename({ projectId: target.id, name: renameTo.trim() }) : target.kind === "link" ? api.mutate.projectLink({ projectId: target.id, workflowId: linkWorkflow }) : api.mutate.projectDelete({ projectId: target.id }),
+                    () => target.kind === "archive" ? api.mutate.projectArchive({ projectId: target.id }) : target.kind === "restore" ? api.mutate.projectRestore({ projectId: target.id }) : target.kind === "rename" ? api.mutate.projectRename({ projectId: target.id, name: renameTo.trim() }) : target.kind === "link" ? api.mutate.projectLink({ projectId: target.id, workflowId: linkWorkflow }) : target.kind === "duplicate" ? api.mutate.projectDuplicate({ projectId: target.id, name: renameTo.trim() }) : api.mutate.projectDelete({ projectId: target.id }),
                     `${target.kind} ${target.id}`
                   ).then(afterWrite);
                 },

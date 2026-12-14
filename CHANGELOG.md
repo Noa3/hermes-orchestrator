@@ -7,7 +7,27 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Added
+
+* **Export, import and duplicate a project.** *Exportieren* on a project card saves one JSON file — the
+  project, its settings and every revision of every plan — through the desktop's own save dialog (a read; nothing
+  is written on the backend). *Importieren* beside *Neues Projekt* reads a picked file in the pane, says what it
+  holds (plans, revisions) and what a file never brings, and creates a new project after one confirmed click.
+  *Duplizieren* is the same in one step, under a new name. A file never carries what would act on its own:
+  no Kanban bindings (an imported plan starts unbound), no autonomy (every plan starts in Manual, and a project's
+  *default_autonomy* override is not carried), no events or runs. Every graph of every revision passes the
+  Validator before anything is written, so a broken file leaves nothing behind (mutation-checked: without that
+  pass a half project stayed). Plans get new ids and keys (`<key>@<project>`), because a reused key would append
+  the import to someone else's plan. Backend `transfer.py` (5 tests), pane `transfer.ts` (3 tests), doors
+  `GET /projects/{id}/export`, `project_import`, `project_duplicate`; harness: exported, imported and duplicated
+  through the real handlers, no card id in the file, the copies are drafts in Manual without cards.
+* **Search in the project list** — every word typed must appear in the name, goal or id; *1 von 2* and a plain
+  *no project matches* when nothing does.
+
 ### Fixed
+
+* **A project action could show the previous action's answer instead of its own confirmation** (one answer is
+  shared by the project list). Opening any project action now starts from a clean slate.
 
 * **`/projects` read the Kanban board once per project** — the slowest read in the pane (60 ms at 40 projects,
   growing with each one). One board listing now serves every project of a read (25 ms; a test holds it to one

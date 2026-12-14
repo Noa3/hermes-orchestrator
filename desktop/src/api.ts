@@ -28,6 +28,8 @@ import {
   projectLinkParams,
   projectUnlinkParams,
   renameProjectParams,
+  importProjectParams,
+  duplicateProjectParams,
   restoreProjectParams,
   setPolicyParams,
   settingsSetParams,
@@ -749,6 +751,7 @@ export type Api = {
   attention(input?: { workflowId?: string; state?: string; limit?: number }): Promise<AttentionPayload>
   workerTrail(input: { taskId: string; board?: string | null }): Promise<WorkerTrailPayload>
   workerTrails(input: { taskIds: string[]; board?: string | null }): Promise<WorkerTrailsPayload>
+  projectExport(projectId: string): Promise<Record<string, unknown> & { ok: boolean; error?: string }>
   policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>
 }
 
@@ -786,6 +789,8 @@ export function makeApi(ctx: PluginContext): Api {
         limit: input.limit,
       }),
     workerTrail: (input) => call<WorkerTrailPayload>(ctx, '/worker-trail', { task_id: input.taskId, board: input.board ?? undefined }),
+    projectExport: (projectId) =>
+      call<Record<string, unknown> & { ok: boolean; error?: string }>(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call<WorkerTrailsPayload>(ctx, '/worker-trail', { task_ids: input.taskIds.join(','), board: input.board ?? undefined }),
     mutate: mutations,
   }
@@ -806,6 +811,8 @@ export const RPC = {
   assignAgent: `plugin.${PLUGIN_ID}.assign_agent`,
   projectCreate: `plugin.${PLUGIN_ID}.project_create`,
   projectRename: `plugin.${PLUGIN_ID}.project_rename`,
+  projectImport: `plugin.${PLUGIN_ID}.project_import`,
+  projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
   projectRestore: `plugin.${PLUGIN_ID}.project_restore`,
   projectDelete: `plugin.${PLUGIN_ID}.project_delete`,
@@ -913,6 +920,10 @@ export const mutations = {
   projectCreate: (input: CreateProjectInput) => send(RPC.projectCreate, createProjectParams(input)),
   projectRename: (input: { projectId: string; name: string }) =>
     send(RPC.projectRename, renameProjectParams(input)),
+  projectImport: (input: { document: Record<string, unknown>; name?: string }) =>
+    send(RPC.projectImport, importProjectParams(input)),
+  projectDuplicate: (input: { projectId: string; name?: string }) =>
+    send(RPC.projectDuplicate, duplicateProjectParams(input)),
   projectArchive: (input: { projectId: string; reason?: string }) =>
     send(RPC.projectArchive, archiveProjectParams(input)),
   projectRestore: (input: { projectId: string }) =>

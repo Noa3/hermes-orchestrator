@@ -202,3 +202,14 @@ export function readSides(value: unknown): StudioSides | null {
     ? { left, right }
     : null
 }
+
+
+/** The project list's search: every word typed must appear (case-insensitive) in the name, the goal, the
+ *  description or the id. An empty query keeps everything; nothing is ranked or reordered. */
+export function matchesProject(project: { name: string; goal?: string | null; description?: string | null;
+  project_id: string }, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return true
+  const text = [project.name, project.goal ?? '', project.description ?? '', project.project_id].join('\n').toLowerCase()
+  return words.every((w) => text.includes(w))
+}

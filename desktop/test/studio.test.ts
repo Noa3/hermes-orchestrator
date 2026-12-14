@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { SIDE_BOUNDS, boardCounts, clampSides, metrics, planRows, readSides, studioColumns, waves, type StudioGraph } from '../src/studio'
+import { SIDE_BOUNDS, boardCounts, clampSides, matchesProject, metrics, planRows, readSides, studioColumns, waves, type StudioGraph } from '../src/studio'
 
 // A split into two parallel branches that merge, then a review: the shape every view below has to agree on.
 const graph: StudioGraph = {
@@ -109,4 +109,15 @@ test('a stored width that is not two numbers is no choice at all', () => {
   assert.equal(readSides({ left: '320', right: 300 }), null)
   assert.equal(readSides(null), null)
   assert.equal(readSides({ left: Number.NaN, right: 1 }), null)
+})
+
+test('the project search: every word must appear in name, goal, description or id', () => {
+  const p = { project_id: 'pr_1a2b', name: 'Release notes 0.5', goal: 'Write the feature section', description: '' }
+  assert.equal(matchesProject(p, ''), true)
+  assert.equal(matchesProject(p, '  '), true)
+  assert.equal(matchesProject(p, 'release'), true)
+  assert.equal(matchesProject(p, 'FEATURE notes'), true)
+  assert.equal(matchesProject(p, 'pr_1a2b'), true)
+  assert.equal(matchesProject(p, 'release backup'), false)
+  assert.equal(matchesProject({ ...p, goal: null as unknown as string }, 'feature'), false)
 })

@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from . import views, worker_trail
+from . import transfer, views, worker_trail
 from .version import PLUGIN_ID, VERSION
 
 #: Mount prefix used by the host. We declare paths relative to it and never hardcode a port or host.
@@ -132,6 +132,12 @@ def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return (200, body) if body.get("ok") else (503, body)
 
 
+def http_project_export(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """A project export: a read whose answer is the file's content (the pane saves it)."""
+    body = transfer.export_project(path.get("project_id") or "")
+    return (200, body) if body.get("ok") else (404 if body.get("not_found") else 400, body)
+
+
 def http_worker_trail(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     """A running card's recent tool calls by name; which worker session is the board's own record."""
     many = [t for t in str(query.get("task_ids") or "").split(",") if t.strip()]
@@ -194,6 +200,8 @@ ROUTES: tuple[dict[str, Any], ...] = (
                 "computed without writing anything."},
     {"method": "GET", "path": "/agents", "handler": http_agents, "params": (), "degradable": True,
      "summary": "Agent registry: host profiles as capability, board assignees as presence."},
+    {"method": "GET", "path": "/projects/{project_id}/export", "handler": http_project_export, "params": ("project_id",),
+     "summary": "One project as a file: its plans with every revision and its settings; no bindings, no autonomy."},
     {"method": "GET", "path": "/projects", "handler": http_projects, "params": ("include_archived",),
      "summary": "Projects with their workflow counts; archived ones only when asked for."},
     {"method": "GET", "path": "/settings", "handler": http_settings, "params": ("project_id",),

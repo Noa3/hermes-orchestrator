@@ -146,6 +146,8 @@ class HttpSurface(unittest.TestCase):
         migrations.apply_migrations(conn)
         wf = store.ensure_workflow(conn, key="api", title="API", actor="user")
         store.put_revision(conn, wf["id"], two_node_plan(), base_revision=0, actor="user")
+        # A real project too, for the routes keyed on one (/projects/{project_id}/export).
+        project = store.create_project(conn, name="API")
         conn.commit()
         conn.close()
         try:
@@ -155,7 +157,7 @@ class HttpSurface(unittest.TestCase):
         for route in api.ROUTES:
             name, handler = route["path"], route["handler"]
             self.assertTrue(route["summary"], f"{name} has no summary")
-            status, payload = handler({}, {"workflow_id": wf["id"]})
+            status, payload = handler({}, {"workflow_id": wf["id"], "project_id": project["project_id"]})
             self.assertIsInstance(status, int, name)
             if status != 200:
                 # A route may only be non-200 here if it declares itself degradable — meaning a host

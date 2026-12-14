@@ -81,7 +81,8 @@ import { cardStep, stepLabel, workerLine, type RunNow, type TrailStep } from './
 import { zoomStep, type CanvasZoom } from './zoom'
 import { decide, markKey, nextDelaySeconds } from './notify'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
-import { SIDE_BOUNDS, clampSides, readSides, type StudioSides } from './studio'
+import { SIDE_BOUNDS, clampSides, matchesProject, readSides, type StudioSides } from './studio'
+import { exportFileName, readExport, type ExportPreview } from './transfer'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
 import {
@@ -148,6 +149,8 @@ const VERB = {
   assignAgent: bare(RPC.assignAgent),
   projectCreate: bare(RPC.projectCreate),
   projectRename: bare(RPC.projectRename),
+  projectImport: bare(RPC.projectImport),
+  projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
   projectRestore: bare(RPC.projectRestore),
   projectDelete: bare(RPC.projectDelete),
@@ -1086,7 +1089,7 @@ function Field({
  *  * the delete sentence says the plans are kept, because that is the fear a person actually has when
  *    pressing it, and the backend's answer names them as `kept_workflows`.
  */
-type ProjectAction = 'archive' | 'restore' | 'delete' | 'rename' | 'link'
+type ProjectAction = 'archive' | 'restore' | 'delete' | 'rename' | 'link' | 'duplicate'
 
 function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
   api: Api
@@ -1114,8 +1117,34 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
   const [renameTo, setRenameTo] = useState('')
   /** The plan chosen for a link, from the workflows the page already read — never a typed id. */
   const [linkWorkflow, setLinkWorkflow] = useState('')
+  /** The list's search text: filters what is shown, never what is read or written. */
+  const [query, setQuery] = useState('')
+  /** A picked export file, read locally and checked before anything is sent (transfer.ts). */
+  const [importing, setImporting] = useState<{ file: string; preview: ExportPreview } | null>(null)
+  const [importName, setImportName] = useState('')
+  const fileInput = useRef<HTMLInputElement | null>(null)
+  /** What the last export of a project did: saved under a name, or why not. */
+  const [exported, setExported] = useState<{ id: string; text: string } | null>(null)
+  const exportProject = async (p: ProjectRow): Promise<void> => {
+    try {
+      const doc = await api.projectExport(p.project_id)
+      if (!doc.ok) throw new Error(String(doc.error ?? 'the backend refused the export'))
+      const { ok: _ok, ...content } = doc
+      const file = exportFileName(p.name, new Date().toISOString())
+      const url = URL.createObjectURL(new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = file
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setExported({ id: p.project_id, text: t('project.exported', { file }) })
+    } catch (error) {
+      setExported({ id: p.project_id, text: t('project.exportFailed', { error: error instanceof Error ? error.message : String(error) }) })
+    }
+  }
 
-  const rows = read.data?.projects ?? []
+  const allRows = read.data?.projects ?? []
+  const rows = allRows.filter((p) => matchesProject(p, query))
   const busy = mutation.outcome.phase === 'running'
   const settled = mutation.outcome.phase === 'settled'
   const trimmed = name.trim()
@@ -1132,18 +1161,76 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
     <Card
       title={t('project.title')}
       right={
-        <Button variant="outline" size="sm"
-          type="button"
-          onClick={() => {
-            setCreating(!creating)
-            setPending(null)
-            mutation.reset()
-          }}
-        >
-          {creating ? t('project.close') : t('project.new')}
-        </Button>
+        <span style={{ display: 'inline-flex', gap: '0.4rem' }}>
+          <input ref={fileInput} type="file" accept=".json,application/json" style={{ display: 'none' }}
+            aria-label={t('project.importPick')}
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              void file.text().then((text) => {
+                const preview = readExport(text)
+                setImporting({ file: file.name, preview })
+                setImportName(preview.ok ? preview.name : '')
+                setAck(false)
+                mutation.reset()
+              })
+            }} />
+          <Button variant="outline" size="sm" type="button" title={t('project.importPick')}
+            onClick={() => fileInput.current?.click()}>{t('project.import')}</Button>
+          <Button variant="outline" size="sm"
+            type="button"
+            onClick={() => {
+              setCreating(!creating)
+              setPending(null)
+              mutation.reset()
+            }}
+          >
+            {creating ? t('project.close') : t('project.new')}
+          </Button>
+        </span>
       }
     >
+      {importing !== null && (
+        <div data-import-panel style={S.cardBody}>
+          {!importing.preview.ok ? (
+            <div style={{ color: C.textMuted }}>{t('project.importInvalid', { reason: importing.preview.reason })}</div>
+          ) : settled ? (
+            <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setImporting(null); afterWrite() }} />
+          ) : (
+            <>
+              <div>{t('project.importPreview', { plans: importing.preview.plans, revisions: importing.preview.revisions, file: importing.file })}</div>
+              {/* The rule the backend enforces whatever the file says, in the person's language. */}
+              <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.2rem' }}>{t('project.importLeavesOut')}</div>
+              <Field label={t('project.name')} value={importName} onChange={setImportName} />
+              <ConfirmControl
+                ack={ack}
+                onAck={setAck}
+                disabled={importName.trim() === '' ? t('project.nameRequired') : null}
+                busy={busy}
+                buttonLabel={t('send.verb', { verb: VERB.projectImport })}
+                onClick={() => {
+                  const preview = importing.preview
+                  if (!preview.ok) return
+                  void mutation
+                    .run(() => api.mutate.projectImport({ document: preview.document, name: importName.trim() }),
+                      `${VERB.projectImport} ${importing.file}`)
+                    .then(() => reload())
+                }}
+              >
+                {importing.preview.ok
+                  ? t('project.ack.import', { to: importName.trim(), plans: importing.preview.plans })
+                  : ''}
+              </ConfirmControl>
+            </>
+          )}
+          <div style={{ marginTop: '0.4rem' }}>
+            <Button variant="ghost" size="sm" type="button" onClick={() => { setImporting(null); mutation.reset() }}>
+              {t('project.importClose')}
+            </Button>
+          </div>
+        </div>
+      )}
       {creating && (
         <div style={S.cardBody}>
           <Field label={t('project.name')} value={name} onChange={setName} placeholder={t('project.namePlaceholder')} />
@@ -1203,7 +1290,23 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
         </div>
       )}
 
-      {rows.length === 0 && !creating && <div style={S.empty}>{t('project.none')}</div>}
+      {allRows.length > 1 && (
+        <div style={{ ...S.cardBody, display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 16rem', maxWidth: 420 }}>
+            <Input size="sm" type="search" value={query} aria-label={t('project.search')}
+              placeholder={t('project.searchPlaceholder')} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          {query.trim() !== '' && (
+            <span style={{ color: C.textMuted, fontSize: 13 }}>
+              {t('project.searchCount', { shown: rows.length, total: allRows.length })}
+            </span>
+          )}
+        </div>
+      )}
+      {allRows.length === 0 && !creating && <div style={S.empty}>{t('project.none')}</div>}
+      {allRows.length > 0 && rows.length === 0 && (
+        <div style={S.empty}>{t('project.searchNone', { query: query.trim() })}</div>
+      )}
 
       {rows.map((p) => (
         <div key={p.project_id} style={{ ...S.cardBody, borderTop: LINE }}>
@@ -1212,10 +1315,26 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
             <Badge tone="plain">{t('project.plans', { count: p.workflow_count })}</Badge>
             <Badge tone={p.status === 'archived' ? 'stale' : 'plain'}>{p.status}</Badge>
             <span style={{ ...S.mono, opacity: 0.6 }}>{p.project_id}</span>
+            <Button variant="outline" size="sm" type="button" title={t('project.exportHint')}
+              onClick={() => { void exportProject(p) }}>{t('project.export')}</Button>
             <Button variant="outline" size="sm"
               type="button"
               onClick={() => {
                 setAck(false)
+                mutation.reset()
+                setImporting(null)
+                setRenameTo(t('project.copyName', { name: p.name }))
+                setPending({ kind: 'duplicate', id: p.project_id, name: p.name, count: p.workflow_count })
+              }}
+            >
+              {t('project.duplicate')}
+            </Button>
+            <Button variant="outline" size="sm"
+              type="button"
+              onClick={() => {
+                setAck(false)
+                mutation.reset()
+                setImporting(null)
                 setRenameTo(p.name)
                 setPending({ kind: 'rename', id: p.project_id, name: p.name, count: p.workflow_count })
               }}
@@ -1226,6 +1345,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
               type="button"
               onClick={() => {
                 setAck(false)
+                mutation.reset()
+                setImporting(null)
                 setLinkWorkflow(workflows[0]?.workflow_id ?? '')
                 setPending({ kind: 'link', id: p.project_id, name: p.name, count: p.workflow_count })
               }}
@@ -1237,6 +1358,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
                 type="button"
                 onClick={() => {
                   setAck(false)
+                  mutation.reset()
+                  setImporting(null)
                   setPending({ kind: 'restore', id: p.project_id, name: p.name, count: p.workflow_count })
                 }}
               >
@@ -1247,6 +1370,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
                 type="button"
                 onClick={() => {
                   setAck(false)
+                  mutation.reset()
+                  setImporting(null)
                   setPending({ kind: 'archive', id: p.project_id, name: p.name, count: p.workflow_count })
                 }}
               >
@@ -1257,12 +1382,17 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
               type="button"
               onClick={() => {
                 setAck(false)
+                mutation.reset()
+                setImporting(null)
                 setPending({ kind: 'delete', id: p.project_id, name: p.name, count: p.workflow_count })
               }}
             >
               {t('project.delete')}
             </Button>
           </div>
+          {exported !== null && exported.id === p.project_id && (
+            <div data-exported style={{ color: C.textMuted, fontSize: 12, marginTop: '0.2rem' }}>{exported.text}</div>
+          )}
           {p.goal && <div style={{ opacity: 0.85, marginTop: '0.25rem', whiteSpace: 'pre-wrap' }}>{p.goal}</div>}
           <ProjectStatus project={p} live={live.data?.ok ? live.data.rows : null} onOpenWorkflow={onOpenWorkflow} />
           <PlanControl api={api} project={p} onChanged={reload} />
@@ -1298,7 +1428,7 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
                       </label>
                     )
                   )}
-                  {pending.kind === 'rename' && (
+                  {(pending.kind === 'rename' || pending.kind === 'duplicate') && (
                     <Field label={t('project.name')} value={renameTo} onChange={setRenameTo} />
                   )}
                   <ConfirmControl
@@ -1309,7 +1439,7 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
                         ? t('project.noWorkflows')
                         : pending.kind === 'link' && linkWorkflow === ''
                           ? t('project.pickWorkflow')
-                          : pending.kind === 'rename' && renameTo.trim() === ''
+                          : (pending.kind === 'rename' || pending.kind === 'duplicate') && renameTo.trim() === ''
                             ? t('project.nameRequired')
                             : pending.kind === 'rename' && renameTo.trim() === pending.name
                               ? t('project.renameSame')
@@ -1325,7 +1455,9 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
                             ? t('send.verb', { verb: VERB.projectRename })
                             : pending.kind === 'link'
                               ? t('send.verb', { verb: VERB.projectLink })
-                              : t('send.verb', { verb: VERB.projectDelete })
+                              : pending.kind === 'duplicate'
+                                ? t('send.verb', { verb: VERB.projectDuplicate })
+                                : t('send.verb', { verb: VERB.projectDelete })
                     }
                     onClick={() => {
                       const target = pending
@@ -1340,7 +1472,9 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
                                   ? api.mutate.projectRename({ projectId: target.id, name: renameTo.trim() })
                                   : target.kind === 'link'
                                     ? api.mutate.projectLink({ projectId: target.id, workflowId: linkWorkflow })
-                                    : api.mutate.projectDelete({ projectId: target.id }),
+                                    : target.kind === 'duplicate'
+                                      ? api.mutate.projectDuplicate({ projectId: target.id, name: renameTo.trim() })
+                                      : api.mutate.projectDelete({ projectId: target.id }),
                           `${target.kind} ${target.id}`,
                         )
                         .then(afterWrite)

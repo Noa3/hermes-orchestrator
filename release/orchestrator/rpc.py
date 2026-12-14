@@ -25,6 +25,7 @@ from . import advisor as advisor_mod
 from . import db as db_mod
 from . import policy as policy_mod
 from . import store as store_mod
+from . import transfer as transfer_mod
 from . import views
 from .actions import Origin
 from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_AGENT,
@@ -33,7 +34,8 @@ from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_
                       RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_PROJECT_ARCHIVE,
                       RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_LINK, RPC_PROJECT_PLAN_RECORD,
                       RPC_PROJECT_PLAN_START, RPC_PROJECT_RENAME,
-                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_READ, RPC_RECONCILE, RPC_SETTINGS_SET,
+                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_PROJECT_IMPORT, RPC_PROJECT_DUPLICATE,
+                      RPC_READ, RPC_RECONCILE, RPC_SETTINGS_SET,
                       RPC_STATUS, RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
 from . import api as api_mod
 from . import planning as planning_mod
@@ -300,6 +302,33 @@ def project_rename_handler(params: dict[str, Any] | None = None, *, session_id: 
         project_id=project_id, name=name)
 
 
+def project_import_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                           ) -> dict[str, Any]:
+    """A new project from an export document the pane read from a file the person picked."""
+    params = params or {}
+    if not isinstance(params.get("document"), dict):
+        return {"ok": False, "error": "document is required: the export, as a JSON object"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("importing a project")
+    return transfer_mod.import_project(
+        origin=Origin.ui(rpc=RPC_PROJECT_IMPORT, confirmed=True, session_id=session_id),
+        document=params["document"], name=_str(params, "name").strip() or None)
+
+
+def project_duplicate_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                              ) -> dict[str, Any]:
+    """A copy of a project and its plans, as an import of its own export."""
+    params = params or {}
+    project_id = _str(params, "project_id")
+    if not project_id:
+        return {"ok": False, "error": "project_id is required"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("duplicating a project")
+    return transfer_mod.duplicate_project(
+        origin=Origin.ui(rpc=RPC_PROJECT_DUPLICATE, confirmed=True, session_id=session_id),
+        project_id=project_id, name=_str(params, "name").strip() or None)
+
+
 def project_archive_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
                             ) -> dict[str, Any]:
     """Archive: the preferred verb. It hides the project and deletes nothing."""
@@ -560,6 +589,11 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
      "Open a project — this plugin's own row; it touches no board, no file and no profile"),
     (RPC_PROJECT_RENAME, project_rename_handler,
      "Rename a project (needs a confirmed click; writes our row and an event)"),
+    (RPC_PROJECT_IMPORT, project_import_handler,
+     "Import a project from an export (needs a confirmed click; checks every graph before writing anything; "
+     "plans start as drafts in Manual, unbound)"),
+    (RPC_PROJECT_DUPLICATE, project_duplicate_handler,
+     "Duplicate a project with its plans (needs a confirmed click; the copy starts as drafts in Manual, unbound)"),
     (RPC_PROJECT_ARCHIVE, project_archive_handler,
      "Archive a project so it leaves the list without anything being deleted"),
     (RPC_PROJECT_RESTORE, project_restore_handler,

@@ -99,6 +99,8 @@ RPC_PROJECT_RESTORE = "project_restore"
 RPC_PROJECT_DELETE = "project_delete"
 RPC_PROJECT_LINK = "project_link"
 RPC_PROJECT_UNLINK = "project_unlink"
+RPC_PROJECT_IMPORT = "project_import"
+RPC_PROJECT_DUPLICATE = "project_duplicate"
 RPC_WORKFLOW_COMPLETE = "workflow_complete"
 RPC_SETTINGS_SET = "settings_set"
 RPC_PROJECT_PLAN_START = "project_plan_start"
@@ -126,6 +128,8 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_POLICY_SET,
     RPC_PROJECT_CREATE,
     RPC_PROJECT_RENAME,
+    RPC_PROJECT_IMPORT,
+    RPC_PROJECT_DUPLICATE,
     RPC_PROJECT_ARCHIVE,
     RPC_PROJECT_RESTORE,
     RPC_PROJECT_DELETE,
