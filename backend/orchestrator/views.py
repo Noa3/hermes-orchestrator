@@ -417,12 +417,15 @@ def projects(*, include_archived: bool = False) -> dict[str, Any]:
         rows = store_mod.list_projects(conn, include_archived=include_archived)
         counts = {str(r["project_id"]): int(r["n"]) for r in conn.execute(
             "SELECT project_id, COUNT(*) AS n FROM project_workflow GROUP BY project_id").fetchall()}
+        from . import planning as planning_mod
+        runs = planning_mod.latest_runs(conn)
     finally:
         conn.close()
     items: list[dict[str, Any]] = []
     for row in rows:
         item = dict(row)
         item["workflow_count"] = counts.get(str(item["project_id"]), 0)
+        item["latest_run"] = runs.get(str(item["project_id"]))
         items.append(item)
     return {
         "ok": True,

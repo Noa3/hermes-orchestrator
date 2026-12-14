@@ -619,9 +619,41 @@ def _audit_attempt(decision: policy_mod.Decision, *, wid: str | None,
         pass
 
 
+def _file_under_project(conn: Any, origin: Origin, *, project_id: str, workflow_id: str, created: bool) -> None:
+    """Link a defined plan to its project, inside the definition's own transaction.
+
+    A NEW workflow also gets the autonomy the person configured for that project (setting
+    ``default_autonomy``, project override -> global -> default). An existing workflow is never re-moded
+    here: a settings change must not silently widen what an already-running plan may do — that is
+    ``policy_set``'s job, behind its own confirmation. The mode is applied *from* the person's setting, so
+    the audit names that setting as the source instead of the agent that happened to call the door.
+    """
+    from . import settings as settings_mod  # local: settings imports store, and store is imported here
+
+    already = project_id in store_mod.projects_for_workflow(conn, workflow_id)
+    store_mod.link_workflow(conn, project_id, workflow_id)
+    if not already:
+        events_mod.append_event(conn, source=origin.event_source, type="project.workflow_linked",
+                                source_ref=project_id, actor=origin.actor,
+                                payload={"workflow_id": workflow_id, "door": origin.door,
+                                         "via": "define_workflow"})
+    if not created:
+        return
+    chosen = settings_mod.effective(conn, project_id)["default_autonomy"]
+    before = store_mod.get_policy(conn, workflow_id)
+    store_mod.set_policy(conn, workflow_id, mode=chosen["value"], limits=before.get("limits"),
+                         actor=f"settings:default_autonomy ({chosen['source']})")
+    events_mod.append_event(conn, source=origin.event_source, type="policy.applied_from_settings",
+                            source_ref=workflow_id, actor=origin.actor,
+                            payload={"workflow_id": workflow_id, "project_id": project_id,
+                                     "mode": chosen["value"], "setting_source": chosen["source"],
+                                     "previous_mode": before.get("mode")})
+
+
 def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
                     title: str | None = None, board: str | None = None,
-                    base_revision: int | None = None, note: str | None = None) -> dict[str, Any]:
+                    base_revision: int | None = None, note: str | None = None,
+                    project_id: str | None = None) -> dict[str, Any]:
     """Store a workflow definition as a revision of a workflow *we* own. Creating is just the case
     where the workflow does not exist yet, so one door serves both and neither can invent a Kanban
     task.
@@ -667,10 +699,16 @@ def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
         wid = str(row["id"]) if row else None
         pol = store_mod.get_policy(conn, wid or store_mod.GLOBAL_POLICY)
         return {"wid": wid, "board": str(row["board"]) if row and row["board"] else None,
-                "status": str(row["status"]) if row else None, "policy": pol}
+                "status": str(row["status"]) if row else None, "policy": pol,
+                "project_known": (store_mod.get_project(conn, project_id) is not None) if project_id else None}
 
     with db_mod.db() as conn:
         before = lookup(conn)
+    if project_id and not before["project_known"]:
+        return _result(origin, action, ok=False,
+                       reason=f"no project {project_id!r} in this plugin's database, so nothing was stored:"
+                              f" a plan must not be filed under a project that does not exist",
+                       gaps=gaps, effect=dict(_DEFINITION_EFFECT))
     wid = before["wid"]
     pol = before["policy"]
     limits = policy_mod.Limits.from_json(pol.get("limits"))
@@ -732,6 +770,8 @@ def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
                              (slug, model.utc_now(), new_id))
             store_mod.record_decision(conn, decision, workflow_id=new_id,
                                       context={**audit_context, "created_workflow": created})
+            if project_id:
+                _file_under_project(conn, origin, project_id=project_id, workflow_id=new_id, created=created)
             head_row = conn.execute(
                 "SELECT revision, content_hash FROM workflow_revision WHERE workflow_id = ?"
                 " ORDER BY revision DESC LIMIT 1", (new_id,)).fetchone()

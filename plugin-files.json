@@ -60,6 +60,10 @@
       "dest": "orchestrator/paths.py"
     },
     {
+      "source": "backend/orchestrator/planning.py",
+      "dest": "orchestrator/planning.py"
+    },
+    {
       "source": "backend/orchestrator/policy.py",
       "dest": "orchestrator/policy.py"
     },

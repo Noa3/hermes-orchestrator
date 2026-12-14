@@ -1,10 +1,15 @@
 """Orchestrator settings: a declared spec, global defaults and per-project overrides.
 
 Why a declared spec rather than a free key/value store: these settings decide what "describe it and it
-gets built" may do without another click — the autonomy a new project starts with, whether planning
-starts as soon as a project exists, whether the advisor may apply its own recommendation. A typo must not
-become a setting nobody reads, and a truthy string must not switch a boolean on, so every write is checked
-against ``SPEC`` on the server and anything undeclared is refused.
+gets built" may do without another click — the autonomy a new project starts with, and whether planning
+starts as soon as a project exists. A typo must not become a setting nobody reads, and a truthy string must
+not switch a boolean on, so every write is checked against ``SPEC`` on the server and anything undeclared is
+refused.
+
+Self-repair is deliberately not a setting of its own. It *is* the autonomy mode, which the policy enforces
+on every recovery action (Manual: a person confirms; Assisted: repair and report; Autonomous: repair within
+the retry budget). A separate switch could only reword the planner's prompt, and a prompt instruction is not
+an enforced limit.
 
 Only a person changes them: the ``ui`` door with a literal ``true`` (the same rule as the autonomy door).
 An agent can read them, because a planner has to know the limits it plans inside, but has no door to
@@ -48,9 +53,6 @@ SPEC: dict[str, Spec] = {spec.key: spec for spec in (
     Spec("auto_plan_on_create", "bool", False,
          summary="Start the planning agent as soon as a project with a description is created. Off by "
                  "default, because it starts a Hermes agent session on your configured model."),
-    Spec("auto_resolve", "bool", False,
-         summary="Let the advisor apply its own recommendation for a problem, within the autonomy mode and "
-                 "the retry budget. Off: it only recommends, and the problem waits in Needs Attention."),
     Spec("planner_instructions", "text", "", max_len=2000,
          summary="Extra guidance appended to every planning brief (conventions, tools to prefer, what to "
                  "avoid). Plain text; it is data for the planner, never an override of the safety rules."),

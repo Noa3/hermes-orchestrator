@@ -1,11 +1,13 @@
 """Orchestrator settings: one validated table, global defaults plus per-project overrides.
 
 Settings decide what "describe it and it gets built" is allowed to do on its own: the autonomy a new
-project starts with, whether planning starts the moment a project is created, and whether the advisor may
-apply its own recommendations. Because they widen what happens without a further click, they follow the
-same rule as the autonomy door: only a person can change them (the ``ui`` door with a literal ``true``),
-the server validates every value against a declared spec, and an unknown key is refused rather than
-stored — a typo must not silently become a setting nobody reads.
+project starts with, and whether planning starts the moment a project is created. Self-repair is
+deliberately NOT a separate switch: it is the autonomy mode, which the policy enforces (Manual asks,
+Assisted repairs and reports, Autonomous repairs within the retry budget) — a second switch that only
+reworded a prompt would be a control without enforcement. Because settings widen what happens without a
+further click, they follow the autonomy door's rule: only a person can change them (the ``ui`` door with a
+literal ``true``), the server validates every value against a declared spec, and an unknown key is refused
+rather than stored — a typo must not silently become a setting nobody reads.
 """
 
 import os
@@ -46,9 +48,14 @@ class Defaults(SettingsCase):
             self.assertEqual(rows[key]["source"], "default", key)
 
     def test_the_defaults_never_spend_or_act_on_their_own(self):
-        # A fresh install must not start an agent, or apply a recommendation, without being told to.
+        # A fresh install must not start an agent without being told to, and starts in Manual.
         self.assertIs(settings.SPEC["auto_plan_on_create"].default, False)
-        self.assertIs(settings.SPEC["auto_resolve"].default, False)
+        self.assertEqual(settings.SPEC["default_autonomy"].default, "manual")
+
+    def test_there_is_no_separate_self_repair_switch(self):
+        # Self-repair is the autonomy mode, enforced by the policy. A switch that only reworded the
+        # planning prompt would be a control without enforcement.
+        self.assertNotIn("auto_resolve", settings.SPEC)
 
 
 class Writing(SettingsCase):
@@ -70,7 +77,7 @@ class Writing(SettingsCase):
 
     def test_refuses_a_string_where_a_boolean_is_declared(self):
         # "false" is truthy; the same rule every door learned in cb23527.
-        out = rpc.settings_set_handler({"key": "auto_resolve", "value": "false", "confirmed": True})
+        out = rpc.settings_set_handler({"key": "auto_plan_on_create", "value": "false", "confirmed": True})
         self.assertFalse(out["ok"])
 
     def test_a_global_write_is_read_back_and_audited(self):
@@ -99,10 +106,10 @@ class Writing(SettingsCase):
         self.assertFalse(out["ok"])
 
     def test_reset_removes_the_stored_value_and_falls_back(self):
-        rpc.settings_set_handler({"key": "auto_resolve", "value": True, "confirmed": True})
-        out = rpc.settings_set_handler({"key": "auto_resolve", "reset": True, "confirmed": True})
+        rpc.settings_set_handler({"key": "auto_plan_on_create", "value": True, "confirmed": True})
+        out = rpc.settings_set_handler({"key": "auto_plan_on_create", "reset": True, "confirmed": True})
         self.assertTrue(out["ok"], out)
-        row = self.effective()["auto_resolve"]
+        row = self.effective()["auto_plan_on_create"]
         self.assertEqual((row["value"], row["source"]), (False, "default"))
 
     def test_text_settings_are_bounded(self):

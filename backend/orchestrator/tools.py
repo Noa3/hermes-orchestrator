@@ -174,6 +174,10 @@ DEFINE_SCHEMA = {
                                              " want a concurrent edit to fail instead of overwrite (I1)."},
             "note": {"type": "string",
                      "description": "Why this revision exists. Goes into the event log a person reads."},
+            "project_id": {"type": "string",
+                           "description": "The project this plan belongs to (from your planning brief). The plan"
+                                          " is filed under it, and a NEW workflow starts with the autonomy the"
+                                          " person configured for that project. An unknown id stores nothing."},
         },
         "required": ["key", "graph"],
     },
@@ -194,7 +198,8 @@ def define_workflow_handler(args: dict[str, Any] | None = None, **_kw: Any) -> s
         origin=Origin.tool(tool=TOOL_DEFINE_WORKFLOW), key=key, graph=graph,
         title=str(args.get("title") or "") or None, board=str(args.get("board") or "") or None,
         base_revision=int(base) if base is not None and str(base) != "" else None,
-        note=str(args.get("note") or "") or None))
+        note=str(args.get("note") or "") or None,
+        project_id=str(args.get("project_id") or "") or None))
 
 
 # --- orchestrator_create_tasks -------------------------------------------------

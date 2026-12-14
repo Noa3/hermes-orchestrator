@@ -31,9 +31,11 @@ from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_
                       RPC_ATTENTION_REPLY,
                       RPC_CREATE_TASKS, RPC_DEFINE_WORKFLOW, RPC_EVENTS, RPC_HANDOFF,
                       RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_PROJECT_ARCHIVE,
-                      RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_LINK, RPC_PROJECT_RENAME,
+                      RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_LINK, RPC_PROJECT_PLAN_RECORD,
+                      RPC_PROJECT_PLAN_START, RPC_PROJECT_RENAME,
                       RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_RECONCILE, RPC_SETTINGS_SET,
                       RPC_STATUS, RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
+from . import planning as planning_mod
 from . import settings as settings_mod
 
 
@@ -132,7 +134,8 @@ def define_workflow_handler(params: dict[str, Any] | None = None, *, session_id:
         key=key, graph=graph, title=_str(params, "title") or None,
         board=_str(params, "board") or None,
         base_revision=int(base) if base is not None and str(base) != "" else None,
-        note=_str(params, "note") or None)
+        note=_str(params, "note") or None,
+        project_id=_str(params, "project_id") or None)
 
 
 def import_board_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
@@ -411,6 +414,37 @@ def settings_set_handler(params: dict[str, Any] | None = None, *, session_id: st
         key=key, value=params.get("value"), project_id=_str(params, "project_id") or None, reset=reset)
 
 
+def project_plan_start_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                               ) -> dict[str, Any]:
+    """Record a planning run and return the brief the pane sends to a new Hermes agent session."""
+    params = params or {}
+    project_id = _str(params, "project_id")
+    if not project_id:
+        return {"ok": False, "error": "project_id is required"}
+    if params.get("confirmed") is not True:
+        return {"ok": False,
+                "error": "confirmed must be true: this starts a Hermes agent session on the person's model,"
+                         " which may cost tokens, so the pane has to say so before it is pressed"}
+    return planning_mod.start(
+        origin=Origin.ui(rpc=RPC_PROJECT_PLAN_START, confirmed=True, session_id=session_id),
+        project_id=project_id)
+
+
+def project_plan_record_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                                ) -> dict[str, Any]:
+    """Record which session received a planning brief, or why sending it failed."""
+    params = params or {}
+    run_id = _str(params, "run_id")
+    if not run_id:
+        return {"ok": False, "error": "run_id is required"}
+    if params.get("confirmed") is not True:
+        return {"ok": False, "error": "confirmed must be true: this records the outcome of a confirmed click"}
+    return planning_mod.record(
+        origin=Origin.ui(rpc=RPC_PROJECT_PLAN_RECORD, confirmed=True, session_id=session_id),
+        run_id=run_id, state=_str(params, "state"), session_id=_str(params, "session_id") or None,
+        detail=_str(params, "detail") or None)
+
+
 def reconcile_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
                       **_kw: Any) -> dict[str, Any]:
     """Drift between the head revision and the board, read-only (§ 11)."""
@@ -518,6 +552,11 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
     (RPC_SETTINGS_SET, settings_set_handler,
      "Change or reset one orchestrator setting (confirmed click; validated against the declared spec;"
      " unreachable for an agent)"),
+    (RPC_PROJECT_PLAN_START, project_plan_start_handler,
+     "Record a planning run and return the brief for a new Hermes agent session (confirmed click;"
+     " the session itself is opened by the pane through the host)"),
+    (RPC_PROJECT_PLAN_RECORD, project_plan_record_handler,
+     "Record which session received a planning brief, or why sending it failed"),
     (RPC_RECONCILE, reconcile_handler,
      "Read-only drift report: does the head revision still match the board (nothing is repaired here)"),
     (RPC_ADVISOR, advisor_handler,
