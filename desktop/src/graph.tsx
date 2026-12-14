@@ -690,7 +690,8 @@ export function GraphCanvas(props: {
             // The worker line replaces the lease detail when there is a worker: it is the same question
             // ("is anyone on this?") answered from the run record instead of the claim column.
             const lineText = doing ? clip(doing.text, LINE_MAX) : stateText
-            const lineColor = doing ? TONE_COLORS[doing.tone] : color
+            // A finished attempt (tone plain) keeps the node's own state colour: a done card's dot stays green.
+            const lineColor = doing && doing.tone !== 'plain' ? TONE_COLORS[doing.tone] : color
             const describe = [
               node.title ?? node.id,
               t('graphCanvas.type', { type: node.type }),

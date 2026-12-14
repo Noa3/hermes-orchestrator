@@ -398,6 +398,23 @@ async function scenario(page, base, seeded) {
     })
   }
 
+  await attempt('a new Needs Attention item becomes one native notification — old ones never do', async () => {
+    await page.goto(`${studio}&watch=fast`)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    // The first read only sets the mark: nothing is announced for what was already there.
+    await page.waitFor(`Object.keys(localStorage).some((k) => k.startsWith('hermes.plugin.hermes-orchestrator.attentionMark:'))`, 15000)
+    const before = await page.js(`window.__harness.calls.filter((c) => c.method === 'notify').length`)
+    if (before !== 0) throw new Error(`notified ${before}× before anything new happened`)
+    const raised = await (await fetch(`${base}/__attention`, { method: 'POST', body: JSON.stringify({ problem: 'Welches Dateiformat soll der Bericht haben?' }) })).json()
+    await page.waitFor(`window.__harness.calls.some((c) => c.method === 'notify')`, 15000)
+    await new Promise((r) => setTimeout(r, 4000)) // two more reads: still one notification
+    const sent = await page.js(`window.__harness.calls.filter((c) => c.method === 'notify').map((c) => c.params)`)
+    if (sent.length !== 1) throw new Error(`notifications: ${JSON.stringify(sent)}`)
+    if (sent[0].title !== 'Der Orchestrator braucht dich' || !String(sent[0].body).includes('Welches Dateiformat')
+        || sent[0].activate !== '/hermes-orchestrator') throw new Error(`notification: ${JSON.stringify(sent[0])}`)
+    return `item #${raised.id} → "${sent[0].title}: ${sent[0].body}"`
+  })
+
   // --- one orchestrator for every bot ---------------------------------------------------------------------------
   await attempt('reads go through the shared read verb, to the focused bot while none is chosen', async () => {
     const reads = await page.js(`window.__harness.calls.filter((c) => c.method === 'plugin.hermes-orchestrator.read')

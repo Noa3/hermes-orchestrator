@@ -146,6 +146,12 @@ function resolvePath(tree: unknown, key: string): string | undefined {
   return typeof node === 'string' ? node : undefined
 }
 
+/** What the host's `ctx.i18n.t` does: the active locale's string, else English, else the key. */
+export function harnessTranslate(key: string): string {
+  const bundles = harness.bundles ?? {}
+  return resolvePath(bundles[harness.locale], key) ?? resolvePath(bundles.en, key) ?? key
+}
+
 export function usePluginI18n(_pluginId: string): (key: string) => string {
   return useMemo(() => (key: string) => {
     const bundles = harness.bundles ?? {}

@@ -29,7 +29,7 @@ backend has zero third-party dependencies, and the desktop dev dependencies are 
 
 Current verified state on `feat/production-ready`: **443 tests, OK**; import gate **60 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**88 pane tests** green; browser harness **32/32**; desktop E2E **green** in the real app.
+**94 pane tests** green; browser harness **33/33**; desktop E2E **green** in the real app.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
 
@@ -87,6 +87,27 @@ Flakiness, counted: of the last seven full runs (both install variants) six were
 *the planning agent never stored a plan*, its session ended its turn without our tool call — came right after a
 version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
 fixed.
+
+### The clean-machine check — official Hermes in a fresh VM
+
+```bash
+tools/vm/check.sh --reset     # ~15 min the first time (image download, Hermes install); needs qemu + KVM
+```
+
+`tools/vm/`: a throw-away Ubuntu 24.04 cloud VM (cloud-init seed served over HTTP from the host, no ISO tools),
+Hermes from the **official installer** (stable channel, non-interactive), and the plugin installed with the
+README's one-liner — `hermes plugins install <repo>#release --enable` — from this checkout's committed HEAD,
+served over smart HTTP (`smart_git_http.py` → `git-http-backend`; a plain HTTP server fails Hermes' shallow
+clone with *dumb http transport does not support shallow capabilities*). Then `hermes plugins doctor`, and —
+when a local model answers on the host — two real agent turns through the plugin's tools (Strata tunnelled in
+over SSH; nothing leaves the machine) and the stored plan read from the guest's plugin database.
+
+Last run (from scratch): Hermes v1.0.4 · `✓ Installed` · `✓ Plugin hermes-orchestrator enabled` · doctor *OK:
+runtime discovery, manifest parsing, import, and registration passed — 8 tool(s), 8 hook(s)* · agent: *Plugin
+version 0.5.6; 0 workflows exist* · agent: *revision 1 stored with 2 nodes/1 edge … 1 workflow* · database:
+`[('vm-smoke', 'VM smoke', 'draft')]`. Not in the VM: Hermes Desktop (headless guest) — the pane is covered by the
+desktop E2E above. Also proven there: `--enable` works in a real fresh home (it fails only in the E2E sandbox,
+which shares the machine's checkout).
 
 **With a real model** — opt-in, minutes, a local or otherwise free endpoint (no API key is sent):
 

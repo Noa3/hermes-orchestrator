@@ -79,6 +79,7 @@ import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
 import { workerLine, type RunNow } from './worker'
 import { zoomStep, type CanvasZoom } from './zoom'
+import { decide, markKey, nextDelaySeconds } from './notify'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
@@ -4112,6 +4113,58 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
   )
 }
 
+/** Tell the person when the orchestrator needs them (`notify.ts`): one read of the open Needs Attention items a
+ *  minute — on the orchestrator bot, through the same door as every read — and a native notification for the
+ *  items that are new since the last one. Backs off when the read fails (no backend there), stops with the plugin.
+ *  The host shows these only while the person is away from Hermes and lets them switch plugin notifications off. */
+function startAttentionWatch(ctx: PluginContext): void {
+  const notify = ctx.os?.notify
+  const storage = ctx.storage
+  if (typeof notify !== 'function' || !storage) return
+  const api = makeApi(ctx)
+  const tr = (key: string, vars?: Record<string, string | number>): string => {
+    const hostT = ctx.i18n?.t
+    return typeof hostT === 'function' ? interpolate(hostT(key), vars) : translate('en', key, vars)
+  }
+  let failures = 0
+  let stopped = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+  // The browser harness runs this clock faster (`?watch=fast`); the app never sets it.
+  const scaled = (ms: number): number => {
+    const scale = (globalThis as { __orchestratorTimeScale?: unknown }).__orchestratorTimeScale
+    return typeof scale === 'number' && scale > 0 ? ms * scale : ms
+  }
+  const tick = async (): Promise<void> => {
+    try {
+      const key = markKey(acting().profile)
+      const page = await api.attention({ state: 'open', limit: 20 })
+      const stored = storage.get<unknown>(key, null)
+      const decision = decide(page.items, typeof stored === 'number' ? stored : null)
+      storage.set(key, decision.mark)
+      const first = decision.fresh[0]
+      if (first) {
+        const where = first.workflow_title ? `${first.workflow_title}: ` : ''
+        const what = `${where}${first.problem}`
+        notify({
+          title: decision.fresh.length === 1 ? tr('notify.one') : tr('notify.many', { count: decision.fresh.length }),
+          body: what.length > 160 ? `${what.slice(0, 159)}…` : what,
+          activate: PAGE_PATH,
+        })
+      }
+      failures = 0
+    } catch {
+      failures += 1
+    }
+    if (!stopped) timer = setTimeout(() => { void tick() }, scaled(nextDelaySeconds(failures) * 1000))
+  }
+  // The first read waits a little: the app is starting, and nothing about an old question is urgent.
+  timer = setTimeout(() => { void tick() }, scaled(20_000))
+  ctx.onDispose?.(() => {
+    stopped = true
+    if (timer !== null) clearTimeout(timer)
+  })
+}
+
 const plugin: HermesPlugin = {
   id: LOCAL_PLUGIN_ID,
   name: 'Orchestrator',
@@ -4161,6 +4214,7 @@ const plugin: HermesPlugin = {
     // backend, which we deliberately do not mount. The host tracks this disposer because it is
     // created inside `register()` (contrib/plugin.ts:394, runtime-loader.ts:500-516).
     ctx.onEvent(SESSIONS_CHANGED, () => sessionPulse.notify())
+    startAttentionWatch(ctx)
   },
 }
 

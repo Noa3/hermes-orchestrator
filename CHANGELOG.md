@@ -9,6 +9,19 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **A native notification when the orchestrator needs you.** Once a minute the pane reads the open Needs
+  Attention items of the orchestrator bot (the same door as every read) and announces the ones that are new —
+  *Der Orchestrator braucht dich: Release notes 0.5: Welches Dateiformat …*; a click opens the tab. A stored mark
+  per bot means each item is announced once, and on first use the items already there count as seen. Delivery is
+  Hermes' own plugin notification (`ctx.os.notify`): shown only while you are away from Hermes, throttled, and
+  switchable under Settings ▸ Notifications. Reads back off to fifteen minutes when they fail (a bot without the
+  backend); the timer stops with the plugin (`ctx.onDispose`). Logic in `desktop/src/notify.ts` (6 tests); the
+  harness raises a real item and sees exactly one notification.
+* **The clean-machine check** (`tools/vm/check.sh`): a fresh Ubuntu 24.04 VM, the official Hermes installer, the
+  plugin installed with the README's one-liner from this checkout's committed state, Hermes' plugin doctor, and two
+  real agent turns through the plugin's tools. Green: v1.0.4, *OK: … 8 tool(s), 8 hook(s)*, *Plugin version
+  0.5.6; 0 workflows exist*, *revision 1 stored … reports 1 workflow*, and the row in the guest's database.
+
 * **Node cards that say who is on them, live.** Every card on the canvas has a status edge in its state's
   colour, an agent chip (`@runa`) beside its type, and — for a node with a worker — the worker's line from the
   board's run record: *läuft 3 min · Puls vor 20 s*, *übernommen · Worker startet*, *seit 7 min kein Puls*,

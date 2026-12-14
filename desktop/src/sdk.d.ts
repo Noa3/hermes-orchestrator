@@ -145,6 +145,17 @@ declare module '@hermes/plugin-sdk' {
      *  verified: ~/.hermes/hermes-agent/apps/desktop/src/contrib/plugin.ts:127 (signature), :400 (wiring),
      *  ~/.hermes/hermes-agent/apps/desktop/src/contrib/settings-pages.ts:47-60 (`PluginSettingsPage`) */
     registerSettingsPage?(page: PluginSettingsPage): () => void
+    /** A cleanup the host runs when the plugin unloads or is disabled — for timers and subscriptions that are
+     *  not contributions. verified: ~/.hermes/hermes-agent/apps/desktop/src/contrib/plugin.ts:128-131, :401 */
+    onDispose?(fn: () => void): void
+    /** The curated OS door. `notify` is a native notification attributed to this plugin: shown only while the
+     *  person is away from Hermes, throttled per plugin, gated by Settings ▸ Notifications ▸ Plugin
+     *  notifications; `activate` is where a click lands (a hash path such as `/hermes-orchestrator`).
+     *  verified: ~/.hermes/hermes-agent/apps/desktop/src/contrib/plugin.ts:63-75, :407;
+     *  ~/.hermes/hermes-agent/apps/desktop/src/store/native-notifications.ts:409-424 */
+    readonly os?: {
+      notify(input: { title: string; body?: string; silent?: boolean; activate?: string }): void
+    }
   }
 
   export interface PluginStorage {

@@ -7,11 +7,14 @@
 import { createRoot } from 'react-dom/client'
 import type { ReactNode } from 'react'
 
-import { harness } from './sdk'
+import { harnessTranslate, harness } from './sdk'
 
 type Contribution = { id: string; area: string; render?: () => ReactNode; data?: unknown }
 
 const query = new URLSearchParams(window.location.search)
+// `?watch=fast`: the notification watcher runs on a 1/40 clock (first read after 0.5 s, then every 1.5 s).
+// Set before register(), which starts the watcher.
+if (query.get('watch') === 'fast') (globalThis as unknown as { __orchestratorTimeScale: number }).__orchestratorTimeScale = 1 / 40
 const notInstalled = query.get('notInstalled') === '1'
 
 async function rest<T>(path: string): Promise<T> {
@@ -23,6 +26,7 @@ async function rest<T>(path: string): Promise<T> {
 }
 
 const contributions: Contribution[] = []
+const disposers: Array<() => void> = []
 type SettingsPage = { id: string; title: string; render: () => ReactNode }
 const settingsPages: SettingsPage[] = []
 /** The host's plugin storage: app-wide, namespaced `hermes.plugin.<id>.` (contrib/plugin.ts:55-61). */
@@ -38,6 +42,16 @@ const storage = {
 }
 const ctx = {
   storage,
+  // The host's OS door: recorded, so a check can see what would have been shown (contrib/plugin.ts:63-75).
+  os: {
+    notify(input: Record<string, unknown>) {
+      ;(window as unknown as { __harness: { calls: unknown[] } }).__harness.calls.push(
+        { door: 'os', method: 'notify', params: input })
+    },
+  },
+  onDispose(fn: () => void) {
+    disposers.push(fn)
+  },
   registerSettingsPage(page: SettingsPage) {
     settingsPages.push(page)
     return () => undefined
@@ -52,11 +66,12 @@ const ctx = {
     return () => undefined
   },
   onEvent: () => () => undefined,
-  onDispose: () => undefined,
   i18n: {
     register(bundles: Record<string, unknown>) {
       harness.bundles = bundles
     },
+    // The host's non-reactive translator against the active locale (i18n/plugin-i18n.ts:70-72).
+    t: (key: string) => harnessTranslate(key),
   },
 }
 

@@ -265,6 +265,18 @@ class Handler(BaseHTTPRequestHandler):
             if handler is not None:
                 return self._send(200, {"result": handler(params, session_id=None)})
             return self._send(200, {"result": host_method(method, params)})
+        if self.path == "/__attention":
+            # A real Needs Attention item, raised the way a detector raises it (actions.open_attention), so the
+            # pane's notification watcher sees exactly what it would see on a real orchestrator.
+            def raise_item(conn):
+                return actions.open_attention(
+                    conn, workflow_id=str(payload.get("workflow_id") or self.seeded["workflow_id"]),
+                    node_id=payload.get("node_id"), kanban_task_id=payload.get("kanban_task_id"),
+                    cause_class=str(payload.get("cause_class") or "needs_input"),
+                    problem=str(payload.get("problem") or "A worker asks which file format to use"),
+                    observed_cause="harness")
+            item_id, existed = db.with_write(raise_item)
+            return self._send(200, {"ok": True, "id": item_id, "existed": existed})
         if self.path == "/__board":
             moved = BOARD.move(str(payload.get("task_id")), str(payload.get("status")))
             return self._send(200 if moved else 404, {"ok": moved})

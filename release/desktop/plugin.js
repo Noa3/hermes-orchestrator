@@ -535,7 +535,7 @@ function GraphCanvas(props) {
             ].filter((part) => typeof part === "string" && part.length > 0) : [];
             const stateText = clip(stateParts.join("  ·  "), STATE_MAX);
             const lineText = doing ? clip(doing.text, LINE_MAX) : stateText;
-            const lineColor = doing ? TONE_COLORS[doing.tone] : color;
+            const lineColor = doing && doing.tone !== "plain" ? TONE_COLORS[doing.tone] : color;
             const describe = [
               node.title ?? node.id,
               t("graphCanvas.type", { type: node.type }),
@@ -988,6 +988,8 @@ var en = {
   "graphCanvas.type": "type {type}",
   "graphCanvas.state": "state {state}",
   "graphCanvas.selected": "selected",
+  "notify.one": "The orchestrator needs you",
+  "notify.many": "The orchestrator needs you ({count} new items)",
   "zoom.group": "Canvas size",
   "zoom.out": "Zoom out",
   "zoom.in": "Zoom in",
@@ -1542,6 +1544,8 @@ var de = {
   "graphCanvas.type": "Typ {type}",
   "graphCanvas.state": "Zustand {state}",
   "graphCanvas.selected": "ausgewählt",
+  "notify.one": "Der Orchestrator braucht dich",
+  "notify.many": "Der Orchestrator braucht dich ({count} neue Punkte)",
   "zoom.group": "Größe der Zeichenfläche",
   "zoom.out": "Verkleinern",
   "zoom.in": "Vergrößern",
@@ -2058,6 +2062,22 @@ function workerLine(run) {
     key: "worker.ended",
     vars: { attempt, outcome, ago }
   };
+}
+
+// src/notify.ts
+function decide(items, mark) {
+  const ids = items.map((i) => i.id).filter((id) => Number.isFinite(id));
+  const highest = ids.length > 0 ? Math.max(...ids) : 0;
+  if (mark === null) return { fresh: [], mark: highest, baseline: true };
+  const fresh = items.filter((i) => i.state === "open" && i.id > mark).sort((a, b) => a.id - b.id);
+  return { fresh, mark: Math.max(mark, highest), baseline: false };
+}
+function nextDelaySeconds(consecutiveFailures) {
+  if (consecutiveFailures <= 0) return 60;
+  return Math.min(900, 120 * 2 ** (consecutiveFailures - 1));
+}
+function markKey(profile) {
+  return `attentionMark:${(profile.trim() || "default").toLowerCase()}`;
 }
 
 // src/orchestrator.ts
@@ -5496,6 +5516,55 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     ] })
   ] });
 }
+function startAttentionWatch(ctx) {
+  const notify = ctx.os?.notify;
+  const storage = ctx.storage;
+  if (typeof notify !== "function" || !storage) return;
+  const api = makeApi(ctx);
+  const tr = (key2, vars) => {
+    const hostT = ctx.i18n?.t;
+    return typeof hostT === "function" ? interpolate(hostT(key2), vars) : translate("en", key2, vars);
+  };
+  let failures = 0;
+  let stopped = false;
+  let timer = null;
+  const scaled = (ms) => {
+    const scale = globalThis.__orchestratorTimeScale;
+    return typeof scale === "number" && scale > 0 ? ms * scale : ms;
+  };
+  const tick = async () => {
+    try {
+      const key2 = markKey(acting().profile);
+      const page = await api.attention({ state: "open", limit: 20 });
+      const stored = storage.get(key2, null);
+      const decision = decide(page.items, typeof stored === "number" ? stored : null);
+      storage.set(key2, decision.mark);
+      const first = decision.fresh[0];
+      if (first) {
+        const where = first.workflow_title ? `${first.workflow_title}: ` : "";
+        const what = `${where}${first.problem}`;
+        notify({
+          title: decision.fresh.length === 1 ? tr("notify.one") : tr("notify.many", { count: decision.fresh.length }),
+          body: what.length > 160 ? `${what.slice(0, 159)}…` : what,
+          activate: PAGE_PATH
+        });
+      }
+      failures = 0;
+    } catch {
+      failures += 1;
+    }
+    if (!stopped) timer = setTimeout(() => {
+      void tick();
+    }, scaled(nextDelaySeconds(failures) * 1e3));
+  };
+  timer = setTimeout(() => {
+    void tick();
+  }, scaled(2e4));
+  ctx.onDispose?.(() => {
+    stopped = true;
+    if (timer !== null) clearTimeout(timer);
+  });
+}
 var plugin = {
   id: LOCAL_PLUGIN_ID,
   name: "Orchestrator",
@@ -5532,6 +5601,7 @@ var plugin = {
       }
     ]);
     ctx.onEvent(SESSIONS_CHANGED, () => sessionPulse.notify());
+    startAttentionWatch(ctx);
   }
 };
 var index_default = plugin;
