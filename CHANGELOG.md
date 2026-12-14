@@ -18,9 +18,15 @@ release adds them — and proves the restart criterion the goal states, instead 
   is untouched: it removes one join row and nothing else. Pane: a `Link plan` button per project, whose
   plan list comes from the `/status` read rather than a typed id.
 * **`workflow_complete`** — finishing a workflow. It writes *our* status column (I2 keeps Kanban the
-  truth about the work) and reports every bound card the last board read still shows unfinished as a
-  gap, so a person closing a workflow sees what they are closing over. Pane: `CompleteControl` beside
-  pause and autonomy, showing the re-read status rather than "completed because it was clicked".
+  truth about the work) and reports what is unfinished **and what is unknown**, in three separate cases:
+  a bound card read as `done` (nothing to say), a bound card read as anything else (`open_cards` plus a
+  gap naming the state), and a bound card that was **never read** (`never_read` plus a gap saying the
+  state is unknown). The third case is the one that matters: without it a workflow whose cards were bound
+  but never read completes with an empty gap list, which reads exactly like a finished plan. "We never
+  looked" is not "nothing is outstanding". Pane: `CompleteControl` beside pause and autonomy, showing the
+  re-read status rather than "completed because it was clicked".
+  * Deliberately **not** gated on `paused`: pausing means "stop delegating", completing means "I am done";
+    forcing a resume first would be a fake ritual. The reasoning lives in the verb's docstring.
 * **`tests/test_crash_recovery.py`** — the acceptance criterion as a test, not a promise:
   * the same `op_id` never dispatches a second `kanban_create`;
   * a lost binding with an intact ledger **replays** instead of recreating;

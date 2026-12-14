@@ -193,13 +193,30 @@ class WorkflowCompletion(unittest.TestCase):
             os.environ["HERMES_ORCHESTRATOR_DATA"] = self._saved_env
         shutil.rmtree(self._data_dir, ignore_errors=True)
 
-    def _project_a_card(self, derived_state: str, kanban_status: str) -> None:
+    def _bind_a_card(self, *, task_id: str = "t1") -> None:
+        """A card we created: bound to a node. Completion must not lose this fact.
+
+        The binding is the authoritative "a card exists for this node"; a projection row is only what we
+        last *read* about it. A test that only writes a projection row describes a state the product
+        cannot actually be in.
+        """
+        def run(conn):
+            conn.execute(
+                "INSERT OR REPLACE INTO node_task_binding (workflow_id, node_id, kanban_task_id,"
+                " board, op_id, bound_at) VALUES (?, 'n1', ?, 'default', 'op-1',"
+                " '2026-12-14T00:00:00+00:00')", (self.workflow_id, task_id))
+        db.with_write(run)
+
+    def _project_a_card(self, derived_state: str, kanban_status: str, *, task_id: str = "t1") -> None:
+        """Binding plus a board read — the normal case for a card we have looked at."""
+        self._bind_a_card(task_id=task_id)
+
         def run(conn):
             conn.execute(
                 "INSERT OR REPLACE INTO projection (workflow_id, node_id, kanban_task_id,"
                 " kanban_status, lease_state, derived_state, basis, seen_at)"
-                " VALUES (?, 'n1', 't1', ?, 'held', ?, 'read', '2026-12-14T00:00:00+00:00')",
-                (self.workflow_id, kanban_status, derived_state))
+                " VALUES (?, 'n1', ?, ?, 'held', ?, 'read', '2026-12-14T00:00:00+00:00')",
+                (self.workflow_id, task_id, kanban_status, derived_state))
         db.with_write(run)
 
     def test_complete_refuses_without_literal_true(self):
@@ -221,7 +238,25 @@ class WorkflowCompletion(unittest.TestCase):
         out = rpc.complete_workflow_handler({"workflow_id": self.workflow_id, "confirmed": True})
         self.assertTrue(out["ok"], out)
         self.assertEqual(out["effect"]["open_cards"], [])
+        self.assertEqual(out["effect"]["never_read"], [])
+        self.assertEqual(out["effect"]["bound_cards"], 1)
+        self.assertEqual(out["effect"]["cards_read"], 1)
         self.assertEqual(out["gaps"], [])
+
+    def test_a_bound_card_that_was_never_read_is_reported_as_unknown(self):
+        """The honesty rule: "we never looked" is not "nothing is outstanding".
+
+        A workflow whose cards were bound but never read through `/status` would otherwise complete with
+        an empty gap list, which reads exactly like a finished plan.
+        """
+        self._bind_a_card()  # bound, and deliberately never projected
+        out = rpc.complete_workflow_handler({"workflow_id": self.workflow_id, "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        effect = out["effect"]
+        self.assertEqual(effect["bound_cards"], 1)
+        self.assertEqual(effect["cards_read"], 0)
+        self.assertEqual([card["node_id"] for card in effect["never_read"]], ["n1"])
+        self.assertTrue(any("never read" in gap for gap in out["gaps"]), out["gaps"])
 
     def test_complete_refuses_an_unknown_workflow(self):
         out = rpc.complete_workflow_handler({"workflow_id": "wf-nope", "confirmed": True})

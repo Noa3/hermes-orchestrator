@@ -2146,11 +2146,23 @@ def project_unlink(*, origin: Origin, project_id: str, workflow_id: str) -> dict
 
 
 def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = None) -> dict[str, Any]:
-    """Declare a workflow finished — and say out loud which bound cards still look unfinished.
+    """Declare a workflow finished — and say out loud what is unfinished *or unknown*.
 
     The status column is ours (I2); Kanban stays the truth about the work. So this verb does not claim
-    the work is done. It writes ``completed``, and reports every bound card whose last board read is not
-    ``done`` as a gap, because a person closing a workflow deserves to see what they are closing over.
+    the work is done. It writes ``completed``, and reports three cases separately, because collapsing
+    them is how a completion screen lies:
+
+    * a bound card whose last board read is **done** — finished, nothing to say;
+    * a bound card whose last read is something else — ``open_cards`` plus a gap naming the state;
+    * a bound card that was **never read** — ``never_read`` plus a gap that says the state is unknown.
+
+    The third case matters most: without it, a workflow whose cards were bound but never read completes
+    with an empty gap list, which reads exactly like a finished plan. "We never looked" is not "nothing is
+    outstanding" (the same rule `/agents` and the provider read follow).
+
+    Deliberately **not** gated on ``paused``: pausing means "stop delegating", completing means "I am
+    done". Someone who paused to think and then decides the plan is finished must be able to close it
+    without resuming first — the two are not in conflict, and forcing a resume would be a fake ritual.
     """
     if not origin.confirmed:
         return _project_deny(origin, "workflow.complete",
@@ -2159,14 +2171,28 @@ def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = 
     def run(conn):
         if store_mod.get_workflow(conn, workflow_id) is None:
             return {"missing": True}
-        rows = [dict(r) for r in conn.execute(
+        # The binding is the authoritative "a card exists for this node"; a projection row is only what we
+        # last read about it. Counting projections as if they were cards loses every card nobody read.
+        bindings = [dict(r) for r in conn.execute(
+            "SELECT node_id, kanban_task_id FROM node_task_binding WHERE workflow_id = ?"
+            " ORDER BY node_id", (workflow_id,)).fetchall()]
+        reads = {str(r["node_id"]): dict(r) for r in conn.execute(
             "SELECT node_id, kanban_task_id, kanban_status, derived_state, seen_at FROM projection"
-            " WHERE workflow_id = ? ORDER BY node_id", (workflow_id,)).fetchall()]
-        open_cards = [row for row in rows if str(row.get("derived_state") or "") != model.DONE_STATE]
+            " WHERE workflow_id = ?", (workflow_id,)).fetchall()}
+        open_cards: list[dict[str, Any]] = []
+        never_read: list[dict[str, Any]] = []
+        for bound in bindings:
+            seen = reads.get(str(bound["node_id"]))
+            if seen is None:
+                never_read.append({"node_id": bound["node_id"],
+                                   "kanban_task_id": bound["kanban_task_id"]})
+            elif str(seen.get("derived_state") or "") != model.DONE_STATE:
+                open_cards.append(seen)
         store_mod.set_status(conn, workflow_id, "completed",
                              reason=reason or "completed by a person after reading the open cards",
                              actor=origin.actor, source=origin.event_source)
-        return {"missing": False, "open": open_cards, "total": len(rows)}
+        return {"missing": False, "open": open_cards, "never_read": never_read,
+                "bound": len(bindings), "read": len(reads)}
 
     done: Any = db_mod.with_write(run)
     if done["missing"]:
@@ -2174,10 +2200,14 @@ def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = 
                              f"no workflow {workflow_id!r} in this plugin's database")
     gaps = [f"card {row.get('kanban_task_id')} on node {row.get('node_id')} was last read as "
             f"{row.get('derived_state')!r} (seen {row.get('seen_at')})" for row in done["open"]]
-    reason_text = (f"workflow marked completed; {len(done['open'])} of {done['total']} bound card(s) "
-                   f"still look unfinished on the last board read")
+    gaps += [f"card {card['kanban_task_id']} on node {card['node_id']} was never read, so its state is "
+             f"unknown — reconcile this workflow before trusting the completion"
+             for card in done["never_read"]]
+    reason_text = (f"workflow marked completed; {len(done['open'])} of {done['bound']} bound card(s) "
+                   f"still look unfinished, {len(done['never_read'])} were never read (state unknown)")
     return _result(origin, "workflow.complete", ok=True, reason=reason_text,
                    workflow_id=workflow_id, gaps=gaps,
                    effect={"status": "completed", "open_cards": done["open"],
-                           "bound_cards": done["total"]})
+                           "never_read": done["never_read"],
+                           "bound_cards": done["bound"], "cards_read": done["read"]})
 
