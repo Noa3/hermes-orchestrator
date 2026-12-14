@@ -532,6 +532,7 @@ export const mutations = {
   attentionReply: (input: { attentionId: number; text: string; resolve?: boolean }) =>
     send(RPC.attentionReply, {
       attention_id: input.attentionId,
+      confirmed: true,
       text: input.text,
       resolve: input.resolve ?? true,
     }),

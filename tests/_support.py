@@ -19,6 +19,11 @@ if str(BACKEND) not in sys.path:
 
 SCRATCH = Path(tempfile.mkdtemp(prefix="hro-tests-"))
 os.environ["HERMES_ORCHESTRATOR_DATA"] = str(SCRATCH)
+os.environ["HERMES_HOME"] = str(SCRATCH / "home")
+# Exercise the offline path even inside Hermes' own venv. Otherwise plugin_storage
+# overrides each fixture's directory and all tests share a real profile database.
+for host_module in ("plugins.plugin_storage", "hermes_cli", "cron.plugin_api"):
+    sys.modules[host_module] = None
 
 from orchestrator import (  # noqa: E402,F401  (re-exported for the test modules)
     actions, api, db, events, hooks, idempotency, kanban_view, migrations, model, paths, policy,

@@ -178,8 +178,7 @@ def build_router(health_extra: Callable[[], dict] | None = None):
     about it.
     """
     try:
-        from fastapi import APIRouter, Request
-        from fastapi.responses import JSONResponse
+        from fastapi import APIRouter
     except ModuleNotFoundError:
         # A gateway process without FastAPI has no dashboard server to mount us in, so the honest
         # answer is "no router" — not an exception that takes the whole plugin import down with it.
@@ -193,14 +192,19 @@ def build_router(health_extra: Callable[[], dict] | None = None):
 
 
 def _attach(router, route: dict[str, Any], health_extra: Callable[[], dict] | None = None) -> None:
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+
     handler: Handler = route["handler"]
 
-    async def endpoint(request: Request):  # one closure per route; the table stays the source of truth
+    def endpoint(request):  # one closure per route; the table stays the source of truth
         status_code, payload = handler(dict(request.query_params), dict(request.path_params))
         if health_extra is not None and isinstance(payload, dict):
             payload = {**payload, "host_process": health_extra()}
         return JSONResponse(payload, status_code=status_code)
 
+    # A postponed, locally scoped annotation becomes a required query parameter.
+    endpoint.__annotations__["request"] = Request
     endpoint.__name__ = f"route_{route['method'].lower()}_{route['path'].strip('/').replace('/', '_')}"
     endpoint.__doc__ = route["summary"]
     router.add_api_route(route["path"], endpoint, methods=[route["method"]], summary=route["summary"])

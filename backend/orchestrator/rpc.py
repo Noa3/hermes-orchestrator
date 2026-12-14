@@ -77,7 +77,7 @@ def assign_agent_handler(params: dict[str, Any] | None = None, *, session_id: st
     """
     params = params or {}
     return actions_mod.assign_agent(
-        origin=Origin.ui(rpc="assign_agent", actor=_str(params, "actor") or "user",
+        origin=Origin.ui(rpc="assign_agent", actor="user",
                          confirmed=True, session_id=session_id),
         workflow_id=_str(params, "workflow_id"), node_id=_str(params, "node_id"),
         assignee=_str(params, "assignee"), reason=_str(params, "reason") or None)
@@ -124,7 +124,7 @@ def define_workflow_handler(params: dict[str, Any] | None = None, *, session_id:
         return {"ok": False, "error": "graph must be an object with a \"nodes\" list"}
     base = params.get("base_revision")
     return actions_mod.define_workflow(
-        origin=Origin.ui(rpc=RPC_DEFINE_WORKFLOW, confirmed=bool(params.get("confirmed")),
+        origin=Origin.ui(rpc=RPC_DEFINE_WORKFLOW, confirmed=params.get("confirmed") is True,
                          session_id=session_id),
         key=key, graph=graph, title=_str(params, "title") or None,
         board=_str(params, "board") or None,
@@ -140,7 +140,7 @@ def import_board_handler(params: dict[str, Any] | None = None, *, session_id: st
     turns someone's existing board into "the plan", and that sentence has to have been on screen.
     """
     params = params or {}
-    if not params.get("confirmed"):
+    if params.get("confirmed") is not True:
         return {"ok": False,
                 "error": "confirmed must be true: this turns the board you are looking at into a"
                          " workflow of our own, so the pane has to say so before it is pressed"}
@@ -162,9 +162,19 @@ def create_tasks_handler(params: dict[str, Any] | None = None, *, session_id: st
         return {"ok": False, "error": "workflow_id is required"}
     raw_ids = params.get("node_ids")
     raw_assignees = params.get("assignees")
+    if "node_ids" in params and not (
+        isinstance(raw_ids, list) and 0 < len(raw_ids) <= 500
+        and all(isinstance(n, str) and n.strip() for n in raw_ids)
+    ):
+        return {"ok": False, "error": "node_ids must be a non-empty list of node IDs"}
+    if "assignees" in params and not (
+        isinstance(raw_assignees, dict)
+        and all(isinstance(v, str) and v.strip() for v in raw_assignees.values())
+    ):
+        return {"ok": False, "error": "invalid assignees"}
     return actions_mod.create_tasks(
         workflow_id,
-        origin=Origin.ui(rpc=RPC_CREATE_TASKS, confirmed=bool(params.get("confirmed")),
+        origin=Origin.ui(rpc=RPC_CREATE_TASKS, confirmed=params.get("confirmed") is True,
                          session_id=session_id),
         node_ids=[str(n) for n in raw_ids] if isinstance(raw_ids, list) else None,
         assignees={str(k): str(v) for k, v in raw_assignees.items()}
@@ -181,7 +191,7 @@ def handoff_handler(params: dict[str, Any] | None = None, *, session_id: str | N
               for k in ("node_id", "task_id", "parent_node_id", "parent_task_id", "child_node_id",
                         "child_task_id", "body", "summary", "reviewer")}
     return actions_mod.handoff(workflow_id,
-                               origin=Origin.ui(rpc=RPC_HANDOFF, confirmed=bool(params.get("confirmed")),
+                               origin=Origin.ui(rpc=RPC_HANDOFF, confirmed=params.get("confirmed") is True,
                                                 session_id=session_id),
                                kind=_str(params, "kind"), **fields)
 
@@ -193,6 +203,8 @@ def attention_reply_handler(params: dict[str, Any] | None = None, *, session_id:
         attention_id = int(params.get("attention_id"))
     except (TypeError, ValueError):
         return {"ok": False, "error": "attention_id is required and must be an integer"}
+    if params.get("confirmed") is not True or type(params.get("resolve", True)) is not bool:
+        return {"ok": False, "error": "explicit confirmation and boolean resolve required"}
     return actions_mod.reply_attention(
         attention_id,
         origin=Origin.ui(rpc=RPC_ATTENTION_REPLY, confirmed=True, session_id=session_id),
@@ -205,13 +217,13 @@ def pause_handler(params: dict[str, Any] | None = None, *, session_id: str | Non
     workflow_id = _str(params, "workflow_id")
     if not workflow_id:
         return {"ok": False, "error": "workflow_id is required"}
-    if "paused" not in params:
+    if type(params.get("paused")) is not bool:
         return {"ok": False, "error": "paused (true or false) is required — the verb is never implied"}
     # ``confirmed`` here means the person read that pausing stops *our* next step and not the host's
     # dispatch of tasks that are already ready. PAUSE_SCOPE is the sentence the button shows.
     return actions_mod.set_pause(
         workflow_id,
-        origin=Origin.ui(rpc=RPC_PAUSE, confirmed=bool(params.get("confirmed")),
+        origin=Origin.ui(rpc=RPC_PAUSE, confirmed=params.get("confirmed") is True,
                          session_id=session_id),
         paused=bool(params["paused"]), reason=_str(params, "reason"))
 
@@ -241,7 +253,7 @@ def advisor_run_handler(params: dict[str, Any] | None = None, *, session_id: str
     that effect before the button is enabled.
     """
     params = params or {}
-    if not params.get("confirmed"):
+    if params.get("confirmed") is not True:
         return {"ok": False,
                 "error": "confirmed is required: a sweep reads the board again and opens Needs "
                          "Attention items in our own log (it never edits a Kanban task)"}
@@ -269,7 +281,7 @@ def advisor_job_handler(params: dict[str, Any] | None = None, *, session_id: str
     try:
         def run(tx):
             mode = str(store_mod.get_policy(tx, "global").get("mode") or policy_mod.MANUAL)
-            return advisor_mod.enable_job(tx, confirmed=bool(params.get("confirmed")), mode=mode,
+            return advisor_mod.enable_job(tx, confirmed=params.get("confirmed") is True, mode=mode,
                                           door=policy_mod.DOOR_UI)
         return db_mod.with_write(run)
     except Exception as exc:
