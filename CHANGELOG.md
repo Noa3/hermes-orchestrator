@@ -5,6 +5,37 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 0.2.0 — the half where the app loads it
+
+The plugin could be installed and enabled and still show no tab. The cause was not the manifest and not
+`hidden: true`: the desktop half was written into `<HERMES_HOME>/desktop-plugins/`, which for a
+profile-scoped install is `profiles/<name>/desktop-plugins/` — a folder the app never reads. A desktop
+plugin extends the *app*, so Electron loads standalone halves only from `<app root>/desktop-plugins/<id>/`
+(`apps/desktop/electron/desktop-plugins-root.ts`). Proved on the running host: the Orchestrator entry now
+appears in the navigation rail next to Kanban, and `/api/plugins/hermes-orchestrator/health` answers `200`
+with `plugin_dir` naming the installed tree.
+
+### Fixed
+
+* **`install.sh` derived the wrong root for the desktop half.** It now resolves the app root from
+  `$HERMES_HOME` — the root itself, or the grandparent when the home is `<root>/profiles/<name>` — and
+  installs there. The agent half stays in the Hermes home. Both are printed, so an install says where
+  each half went instead of leaving it to be discovered.
+* **A pending P0 batch landed** (`cb23527`): every confirmed door compared with truthiness, so the string
+  `"false"` from a JSON body authorized an advisor sweep; `attention_reply` had no server-side check at
+  all; `pause` accepted a negated value. All of them now require literal `true`, `node_ids`/`assignees`
+  are shape-checked before they can mean "apply to everything", and the offline suite pins `HERMES_HOME`
+  so a fixture can never reach a real profile database.
+
+### Added
+
+* **English and German in the pane**, with a switcher in the header and a remembered choice. Text moved
+  out of the JSX into `desktop/src/i18n.ts` as a keyed register with `{placeholders}`, so a further
+  language is a data change. `missingKeys()` + a test keep a half-translated UI from shipping. Sentences
+  that arrive from the backend as data (`reason`, `gaps[]`, `requires[]`) stay untranslated on purpose.
+* `docs/screenshots/` with the first real capture: the navigation rail showing the Orchestrator entry.
+* `README.de.md` as a full translation, with a language line at the top of both files.
+
 ## Unreleased
 
 The first four steps of the brief's walkthrough, from a complex brief to work that may start: a fresh

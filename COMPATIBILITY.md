@@ -968,3 +968,39 @@ Closed later, by the plugin mining in step 3 (see `PLUGIN_MINING.md` and `notes/
    a Kanban DAG at all without React Flow" and keeps the open question "how does our socket behave under hosted
    isolation".
 
+## Findings from the 1.0.3 design update (measured on the running host)
+
+The desktop app was redesigned after the first audit. Everything below was re-measured against the installed
+build (`/home/noa3/.hermes/hermes-agent`, commit `0d1146454c1f`, displayVersion `1.0.3`), not against notes.
+
+1. **A desktop plugin's half is loaded from the APP root, not a profile.**
+   `apps/desktop/electron/desktop-plugins-root.ts:1-15` states it outright — "Profiles are agents; anything
+   discovered through a profile's folder appeared and disappeared with the active profile" — and the root is
+   `<HERMES_HOME>/desktop-plugins`, where the running gateway's `HERMES_HOME` is `/home/noa3/.hermes`
+   (`/proc/<gateway pid>/environ`). A half written to `profiles/<name>/desktop-plugins/` is lifted by a
+   one-time migration at best; it is never the live path. `install.sh` therefore derives the app root.
+2. **The navigation contract our pane uses still holds in the redesign.**
+   `SIDEBAR_NAV_AREA = 'sidebar.nav'` (`src/app/routes.ts:148`), payload
+   `{codicon, label, path, tier?}` (`:151`), consumed by `useSimplifiedPluginPages()`
+   (`src/app/chat/sidebar/use-simplified-plugin-pages.tsx:11`) and placed after the core rail items by
+   `simplified-global-nav.tsx:929-945`. A plugin page is whatever a `routes` contribution renders at that
+   `path`. No field we send became stale; `codicon: 'organization'` still resolves
+   (`lib/pixel-icons.ts:347` maps it, and `@vscode/codicons` ships the glyph).
+3. **`tab.hidden: true` in our dashboard manifest is *not* what hid the entry.** The dashboard `tab` is the
+   *webapp* surface (`web_server_dashboard.py:594-625`); the Desktop page comes from the pane's own
+   `routes` + `sidebar.nav` contributions. Keeping `hidden: true` is still right — there is no webapp bundle
+   to serve — but it was never the reason for a missing tab.
+4. **`/api/plugins/<id>/...` is authenticated and profile-scoped, and a 404 here is not "not installed".**
+   Requests carry a native ticket in `x-hermes-gateway-ticket`
+   (`hermes_cli/dashboard_auth/native_http.py:15,288`), minted per profile via
+   `hermes gateway tickets --serve`. A ticket for profile `code` against a plugin enabled only in `alpha`
+   produces `404 {"detail":"Plugin not found"}` from `_plugin_api_request_refused`
+   (`hermes_cli/web_server.py:439-455`), while no ticket at all yields `401`. Both codes describe the
+   *request's scope*, never the installation. Measured: an alpha-scoped ticket returns
+   `200 {"ok":true,...,"plugin_dir":".../profiles/alpha/plugins/hermes-orchestrator"}`.
+5. **The host exposes no locale API to a disk plugin.** `@hermes/plugin-sdk` has no locale member and
+   `src/i18n` is app-internal, so the pane owns its chooser and persists it itself
+   (`desktop/src/i18n.ts`). This closes the open question in the first audit about where UI language
+   should come from.
+
+
