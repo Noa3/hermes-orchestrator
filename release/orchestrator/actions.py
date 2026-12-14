@@ -38,6 +38,7 @@ wedging the button forever (:data:`STALE_CLAIM_S`).
 from __future__ import annotations
 
 import json
+import os
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -79,6 +80,16 @@ PAUSE_GATE = "the workflow is paused: no Kanban work is created or changed until
 # A claim older than this with no settle is treated as a crashed attempt and reclaimed. The point is
 # only that a crash must never require a database edit to clear the button.
 STALE_CLAIM_S = 900
+
+#: Crash injection for the real-process crash test (desktop/e2e/orchestrator.crash.e2e.ts) — set only in that
+#: test's sandbox, never by the plugin. At the named point the process ends the way a power cut or an OOM kill
+#: ends it: at once, without unwinding, without committing anything still open.
+FAULT_ENV = "HERMES_ORCHESTRATOR_FAULT"
+
+
+def _fault(point: str) -> None:
+    if os.environ.get(FAULT_ENV) == point:
+        os._exit(86)
 
 _DISPATCH: Callable[[str, dict[str, Any]], Any] | None = None
 
@@ -1467,6 +1478,9 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
         outcome = _call(KANBAN_CREATE, args)
         data = outcome.get("data") or {}
         task_id = str(data.get("task_id") or "") if outcome.get("ok") else ""
+        if task_id:
+            # The window this plugin exists to survive: the card is on the board, our binding is not committed.
+            _fault("after_kanban_create")
         event = {"source": origin.event_source, "source_ref": origin.source_ref,
                  "workflow_id": workflow_id, "node_id": node.id, "board": board,
                  "actor": origin.actor, "kanban_task_id": task_id or None}

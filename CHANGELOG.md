@@ -7,6 +7,17 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Tests
+
+* **A real crash in the critical window, in the real app** (`orchestrator.crash.e2e.ts`, part of `npm run e2e`):
+  Hermes' `kanban_create` has committed the card, our binding is not committed — and the backend dies on the
+  spot (`os._exit`, armed by `HERMES_ORCHESTRATOR_FAULT` in that sandbox only; Hermes' own exit diagnostics then
+  record `gateway.previous_unclean_exit`). App and backend restart without the crash point; the same click is
+  refused as *still in flight* while the dead attempt's claim is young, and — with the claim aged past the
+  15-minute stale window in the sandbox database instead of waited for — takes the claim over, gets the same card
+  back from Hermes for the same idempotency key, and binds the node to it. One card throughout, counted with
+  `hermes kanban list`. Until now this window was only simulated (`tests/test_crash_recovery.py`).
+
 ### Added
 
 * **Emergency stop.** *Notstopp* in the top bar (shown while a plan is open) pauses every open plan at once —

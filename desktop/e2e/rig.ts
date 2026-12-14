@@ -23,7 +23,7 @@ const AGENT_ROOT = path.resolve(DESKTOP, '..', '..')
 /* eslint-disable @typescript-eslint/no-explicit-any -- the Hermes modules are loaded at run time from another tree */
 export const OUT_DIR = OUT
 const { _electron }: any = await import(path.join(DESKTOP, 'node_modules', '@playwright', 'test', 'index.mjs'))
-export const { test, expect, installErrorBannerGuard }: any = await import(path.join(DESKTOP, 'e2e', 'test.ts'))
+export const { test, expect, installErrorBannerGuard, allowErrorBanners }: any = await import(path.join(DESKTOP, 'e2e', 'test.ts'))
 const { resolveElectronBinary }: any = await import(path.join(DESKTOP, 'e2e', 'electron-binary.ts'))
 const reaper: any = await import(path.join(DESKTOP, 'e2e', 'run-tmp-reaper.ts'))
 
@@ -276,7 +276,7 @@ export async function openOrchestrator(page: any): Promise<void> {
 
 /** One sandbox, one model, one app at a time — everything a spec drives. */
 export async function createRig(choice: ModelChoice,
-  options: { configAfterInstall?: boolean; dispatchIntervalSeconds?: number } = {}) {
+  options: { configAfterInstall?: boolean; dispatchIntervalSeconds?: number; appEnvExtra?: Record<string, string> } = {}) {
   fs.mkdirSync(OUT, { recursive: true })
   const mock = choice.kind === 'mock' ? await startModel() : null
   const sandbox = createSandbox()
@@ -289,7 +289,7 @@ export async function createRig(choice: ModelChoice,
   // installs with `hermes plugins install` writes this config only afterwards (`rig.writeConfig()`).
   if (!options.configAfterInstall) writeModelConfig(sandbox, endpoint, options.dispatchIntervalSeconds)
   const cliEnv = { ...stripped(process.env), HOME: sandbox.root, HERMES_HOME: sandbox.hermesHome }
-  const appEnv = appEnvironment(sandbox)
+  const appEnv = { ...appEnvironment(sandbox), ...(options.appEnvExtra ?? {}) }
   let current: Launched | null = null
 
   const rig = {
@@ -298,6 +298,12 @@ export async function createRig(choice: ModelChoice,
     writeConfig: (): void => writeModelConfig(sandbox, endpoint, options.dispatchIntervalSeconds),
     /** The sandbox's environment for a host command (stripped of the caller's Hermes state). */
     cliEnv,
+    /** Set (or with `undefined` remove) a variable of the app's environment for the NEXT launch — the backend the
+     *  app starts inherits it. Used to take a crash point away before a restart. */
+    setAppEnv: (name: string, value: string | undefined): void => {
+      if (value === undefined) delete appEnv[name]
+      else appEnv[name] = value
+    },
     /** The host's own CLI, inside the sandbox only. */
     hermes: (args: string[], timeoutMs?: number): string => hermesCli(args, cliEnv, timeoutMs),
     /** The host's CLI with ONLY the variables a person's shell would hand it (PATH, HOME, HERMES_HOME, TERM, LANG).

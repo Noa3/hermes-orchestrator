@@ -88,6 +88,17 @@ Flakiness, counted: of the last seven full runs (both install variants) six were
 version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
 fixed.
 
+### A real crash in the window that matters
+
+`desktop/e2e/orchestrator.crash.e2e.ts` (part of `npm run e2e`, ~45 s): the sandbox app is started with
+`HERMES_ORCHESTRATOR_FAULT=after_kanban_create`, so the backend ends with `os._exit` right after Hermes'
+`kanban_create` committed the card and before our binding is committed. The spec reads both facts (one card on
+the board, no binding in our database), restarts app and backend without the variable, clicks the same button:
+refused as *still in flight*; then moves the dead claim's timestamp back past the 15-minute stale window and
+clicks again: the node binds to the card Hermes made the first time. Hermes' own `gateway-exit-diag.log` records
+the crash as `gateway.previous_unclean_exit`. The fault point (`actions._fault`) does nothing unless that variable
+names it.
+
 ### Performance — targets, measured
 
 `tools/perf_check.py` (host interpreter, ~2 min, scratch only) builds a large install — 40 projects, 100 plans of
