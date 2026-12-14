@@ -220,6 +220,32 @@ CREATE UNIQUE INDEX IF NOT EXISTS assignment_active
 CREATE INDEX IF NOT EXISTS assignment_workflow ON assignment_choice (workflow_id, node_id, id);
 """)))
 
+# 5 — a project is what a person manages; a workflow is one plan inside it. Two tables, and the only
+# rule that matters: deleting a project removes OUR rows. No Kanban task, no revision, no repository.
+MIGRATIONS.append((5, "projects", _migration("""
+CREATE TABLE IF NOT EXISTS project (
+    project_id    TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    description   TEXT NOT NULL DEFAULT '',
+    goal          TEXT NOT NULL DEFAULT '',
+    status        TEXT NOT NULL DEFAULT 'active',   -- active|archived
+    status_reason TEXT,                             -- why it was archived, in the user's words
+    created_at    TEXT NOT NULL,
+    last_activity TEXT NOT NULL,
+    archived_at   TEXT,
+    repo_path     TEXT,
+    policy_mode   TEXT NOT NULL DEFAULT 'manual',
+    policy_limits TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS project_workflow (
+    project_id  TEXT NOT NULL,
+    workflow_id TEXT NOT NULL,
+    linked_at   TEXT NOT NULL,
+    PRIMARY KEY (project_id, workflow_id)
+);
+CREATE INDEX IF NOT EXISTS project_workflow_workflow ON project_workflow (workflow_id);
+""")))
+
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 

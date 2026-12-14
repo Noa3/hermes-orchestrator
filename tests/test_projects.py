@@ -1,0 +1,103 @@
+"""A project is the unit a person actually manages; a workflow is one plan inside it.
+
+Why this file exists before the feature does: `REQUIREMENTS.md` 38.2 is the largest un-met P1 row, and
+the reason it stayed un-met is that nothing in the schema could hold a project. These tests come first
+so the shape is decided by what a reader needs to know — which workflows belong to a project, what
+deleting one does, and what it must never touch.
+
+The rule this file exists to pin: **deleting a project removes our rows and nothing else.** No Kanban
+task, no workflow revision, no repository, no agent profile. A delete that reaches outside our own
+database is unrecoverable for the person who pressed it, and "we asked first" is not a fix.
+"""
+
+import os
+import shutil
+import tempfile
+import unittest
+
+from _support import db, migrations, store
+
+
+class ProjectSchema(unittest.TestCase):
+    def setUp(self) -> None:
+        self._data_dir = tempfile.mkdtemp(prefix="hermes-orchestrator-projects-")
+        self._saved_env = os.environ.get("HERMES_ORCHESTRATOR_DATA")
+        os.environ["HERMES_ORCHESTRATOR_DATA"] = self._data_dir
+        self.conn = db.connect(create=True)
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        if self._saved_env is None:
+            os.environ.pop("HERMES_ORCHESTRATOR_DATA", None)
+        else:
+            os.environ["HERMES_ORCHESTRATOR_DATA"] = self._saved_env
+        shutil.rmtree(self._data_dir, ignore_errors=True)
+
+    def _tables(self) -> set[str]:
+        rows = self.conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        return {str(r["name"]) for r in rows}
+
+    def test_migration_5_creates_the_project_tables(self):
+        self.assertEqual(migrations.LATEST_VERSION, 5)
+        tables = self._tables()
+        self.assertIn("project", tables)
+        self.assertIn("project_workflow", tables)
+
+    def test_a_project_round_trips_through_the_store(self):
+        project = store.create_project(self.conn, name="Release notes", goal="Ship the plugin")
+        self.conn.commit()
+        read = store.get_project(self.conn, project["project_id"])
+        self.assertIsNotNone(read)
+        self.assertEqual(read["name"], "Release notes")
+        self.assertEqual(read["goal"], "Ship the plugin")
+        self.assertEqual(read["status"], "active")
+
+    def test_two_projects_do_not_see_each_other(self):
+        a = store.create_project(self.conn, name="A")
+        b = store.create_project(self.conn, name="B")
+        self.conn.commit()
+        only_a = store.list_projects(self.conn)
+        self.assertEqual({p["project_id"] for p in only_a}, {a["project_id"], b["project_id"]})
+        # Linking a workflow to A must not make it visible from B.
+        workflow_id = store.ensure_workflow(self.conn, key="wf-a", title="Plan A")["id"]
+        self.conn.commit()
+        store.link_workflow(self.conn, a["project_id"], workflow_id)
+        self.conn.commit()
+        self.assertEqual([w for w in store.projects_for_workflow(self.conn, workflow_id)],
+                         [a["project_id"]])
+
+    def test_archiving_hides_a_project_without_deleting_it(self):
+        project = store.create_project(self.conn, name="Old")
+        self.conn.commit()
+        store.archive_project(self.conn, project["project_id"], reason="done with it")
+        self.conn.commit()
+        self.assertEqual(store.list_projects(self.conn), [])
+        self.assertEqual(len(store.list_projects(self.conn, include_archived=True)), 1)
+        store.restore_project(self.conn, project["project_id"])
+        self.conn.commit()
+        self.assertEqual(len(store.list_projects(self.conn)), 1)
+
+    def test_deleting_a_project_keeps_the_workflow_and_its_bindings(self):
+        project = store.create_project(self.conn, name="Delete me")
+        workflow_id = store.ensure_workflow(self.conn, key="wf-keep", title="Keep me")["id"]
+        self.conn.commit()
+        store.link_workflow(self.conn, project["project_id"], workflow_id)
+        self.conn.commit()
+
+        result = store.delete_project(self.conn, project["project_id"])
+        self.conn.commit()
+
+        self.assertIsNone(store.get_project(self.conn, project["project_id"]))
+        # The plan survives: deleting a project unlinks it, it does not destroy work.
+        self.assertIsNotNone(store.get_workflow(self.conn, workflow_id))
+        self.assertEqual(result["kept_workflows"], [workflow_id])
+        self.assertEqual(store.projects_for_workflow(self.conn, workflow_id), [])
+
+    def test_deleting_an_unknown_project_refuses_instead_of_succeeding_quietly(self):
+        with self.assertRaises(KeyError):
+            store.delete_project(self.conn, "pr-does-not-exist")
+
+
+if __name__ == "__main__":
+    unittest.main()

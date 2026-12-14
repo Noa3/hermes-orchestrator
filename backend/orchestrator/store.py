@@ -269,3 +269,104 @@ def recent_decisions(conn: sqlite3.Connection, workflow_id: str, *, limit: int =
         (workflow_id, max(1, min(int(limit), 100))),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+# --- projects -------------------------------------------------------------------
+# A project is what a person manages; a workflow is one plan inside it. The one rule that shapes this
+# whole section: deleting a project removes our rows and nothing else. No Kanban task, no workflow
+# revision, no repository, no agent profile — those belong to someone else's database or to the disk,
+# and a delete that reaches them is unrecoverable for whoever pressed it.
+
+PROJECT_ACTIVE = "active"
+PROJECT_ARCHIVED = "archived"
+
+
+def _project_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    out = dict(row)
+    out["policy_limits"] = json.loads(out.get("policy_limits") or "{}")
+    return out
+
+
+def create_project(conn: sqlite3.Connection, *, name: str, goal: str | None = None,
+                   description: str | None = None, repo_path: str | None = None) -> dict[str, Any]:
+    if not str(name or "").strip():
+        raise ValueError("a project needs a name")
+    project_id = new_id("pr")
+    now = utc_now()
+    conn.execute(
+        "INSERT INTO project (project_id, name, description, goal, status, status_reason,"
+        " created_at, last_activity, archived_at, repo_path, policy_mode, policy_limits)"
+        " VALUES (?, ?, ?, ?, ?, NULL, ?, ?, NULL, ?, ?, '{}')",
+        (project_id, str(name).strip(), description or "", goal or "", PROJECT_ACTIVE, now, now,
+         repo_path, policy_mod.MANUAL),
+    )
+    return get_project(conn, project_id) or {}
+
+
+def get_project(conn: sqlite3.Connection, project_id: str) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM project WHERE project_id = ?", (project_id,)).fetchone()
+    return _project_row(row) if row is not None else None
+
+
+def list_projects(conn: sqlite3.Connection, *, include_archived: bool = False) -> list[dict[str, Any]]:
+    sql = "SELECT * FROM project"
+    params: list[Any] = []
+    if not include_archived:
+        sql += " WHERE status = ?"
+        params.append(PROJECT_ACTIVE)
+    sql += " ORDER BY last_activity DESC, name ASC"
+    return [_project_row(r) for r in conn.execute(sql, params).fetchall()]
+
+
+def archive_project(conn: sqlite3.Connection, project_id: str, *, reason: str | None = None
+                    ) -> dict[str, Any]:
+    now = utc_now()
+    cur = conn.execute(
+        "UPDATE project SET status = ?, status_reason = ?, archived_at = ?, last_activity = ?"
+        " WHERE project_id = ?",
+        (PROJECT_ARCHIVED, reason, now, now, project_id))
+    if not cur.rowcount:
+        raise KeyError(project_id)
+    return get_project(conn, project_id) or {}
+
+
+def restore_project(conn: sqlite3.Connection, project_id: str) -> dict[str, Any]:
+    now = utc_now()
+    cur = conn.execute(
+        "UPDATE project SET status = ?, status_reason = NULL, archived_at = NULL,"
+        " last_activity = ? WHERE project_id = ?",
+        (PROJECT_ACTIVE, now, project_id))
+    if not cur.rowcount:
+        raise KeyError(project_id)
+    return get_project(conn, project_id) or {}
+
+
+def link_workflow(conn: sqlite3.Connection, project_id: str, workflow_id: str) -> None:
+    """Attach one workflow to one project. Idempotent: linking twice is not an error."""
+    conn.execute(
+        "INSERT OR IGNORE INTO project_workflow (project_id, workflow_id, linked_at)"
+        " VALUES (?, ?, ?)", (project_id, workflow_id, utc_now()))
+
+
+def projects_for_workflow(conn: sqlite3.Connection, workflow_id: str) -> list[str]:
+    rows = conn.execute(
+        "SELECT project_id FROM project_workflow WHERE workflow_id = ? ORDER BY project_id",
+        (workflow_id,)).fetchall()
+    return [str(r["project_id"]) for r in rows]
+
+
+def delete_project(conn: sqlite3.Connection, project_id: str) -> dict[str, Any]:
+    """Remove the project and its links, and report which workflows it kept.
+
+    ``kept_workflows`` is part of the answer rather than an implementation detail: the person who
+    pressed delete is entitled to know that the plans survived, and the pane can say so instead of
+    leaving them to wonder.
+    """
+    if get_project(conn, project_id) is None:
+        raise KeyError(project_id)
+    kept = [str(r["workflow_id"]) for r in conn.execute(
+        "SELECT workflow_id FROM project_workflow WHERE project_id = ? ORDER BY workflow_id",
+        (project_id,)).fetchall()]
+    conn.execute("DELETE FROM project_workflow WHERE project_id = ?", (project_id,))
+    conn.execute("DELETE FROM project WHERE project_id = ?", (project_id,))
+    return {"project_id": project_id, "kept_workflows": kept}
