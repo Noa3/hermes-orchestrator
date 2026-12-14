@@ -959,7 +959,7 @@ function GraphPane({
   return (
     <div>
       <Card
-        title="Workflows"
+        title={t('graph.workflows')}
         right={<Badge tone={status.error ? 'error' : 'plain'}>{status.at ? `read ${status.at}` : 'no read yet'}</Badge>}
       >
         {workflows.length === 0 && !creating && <div style={S.empty}>{t('create.none')}</div>}
@@ -989,7 +989,7 @@ function GraphPane({
       </Card>
 
       <Card
-        title="Graph"
+        title={t('graph.graph')}
         right={
           <span>
             <Badge tone={board.tone}>{board.text}</Badge> <Badge tone="plain">rev {current?.head?.revision ?? 0}</Badge>
@@ -1037,7 +1037,7 @@ function GraphPane({
       </Card>
 
       <Card
-        title="Live event log"
+        title={t('graph.events')}
         right={
           <span>
             <Badge tone={log.tone}>{log.detail}</Badge>{' '}
@@ -1086,10 +1086,11 @@ function GraphPane({
 }
 
 function AgentsPane({ api }: { api: Api }): JSX.Element {
+  const t = useT()
   const [read, reload] = useResource(() => api.agents(), [])
   const data = read.data
   return (
-    <Card title="Agent registry" right={<Badge tone={data ? (data.ok ? 'live' : 'stale') : 'plain'}>{data ? `${data.agents.length} agents` : 'no read yet'}</Badge>}>
+    <Card title={t('agents.title')} right={<Badge tone={data ? (data.ok ? 'live' : 'stale') : 'plain'}>{data ? t('agents.count', { count: data.agents.length }) : t('badge.pending')}</Badge>}>
       {data === null && <ReadState read={read} label="Agent registry" />}
       {data !== null && (
         <>
@@ -1153,7 +1154,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
 
   return (
     <Card
-      title="Kanban board (read-only)"
+      title={t('board.title')}
       right={<Badge tone={data ? (data.ok ? 'live' : 'stale') : 'plain'}>{data ? `${data.returned} of ${data.total}` : 'no read yet'}</Badge>}
     >
       {data === null && <ReadState read={read} label="Board" />}
@@ -1281,6 +1282,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
    *  the header badges read from /status, so a settled verb re-reads the detail AND that. */
   reloadStatus: () => void
 }): JSX.Element {
+  const t = useT()
   const [detail, reload] = useResource(
     () => (workflowId ? api.detail(workflowId) : Promise.reject(new Error('no workflow selected'))),
     [workflowId],
@@ -1296,7 +1298,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
 
   if (d === null) {
     return (
-      <Card title="Node inspector">
+      <Card title={t('inspector.title')}>
         <ReadState read={detail} label="Inspector" />
         {detail.error === null && <div style={S.empty}>Select a workflow to inspect its nodes.</div>}
       </Card>
@@ -1311,7 +1313,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
 
   return (
     <Card
-      title="Node inspector"
+      title={t('inspector.title')}
       right={<Badge tone="plain">{nodes.length} nodes</Badge>}
     >
       <div style={S.cardBody}>
@@ -1503,6 +1505,7 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
   reloadStatus: () => void
   pausedMeans: string
 }): JSX.Element {
+  const t = useT()
   const mutation = useMutation()
   const [ack, setAck] = useState(false)
   // The tick is per intent: switching from pause to resume asks the question again.
@@ -1522,7 +1525,7 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
 
   if (workflow === null) {
     return (
-      <span style={{ ...S.badge, cursor: 'default' }} title="No workflow selected — pause is per workflow.">
+      <span style={{ ...S.badge, cursor: 'default' }} title={t('control.noWorkflow')}>
         pause: no workflow selected
       </span>
     )
@@ -1996,6 +1999,7 @@ function handoffAckSentence(
  *  event we can name. `sessions.changed` carries no usable diff, so the honest reaction is a re-read —
  *  host-sessions.ts holds the payload citation. */
 function HostSessionsCards(): JSX.Element {
+  const t = useT()
   const pulse = useSyncExternalStore(sessionPulse.subscribe, sessionPulse.snapshot)
   const focusedSessionId = useValue(host.state.focusedSessionId)
   const gateway = useValue(host.state.gateway)
@@ -2019,7 +2023,7 @@ function HostSessionsCards(): JSX.Element {
   return (
     <>
       <Card
-        title="Live sessions — host session.active_list"
+        title={t('sessions.live')}
         right={
           <span>
             <Badge tone={notIdle.length > 0 ? 'live' : 'plain'}>{notIdle.length} not idle</Badge>{' '}
@@ -2062,7 +2066,7 @@ function HostSessionsCards(): JSX.Element {
         )}
       </Card>
 
-      <Card title="Stored sessions — host session.list" right={<Badge tone="plain">{storedRows.length} rows</Badge>}>
+      <Card title={t('sessions.stored')} right={<Badge tone="plain">{t('sessions.rows', { count: storedRows.length })}</Badge>}>
         {stored.data?.ok !== true && failed.length === 0 && <div style={S.empty}>Host call did not complete (gateway socket: {gateway}).</div>}
         {stored.data?.ok === true && storedRows.length === 0 && <div style={S.empty}>Host returned no stored sessions.</div>}
         {stored.data?.ok === true && storedRows.length > 0 && (
@@ -2101,6 +2105,7 @@ function HostSessionsCards(): JSX.Element {
 }
 
 function SessionPane({ api, workflowId }: { api: Api; workflowId: string | null }): JSX.Element {
+  const t = useT()
   // Read-only session view built ONLY from data we can actually name: our own event rows carry
   // session_id/profile/host when the host reported them, and the focused session comes from a host
   // atom. Nothing here opens, resumes or creates a session.
@@ -2121,7 +2126,7 @@ function SessionPane({ api, workflowId }: { api: Api; workflowId: string | null 
   }
 
   return (
-    <Card title="Sessions seen in our own log" right={<Badge tone="plain">{bySession.size} session ids</Badge>}>
+    <Card title={t('sessions.seen')} right={<Badge tone="plain">{bySession.size} session ids</Badge>}>
       <div style={S.rows}>
         <Row label="focused session" value={focusedSessionId ?? '— (none focused)'} />
         <Row label="focused profile" value={focusedSessionProfile || '—'} alt />
@@ -2177,11 +2182,12 @@ function SessionPane({ api, workflowId }: { api: Api; workflowId: string | null 
  *  atoms are read here — one call each — rather than through a generic helper.
  *  verified: src/sdk/index.ts:1978 (`export { useStore as useValue } from '@nanostores/react'`). */
 function HostStateCard({ viewport }: { viewport: { width: number; height: number; narrow: boolean } }): JSX.Element {
+  const t = useT()
   const profile = useValue(host.state.profile)
   const model = useValue(host.state.model)
   const cwd = useValue(host.state.cwd)
   return (
-    <Card title="Host state">
+    <Card title={t('host.title')}>
       <div style={S.rows}>
         <Row label="profile" value={profile || '—'} />
         <Row label="model" value={model || '—'} alt />
@@ -2276,6 +2282,7 @@ function AttentionReply({ api, item, onSettled }: {
  *  shows the backend's own reason instead of a box, because an answer that posts into nowhere is worse than
  *  none (§ 12). */
 function AttentionView({ api, workflowId }: { api: Api; workflowId: string | null }): JSX.Element {
+  const t = useT()
   const [stateFilter, setStateFilter] = useState<AttentionFilter>('open')
   // Filtered by the displayed workflow so this pane cannot answer an item beside a graph of another one.
   const [attention, reload] = useResource(
@@ -2288,7 +2295,7 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
   return (
     <>
       <Card
-        title="Needs Attention"
+        title={t('attention.title')}
         right={
           <span style={{ display: 'inline-flex', gap: '0.3rem' }}>
             {totals !== null && (
@@ -2376,7 +2383,7 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
       )}
 
       {payload !== null && (
-        <Card title="What this list cannot say">
+        <Card title={t('attention.limits')}>
           <Gaps gaps={payload.gaps} cap={12} />
           {payload.gaps.length === 0 && <div style={S.empty}>No gaps reported by this read.</div>}
           <Row label="pause means" value={payload.controls.paused_means ?? PAUSE_SCOPE_FALLBACK} alt />

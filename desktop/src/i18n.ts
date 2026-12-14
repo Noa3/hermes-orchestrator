@@ -108,6 +108,7 @@ const en: Messages = {
   'control.running': 'running',
   'control.ack': 'I have read what this does',
   'control.cancel': 'Cancel',
+  'control.noWorkflow': 'No workflow selected — pause is per workflow.',
 
   // ── generic states ──────────────────────────────────────────────────────────
   'state.loading': 'Loading…',
@@ -227,6 +228,7 @@ const de: Messages = {
   'control.running': 'läuft',
   'control.ack': 'Ich habe gelesen, was das bewirkt',
   'control.cancel': 'Abbrechen',
+  'control.noWorkflow': 'Kein Workflow gewählt — Pause gilt pro Workflow.',
 
   'state.loading': 'Wird geladen…',
   'state.empty': 'Nichts anzuzeigen.',
