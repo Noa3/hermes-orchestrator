@@ -114,6 +114,7 @@ const VERB = {
   pause: bare(RPC.pause),
   setPolicy: bare(RPC.setPolicy),
   defineWorkflow: bare(RPC.defineWorkflow),
+  importBoard: bare(RPC.importBoard),
 } as const
 
 /** The four autonomy modes, in the order `policy.MODES` declares them. Hard-coded here (rather than read
@@ -1140,7 +1141,10 @@ function AgentsPane({ api }: { api: Api }): JSX.Element {
   )
 }
 
-function BoardPane({ api }: { api: Api }): JSX.Element {
+function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }): JSX.Element {
+  const t = useT()
+  const mutation = useMutation()
+  const [ack, setAck] = useState(false)
   const [read, reload] = useResource(() => api.board({ limit: 50, preview: true }), [])
   const [board, setBoard] = useState<string | null>(null)
   const [scoped, setScoped] = useResource(() => api.board({ board: board ?? undefined, limit: 50, preview: true }), [board])
@@ -1221,6 +1225,42 @@ function BoardPane({ api }: { api: Api }): JSX.Element {
                 </Badge>
               </div>
               <Findings findings={data.import_preview.validation.errors} />
+            </div>
+          )}
+          {/* Adopting the board is a write, so it asks first and says what it will not touch. The button
+              is disabled while the preview reports validator errors: storing a plan that cannot start is
+              a refusal the backend would only repeat, and offering a press that always fails is the fake
+              control this project refuses to ship. */}
+          {data.import_preview && (
+            <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+              {mutation.outcome.phase === 'settled' ? (
+                <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
+              ) : (
+                <ConfirmControl
+                  ack={ack}
+                  onAck={setAck}
+                  disabled={data.import_preview.validation.errors.length > 0 ? t('import.blocked') : null}
+                  busy={mutation.outcome.phase === 'running'}
+                  buttonLabel={t('import.send')}
+                  onClick={() => {
+                    void mutation
+                      .run(
+                        () => api.mutate.importBoard({ board: board ?? undefined }),
+                        `${VERB.importBoard} ${board ?? 'current'}`,
+                      )
+                      .then(() => {
+                        setAck(false)
+                        // Re-read the board and the status: the new workflow must appear from the
+                        // database, never from the click.
+                        reload()
+                        setScoped()
+                        reloadStatus()
+                      })
+                  }}
+                >
+                  {t('import.ack')}
+                </ConfirmControl>
+              )}
             </div>
           )}
           <Gaps gaps={data.gaps} />
@@ -2413,7 +2453,7 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
               reloadStatus={reloadStatus}
             />
           )}
-          {tab === 'board' && <BoardPane api={api} />}
+          {tab === 'board' && <BoardPane api={api} reloadStatus={reloadStatus} />}
           {tab === 'agents' && <AgentsPane api={api} />}
           {tab === 'sessions' && (
             <>

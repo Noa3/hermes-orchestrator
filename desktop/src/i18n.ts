@@ -146,6 +146,11 @@ const en: Messages = {
   'create.none': 'No workflow exists in this plugin’s own database yet. Nothing here is faked: the graph, the inspector and the validation report stay empty until a revision is stored.',
   'create.close': 'Close',
 
+  // ── import a board ──────────────────────────────────────────────────────────
+  'import.send': 'Send import_board',
+  'import.ack': 'I understand this adopts the board I am looking at as a workflow of this plugin. It reads that board read-only and writes only our own rows — it creates, edits and reassigns no Kanban task, and it starts nothing.',
+  'import.blocked': 'the preview has validator errors, so importing would store a plan that cannot start: fix the board or pick another one',
+
   // ── errors ──────────────────────────────────────────────────────────────────
   'error.noSession': 'The host has not opened a session yet, so this read cannot run.',
   'error.rpcMissing': 'This host version does not expose the call this action needs.',
@@ -246,6 +251,10 @@ const de: Messages = {
   'create.invalid': 'Der Plan wurde nicht gesendet: {error}',
   'create.none': 'In der Datenbank dieses Plugins existiert noch kein Workflow. Nichts hier ist vorgetäuscht: Graph, Inspektor und Validierungsbericht bleiben leer, bis eine Revision gespeichert ist.',
   'create.close': 'Schließen',
+
+  'import.send': 'import_board senden',
+  'import.ack': 'Ich verstehe, dass dies das Board, das ich gerade sehe, als Workflow dieses Plugins übernimmt. Es liest dieses Board nur lesend und schreibt ausschließlich eigene Zeilen — es legt keine Kanban-Aufgabe an, ändert keine und weist keine zu, und es startet nichts.',
+  'import.blocked': 'die Vorschau hat Validierungsfehler; ein Import würde einen Plan speichern, der nicht starten kann: Board korrigieren oder ein anderes wählen',
 
   'error.noSession': 'Der Host hat noch keine Sitzung geöffnet, daher kann dieses Lesen nicht laufen.',
   'error.rpcMissing': 'Diese Host-Version bietet den Aufruf für diese Aktion nicht an.',
