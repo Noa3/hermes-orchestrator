@@ -24,6 +24,25 @@ Backend and pane: after installing, restart the gateway once and reload the Orch
 * **The preflight no longer reports an installed pane as missing in a profile.** It looked for the desktop
   half under the profile home; the app loads it from the app root, which is where `install.sh` puts it.
 
+### Changed
+
+* **The Orchestrator tab is a Workflow Studio (design handoff V2, stage 1).** It opens on the workflow,
+  uses the full width of the route, and lays itself out by the width it actually has (three columns from
+  1180 px, canvas first with the side columns under it from 760 px, stacked below). A project head with
+  breadcrumb, version/revision/status/board chips and the pause, autonomy and complete controls; four
+  headline cards — verified progress (finished tasks only), tasks done of planned with running/waiting/
+  stuck, agents at work, and remaining time, which says *unknown* because Hermes reports no run times; then
+  inspector and activity on the left, the plan drawn in the middle with the dry run under it, and the
+  workflow list, a compact project plan and the order the dependencies allow on the right. Selecting a node
+  in the canvas, the plan list or the order moves all panels to it, and the activity can be narrowed to the
+  selected node. The order panel is deliberately not a Gantt chart: a time axis needs run times. While cards
+  of the shown workflow are out on the board, the studio reads the board again every 20 s and stops when they
+  are done or another tab is open. Projects moved into their own tab. Numbers come from `desktop/src/studio.ts`
+  (8 tests: control nodes are never work, a running agent is not progress, an unknown state is not done, an
+  empty plan has no percentage, waves follow the dependencies and survive a cycle). Built only from Hermes'
+  own components and theme variables. Not yet done from the design: top-down node cards with live agent
+  feedback, zoom/fit/focus, resizable columns (stage 2).
+
 ### Added
 
 * **`tools/live_run.py` — one plan from "Start tasks" to "Complete", worked by a dispatched agent.**

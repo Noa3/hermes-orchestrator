@@ -76,6 +76,7 @@ import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
+import { metrics, planRows, studioColumns, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
 import {
   fetchActiveSessions,
@@ -101,6 +102,7 @@ import {
   type AttentionItem,
   type AttentionPayload,
   type BindingRow,
+  type DetailPayload,
   type BoardPayload,
   type EventRow,
   type Finding,
@@ -202,7 +204,7 @@ const LINE = `1px solid ${C.strokeFaint}`
 /** Layout only. Every colour, type face and radius comes from theme.ts (Hermes' own theme variables), and
  *  controls are the host's components, so the pane follows the app's theme, light/dark mode and accent. */
 const S = {
-  page: { padding: '1.25rem 1.5rem 2rem', maxWidth: 1180, fontSize: 13, lineHeight: 1.5, color: C.text } as const,
+  page: { padding: '1rem 1.25rem 2rem', fontSize: 13, lineHeight: 1.5, color: C.text } as const,
   head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem' } as const,
   title: { fontSize: 17, fontWeight: 600, color: C.text } as const,
   version: { fontFamily: FONT.mono, fontSize: 12, color: C.textMuted } as const,
@@ -1745,37 +1747,65 @@ function DryRunCard({ api, workflowId }: { api: Api; workflowId: string | null }
   )
 }
 
-function GraphPane({
-  api,
-  status,
-  workflowId,
-  onSelectWorkflow,
-  nodeId,
-  onSelectNode,
-  log,
-  reloadStatus,
-}: {
+/** The workflows of this profile, and the door to a new one. */
+function WorkflowsCard({ api, status, workflowId, onSelectWorkflow, reloadStatus }: {
   api: Api
   status: Load<StatusPayload>
   workflowId: string | null
   onSelectWorkflow: (id: string) => void
-  nodeId: string | null
-  onSelectNode: (id: string) => void
-  log: ReturnType<typeof useEventLog>
   /** Re-read `/status` after a write, so the workflow list shows the database rather than the click. */
   reloadStatus: () => void
 }): JSX.Element {
   const t = useT()
   const [creating, setCreating] = useState(false)
-  const [detail, reloadDetail] = useResource(
-    () => (workflowId ? api.detail(workflowId) : Promise.reject(new Error('no workflow selected'))),
-    [workflowId],
+  const workflows = status.data?.workflows ?? []
+  return (
+    <Card
+      title={t('graph.workflows')}
+      right={<Badge tone={status.error ? 'error' : 'plain'}>{status.at ? t('badge.readAt', { at: status.at }) : t('badge.pending')}</Badge>}
+    >
+      {workflows.length === 0 && !creating && <div style={S.empty}>{t('create.none')}</div>}
+      {creating ? (
+        <CreateWorkflowForm api={api} onReload={reloadStatus} onClose={() => setCreating(false)} />
+      ) : (
+        <div style={S.cardBody}>
+          <Button variant="outline" size="sm" type="button" onClick={() => setCreating(true)}>
+            {t('create.new')}
+          </Button>
+        </div>
+      )}
+      <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+        {workflows.map((w) => (
+          <button
+            key={w.workflow_id}
+            type="button"
+            onClick={() => onSelectWorkflow(w.workflow_id)}
+            style={{ ...S.pick, ...(w.workflow_id === workflowId ? S.pickOn : undefined) }}
+          >
+            <span style={{ marginRight: '0.5rem' }}>{w.title ?? w.key ?? w.workflow_id}</span>
+            <span style={{ color: C.textMuted }}>
+              rev {w.head?.revision ?? 0} · {w.policy.mode}
+              {w.policy.unattended === true ? ' · unattended' : ''} · {w.events.total} events
+            </span>
+          </button>
+        ))}
+      </div>
+    </Card>
   )
-  const [report, reloadReport] = useResource<ValidateReport>(
-    () => (workflowId ? api.validate(workflowId) : Promise.resolve({ ok: true })),
-    [workflowId, log.cursor],
-  )
+}
 
+/** The plan drawn: the head revision with each node's state as the board reports it, plus its validation. */
+function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }: {
+  status: Load<StatusPayload>
+  workflowId: string | null
+  detail: Load<DetailPayload>
+  reloadDetail: () => void
+  report: Load<ValidateReport>
+  reloadReport: () => void
+  nodeId: string | null
+  onSelectNode: (id: string) => void
+}): JSX.Element {
+  const t = useT()
   const workflows = status.data?.workflows ?? []
   const current = workflows.find((w) => w.workflow_id === workflowId) ?? null
   // The board badge reads `kanban_now`, which is our read of the tasks bound to this workflow. When
@@ -1787,133 +1817,266 @@ function GraphPane({
     : { tone: 'plain' as Tone, text: bound === 0 ? t('graph.noBoundTasks') : t('graph.boardUnknown') }
 
   return (
-    <div>
-      <Card
-        title={t('graph.workflows')}
-        right={<Badge tone={status.error ? 'error' : 'plain'}>{status.at ? t('badge.readAt', { at: status.at }) : t('badge.pending')}</Badge>}
-      >
-        {workflows.length === 0 && !creating && <div style={S.empty}>{t('create.none')}</div>}
-        {creating ? (
-          <CreateWorkflowForm api={api} onReload={reloadStatus} onClose={() => setCreating(false)} />
-        ) : (
-          <div style={S.cardBody}>
-            <Button variant="outline" size="sm" type="button" onClick={() => setCreating(true)}>
-              {t('create.new')}
-            </Button>
-          </div>
-        )}
-        {workflows.map((w) => (
-          <button
-            key={w.workflow_id}
-            type="button"
-            onClick={() => onSelectWorkflow(w.workflow_id)}
-            style={{ ...S.pick, ...(w.workflow_id === workflowId ? S.pickOn : undefined) }}
-          >
-            <span style={{ marginRight: '0.5rem' }}>{w.title ?? w.key ?? w.workflow_id}</span>
-            <span style={{ opacity: 0.7 }}>
-              rev {w.head?.revision ?? 0} · {w.policy.mode}
-              {w.policy.unattended === true ? ' · unattended' : ''} · {w.events.total} events
-            </span>
-          </button>
-        ))}
-      </Card>
-
-      <Card
-        title={t('graph.graph')}
-        right={
-          <span>
-            <Badge tone={board.tone}>{board.text}</Badge> <Badge tone="plain">rev {current?.head?.revision ?? 0}</Badge>
-          </span>
-        }
-      >
+    <Card
+      title={t('graph.graph')}
+      right={
+        <span>
+          <Badge tone={board.tone}>{board.text}</Badge> <Badge tone="plain">rev {current?.head?.revision ?? 0}</Badge>
+        </span>
+      }
+    >
+      <div style={{ ...S.cardBody, overflowX: 'auto' }}>
+        <GraphCanvas
+          graph={toCanvasGraph(detail.data?.head_graph ?? null)}
+          projection={toCanvasProjection(detail.data?.projection ?? [])}
+          selectedId={nodeId}
+          onSelectNode={onSelectNode}
+          t={t}
+          emptyReason={
+            detail.error
+              ? t('graph.notReadable', { error: detail.error })
+              : workflowId
+                ? t('graph.noNodes')
+                : t('graph.selectHead')
+          }
+        />
+      </div>
+      {detail.data && (
+        <div style={S.rows}>
+          <Row label={t('row.contentHash')} value={detail.data.head_content_hash ?? '—'} alt />
+          <Row label={t('row.board')} value={detail.data.board ?? t('value.notBound')} alt />
+          <Row label={t('row.bindings')} value={String(detail.data.bindings.length)} alt />
+          <Row label={t('row.projectionRows')} value={String(detail.data.projection.length)} alt />
+        </div>
+      )}
+      {report.data && (report.data.errors?.length ?? 0) + (report.data.warnings?.length ?? 0) > 0 && (
         <div style={S.cardBody}>
-          <GraphCanvas
-            graph={toCanvasGraph(detail.data?.head_graph ?? null)}
-            projection={toCanvasProjection(detail.data?.projection ?? [])}
-            selectedId={nodeId}
-            onSelectNode={onSelectNode}
-            t={t}
-            emptyReason={
-              detail.error
-                ? t('graph.notReadable', { error: detail.error })
-                : workflowId
-                  ? t('graph.noNodes')
-                  : t('graph.selectHead')
-            }
-          />
+          <div style={S.subhead}>{t('graph.validationHead')}</div>
+          <Findings findings={[...(report.data.errors ?? []), ...(report.data.warnings ?? [])]} />
         </div>
-        {detail.data && (
-          <div style={S.rows}>
-            <Row label={t('row.contentHash')} value={detail.data.head_content_hash ?? '—'} alt />
-            <Row label={t('row.board')} value={detail.data.board ?? t('value.notBound')} alt />
-            <Row label={t('row.bindings')} value={String(detail.data.bindings.length)} alt />
-            <Row label={t('row.projectionRows')} value={String(detail.data.projection.length)} alt />
-          </div>
-        )}
-        {report.data && (report.data.errors?.length ?? 0) + (report.data.warnings?.length ?? 0) > 0 && (
-          <div style={S.cardBody}>
-            <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
-              {t('graph.validationHead')}
-            </div>
-            <Findings findings={[...(report.data.errors ?? []), ...(report.data.warnings ?? [])]} />
-          </div>
-        )}
-        <ReadState read={detail} label={t('readState.workflowDetail')} />
-        <Gaps gaps={detail.data?.projection.length === 0 ? [t('graph.gapNoProjection')] : []} />
-        <div style={{ ...S.cardBody, borderTop: LINE }}>
-          <Button variant="outline" size="sm" type="button" onClick={() => { reloadDetail(); reloadReport() }}>
-            {t('graph.rereadRevision')}
+      )}
+      <ReadState read={detail} label={t('readState.workflowDetail')} />
+      <Gaps gaps={detail.data?.projection.length === 0 ? [t('graph.gapNoProjection')] : []} />
+      <div style={{ ...S.cardBody, borderTop: LINE }}>
+        <Button variant="outline" size="sm" type="button" onClick={() => { reloadDetail(); reloadReport() }}>
+          {t('graph.rereadRevision')}
+        </Button>
+      </div>
+    </Card>
+  )
+}
+
+/** What happened, newest first: our own append-only event log, as a compact list. Selecting a node narrows
+ *  it to that node, so the activity next to the inspector is about the same thing the inspector shows. */
+function ActivityCard({ log, nodeId }: { log: ReturnType<typeof useEventLog>; nodeId: string | null }): JSX.Element {
+  const t = useT()
+  const [onlySelected, setOnlySelected] = useState(false)
+  const shown = [...log.events]
+    .filter((e) => !onlySelected || nodeId === null || e.node_id === nodeId)
+    .reverse()
+  return (
+    <Card
+      title={t('panel.activity')}
+      right={
+        <span style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}>
+          <Badge tone={log.tone}>{log.detail}</Badge>
+          <Button type="button" variant="ghost" size="xs" onClick={() => log.setPaused(!log.paused)}>
+            {log.paused ? t('log.resume') : t('log.pause')}
           </Button>
+        </span>
+      }
+    >
+      <div style={{ ...S.cardBody, paddingBottom: 0 }}>
+        <SegmentedControl
+          options={[{ id: 'all', label: t('activity.all') }, { id: 'node', label: t('activity.selected') }]}
+          value={onlySelected ? 'node' : 'all'}
+          onChange={(id: string) => setOnlySelected(id === 'node')}
+          sizing="content"
+        />
+      </div>
+      {shown.length === 0 ? (
+        <div style={S.empty}>{t('log.empty', { cursor: log.cursor })}</div>
+      ) : (
+        <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+          {shown.map((e) => (
+            <div key={e.id} style={{ padding: '0.35rem 0.65rem', borderTop: LINE }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span style={{ ...S.mono, fontSize: 12 }}>{e.type}</span>
+                <span style={{ ...S.mono, fontSize: 11, color: C.textMuted }}>#{e.id}</span>
+              </div>
+              <div style={{ fontSize: 12, color: C.textMuted }}>
+                {[e.node_id, e.kanban_task_id].filter(Boolean).join(' · ') || '—'} · {e.source} ·{' '}
+                <span style={S.mono}>{e.ts.replace('T', ' ').replace('+00:00', 'Z')}</span>
+              </div>
+            </div>
+          ))}
         </div>
-      </Card>
+      )}
+      <div style={{ ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }}>
+        {t('log.window', { shown: log.events.length, window: LOG_WINDOW })}
+      </div>
+    </Card>
+  )
+}
 
-      <DryRunCard api={api} workflowId={workflowId} />
+const BUCKET_TONE: Record<Bucket, Tone> = {
+  done: 'live', active: 'accent', waiting: 'plain', stuck: 'stale', not_started: 'plain',
+}
 
-      <Card
-        title={t('graph.events')}
-        right={
-          <span>
-            <Badge tone={log.tone}>{log.detail}</Badge>{' '}
-            <Button type="button" variant="ghost" size="xs" onClick={() => log.setPaused(!log.paused)}>
-              {log.paused ? t('log.resume') : t('log.pause')}
-            </Button>
-          </span>
-        }
-      >
-        {log.events.length === 0 ? (
-          <div style={S.empty}>
-            {t('log.empty', { cursor: log.cursor })}
-          </div>
-        ) : (
-          <table style={S.table}>
-            <thead>
-              <tr>
-                <th style={S.th}>#</th>
-                <th style={S.th}>{t('col.type')}</th>
-                <th style={S.th}>{t('col.nodeTask')}</th>
-                <th style={S.th}>{t('col.source')}</th>
-                <th style={S.th}>{t('col.at')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {log.events.map((e) => (
-                <tr key={e.id}>
-                  <td style={{ ...S.td, ...S.mono }}>{e.id}</td>
-                  <td style={{ ...S.td, ...S.mono }}>{e.type}</td>
-                  <td style={{ ...S.td, ...S.mono }}>{[e.node_id, e.kanban_task_id].filter(Boolean).join(' · ') || '—'}</td>
-                  <td style={S.td}>{e.source}</td>
-                  <td style={{ ...S.td, ...S.mono }}>{e.ts.replace('T', ' ').replace('+00:00', 'Z')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <div style={{ ...S.cardBody, borderTop: LINE, color: C.textMuted }}>
-          {t('log.window', { shown: log.events.length, window: LOG_WINDOW })}
+/** One headline number with its basis underneath — the basis is part of the number. */
+function Metric({ label, value, detail, bar }: {
+  label: string
+  value: string
+  detail: string
+  /** 0-100 for a progress bar; omitted for numbers that are not a share. */
+  bar?: number | null
+}): JSX.Element {
+  return (
+    <div style={{ ...S.card, marginBottom: 0, padding: '0.55rem 0.75rem', minWidth: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem' }}>
+        <span style={{ fontSize: 12, color: C.textMuted }}>{label}</span>
+        <span style={{ fontSize: 20, fontWeight: 600, color: C.text, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
+      </div>
+      {bar !== undefined && (
+        <div style={{ height: 4, borderRadius: 2, background: C.subtle, margin: '0.35rem 0 0.25rem' }}>
+          <div style={{ width: `${Math.max(0, Math.min(100, bar ?? 0))}%`, height: '100%', borderRadius: 2,
+            background: C.green }} />
         </div>
-      </Card>
+      )}
+      <div style={{ fontSize: 11, color: C.textMuted }}>{detail}</div>
     </div>
   )
+}
+
+/** The four headline numbers. Every one comes from the plan and a fresh board read; the time left is said
+ *  to be unknown because Hermes reports no run times, and nothing here estimates one. */
+function MetricCards({ graph, projection, narrow }: {
+  graph: StudioGraph | null
+  projection: readonly StudioProjection[]
+  narrow: boolean
+}): JSX.Element {
+  const t = useT()
+  const m = metrics(graph, projection)
+  return (
+    <div style={{ display: 'grid', gap: '0.6rem', margin: '0.75rem 0',
+      gridTemplateColumns: narrow ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))' }}>
+      <Metric
+        label={t('metric.progress.label')}
+        value={m.percent === null ? '—' : `${m.percent} %`}
+        bar={m.percent}
+        detail={m.percent === null ? t('metric.progress.none') : t('metric.progress.basis')}
+      />
+      <Metric
+        label={t('metric.tasks.label')}
+        value={`${m.done} / ${m.planned}`}
+        detail={t('metric.tasks.detail', { active: m.active, waiting: m.waiting, stuck: m.stuck })}
+      />
+      <Metric label={t('metric.workers.label')} value={String(m.active)} detail={t('metric.workers.detail')} />
+      <Metric label={t('metric.eta.label')} value={t('metric.eta.value')} detail={t('metric.eta.detail')} />
+    </div>
+  )
+}
+
+/** The work of the plan in execution order, each with its state — the compact project plan. Selecting a row
+ *  selects the node, so the inspector, the canvas and the activity follow. */
+function PlanPanel({ graph, projection, nodeId, onSelectNode }: {
+  graph: StudioGraph | null
+  projection: readonly StudioProjection[]
+  nodeId: string | null
+  onSelectNode: (id: string) => void
+}): JSX.Element {
+  const t = useT()
+  const rows = planRows(graph, projection)
+  const m = metrics(graph, projection)
+  return (
+    <Card title={t('panel.plan.title')} right={<Badge tone="plain">{t('panel.plan.count', { done: m.done, planned: m.planned })}</Badge>}>
+      {rows.length === 0 ? (
+        <div style={S.empty}>{t('panel.plan.empty')}</div>
+      ) : (
+        <div style={{ maxHeight: 340, overflowY: 'auto' }}>
+          {rows.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              onClick={() => onSelectNode(row.id)}
+              style={{ ...S.pick, ...(row.id === nodeId ? S.pickOn : undefined), display: 'flex',
+                justifyContent: 'space-between', gap: '0.5rem', alignItems: 'center' }}
+            >
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ ...S.mono, fontSize: 11, color: C.textMuted, marginRight: '0.4rem' }}>{row.wave}</span>
+                {row.title}
+                {row.assignee && <span style={{ color: C.textMuted }}> · {row.assignee}</span>}
+              </span>
+              <Badge tone={BUCKET_TONE[row.bucket]}>{t(`bucket.${row.bucket}`)}</Badge>
+            </button>
+          ))}
+        </div>
+      )}
+    </Card>
+  )
+}
+
+/** Which work can run together and what waits for what — the order the dependencies allow. Deliberately
+ *  not a Gantt chart: a time axis needs run times, and Hermes reports none. */
+function OrderPanel({ graph, projection, nodeId, onSelectNode }: {
+  graph: StudioGraph | null
+  projection: readonly StudioProjection[]
+  nodeId: string | null
+  onSelectNode: (id: string) => void
+}): JSX.Element {
+  const t = useT()
+  const rows = planRows(graph, projection)
+  const byWave = new Map<number, PlanRow[]>()
+  for (const row of rows) byWave.set(row.wave, [...(byWave.get(row.wave) ?? []), row])
+  return (
+    <Card title={t('panel.order.title')}>
+      <div style={{ ...S.cardBody, color: C.textMuted, fontSize: 12 }}>{t('panel.order.note')}</div>
+      {[...byWave.entries()].map(([wave, items]) => (
+        <div key={wave} style={{ padding: '0.35rem 0.65rem', borderTop: LINE }}>
+          <div style={S.subhead}>{t('panel.order.wave', { n: wave })}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.25rem' }}>
+            {items.map((row) => (
+              <Button
+                key={row.id}
+                type="button"
+                size="xs"
+                variant={row.id === nodeId ? 'secondary' : 'outline'}
+                onClick={() => onSelectNode(row.id)}
+                title={t(`bucket.${row.bucket}`)}
+              >
+                <span aria-hidden style={{ display: 'inline-block', width: 7, height: 7, borderRadius: 4,
+                  marginRight: 5, background: row.bucket === 'done' ? C.green : row.bucket === 'active' ? C.blue
+                    : row.bucket === 'stuck' ? C.orange : C.textFaint }} />
+                {row.title}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </Card>
+  )
+}
+
+/** The width of an element, kept current — the studio lays itself out by the space it actually has. A
+ *  callback ref, so an element that is unmounted and mounted again (a tab switch) is measured again. */
+function useElementWidth(): [(el: HTMLDivElement | null) => void, number] {
+  const [width, setWidth] = useState(0)
+  const observer = useRef<ResizeObserver | null>(null)
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    observer.current?.disconnect()
+    observer.current = null
+    if (!el) return
+    setWidth(el.getBoundingClientRect().width)
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width
+      if (typeof w === 'number') setWidth(w)
+    })
+    watch.observe(el)
+    observer.current = watch
+  }, [])
+  useEffect(() => () => observer.current?.disconnect(), [])
+  return [ref, width]
 }
 
 function AgentsPane({ api }: { api: Api }): JSX.Element {
@@ -3082,7 +3245,7 @@ function HostStateCard({ viewport }: { viewport: { width: number; height: number
   )
 }
 
-const TABS = ['graph', 'board', 'agents', 'sessions', 'attention', 'settings'] as const
+const TABS = ['graph', 'projects', 'board', 'agents', 'sessions', 'attention', 'settings'] as const
 type Tab = (typeof TABS)[number]
 
 /** The four states this filter offers. `open`, `resolved` and `dismissed` are the backend's own
@@ -3328,6 +3491,25 @@ function NotSetUpHere({ profile }: { profile: string }): JSX.Element {
   )
 }
 
+/** Grid areas per layout: the canvas gets the room, the side columns stay readable (handoff V2 § 7). */
+const STUDIO_GRID: Record<StudioColumns, React.CSSProperties> = {
+  three: {
+    gridTemplateColumns: 'minmax(280px, 340px) minmax(420px, 1fr) minmax(260px, 330px)',
+    gridTemplateAreas: '"left canvas right"',
+  },
+  'canvas-first': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gridTemplateAreas: '"canvas canvas" "left right"' },
+  stacked: { gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateAreas: '"canvas" "left" "right"' },
+}
+
+const STATUS_TONE: Record<string, Tone> = {
+  running: 'accent', paused: 'stale', completed: 'live', abandoned: 'plain', draft: 'plain',
+}
+
+/** How often the open studio asks the board again while cards of the shown workflow are out there. Nothing of
+ *  ours is told when Hermes' dispatcher moves a card, so the board is read, not waited for; one read is a
+ *  local read-only SQLite query, and it stops as soon as every card is done or another tab is shown. */
+const BOARD_POLL_MS = 20000
+
 function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile: string }): JSX.Element {
   const api = useMemo(() => makeApi(ctx), [ctx])
   const t = useT()
@@ -3337,6 +3519,8 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
   const [workflowId, setWorkflowId] = useState<string | null>(null)
   const [node, setNode] = useState<{ workflowId: string; id: string } | null>(null)
   const [tab, setTab] = useState<Tab>('graph')
+  const [beat, setBeat] = useState(0)
+  const [pageRef, pageWidth] = useElementWidth()
   const log = useEventLog(api, workflowId)
 
   const workflows = status.data?.workflows ?? []
@@ -3352,17 +3536,36 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
   const mismatch = serving !== null && serving !== LOCAL_PLUGIN_VERSION
   const skew = versionSkew(LOCAL_PLUGIN_VERSION, serving)
 
-  // The workflow the header's pause control acts on, taken from the same /status read that renders its
-  // status. `effectiveId` alone is not enough: after a write the list re-reads and this lookup follows it,
-  // which is exactly why the badge can show a RE-READ status instead of the clicked one.
+  // The workflow the header's controls act on, taken from the same /status read that renders its status.
   const selectedWorkflow = workflows.find((w) => w.workflow_id === effectiveId) ?? null
 
   // The scope sentence comes from the backend when that read is available (attention.controls.paused_means,
-  // views.py:358). It is read here rather than hardcoded so the header cannot drift from policy.PAUSE_SCOPE;
+  // views.py). It is read here rather than hardcoded so the header cannot drift from policy.PAUSE_SCOPE;
   // the fallback below is the identical string and exists only for the case where this pane has not loaded
   // /attention yet — pause is offered from /status, which does not carry it.
   const [pauseScopeRead] = useResource(() => api.attention({ state: 'open', limit: 1 }), [])
   const pausedMeans = pauseScopeRead.data?.controls.paused_means ?? PAUSE_SCOPE_FALLBACK
+
+  // The shown workflow's plan and states, read once here so the header cards, the canvas, the plan and the
+  // order are one read of the same plan and cannot disagree. `beat` re-reads it while cards are out.
+  const [detail, reloadDetail] = useResource(
+    () => (effectiveId ? api.detail(effectiveId) : Promise.reject(new Error('no workflow selected'))),
+    [effectiveId, log.cursor, beat],
+  )
+  const [report, reloadReport] = useResource<ValidateReport>(
+    () => (effectiveId ? api.validate(effectiveId) : Promise.resolve({ ok: true })),
+    [effectiveId, log.cursor],
+  )
+  const cardsOut = (selectedWorkflow?.bindings.length ?? 0) > 0 && selectedWorkflow?.progress?.all_done !== true
+  useEffect(() => {
+    if (!cardsOut || tab !== 'graph') return undefined
+    const timer = setInterval(() => {
+      setBeat((b) => b + 1)
+      reloadStatus()
+    }, BOARD_POLL_MS)
+    return () => clearInterval(timer)
+  }, [cardsOut, tab, reloadStatus])
+
   const notHere = isNotInstalledHere(health.error)
 
   const profileBadge = (
@@ -3389,37 +3592,70 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
     )
   }
 
+  const graph = (detail.data?.head_graph ?? null) as StudioGraph | null
+  const projection: StudioProjection[] = detail.data?.projection ?? []
+  // Before the first measurement the page has not laid out yet; assume the wide layout rather than flash
+  // the stacked one on every open.
+  const columns = studioColumns(pageWidth > 0 ? pageWidth : 1600)
+  const title = selectedWorkflow ? (selectedWorkflow.title ?? selectedWorkflow.key ?? selectedWorkflow.workflow_id)
+    : t('pane.title')
+
   return (
-    <div style={S.page}>
-      <div style={S.head}>
-        <span style={S.title}>{t('pane.title')}</span>
-        <span style={S.version}>
-          {LOCAL_PLUGIN_ID} · pane v{LOCAL_PLUGIN_VERSION} · api v{serving ?? 'unknown'}
+    <div ref={pageRef} style={S.page}>
+      {/* Where we are, and the technical state of the plugin itself — small, out of the way. */}
+      <div style={{ ...S.head, justifyContent: 'space-between' }}>
+        <span style={{ fontSize: 12, color: C.textMuted }}>
+          {t('studio.root')} <span aria-hidden>›</span> <span style={{ color: C.textSecondary }}>{title}</span>
         </span>
-        {profileBadge}
-        <Badge tone={mismatch ? 'stale' : health.error ? 'error' : 'live'}>
-          {health.error
-            ? t('badge.backend.unreachable')
-            : mismatch
-              ? t('badge.backend.mismatch')
-              : t('badge.backend.ok')}
-        </Badge>
-        <Badge tone={log.tone}>{log.detail}</Badge>
-        <Button variant="outline" size="sm" type="button" onClick={() => { reloadStatus(); reloadHealth() }}>
-          {t('pane.reload')}
-        </Button>
+        <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
+          <span style={S.version}>
+            pane v{LOCAL_PLUGIN_VERSION} · api v{serving ?? 'unknown'}
+          </span>
+          {profileBadge}
+          <Badge tone={mismatch ? 'stale' : health.error ? 'error' : 'live'}>
+            {health.error
+              ? t('badge.backend.unreachable')
+              : mismatch
+                ? t('badge.backend.mismatch')
+                : t('badge.backend.ok')}
+          </Badge>
+          <Badge tone={log.tone}>{log.detail}</Badge>
+          <Button variant="ghost" size="sm" type="button" onClick={() => { reloadStatus(); reloadHealth(); reloadDetail() }}>
+            {t('pane.reload')}
+          </Button>
+        </span>
       </div>
 
-      {/* The control-plane pause, next to the workflow badges it belongs to (§ 9). It sits in its own row
-          because it carries a scope sentence, and that sentence must not be squeezed next to a badge. */}
-      <div style={{ ...S.head, alignItems: 'flex-start', margin: '0.5rem 0 0' }}>
-        <PauseControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} pausedMeans={pausedMeans} />
-        <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
-        <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
+      {/* The project head: what this is, where it stands, and the controls that act on all of it. */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem',
+        flexWrap: 'wrap', marginTop: '0.6rem' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', marginBottom: '0.25rem' }}>
+            <Badge tone="plain">v{LOCAL_PLUGIN_VERSION}</Badge>
+            {selectedWorkflow && (
+              <>
+                <Badge tone="plain">{t('studio.rev', { rev: selectedWorkflow.head?.revision ?? 0 })}</Badge>
+                <Badge tone={STATUS_TONE[selectedWorkflow.status ?? ''] ?? 'plain'}>{selectedWorkflow.status ?? '—'}</Badge>
+                <Badge tone="plain">
+                  {selectedWorkflow.board ? t('studio.board', { board: selectedWorkflow.board }) : t('studio.noBoard')}
+                </Badge>
+              </>
+            )}
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.25, color: C.text }}>{title}</div>
+          <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.15rem' }}>
+            {selectedWorkflow ? (selectedWorkflow.key ?? selectedWorkflow.workflow_id) : t('studio.none')}
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '0.5rem' }}>
+          <PauseControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} pausedMeans={pausedMeans} />
+          <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
+          <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
+        </div>
       </div>
 
       {skew !== null && (
-        <div role="status" style={{ ...S.card, marginTop: '0.5rem' }}>
+        <div role="status" style={{ ...S.card, marginTop: '0.6rem' }}>
           <div style={S.cardBody}>
             {skew.behind === 'backend'
               ? t('skew.backendBehind', { pane: skew.pane, backend: skew.backend })
@@ -3428,41 +3664,27 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
         </div>
       )}
 
-      {/* The filing system sits above the panes: a project is what the person manages, so it must be
-          reachable from every tab rather than from one of them. */}
-      <div style={{ margin: '0.75rem 0' }}>
-        <ProjectBar
-          api={api}
-          workflows={workflows}
-          refreshKey={log.cursor}
-          onOpenWorkflow={(id) => {
-            // "Show plan" goes to the graph with that plan selected: the same state the workflow list sets.
-            setWorkflowId(id)
-            setNode(null)
-            setTab('graph')
-          }}
-        />
-      </div>
+      <MetricCards graph={graph} projection={projection} narrow={columns !== 'three'} />
 
-      <p style={S.note}>{t('pane.intro')}</p>
-
-      <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} style={{ margin: '0 0 0.9rem' }}>
+      <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} style={{ margin: '0 0 0.75rem' }}>
         <TabsList aria-label={t('pane.title')} style={{ flexWrap: 'wrap', height: 'auto', justifyContent: 'flex-start' }}>
-        {TABS.map((t2) => (
-          <TabsTrigger key={t2} value={t2}>
-            {t2 === 'graph'
-              ? t('tab.graph')
-              : t2 === 'board'
-                ? t('tab.board')
-                : t2 === 'agents'
-                  ? t('tab.agents')
-                  : t2 === 'attention'
-                    ? t('tab.attention', { count: status.data?.attention_totals.open ?? 0 })
-                    : t2 === 'settings'
-                      ? t('tab.settings')
-                      : t('tab.sessions')}
-          </TabsTrigger>
-        ))}
+          {TABS.map((t2) => (
+            <TabsTrigger key={t2} value={t2}>
+              {t2 === 'graph'
+                ? t('tab.graph')
+                : t2 === 'projects'
+                  ? t('tab.projects')
+                  : t2 === 'board'
+                    ? t('tab.board')
+                    : t2 === 'agents'
+                      ? t('tab.agents')
+                      : t2 === 'attention'
+                        ? t('tab.attention', { count: status.data?.attention_totals.open ?? 0 })
+                        : t2 === 'settings'
+                          ? t('tab.settings')
+                          : t('tab.sessions')}
+            </TabsTrigger>
+          ))}
         </TabsList>
       </Tabs>
 
@@ -3473,36 +3695,11 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
         </div>
       )}
 
-      <div style={{ ...S.cols, ...(viewport.narrow ? S.colsNarrow : undefined) }}>
-        <div>
-          {tab === 'graph' && (
-            <GraphPane
-              api={api}
-              status={status}
-              workflowId={effectiveId}
-              onSelectWorkflow={(id) => {
-                setWorkflowId(id)
-                setNode(null)
-              }}
-              nodeId={effectiveNode}
-              onSelectNode={selectNode}
-              log={log}
-              reloadStatus={reloadStatus}
-            />
-          )}
-          {tab === 'board' && <BoardPane api={api} reloadStatus={reloadStatus} />}
-          {tab === 'agents' && <AgentsPane api={api} />}
-          {tab === 'sessions' && (
-            <>
-              <HostSessionsCards />
-              <SessionPane api={api} workflowId={effectiveId} />
-            </>
-          )}
-          {tab === 'attention' && <AttentionView api={api} workflowId={effectiveId} />}
-          {tab === 'settings' && <SettingsPane api={api} />}
-        </div>
-        <div>
-          {tab === 'graph' && (
+      {tab === 'graph' && (
+        // The Workflow Studio: inspector and activity | the plan drawn | plan list and order. Every panel is
+        // fed by the same selection, so picking a node anywhere moves all of them to it.
+        <div style={{ display: 'grid', gap: '0.9rem', alignItems: 'start', ...STUDIO_GRID[columns] }}>
+          <div style={{ gridArea: 'left', minWidth: 0 }}>
             <Inspector
               api={api}
               workflowId={effectiveId}
@@ -3510,11 +3707,74 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
               onSelectNode={selectNode}
               reloadStatus={reloadStatus}
             />
-          )}
-          {/* The fixed host-state panel fills the right column on every tab that has no inspector. */}
-          {tab !== 'graph' && <HostStateCard viewport={viewport} />}
+            <ActivityCard log={log} nodeId={effectiveNode} />
+          </div>
+          <div style={{ gridArea: 'canvas', minWidth: 0 }}>
+            <CanvasCard
+              status={status}
+              workflowId={effectiveId}
+              detail={detail}
+              reloadDetail={reloadDetail}
+              report={report}
+              reloadReport={reloadReport}
+              nodeId={effectiveNode}
+              onSelectNode={selectNode}
+            />
+            <DryRunCard api={api} workflowId={effectiveId} />
+          </div>
+          <div style={{ gridArea: 'right', minWidth: 0 }}>
+            <WorkflowsCard
+              api={api}
+              status={status}
+              workflowId={effectiveId}
+              onSelectWorkflow={(id) => {
+                setWorkflowId(id)
+                setNode(null)
+              }}
+              reloadStatus={reloadStatus}
+            />
+            <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
+            <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
+          </div>
         </div>
-      </div>
+      )}
+
+      {tab !== 'graph' && (
+        <div style={{ ...S.cols, ...(viewport.narrow ? S.colsNarrow : undefined) }}>
+          <div>
+            {tab === 'projects' && (
+              <>
+                {/* The filing system: a project is what the person manages; "Show plan" opens it in the studio. */}
+                <ProjectBar
+                  api={api}
+                  workflows={workflows}
+                  refreshKey={log.cursor}
+                  onOpenWorkflow={(id) => {
+                    setWorkflowId(id)
+                    setNode(null)
+                    setTab('graph')
+                  }}
+                />
+                <p style={S.note}>{t('pane.intro')}</p>
+              </>
+            )}
+            {tab === 'board' && <BoardPane api={api} reloadStatus={reloadStatus} />}
+            {tab === 'agents' && <AgentsPane api={api} />}
+            {tab === 'sessions' && (
+              <>
+                <HostSessionsCards />
+                <SessionPane api={api} workflowId={effectiveId} />
+              </>
+            )}
+            {tab === 'attention' && <AttentionView api={api} workflowId={effectiveId} />}
+            {tab === 'settings' && <SettingsPane api={api} />}
+          </div>
+          <div>
+            {/* The fixed host-state panel fills the right column on every tab outside the studio. */}
+            <HostStateCard viewport={viewport} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -173,6 +173,16 @@ export type WorkflowSummary = {
   bindings: BindingRow[]
   projection: ProjectionRow[]
   attention: Record<string, number>
+  /** `views._progress`, read from the board when it answered (0.5.4). Optional for older backends. */
+  progress?: {
+    projected_nodes: number
+    states: Record<string, number>
+    done: number
+    all_done: boolean
+    cancelled_or_failed: number
+    seen_at: string | null
+    basis: string
+  }
 }
 
 export type StatusPayload = {

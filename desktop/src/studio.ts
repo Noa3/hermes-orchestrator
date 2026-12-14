@@ -1,0 +1,148 @@
+/** The numbers and orderings the Workflow Studio shows, computed from the plan and the projection.
+ *
+ *  Pure and deterministic — no model call, no clock, no host — so the header cards, the plan list and the
+ *  order panel are three projections of the same plan and cannot disagree (design handoff V2 § 2: "WBS and
+ *  DAG are projections of the same plan"). Kept free of SDK imports so `desktop/test/studio.test.ts` runs
+ *  without a desktop.
+ *
+ *  Honesty rules, from REQUIREMENTS § 10 and the handoff's acceptance list:
+ *  * only task, review and recovery nodes are work (`model.TASK_NODE_TYPES`); control nodes never count;
+ *  * progress counts finished work only — a running agent is not "50 %";
+ *  * a node nobody has observed, or one in an unknown state, is "not started", never done;
+ *  * a plan without work has no percentage at all.
+ */
+
+export type StudioNode = { id: string; type: string; title?: string | null; assignee?: string | null }
+export type StudioEdge = { source: string; target: string }
+export type StudioGraph = { nodes: StudioNode[]; edges: StudioEdge[] }
+export type StudioProjection = { node_id: string; derived_state?: string | null }
+
+/** `backend/orchestrator/model.py` TASK_NODE_TYPES. */
+export const WORK_TYPES: ReadonlySet<string> = new Set(['task', 'review', 'recovery'])
+
+/** The same buckets the backend's project progress uses (`views.py` _ACTIVE/_WAITING/_STUCK_STATES). */
+const ACTIVE = new Set(['claimed', 'running'])
+const WAITING = new Set(['pending', 'ready'])
+const STUCK = new Set(['blocked', 'failed', 'stale'])
+
+export type Bucket = 'done' | 'active' | 'waiting' | 'stuck' | 'not_started'
+
+export function bucket(state: string | null | undefined): Bucket {
+  const s = (state ?? '').trim()
+  if (s === 'done') return 'done'
+  if (ACTIVE.has(s)) return 'active'
+  if (WAITING.has(s)) return 'waiting'
+  if (STUCK.has(s)) return 'stuck'
+  return 'not_started'
+}
+
+export type Metrics = {
+  planned: number
+  done: number
+  active: number
+  waiting: number
+  stuck: number
+  notStarted: number
+  /** `null` when nothing is planned: an empty plan must not read as "0 % of something". */
+  percent: number | null
+}
+
+function stateMap(projection: readonly StudioProjection[]): Map<string, string> {
+  return new Map(projection.map((p) => [p.node_id, String(p.derived_state ?? '')]))
+}
+
+export function metrics(graph: StudioGraph | null, projection: readonly StudioProjection[]): Metrics {
+  const states = stateMap(projection)
+  const out: Metrics = { planned: 0, done: 0, active: 0, waiting: 0, stuck: 0, notStarted: 0, percent: null }
+  for (const node of graph?.nodes ?? []) {
+    if (!WORK_TYPES.has(node.type)) continue
+    out.planned += 1
+    const b = bucket(states.get(node.id))
+    if (b === 'done') out.done += 1
+    else if (b === 'active') out.active += 1
+    else if (b === 'waiting') out.waiting += 1
+    else if (b === 'stuck') out.stuck += 1
+    else out.notStarted += 1
+  }
+  out.percent = out.planned ? Math.floor((out.done * 100) / out.planned) : null
+  return out
+}
+
+/** Work nodes grouped by the order the dependencies allow: wave n can start once everything it waits on
+ *  (through control nodes) has finished. Longest-path depth over the whole graph, counted in work nodes,
+ *  so a split/merge does not add a wave of its own. A cycle cannot loop: each node is settled at most
+ *  `nodes.length` times. */
+export function waves(graph: StudioGraph | null): StudioNode[][] {
+  const nodes = graph?.nodes ?? []
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const incoming = new Map<string, string[]>()
+  for (const e of graph?.edges ?? []) {
+    if (!byId.has(e.source) || !byId.has(e.target)) continue
+    incoming.set(e.target, [...(incoming.get(e.target) ?? []), e.source])
+  }
+  const depth = new Map<string, number>()
+  const visiting = new Set<string>()
+  const level = (id: string): number => {
+    const known = depth.get(id)
+    if (known !== undefined) return known
+    if (visiting.has(id)) return 0 // a cycle: stop here rather than recurse forever
+    visiting.add(id)
+    let best = 0
+    for (const parent of incoming.get(id) ?? []) {
+      const p = byId.get(parent)
+      const add = p && WORK_TYPES.has(p.type) ? 1 : 0
+      best = Math.max(best, level(parent) + add)
+    }
+    visiting.delete(id)
+    depth.set(id, best)
+    return best
+  }
+  const grouped = new Map<number, StudioNode[]>()
+  for (const node of nodes) {
+    if (!WORK_TYPES.has(node.type)) continue
+    const d = level(node.id)
+    grouped.set(d, [...(grouped.get(d) ?? []), node])
+  }
+  return [...grouped.keys()].sort((a, b) => a - b).map((k) => grouped.get(k) ?? [])
+}
+
+export type PlanRow = {
+  id: string
+  title: string
+  type: string
+  assignee: string | null
+  /** 1-based wave the node belongs to. */
+  wave: number
+  /** The derived state, or `not_started` when nobody observed one. */
+  state: string
+  bucket: Bucket
+}
+
+/** The work of a plan in execution order — what the plan panel lists. */
+export function planRows(graph: StudioGraph | null, projection: readonly StudioProjection[]): PlanRow[] {
+  const states = stateMap(projection)
+  return waves(graph).flatMap((wave, i) => wave.map((node) => {
+    const raw = states.get(node.id)
+    const b = bucket(raw)
+    return {
+      id: node.id,
+      title: (node.title ?? '').trim() || node.id,
+      type: node.type,
+      assignee: (node.assignee ?? '').trim() || null,
+      wave: i + 1,
+      state: b === 'not_started' ? 'not_started' : String(raw),
+      bucket: b,
+    }
+  }))
+}
+
+export type StudioColumns = 'three' | 'canvas-first' | 'stacked'
+
+/** Layout by the width the studio actually has (the handoff: container, not screen; Hermes' own sidebar
+ *  and panels take their share). Breakpoints from the reference design: three columns from 1180 px, the
+ *  canvas first with the two side columns under it from 760 px, everything stacked below that. */
+export function studioColumns(width: number): StudioColumns {
+  if (width >= 1180) return 'three'
+  if (width >= 760) return 'canvas-first'
+  return 'stacked'
+}
