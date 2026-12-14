@@ -220,6 +220,21 @@ export type WorkflowSummary = {
   }
 }
 
+/** `GET /diagnostics` (diagnostics.py): a redacted support bundle. */
+export interface DiagnosticsPayload {
+  ok: boolean
+  format: string
+  generated_at: string
+  versions: Record<string, string | number | null>
+  data: { directory: string; database_bytes: number | null; rows: Record<string, number | null> }
+  probes: Array<{ id: string | null; status: string; detail: string }>
+  probe_summary: Record<string, number> | null
+  recent_problems: Array<{ event: number; type: string; at: string; workflow_id: string | null; reason: string }>
+  not_included: string[]
+  note: string
+  gaps: string[]
+}
+
 export type StatusPayload = {
   ok: boolean
   plugin_version: string
@@ -228,7 +243,7 @@ export type StatusPayload = {
   event_totals: EventCounts
   event_cursor: number
   attention_totals: Record<string, number>
-  /** The emergency stop's counts (0.5.9+): open plans it would pause, plans it holds now. */
+  /** The emergency stop's counts (0.5.10+): open plans it would pause, plans it holds now. */
   emergency?: { open: number; held_by_stop: number }
   /** `kanban_view.tasks_snapshot` of every bound card: the CARDS by task id, not counts. Declared as
    *  `Record<string, number>` until 0.5.4, which drew "[object Object]" into the canvas badge. */
@@ -755,6 +770,7 @@ export type Api = {
   workerTrail(input: { taskId: string; board?: string | null }): Promise<WorkerTrailPayload>
   workerTrails(input: { taskIds: string[]; board?: string | null }): Promise<WorkerTrailsPayload>
   projectExport(projectId: string): Promise<Record<string, unknown> & { ok: boolean; error?: string }>
+  diagnostics(): Promise<DiagnosticsPayload>
   policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>
 }
 
@@ -792,6 +808,7 @@ export function makeApi(ctx: PluginContext): Api {
         limit: input.limit,
       }),
     workerTrail: (input) => call<WorkerTrailPayload>(ctx, '/worker-trail', { task_id: input.taskId, board: input.board ?? undefined }),
+    diagnostics: () => call<DiagnosticsPayload>(ctx, '/diagnostics'),
     projectExport: (projectId) =>
       call<Record<string, unknown> & { ok: boolean; error?: string }>(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call<WorkerTrailsPayload>(ctx, '/worker-trail', { task_ids: input.taskIds.join(','), board: input.board ?? undefined }),

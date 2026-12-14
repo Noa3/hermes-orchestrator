@@ -698,6 +698,18 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "diag.title": "Diagnostics",
+  "diag.save": "Save diagnostics",
+  "diag.saveHint": "Save a support file: versions, sizes, probes and the last problems — no plans, prompts or keys",
+  "diag.loading": "Reading the diagnostics …",
+  "diag.what": "What a support case needs, read from this bot: versions, how big the data is, every capability probe and the last problems the event log recorded.",
+  "diag.versions": "{plugin} · schema {schema} · Hermes {hermes}",
+  "diag.size": "{mb} MB in {dir}",
+  "diag.probes": "probes: {ok} ok, {other} not ok",
+  "diag.noProblems": "No problem in the last 2000 events.",
+  "diag.problems": "{count} problem(s) in the last 2000 events — the newest:",
+  "diag.saved": "Offered as {file}.",
+  "diag.note": "Not in the file: plans, prompts, task bodies, comments, payloads, tickets and keys; your home folder is written as ~. A problem’s reason can name a plan or a card by its title — read it before you share the file.",
   "emergency.button": "Emergency stop",
   "emergency.resumeButton": "Resume after the stop",
   "emergency.hint": "Pause every open plan at once — our next steps only; Hermes keeps dispatching what is ready",
@@ -1308,6 +1320,18 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "diag.title": "Diagnose",
+  "diag.save": "Diagnose speichern",
+  "diag.saveHint": "Eine Support-Datei speichern: Versionen, Größen, Prüfungen und die letzten Probleme — keine Pläne, Prompts oder Schlüssel",
+  "diag.loading": "Diagnose wird gelesen …",
+  "diag.what": "Was ein Supportfall braucht, gelesen von diesem Bot: Versionen, wie groß die Daten sind, jede Fähigkeitsprüfung und die letzten Probleme aus dem Ereignisprotokoll.",
+  "diag.versions": "{plugin} · Schema {schema} · Hermes {hermes}",
+  "diag.size": "{mb} MB in {dir}",
+  "diag.probes": "Prüfungen: {ok} in Ordnung, {other} nicht",
+  "diag.noProblems": "Kein Problem in den letzten 2000 Ereignissen.",
+  "diag.problems": "{count} Problem(e) in den letzten 2000 Ereignissen — die neuesten:",
+  "diag.saved": "Als {file} angeboten.",
+  "diag.note": "Nicht in der Datei: Pläne, Prompts, Aufgabentexte, Kommentare, Nutzdaten, Tickets und Schlüssel; dein Home-Ordner steht als ~. Der Grund eines Problems kann einen Plan oder eine Karte beim Titel nennen — lies ihn, bevor du die Datei teilst.",
   "emergency.button": "Notstopp",
   "emergency.resumeButton": "Nach dem Notstopp fortsetzen",
   "emergency.hint": "Alle offenen Pläne auf einmal anhalten — nur unsere nächsten Schritte; Hermes verteilt weiter, was bereit ist",
@@ -2640,6 +2664,7 @@ function makeApi(ctx) {
       limit: input.limit
     }),
     workerTrail: (input) => call(ctx, "/worker-trail", { task_id: input.taskId, board: input.board ?? void 0 }),
+    diagnostics: () => call(ctx, "/diagnostics"),
     projectExport: (projectId) => call(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call(ctx, "/worker-trail", { task_ids: input.taskIds.join(","), board: input.board ?? void 0 }),
     mutate: mutations
@@ -3811,6 +3836,71 @@ function PlanControl({ api, project, onChanged }) {
       }
     ))
   ] });
+}
+function DiagnosticsCard({ api }) {
+  const t = useT();
+  const [read, reload] = useResource(() => api.diagnostics(), []);
+  const [saved, setSaved] = useState2(null);
+  const data = read.data;
+  const save = () => {
+    if (!data) return;
+    const file = `orchestrator-diagnostics.${data.generated_at.slice(0, 19).replace(/[:T]/g, "-")}.json`;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 6e4);
+    setSaved(file);
+  };
+  const problems = data?.recent_problems ?? [];
+  const summary = data?.probe_summary ?? null;
+  return /* @__PURE__ */ jsx2(Card, { title: t("diag.title"), right: /* @__PURE__ */ jsxs2("span", { style: { display: "inline-flex", gap: "0.4rem" }, children: [
+    /* @__PURE__ */ jsx2(Button, { variant: "ghost", size: "sm", type: "button", onClick: () => {
+      setSaved(null);
+      reload();
+    }, children: t("pane.reload") }),
+    /* @__PURE__ */ jsx2(
+      Button,
+      {
+        variant: "outline",
+        size: "sm",
+        type: "button",
+        disabled: !data,
+        title: data ? t("diag.saveHint") : t("diag.loading"),
+        onClick: save,
+        children: t("diag.save")
+      }
+    )
+  ] }), children: data === null ? /* @__PURE__ */ jsx2(ReadState, { read, label: t("diag.title") }) : /* @__PURE__ */ jsxs2("div", { "data-diagnostics": true, style: S.cardBody, children: [
+    /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted }, children: t("diag.what") }),
+    /* @__PURE__ */ jsxs2("div", { style: { marginTop: "0.35rem" }, children: [
+      t("diag.versions", {
+        plugin: String(data.versions.plugin ?? "?"),
+        schema: String(data.versions.schema ?? "?"),
+        hermes: String(data.versions.hermes ?? "?")
+      }),
+      " · ",
+      t("diag.size", {
+        mb: data.data.database_bytes === null ? "?" : (data.data.database_bytes / 1048576).toFixed(1),
+        dir: data.data.directory
+      }),
+      summary && /* @__PURE__ */ jsxs2(Fragment, { children: [
+        " · ",
+        t("diag.probes", { ok: summary.ok ?? 0, other: (summary.degraded ?? 0) + (summary.missing ?? 0) + (summary.unknown ?? 0) })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.35rem" }, children: problems.length === 0 ? t("diag.noProblems") : t("diag.problems", { count: problems.length }) }),
+    problems.slice(0, 5).map((p) => /* @__PURE__ */ jsxs2("div", { style: { ...S.mono, fontSize: 11, color: C.textMuted, marginTop: "0.15rem" }, children: [
+      p.at.slice(0, 19).replace("T", " "),
+      " · ",
+      p.type,
+      " · ",
+      p.reason
+    ] }, p.event)),
+    saved && /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.35rem" }, children: t("diag.saved", { file: saved }) }),
+    /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.35rem" }, children: t("diag.note") })
+  ] }) });
 }
 function SettingsPane({ api }) {
   const t = useT();
@@ -6029,6 +6119,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
       tab === "settings" && /* @__PURE__ */ jsxs2(Fragment, { children: [
         /* @__PURE__ */ jsx2(OrchestratorChoiceCard, {}),
         /* @__PURE__ */ jsx2(SettingsPane, { api }),
+        /* @__PURE__ */ jsx2(DiagnosticsCard, { api }),
         /* @__PURE__ */ jsx2(HostStateCard, { viewport })
       ] })
     ] }) })

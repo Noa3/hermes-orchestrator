@@ -25,11 +25,15 @@
     },
     {
       "path": "orchestrator/api.py",
-      "sha256": "ac45c55375838fa2add0093c7bacddbbab45c6e1399c05ca84604a91eb150c47"
+      "sha256": "a02cf75c0a1b888ebaee6571817373747adba587ccdb0911fdfdb1253e4cc89e"
     },
     {
       "path": "orchestrator/db.py",
       "sha256": "0c95d5ae36b40c934f95601f1cdb42c216aeb85ff8219e71f68b8e7dc2820003"
+    },
+    {
+      "path": "orchestrator/diagnostics.py",
+      "sha256": "603a548ca141b4ddc3ed18b5f5c236335d566b21c4f768af64d13c42cc9ee0b0"
     },
     {
       "path": "orchestrator/dryrun.py",
@@ -133,7 +137,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "74d9bc39551577bb2c8773b54ed38edb74fa5a2005d16c21f76f4cc07988b4ae"
+      "sha256": "17ff7aa9e352e1fcd0dc46cae35af4b96bf302b657277d52e4c37e85999f4492"
     }
   ]
 }

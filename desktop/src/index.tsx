@@ -1637,6 +1637,60 @@ function PlanControl({ api, project, onChanged }: {
  *  names both ends of the change, a literal `true`, and the stored value re-read afterwards rather than
  *  painted from the selection — the server validates against its declared spec and may refuse.
  */
+/** Settings ▸ Diagnostics: a redacted support bundle as a file, and the last problems in plain sight. A read. */
+function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
+  const t = useT()
+  const [read, reload] = useResource(() => api.diagnostics(), [])
+  const [saved, setSaved] = useState<string | null>(null)
+  const data = read.data
+  const save = (): void => {
+    if (!data) return
+    const file = `orchestrator-diagnostics.${data.generated_at.slice(0, 19).replace(/[:T]/g, '-')}.json`
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = file
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    setSaved(file)
+  }
+  const problems = data?.recent_problems ?? []
+  const summary = data?.probe_summary ?? null
+  return (
+    <Card title={t('diag.title')} right={
+      <span style={{ display: 'inline-flex', gap: '0.4rem' }}>
+        <Button variant="ghost" size="sm" type="button" onClick={() => { setSaved(null); reload() }}>{t('pane.reload')}</Button>
+        <Button variant="outline" size="sm" type="button" disabled={!data} title={data ? t('diag.saveHint') : t('diag.loading')}
+          onClick={save}>{t('diag.save')}</Button>
+      </span>
+    }>
+      {data === null ? <ReadState read={read} label={t('diag.title')} /> : (
+        <div data-diagnostics style={S.cardBody}>
+          <div style={{ color: C.textMuted }}>{t('diag.what')}</div>
+          <div style={{ marginTop: '0.35rem' }}>
+            {t('diag.versions', { plugin: String(data.versions.plugin ?? '?'), schema: String(data.versions.schema ?? '?'),
+              hermes: String(data.versions.hermes ?? '?') })}
+            {' · '}
+            {t('diag.size', { mb: data.data.database_bytes === null ? '?' : (data.data.database_bytes / 1_048_576).toFixed(1),
+              dir: data.data.directory })}
+            {summary && <>{' · '}{t('diag.probes', { ok: summary.ok ?? 0, other: (summary.degraded ?? 0) + (summary.missing ?? 0) + (summary.unknown ?? 0) })}</>}
+          </div>
+          <div style={{ marginTop: '0.35rem' }}>
+            {problems.length === 0 ? t('diag.noProblems') : t('diag.problems', { count: problems.length })}
+          </div>
+          {problems.slice(0, 5).map((p) => (
+            <div key={p.event} style={{ ...S.mono, fontSize: 11, color: C.textMuted, marginTop: '0.15rem' }}>
+              {p.at.slice(0, 19).replace('T', ' ')} · {p.type} · {p.reason}
+            </div>
+          ))}
+          {saved && <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.35rem' }}>{t('diag.saved', { file: saved })}</div>}
+          <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.35rem' }}>{t('diag.note')}</div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
 function SettingsPane({ api }: { api: Api }): JSX.Element {
   const t = useT()
   const [scope, setScope] = useState<string | null>(null)
@@ -4490,6 +4544,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
               <>
                 <OrchestratorChoiceCard />
                 <SettingsPane api={api} />
+                <DiagnosticsCard api={api} />
                 <HostStateCard viewport={viewport} />
               </>
             )}

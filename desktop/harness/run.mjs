@@ -11,6 +11,7 @@
 // Usage: npm --prefix desktop run harness            (needs `npm run build` first and a chromium on PATH)
 //        HARNESS_CHROMIUM=/path/to/chrome npm --prefix desktop run harness
 // Exit 0 only when every check passed. Screenshots: desktop/harness/out/*.png
+import os from 'node:os'
 import { build } from 'esbuild'
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -593,6 +594,29 @@ async function scenario(page, base, seeded) {
     }
     if (mineNow.status !== 'paused') throw new Error(`the plan paused by hand came back as ${mineNow.status}`)
     return `stopped ${open} open plan(s); the way back restored them (seeded plan: ${seededNow.status}); the plan paused by hand stayed paused`
+  })
+
+  await attempt('Settings ▸ Diagnose shows versions and recent problems, and saves a file without content or home path', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
+    await page.waitFor(`document.querySelector('[data-diagnostics]')`, 10000)
+    const text = await page.js(`document.querySelector('[data-diagnostics]').textContent`)
+    if (!/hermes-orchestrator \d+\.\d+\.\d+ · Schema \d+/.test(text)) throw new Error(`versions line: ${text.slice(0, 200)}`)
+    await page.js(`(() => { window.__downloads = []; HTMLAnchorElement.prototype.click = function () {
+      window.__downloads.push({ name: this.download, href: this.href }) } })()`)
+    await page.click(byText('button', 'Diagnose speichern'))
+    await page.waitFor('window.__downloads.length === 1')
+    const file = await page.js(`fetch(window.__downloads[0].href).then((r) => r.text())`)
+    const doc = JSON.parse(file)
+    if (doc.format !== 'hermes-orchestrator.diagnostics') throw new Error(`format: ${doc.format}`)
+    // The seeded plan's prompt (tools/pane_server.py) must not travel, nor the home folder this harness runs under.
+    if (file.includes('Outline the release notes.')) throw new Error('the file carries a prompt')
+    if (file.includes(os.homedir() + '/')) throw new Error('the file names the home directory')
+    if (!doc.data.directory.startsWith('~') && doc.data.directory.startsWith(os.homedir())) throw new Error(`directory: ${doc.data.directory}`)
+    await page.shot('settings-diagnostics-de.png')
+    return `${doc.versions.plugin}, schema ${doc.versions.schema}, ${doc.probes.length} probes, ${doc.recent_problems.length} recent problem(s); `
+      + `saved as ${(await page.js('window.__downloads[0].name'))}`
   })
 
   // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------

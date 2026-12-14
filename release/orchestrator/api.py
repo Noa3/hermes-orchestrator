@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from . import transfer, views, worker_trail
+from . import diagnostics, transfer, views, worker_trail
 from .version import PLUGIN_ID, VERSION
 
 #: Mount prefix used by the host. We declare paths relative to it and never hardcode a port or host.
@@ -132,6 +132,11 @@ def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return (200, body) if body.get("ok") else (503, body)
 
 
+def http_diagnostics(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """The diagnostics bundle: versions, counts, probes and recent problems, redacted for sharing."""
+    return 200, diagnostics.bundle()
+
+
 def http_project_export(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     """A project export: a read whose answer is the file's content (the pane saves it)."""
     body = transfer.export_project(path.get("project_id") or "")
@@ -200,6 +205,8 @@ ROUTES: tuple[dict[str, Any], ...] = (
                 "computed without writing anything."},
     {"method": "GET", "path": "/agents", "handler": http_agents, "params": (), "degradable": True,
      "summary": "Agent registry: host profiles as capability, board assignees as presence."},
+    {"method": "GET", "path": "/diagnostics", "handler": http_diagnostics, "params": (),
+     "summary": "A redacted support bundle: versions, data size and row counts, probes, recent problems."},
     {"method": "GET", "path": "/projects/{project_id}/export", "handler": http_project_export, "params": ("project_id",),
      "summary": "One project as a file: its plans with every revision and its settings; no bindings, no autonomy."},
     {"method": "GET", "path": "/projects", "handler": http_projects, "params": ("include_archived",),

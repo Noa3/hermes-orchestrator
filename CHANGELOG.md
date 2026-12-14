@@ -7,6 +7,16 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Added
+
+* **Settings ▸ Diagnose.** One card shows the plugin, schema and Hermes versions, how big the data is and where it
+  lives, how many capability probes are fine, and the newest problems from the event log (failed creates,
+  refusals, stale bindings …). *Diagnose speichern* saves the same as a JSON file for a support case — a read
+  (`GET /diagnostics`, `diagnostics.py`). Not in the file: plans, prompts, task bodies, comments, event payloads,
+  tickets, keys; every path has the home folder written as `~`, probe details included (the first draft leaked a
+  path there — the test caught it). A problem's reason can name a plan by its title, and the card says so.
+  3 tests; harness: the file carries neither the seeded prompt nor the home path.
+
 ### Changed
 
 * **A calm project list.** Each project card shows its name, state, id and *Planen & bauen*; the six less
