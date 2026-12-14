@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import { interpolate, messageKeys, missingKeys, pluginLocaleBundles, translate } from '../src/i18n'
@@ -96,4 +97,24 @@ test('the registered bundles resolve through the host\'s dotted path walk', () =
         `${locale}:${key} is not reachable by the host's resolvePath`)
     }
   }
+})
+
+// The bundled test runs from desktop/dist/tests/, so the sources are two levels up.
+const paneSource = (): string => ['index.tsx', 'graph.tsx']
+  .map((name) => readFileSync(new URL(`../../src/${name}`, import.meta.url), 'utf8'))
+  .join('\n')
+
+test('every key the pane asks for exists, so no raw key ever reaches the screen', () => {
+  const known = new Set(messageKeys())
+  const literal = [...paneSource().matchAll(/\bt\(\s*'([A-Za-z0-9_.]+)'/g)].map((m) => m[1] as string)
+  assert.ok(literal.length > 200, 'the scan should find the pane’s keys, not a handful')
+  // Keys built from a value at runtime, expanded over the values the pane actually passes.
+  const families = [
+    ...['comment', 'link', 'review', 'unblock'].flatMap((k) => [`handoff.kind.${k}`, `handoff.blurb.${k}`]),
+    'handoff.ack.comment', 'handoff.ack.unblock',
+    ...['open', 'resolved', 'dismissed', 'all'].map((f) => `attention.filter.${f}`),
+    ...['working', 'waiting', 'idle', 'closed'].map((s) => `agent.${s}`),
+  ]
+  const missing = [...new Set([...literal, ...families])].filter((key) => !known.has(key)).sort()
+  assert.deepEqual(missing, [], 'keys used by the pane but absent from the register')
 })

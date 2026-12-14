@@ -17,6 +17,7 @@
  */
 import { useId, useMemo, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { JSX } from 'react/jsx-runtime'
+import type { Translate } from './i18n'
 
 import { C, soft } from './theme'
 
@@ -501,8 +502,10 @@ export function GraphCanvas(props: {
   selectedId?: string | null
   onSelectNode?: (id: string) => void
   emptyReason?: string
+  /** The pane's translator, so labels and screen-reader descriptions follow the Hermes language. */
+  t: Translate
 }): JSX.Element {
-  const { graph, projection, selectedId, onSelectNode, emptyReason } = props
+  const { graph, projection, selectedId, onSelectNode, emptyReason, t } = props
 
   const layout = useMemo(() => {
     if (!graph) return null
@@ -532,7 +535,7 @@ export function GraphCanvas(props: {
         <div style={EMPTY_TEXT}>
           {emptyReason && emptyReason.trim().length > 0
             ? emptyReason
-            : 'No graph exists yet — nothing has been projected for this workflow.'}
+            : t('graphCanvas.empty')}
         </div>
       </div>
     )
@@ -565,7 +568,7 @@ export function GraphCanvas(props: {
         viewBox={`0 0 ${result.width} ${result.height}`}
         preserveAspectRatio="xMidYMin meet"
         role="group"
-        aria-label={`Workflow graph, ${result.nodes.length} nodes`}
+        aria-label={t('graphCanvas.aria', { count: result.nodes.length })}
         style={{ display: 'block', width: '100%', height: 'auto', maxWidth: '100%' }}
       >
         <defs>
@@ -642,16 +645,16 @@ export function GraphCanvas(props: {
             const stateParts = row
               ? [
                   row.derived_state ?? null,
-                  row.lease_state ? `lease ${row.lease_state}` : null,
+                  row.lease_state ? t('graphCanvas.lease', { lease: row.lease_state }) : null,
                 ].filter((part): part is string => typeof part === 'string' && part.length > 0)
               : []
             const stateText = clip(stateParts.join('  ·  '), STATE_MAX)
             const describe = [
               node.title ?? node.id,
-              `type ${node.type}`,
-              row?.derived_state ? `state ${row.derived_state}` : null,
-              row?.lease_state ? `lease ${row.lease_state}` : null,
-              isSelected ? 'selected' : null,
+              t('graphCanvas.type', { type: node.type }),
+              row?.derived_state ? t('graphCanvas.state', { state: row.derived_state }) : null,
+              row?.lease_state ? t('graphCanvas.lease', { lease: row.lease_state }) : null,
+              isSelected ? t('graphCanvas.selected') : null,
             ]
               .filter((part): part is string => typeof part === 'string' && part.length > 0)
               .join(', ')

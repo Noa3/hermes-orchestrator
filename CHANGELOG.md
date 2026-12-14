@@ -18,6 +18,18 @@ reload the Orchestrator tab.
   live accent change repaint the tab. The graph's states use the theme's semantic colours. 74 literal
   colours are gone, and `desktop/test/theme.test.ts` keeps it that way.
 * Eight sentences that bypassed translation now have keys in both locales.
+* **The rest of the pane speaks your Hermes language too.** About 160 texts that were still English only
+  — table headers, row labels, the node controls (create a task, the four handoffs and their confirmation
+  sentences), Needs Attention, sessions, the graph's own labels and its screen-reader descriptions, the
+  intro paragraph — now come from the register in both locales. The intro was also out of date ("four
+  deliberate writes") and now describes what the pane does today. Developer references such as
+  `actions.py:944-963` left the user-facing sentences; they stay in the code comments.
+* `desktop/test/i18n.test.ts` now fails if the pane asks for a key that is not in the register (a raw
+  key on screen), checked by planting a missing key once.
+
+### Fixed
+
+* An attention item without a workflow title or id showed the word "null"; it now shows "—".
 
 ## 0.5.1 — see the project move, and survive an update
 

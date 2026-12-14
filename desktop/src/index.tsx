@@ -649,12 +649,9 @@ function MutationOutcomeView({
   if (outcome.transportError !== null) {
     return (
       <div style={{ ...S.cardBody, borderTop: LINE }}>
-        <Row label="transport" value={outcome.transportError} />
+        <Row label={t('row.transport')} value={outcome.transportError} />
         <div style={{ ...S.empty, padding: '0.3rem 0 0' }}>
-          No reply arrived, so this page cannot say whether anything was written. Nothing is claimed below;
-          reload and read the state itself. The verb would be safe to press again — it is idempotency-keyed
-          ({VERB.handoff} / {VERB.createTasks} answer a repeat with "already performed") — but that is the
-          backend's guarantee, not evidence from this pane.
+          {t('call.noReply', { handoff: VERB.handoff, create: VERB.createTasks })}
         </div>
       </div>
     )
@@ -669,7 +666,7 @@ function MutationOutcomeView({
       <Row label={r.ok ? t('call.written') : t('call.refused')} value={r.reason} />
       {r.policy && (
         <Row
-          label="policy"
+          label={t('row.policy')}
           alt
           value={t('call.modePolicy', {
             action: r.policy.action,
@@ -695,23 +692,23 @@ function MutationOutcomeView({
         <ul style={{ ...S.gaps, ...S.cardBody }}>
           {breached.map((b, i) => (
             <li key={i} style={S.mono}>
-              limit breached: {b}
+              {t('call.limitBreached', { limit: b })}
             </li>
           ))}
         </ul>
       )}
-      {ids.length > 0 && <Row label="task(s)" alt value={ids.join(', ')} />}
+      {ids.length > 0 && <Row label={t('row.tasks')} alt value={ids.join(', ')} />}
       {r.effect?.kanban_writes !== undefined && (
-        <Row label="kanban" alt value={String(r.effect.kanban_writes)} />
+        <Row label={t('row.kanban')} alt value={String(r.effect.kanban_writes)} />
       )}
       {Array.isArray(r.created) && r.created.length > 0 && (
         <table style={{ ...S.table, marginTop: '0.3rem' }}>
           <thead>
             <tr>
-              <th style={S.th}>node</th>
-              <th style={S.th}>task created</th>
-              <th style={S.th}>assignee</th>
-              <th style={S.th}>status</th>
+              <th style={S.th}>{t('col.node')}</th>
+              <th style={S.th}>{t('col.taskCreated')}</th>
+              <th style={S.th}>{t('col.assignee')}</th>
+              <th style={S.th}>{t('col.status')}</th>
             </tr>
           </thead>
           <tbody>
@@ -742,11 +739,9 @@ function MutationOutcomeView({
       {onDismiss && (
         <div style={{ ...S.cardBody, display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
           <Button variant="outline" size="sm" type="button" onClick={onDismiss}>
-            Dismiss answer
+            {t('call.dismiss')}
           </Button>
-          <span style={{ opacity: 0.7, fontSize: 12 }}>
-            hides this reply only — it does not send anything again or change what happened
-          </span>
+          <span style={{ color: C.textMuted, fontSize: 12 }}>{t('call.dismissNote')}</span>
         </div>
       )}
     </div>
@@ -906,9 +901,9 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
     >
       {creating && (
         <div style={S.cardBody}>
-          <Field label={t('project.name')} value={name} onChange={setName} placeholder="Release notes" />
+          <Field label={t('project.name')} value={name} onChange={setName} placeholder={t('project.namePlaceholder')} />
           <Field label={t('project.goal')} value={goal} onChange={setGoal}
-            placeholder="Write release notes for 0.5 from the changelog" multiline />
+            placeholder={t('project.goalPlaceholder')} multiline />
           {settled ? (
             <>
               <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAutoResult(null); afterWrite() }} />
@@ -927,7 +922,7 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
               onAck={setAck}
               disabled={trimmed === '' ? t('project.nameRequired') : null}
               busy={busy}
-              buttonLabel={`Send ${VERB.projectCreate}`}
+              buttonLabel={t('send.verb', { verb: VERB.projectCreate })}
               onClick={() => {
                 let created: MutationResult | null = null
                 const planAfter = autoPlan
@@ -1078,14 +1073,14 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
                     busy={busy}
                     buttonLabel={
                       pending.kind === 'archive'
-                        ? `Send ${VERB.projectArchive}`
+                        ? t('send.verb', { verb: VERB.projectArchive })
                         : pending.kind === 'restore'
-                          ? `Send ${VERB.projectRestore}`
+                          ? t('send.verb', { verb: VERB.projectRestore })
                           : pending.kind === 'rename'
-                            ? `Send ${VERB.projectRename}`
+                            ? t('send.verb', { verb: VERB.projectRename })
                             : pending.kind === 'link'
-                              ? `Send ${VERB.projectLink}`
-                              : `Send ${VERB.projectDelete}`
+                              ? t('send.verb', { verb: VERB.projectLink })
+                              : t('send.verb', { verb: VERB.projectDelete })
                     }
                     onClick={() => {
                       const target = pending
@@ -1497,7 +1492,7 @@ function CreateWorkflowForm({ api, onReload, onClose }: {
   return (
     <div style={S.cardBody}>
       <Field label={t('create.key')} value={key} onChange={setKey} placeholder="release-notes-bot" />
-      <Field label={t('create.title')} value={title} onChange={setTitle} placeholder="Release notes bot" />
+      <Field label={t('create.title')} value={title} onChange={setTitle} placeholder={t('define.titlePlaceholder')} />
       <Field label={t('create.graph')} value={text} onChange={setText} multiline />
       {error !== null && <div style={S.empty}>{t('create.invalid', { error })}</div>}
       {settled ? (
@@ -1631,6 +1626,7 @@ function GraphPane({
             projection={toCanvasProjection(detail.data?.projection ?? [])}
             selectedId={nodeId}
             onSelectNode={onSelectNode}
+            t={t}
             emptyReason={
               detail.error
                 ? t('graph.notReadable', { error: detail.error })
@@ -1642,22 +1638,22 @@ function GraphPane({
         </div>
         {detail.data && (
           <div style={S.rows}>
-            <Row label="content hash" value={detail.data.head_content_hash ?? '—'} alt />
-            <Row label="board" value={detail.data.board ?? '— (not bound)'} alt />
-            <Row label="bindings" value={String(detail.data.bindings.length)} alt />
-            <Row label="projection rows" value={String(detail.data.projection.length)} alt />
+            <Row label={t('row.contentHash')} value={detail.data.head_content_hash ?? '—'} alt />
+            <Row label={t('row.board')} value={detail.data.board ?? t('value.notBound')} alt />
+            <Row label={t('row.bindings')} value={String(detail.data.bindings.length)} alt />
+            <Row label={t('row.projectionRows')} value={String(detail.data.projection.length)} alt />
           </div>
         )}
         {report.data && (report.data.errors?.length ?? 0) + (report.data.warnings?.length ?? 0) > 0 && (
           <div style={S.cardBody}>
             <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
-              Validation of the stored head
+              {t('graph.validationHead')}
             </div>
             <Findings findings={[...(report.data.errors ?? []), ...(report.data.warnings ?? [])]} />
           </div>
         )}
         <ReadState read={detail} label={t('readState.workflowDetail')} />
-        <Gaps gaps={detail.data?.projection.length === 0 ? ['no projection rows: derived node state has never been observed for this workflow'] : []} />
+        <Gaps gaps={detail.data?.projection.length === 0 ? [t('graph.gapNoProjection')] : []} />
         <div style={{ ...S.cardBody, borderTop: LINE }}>
           <Button variant="outline" size="sm" type="button" onClick={() => { reloadDetail(); reloadReport() }}>
             {t('graph.rereadRevision')}
@@ -1678,18 +1674,17 @@ function GraphPane({
       >
         {log.events.length === 0 ? (
           <div style={S.empty}>
-            No events since cursor {log.cursor}. This log is our own append-only table — an empty tail
-            means nothing happened, not that the feed is broken.
+            {t('log.empty', { cursor: log.cursor })}
           </div>
         ) : (
           <table style={S.table}>
             <thead>
               <tr>
                 <th style={S.th}>#</th>
-                <th style={S.th}>type</th>
-                <th style={S.th}>node / task</th>
-                <th style={S.th}>source</th>
-                <th style={S.th}>at</th>
+                <th style={S.th}>{t('col.type')}</th>
+                <th style={S.th}>{t('col.nodeTask')}</th>
+                <th style={S.th}>{t('col.source')}</th>
+                <th style={S.th}>{t('col.at')}</th>
               </tr>
             </thead>
             <tbody>
@@ -1705,9 +1700,8 @@ function GraphPane({
             </tbody>
           </table>
         )}
-        <div style={{ ...S.cardBody, borderTop: LINE, opacity: 0.8 }}>
-          Showing the last {log.events.length} rows of a window of {LOG_WINDOW}. Cursor semantics:{' '}
-          <span style={S.mono}>position in the append-only log</span>, not a timestamp.
+        <div style={{ ...S.cardBody, borderTop: LINE, color: C.textMuted }}>
+          {t('log.window', { shown: log.events.length, window: LOG_WINDOW })}
         </div>
       </Card>
     </div>
@@ -1724,10 +1718,13 @@ function AgentsPane({ api }: { api: Api }): JSX.Element {
       {data !== null && (
         <>
           <div style={S.cardBody}>
-            {data.channel_note} Profile capability comes from{' '}
-            <span style={S.mono}>{data.profiles.source}</span>; board presence from distinct{' '}
-            <span style={S.mono}>tasks.assignee</span>. Distributed mode:{' '}
-            {data.run_elsewhere.run_elsewhere === 'present' ? t('agents.runElsewherePresent') : data.run_elsewhere.fallback}.
+            {data.channel_note}{' '}
+            {t('agents.sources', {
+              source: data.profiles.source,
+              distributed: data.run_elsewhere.run_elsewhere === 'present'
+                ? t('agents.runElsewherePresent')
+                : data.run_elsewhere.fallback,
+            })}
           </div>
           {data.agents.length === 0 ? (
             <div style={S.empty}>{t('agents.noneRead')}</div>
@@ -1735,12 +1732,12 @@ function AgentsPane({ api }: { api: Api }): JSX.Element {
             <table style={S.table}>
               <thead>
                 <tr>
-                  <th style={S.th}>agent</th>
-                  <th style={S.th}>profile</th>
-                  <th style={S.th}>on board</th>
-                  <th style={S.th}>gateway</th>
-                  <th style={S.th}>model</th>
-                  <th style={S.th}>skills</th>
+                  <th style={S.th}>{t('col.agent')}</th>
+                  <th style={S.th}>{t('col.profile')}</th>
+                  <th style={S.th}>{t('col.onBoard')}</th>
+                  <th style={S.th}>{t('col.gateway')}</th>
+                  <th style={S.th}>{t('col.model')}</th>
+                  <th style={S.th}>{t('col.skills')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1748,11 +1745,15 @@ function AgentsPane({ api }: { api: Api }): JSX.Element {
                   <tr key={a.name}>
                     <td style={S.td}>
                       {a.display_name ?? a.name}
-                      {a.is_default === true && <span style={{ ...S.chip, marginLeft: '0.3rem' }}>default</span>}
+                      {a.is_default === true && <span style={{ ...S.chip, marginLeft: '0.3rem' }}>{t('agents.default')}</span>}
                     </td>
-                    <td style={S.td}>{a.known_profile ? 'yes' : 'no'}</td>
-                    <td style={S.td}>{a.observed_on_board ? 'seen on tasks' : 'never assigned'}</td>
-                    <td style={S.td}>{a.gateway_running === null ? 'unknown' : a.gateway_running ? 'running' : 'stopped'}</td>
+                    <td style={S.td}>{a.known_profile ? t('value.yes') : t('value.no')}</td>
+                    <td style={S.td}>{a.observed_on_board ? t('agents.seenOnTasks') : t('agents.neverAssigned')}</td>
+                    <td style={S.td}>
+                      {a.gateway_running === null
+                        ? t('value.unknown')
+                        : a.gateway_running ? t('agents.gatewayRunning') : t('agents.gatewayStopped')}
+                    </td>
                     <td style={{ ...S.td, ...S.mono }}>{a.model ?? '—'}</td>
                     <td style={S.td}>{a.skill_count ?? '—'}</td>
                   </tr>
@@ -1792,7 +1793,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
           <div style={S.cardBody}>
             {data.boards.length > 0 && (
               <label style={{ marginRight: '0.75rem' }}>
-                board{' '}
+                {t('row.board')}{' '}
                 <select
                   value={board ?? ''}
                   onChange={(e) => setBoard(e.target.value === '' ? null : e.target.value)}
@@ -1818,24 +1819,24 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
             <table style={S.table}>
               <thead>
                 <tr>
-                  <th style={S.th}>task</th>
-                  <th style={S.th}>status</th>
-                  <th style={S.th}>assignee</th>
-                  <th style={S.th}>lease</th>
-                  <th style={S.th}>fails</th>
+                  <th style={S.th}>{t('col.task')}</th>
+                  <th style={S.th}>{t('col.status')}</th>
+                  <th style={S.th}>{t('col.assignee')}</th>
+                  <th style={S.th}>{t('col.lease')}</th>
+                  <th style={S.th}>{t('col.fails')}</th>
                 </tr>
               </thead>
               <tbody>
-                {data.tasks.map((t) => (
-                  <tr key={t.id}>
+                {data.tasks.map((task) => (
+                  <tr key={task.id}>
                     <td style={S.td}>
-                      <div>{t.title ?? '(untitled)'}</div>
-                      <div style={{ ...S.mono, opacity: 0.65 }}>{t.id}</div>
+                      <div>{task.title ?? t('value.untitled')}</div>
+                      <div style={{ ...S.mono, color: C.textMuted }}>{task.id}</div>
                     </td>
-                    <td style={S.td}>{t.status ?? '—'}</td>
-                    <td style={S.td}>{t.assignee ?? '—'}</td>
-                    <td style={S.td}>{t.lease.state}</td>
-                    <td style={S.td}>{t.consecutive_failures ?? 0}</td>
+                    <td style={S.td}>{task.status ?? '—'}</td>
+                    <td style={S.td}>{task.assignee ?? '—'}</td>
+                    <td style={S.td}>{task.lease.state}</td>
+                    <td style={S.td}>{task.consecutive_failures ?? 0}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1844,15 +1845,18 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
           {data.import_preview && (
             <div style={{ ...S.cardBody, borderTop: LINE }}>
               <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
-                Import preview — what these tasks would become
+                {t('board.importPreviewTitle')}
               </div>
               <div style={{ margin: '0.3rem 0' }}>
                 {data.import_preview.note}
               </div>
               <div style={{ marginBottom: '0.4rem' }}>
-                <Badge tone="plain">{data.import_preview.nodes.length} nodes</Badge>{' '}
+                <Badge tone="plain">{t('board.previewNodes', { count: data.import_preview.nodes.length })}</Badge>{' '}
                 <Badge tone={data.import_preview.validation.errors.length > 0 ? 'stale' : 'live'}>
-                  {data.import_preview.validation.errors.length} errors · {data.import_preview.validation.warnings.length} warnings
+                  {t('board.previewFindings', {
+                    errors: data.import_preview.validation.errors.length,
+                    warnings: data.import_preview.validation.warnings.length,
+                  })}
                 </Badge>
               </div>
               <Findings findings={data.import_preview.validation.errors} />
@@ -1962,17 +1966,17 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
       </div>
       {node && (
         <div style={S.rows}>
-          <Row label="id" value={node.id} alt />
-          <Row label="type" value={node.type} alt />
-          <Row label="assignee" value={node.assignee ?? '—'} alt />
-          <Row label="retries" value={node.max_automatic_retries === undefined ? 'policy default' : String(node.max_automatic_retries)} alt />
-          <Row label="prompt" value={node.prompt ? `${node.prompt.slice(0, 240)}${node.prompt.length > 240 ? '…' : ''}` : '—'} alt />
-          <Row label="bound task" value={binding ? `${String(binding.kanban_task_id)}${binding.board ? ` @ ${String(binding.board)}` : ''}` : '— (no binding)'} alt />
-          <Row label="derived state" value={projection?.derived_state ?? '— (never observed)'} alt />
-          <Row label="kanban status" value={projection?.kanban_status ?? '—'} alt />
-          <Row label="lease" value={projection?.lease_state ?? '—'} alt />
-          <Row label="basis" value={projection?.basis ?? '—'} alt />
-          <Row label="seen at" value={projection?.seen_at ?? '—'} alt />
+          <Row label={t('row.id')} value={node.id} alt />
+          <Row label={t('row.type')} value={node.type} alt />
+          <Row label={t('row.assignee')} value={node.assignee ?? '—'} alt />
+          <Row label={t('row.retries')} value={node.max_automatic_retries === undefined ? t('value.policyDefault') : String(node.max_automatic_retries)} alt />
+          <Row label={t('row.prompt')} value={node.prompt ? `${node.prompt.slice(0, 240)}${node.prompt.length > 240 ? '…' : ''}` : '—'} alt />
+          <Row label={t('row.boundTask')} value={binding ? `${String(binding.kanban_task_id)}${binding.board ? ` @ ${String(binding.board)}` : ''}` : t('value.noBinding')} alt />
+          <Row label={t('row.derivedState')} value={projection?.derived_state ?? t('value.neverObserved')} alt />
+          <Row label={t('row.kanbanStatus')} value={projection?.kanban_status ?? '—'} alt />
+          <Row label={t('row.lease')} value={projection?.lease_state ?? '—'} alt />
+          <Row label={t('row.basis')} value={projection?.basis ?? '—'} alt />
+          <Row label={t('row.seenAt')} value={projection?.seen_at ?? '—'} alt />
         </div>
       )}
       {node && workflowId !== null && (
@@ -1992,7 +1996,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
       {node && related.length > 0 && (
         <div style={{ ...S.cardBody, borderTop: LINE }}>
           <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
-            Recent events naming this node
+            {t('inspector.relatedEvents')}
           </div>
           <ul style={S.gaps}>
             {related.map((e) => (
@@ -2005,8 +2009,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
       )}
       {node === null && (
         <div style={S.empty}>
-          Nothing selected. The inspector shows only what the stored revision and the projection
-          actually contain — a node with no binding and no projection row says so instead of guessing.
+          {t('inspector.nothingSelected')}
         </div>
       )}
       <div style={{ ...S.cardBody, borderTop: LINE }}>
@@ -2256,7 +2259,7 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
             onAck={setAck}
             disabled={null}
             busy={busy}
-            buttonLabel={wantPaused ? `Send ${VERB.pause} (paused: true)` : `Send ${VERB.pause} (paused: false)`}
+            buttonLabel={t('send.verb', { verb: `${VERB.pause} (paused: ${wantPaused ? 'true' : 'false'})` })}
             onClick={() => {
               void mutation
                 .run(
@@ -2286,21 +2289,20 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
  *  Kanban never dispatches an unassigned task. Offering a send that the backend would only skip would be
  *  a fake control, so each case disables the button and says which precondition is missing. */
 function createBlocked(
+  t: Translate,
   nodeType: string,
   taskId: string | null,
   optionCount: number,
   agentsUnloaded: boolean,
 ): string | null {
   if (!(TASK_NODE_TYPES as readonly string[]).includes(nodeType)) {
-    return `${nodeType} is not a task node (task, review and recovery are), so this node never becomes a Kanban task.`
+    return t('task.notTaskNode', { type: nodeType })
   }
   if (taskId !== null) {
-    return `This node is already bound to task ${taskId}; the backend answers "nothing to create: every selected task node is already bound", so nothing is offered.`
+    return t('task.alreadyBound', { task: taskId })
   }
   if (optionCount === 0) {
-    return agentsUnloaded
-      ? 'The /agents read has not arrived yet, so there is no assignee list to pick from. Nothing is sent until it loads — an invented name would be refused as unconfirmed by the Registry probe.'
-      : 'The /agents read returned no profiles and no observed assignees, so there is nothing honest to pick. The backend skips a create with no assignee rather than making a task nobody owns, so the choice cannot be faked here.'
+    return agentsUnloaded ? t('task.agentsLoading') : t('task.noAgents')
   }
   return null
 }
@@ -2395,17 +2397,17 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
   }, [node.id, taskId, kind])
 
   const handoffBlocked: string | null = !isTaskNode
-    ? `${node.type} is a control-flow node; the four handoffs write to a Kanban task and only task, review and recovery nodes have one.`
+    ? t('handoff.controlNode', { type: node.type })
     : taskId === null
-      ? 'This node has no Kanban task bound to it, so there is nothing to hand off to. Create the task first, or import the board that already has it.'
+      ? t('handoff.noTask')
       : kind === 'comment' && body.trim() === ''
-        ? 'a comment handoff needs the text to write — the backend refuses an empty body rather than posting a blank comment.'
+        ? t('handoff.emptyComment')
         : kind === 'review' && summary.trim() === ''
-          ? 'kanban_request_review needs a summary of what was done; without one nothing is sent.'
+          ? t('handoff.noSummary')
           : kind === 'link' && linkableParents.length === 0
-            ? 'A link needs a parent task this workflow owns. This revision records no incoming edge for this node whose source is bound to a Kanban task, so any parent would be a guess — nothing is offered.'
+            ? t('handoff.noParent')
             : kind === 'link' && parentId === ''
-              ? 'Pick which recorded parent this node should be linked under; the option list is the revision’s own edges, so the choice is between real dependencies.'
+              ? t('handoff.pickParent')
               : null
 
   return (
@@ -2413,14 +2415,13 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
       {/* --- verb 1: create the Kanban task for this node ------------------------------------- */}
       <div style={{ ...S.cardBody, borderBottom: LINE }}>
         <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
-          Write · {VERB.createTasks}
+          {t('write.title', { verb: VERB.createTasks })}
         </div>
         <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>
-          Creates one Kanban task on the board this workflow is pinned to ({workflowId}). There is no
-          re-assign tool in Hermes, so the assignee you pick here is fixed at creation.
+          {t('task.createBlurb', { workflow: workflowId })}
         </div>
         <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
-          <span style={S.label}>assignee (from {agents ? '/agents' : 'the agents read, not loaded yet'})</span>
+          <span style={S.label}>{agents ? t('task.assigneeFromList') : t('task.assigneeLoading')}</span>
           <select
             value={assignee}
             disabled={options.length === 0}
@@ -2456,13 +2457,10 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
           onAck={setCreateAck}
           busy={create.outcome.phase === 'running'}
           disabled={
-            createBlocked(node.type, taskId, options.length, agents === null) ??
-            (assignee === ''
-              ? 'Pick which profile from the list above. The backend counts that pick as the user choice ' +
-                '(policy.py:351-353); without it there is no evidence of a choice and the create is refused.'
-              : null)
+            createBlocked(t, node.type, taskId, options.length, agents === null) ??
+            (assignee === '' ? t('task.pickAssignee') : null)
           }
-          buttonLabel={`Send ${VERB.createTasks}`}
+          buttonLabel={t('send.verb', { verb: VERB.createTasks })}
           onClick={() => {
             void create
               .run(
@@ -2482,9 +2480,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
               })
           }}
         >
-          I understand this creates a real Kanban task on the board for node “{node.title ?? node.id}”{' '}
-          assigned to {assignee} — fixed at creation, because Hermes has no re-assign tool — and that
-          Hermes’ dispatcher, not this plugin, decides when it runs.
+          {t('task.createAck', { node: node.title ?? node.id, assignee })}
         </ConfirmControl>
       )}
 
@@ -2538,26 +2534,26 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
       {/* --- verb 2: handoff -------------------------------------------------------------------- */}
       <div style={{ ...S.cardBody, borderTop: LINE }}>
         <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
-          Write · {VERB.handoff}
+          {t('write.title', { verb: VERB.handoff })}
         </div>
         <div style={{ marginTop: '0.35rem', maxWidth: '100%', overflowX: 'auto' }}>
           <SegmentedControl
             sizing="content"
             value={kind}
             onChange={setKind}
-            options={HANDOFF_KINDS.map((k) => ({ id: k, label: k }))}
+            options={HANDOFF_KINDS.map((k) => ({ id: k, label: t(`handoff.kind.${k}`) }))}
           />
         </div>
-        <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>{handoffBlurb(kind)}</div>
-        {taskId !== null && <Row label="target task" value={taskId} />}
+        <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>{handoffBlurb(t, kind)}</div>
+        {taskId !== null && <Row label={t('row.targetTask')} value={taskId} />}
         {kind === 'comment' && (
-          <Field label="body — written verbatim as a kanban_comment" value={body} onChange={setBody} multiline />
+          <Field label={t('handoff.bodyLabel')} value={body} onChange={setBody} multiline />
         )}
         {kind === 'review' && (
           <>
-            <Field label="summary — what was done (required by kanban_request_review)" value={summary} onChange={setSummary} multiline />
+            <Field label={t('handoff.summaryLabel')} value={summary} onChange={setSummary} multiline />
             <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
-              <span style={S.label}>reviewer (optional, from /agents)</span>
+              <span style={S.label}>{t('handoff.reviewerLabel')}</span>
               <select
                 value={reviewer}
                 disabled={options.length === 0}
@@ -2580,7 +2576,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
         )}
         {kind === 'link' && (
           <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
-            <span style={S.label}>parent task (incoming edges of this node in revision {revision})</span>
+            <span style={S.label}>{t('handoff.parentLabel', { revision })}</span>
             <select
               value={parentId}
               disabled={linkableParents.length === 0}
@@ -2602,10 +2598,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
             </select>
             {parentOptions.length > 0 && linkableParents.length === 0 && (
               <span style={{ ...S.empty, padding: 0 }}>
-                This node has incoming edges from{' '}
-                {parentOptions.map((o) => o.nodeId).join(', ')} but none of those nodes is bound to a Kanban
-                task of this workflow, so there is no parent to link against — the backend refuses to link
-                against an unbound task (actions.py:944-963). Create or import that parent first.
+                {t('handoff.unboundParents', { nodes: parentOptions.map((o) => o.nodeId).join(', ') })}
               </span>
             )}
           </label>
@@ -2620,7 +2613,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
           onAck={setHandoffAck}
           busy={handoff.outcome.phase === 'running'}
           disabled={handoffBlocked}
-          buttonLabel={`Send ${VERB.handoff} (${kind})`}
+          buttonLabel={t('send.verb', { verb: `${VERB.handoff} (${kind})` })}
           onClick={() => {
             void handoff
               .run(
@@ -2648,7 +2641,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
               })
           }}
         >
-          {handoffAckSentence(kind, taskId, node, reviewer, parentId)}
+          {handoffAckSentence(t, kind, taskId, node, reviewer, parentId)}
         </ConfirmControl>
       )}
     </div>
@@ -2658,25 +2651,26 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
 /** One honest sentence per kind about what the write does. These describe the tool the backend calls —
  *  `kanban_comment` / `kanban_link` / `kanban_request_review` / `kanban_unblock`
  *  (backend/orchestrator/actions.py:987-1001) — and nothing more, because there is no fifth kind. */
-function handoffBlurb(kind: HandoffKind): string {
-  if (kind === 'comment') return 'Writes a kanban_comment on the bound task. The host decides which worker sees it; this plugin does not wake a session.'
-  if (kind === 'link') return 'Adds a parent→child dependency with kanban_link, after the fact. It makes work available in an order; it does not dispatch anything.'
-  if (kind === 'review') return 'Moves the task to review with kanban_request_review. If you name a reviewer, that tool reassigns the task — the host’s own reassignment, not ours.'
-  return 'kanban_unblock: the only sanctioned wake from blocked. It changes the task’s state on the board; the dispatcher still decides when it runs.'
+function handoffBlurb(t: Translate, kind: HandoffKind): string {
+  return t(`handoff.blurb.${kind}`)
 }
 
 function handoffAckSentence(
+  t: Translate,
   kind: HandoffKind,
   taskId: string | null,
   node: GraphNode,
   reviewer: string,
   parentTaskId: string,
 ): string {
-  const target = taskId ?? `the task bound to ${node.id}`
-  if (kind === 'comment') return `I understand this posts the text above as a comment on Kanban task ${target} — visible to whoever reads that task, and it cannot be taken back from here.`
-  if (kind === 'link') return `I understand this links Kanban task ${parentTaskId} as the PARENT of ${target}, so the board gates ${target} behind it — a dependency another profile's work now waits on.`
-  if (kind === 'review') return `I understand this moves Kanban task ${target} to review${reviewer === '' ? '' : ` and reassigns it to ${reviewer}`}, which is a write another profile can see.`
-  return `I understand this unblocks Kanban task ${target} on the board, making it eligible for Hermes’ dispatcher.`
+  const target = taskId ?? t('handoff.targetFallback', { node: node.id })
+  if (kind === 'link') return t('handoff.ack.link', { parent: parentTaskId, target })
+  if (kind === 'review') {
+    return reviewer === ''
+      ? t('handoff.ack.review', { target })
+      : t('handoff.ack.reviewTo', { target, reviewer })
+  }
+  return t(`handoff.ack.${kind}`, { target })
 }
 
 /** Live + stored sessions, read from the HOST (not from our backend), refreshed by the one gateway
@@ -2694,7 +2688,7 @@ function HostSessionsCards(): JSX.Element {
     reloadStored()
   }
 
-  const mark = (id: string): string => (id === focusedSessionId ? ' (focused)' : '')
+  const mark = (id: string): string => (id === focusedSessionId ? ` ${t('sessions.focusedMark')}` : '')
   // `useResource` folds the payload's `gaps` (and any `honesty.gaps`) into `load.gaps`, so a failed
   // host read shows the host's own reason instead of an empty table pretending there are no sessions.
   const liveRows = live.data?.rows ?? []
@@ -2728,17 +2722,17 @@ function HostSessionsCards(): JSX.Element {
           <table style={S.table}>
             <thead>
               <tr>
-                <th style={S.th}>session</th>
-                <th style={S.th}>status</th>
-                <th style={S.th}>model</th>
-                <th style={S.th}>msgs</th>
-                <th style={S.th}>last active</th>
+                <th style={S.th}>{t('col.session')}</th>
+                <th style={S.th}>{t('col.status')}</th>
+                <th style={S.th}>{t('col.model')}</th>
+                <th style={S.th}>{t('col.messages')}</th>
+                <th style={S.th}>{t('col.lastActive')}</th>
               </tr>
             </thead>
             <tbody>
               {liveRows.map((r: LiveSession) => (
                 <tr key={r.session_key ?? r.id}>
-                  <td style={{ ...S.td, ...S.mono }}>{r.id}{r.current ? ' (this)' : mark(r.id)}</td>
+                  <td style={{ ...S.td, ...S.mono }}>{r.id}{r.current ? ` ${t('sessions.thisMark')}` : mark(r.id)}</td>
                   <td style={S.td}>{r.status}</td>
                   <td style={S.td}>{r.model ?? '—'}</td>
                   <td style={S.td}>{r.message_count ?? '—'}</td>
@@ -2757,17 +2751,17 @@ function HostSessionsCards(): JSX.Element {
           <table style={S.table}>
             <thead>
               <tr>
-                <th style={S.th}>title</th>
-                <th style={S.th}>session</th>
-                <th style={S.th}>source</th>
-                <th style={S.th}>msgs</th>
-                <th style={S.th}>started</th>
+                <th style={S.th}>{t('col.title')}</th>
+                <th style={S.th}>{t('col.session')}</th>
+                <th style={S.th}>{t('col.source')}</th>
+                <th style={S.th}>{t('col.messages')}</th>
+                <th style={S.th}>{t('col.started')}</th>
               </tr>
             </thead>
             <tbody>
               {storedRows.map((r: StoredSession) => (
                 <tr key={r.id}>
-                  <td style={S.td}>{r.title || '(untitled)'}</td>
+                  <td style={S.td}>{r.title || t('value.untitled')}</td>
                   <td style={{ ...S.td, ...S.mono }}>{r.id}{mark(r.id)}</td>
                   <td style={S.td}>{r.source ?? '—'}</td>
                   <td style={S.td}>{r.message_count ?? '—'}</td>
@@ -2810,29 +2804,27 @@ function SessionPane({ api, workflowId }: { api: Api; workflowId: string | null 
   }
 
   return (
-    <Card title={t('sessions.seen')} right={<Badge tone="plain">{bySession.size} session ids</Badge>}>
+    <Card title={t('sessions.seen')} right={<Badge tone="plain">{t('sessions.ids', { count: bySession.size })}</Badge>}>
       <div style={S.rows}>
-        <Row label="focused session" value={focusedSessionId ?? '— (none focused)'} />
-        <Row label="focused profile" value={focusedSessionProfile || '—'} alt />
-        <Row label="active session" value={activeSessionId ?? '— (fresh draft)'} alt />
-        <Row label="gateway socket" value={gateway} alt />
-        <Row label="busy" value={busy ? 'yes' : 'no'} alt />
+        <Row label={t('row.focusedSession')} value={focusedSessionId ?? t('value.noneFocused')} />
+        <Row label={t('row.focusedProfile')} value={focusedSessionProfile || '—'} alt />
+        <Row label={t('row.activeSession')} value={activeSessionId ?? t('value.freshDraft')} alt />
+        <Row label={t('row.gatewaySocket')} value={gateway} alt />
+        <Row label={t('row.busy')} value={busy ? t('value.yes') : t('value.no')} alt />
       </div>
       {rows.length === 0 ? (
         <div style={S.empty}>
-          No event in our log carries a session id yet. Our event schema keeps{' '}
-          <span style={S.mono}>session_id</span> nullable on purpose: an event without it is not
-          evidence of a session, and this pane will not infer one.
+          {t('sessions.noIds')}
         </div>
       ) : (
         <table style={S.table}>
           <thead>
             <tr>
-              <th style={S.th}>session</th>
-              <th style={S.th}>profile</th>
-              <th style={S.th}>host</th>
-              <th style={S.th}>events</th>
-              <th style={S.th}>last</th>
+              <th style={S.th}>{t('col.session')}</th>
+              <th style={S.th}>{t('col.profile')}</th>
+              <th style={S.th}>{t('col.host')}</th>
+              <th style={S.th}>{t('col.events')}</th>
+              <th style={S.th}>{t('col.last')}</th>
             </tr>
           </thead>
           <tbody>
@@ -2873,10 +2865,10 @@ function HostStateCard({ viewport }: { viewport: { width: number; height: number
   return (
     <Card title={t('host.title')}>
       <div style={S.rows}>
-        <Row label="profile" value={profile || '—'} />
-        <Row label="model" value={model || '—'} alt />
-        <Row label="cwd" value={cwd || '— (detached)'} alt />
-        <Row label="viewport" value={`${viewport.width}×${viewport.height}${viewport.narrow ? ' · narrow' : ''}`} alt />
+        <Row label={t('row.profile')} value={profile || '—'} />
+        <Row label={t('row.model')} value={model || '—'} alt />
+        <Row label={t('row.cwd')} value={cwd || t('value.detached')} alt />
+        <Row label={t('row.viewport')} value={`${viewport.width}×${viewport.height}${viewport.narrow ? ` · ${t('value.narrow')}` : ''}`} alt />
       </div>
     </Card>
   )
@@ -2900,6 +2892,7 @@ function AttentionReply({ api, item, onSettled }: {
   item: AttentionItem
   onSettled: () => void
 }): JSX.Element {
+  const t = useT()
   const mutation = useMutation()
   const [text, setText] = useState('')
   const [ack, setAck] = useState(false)
@@ -2923,7 +2916,7 @@ function AttentionReply({ api, item, onSettled }: {
         <>
           <div style={{ ...S.cardBody, paddingBottom: 0 }}>
             <Field
-              label={`reply to item #${item.id} — written as a kanban_comment on task ${item.kanban_task_id ?? '—'}`}
+              label={t('attention.replyLabel', { id: item.id, task: item.kanban_task_id ?? '—' })}
               value={text}
               onChange={setText}
               multiline
@@ -2933,8 +2926,8 @@ function AttentionReply({ api, item, onSettled }: {
             ack={ack}
             onAck={setAck}
             busy={busy}
-            disabled={text.trim() === '' ? 'The reply is empty — the backend refuses it and leaves the item open, so nothing is offered.' : null}
-            buttonLabel={`Send ${VERB.attentionReply}`}
+            disabled={text.trim() === '' ? t('attention.replyEmpty') : null}
+            buttonLabel={t('send.verb', { verb: VERB.attentionReply })}
             onClick={() => {
               void mutation
                 .run(
@@ -2948,9 +2941,7 @@ function AttentionReply({ api, item, onSettled }: {
                 })
             }}
           >
-            I understand this posts the text above as a comment on Kanban task{' '}
-            {item.kanban_task_id ?? '—'} and marks attention item #{item.id} resolved. The host — not this
-            plugin — decides which worker reads that comment, and the author identity on it is the host’s.
+            {t('attention.replyAck', { task: item.kanban_task_id ?? '—', id: item.id })}
           </ConfirmControl>
         </>
       )}
@@ -3006,7 +2997,7 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
             onChange={setStateFilter}
             options={ATTENTION_FILTERS.map((f) => ({
               id: f,
-              label: `${f}${f !== 'all' && totals !== null ? ` (${totals[f] ?? 0})` : ''}`,
+              label: `${t(`attention.filter.${f}`)}${f !== 'all' && totals !== null ? ` (${totals[f] ?? 0})` : ''}`,
             }))}
           />
         </div>
@@ -3025,34 +3016,49 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
           right={<Badge tone={item.state === 'open' ? 'stale' : 'plain'}>{item.state}</Badge>}
         >
           <div style={S.rows}>
-            <Row label="workflow" value={`${item.workflow_title ?? item.workflow_id} · board ${item.workflow_board ?? '—'} · status ${item.workflow_status ?? '—'}`} alt />
-            <Row label="node / task" value={`${item.node_id ?? '—'} / ${item.kanban_task_id ?? '—'}`} alt />
-            <Row label="problem" value={item.problem} alt />
-            <Row label="observed cause" value={item.observed_cause || '— (nothing observed was recorded)'} alt />
-            <Row label="tried" value={item.tried.length === 0 ? '— (nothing recorded)' : item.tried.join(' · ')} alt />
-            <Row label="options" value={item.options.length === 0 ? '— (none offered)' : item.options.join(' · ')} alt />
-            <Row label="recommendation" value={item.recommendation || '—'} alt />
-            <Row label="mode context" value={item.mode_context || '—'} alt />
-            <Row label="created" value={item.created_at} alt />
+            <Row
+              label={t('row.workflow')}
+              value={t('attention.workflowValue', {
+                title: item.workflow_title ?? item.workflow_id ?? '—',
+                board: item.workflow_board ?? '—',
+                status: item.workflow_status ?? '—',
+              })}
+              alt
+            />
+            <Row label={t('row.nodeTask')} value={`${item.node_id ?? '—'} / ${item.kanban_task_id ?? '—'}`} alt />
+            <Row label={t('row.problem')} value={item.problem} alt />
+            <Row label={t('row.observedCause')} value={item.observed_cause || t('value.nothingObserved')} alt />
+            <Row label={t('row.tried')} value={item.tried.length === 0 ? t('value.nothingRecorded') : item.tried.join(' · ')} alt />
+            <Row label={t('row.options')} value={item.options.length === 0 ? t('value.noneOffered') : item.options.join(' · ')} alt />
+            <Row label={t('row.recommendation')} value={item.recommendation || '—'} alt />
+            <Row label={t('row.modeContext')} value={item.mode_context || '—'} alt />
+            <Row label={t('row.created')} value={item.created_at} alt />
             {/* `task_now` is a raw Kanban task row (Record<string, unknown>), so every field goes through
                 cellText: an unexpected shape renders as text instead of crashing React. */}
             {item.task_now !== null && (
-              <Row label="task now" value={`status ${cellText(item.task_now.status)} · session ${cellText(item.task_now.session_id)}`} alt />
+              <Row
+                label={t('row.taskNow')}
+                value={t('attention.taskNowValue', {
+                  status: cellText(item.task_now.status),
+                  session: cellText(item.task_now.session_id),
+                })}
+                alt
+              />
             )}
           </div>
 
           {/* The three reply-availability cases, each with the backend's own words. */}
           {item.task_missing ? (
             <div style={{ ...S.empty, borderTop: LINE }}>
-              the Kanban task this item pointed at is gone — {item.routing_note}
+              {t('attention.taskGone', { note: item.routing_note })}
             </div>
           ) : !item.replyable ? (
             <div style={{ ...S.empty, borderTop: LINE }}>
-              No reply box: {item.routing_note}
+              {t('attention.noReplyBox', { note: item.routing_note })}
             </div>
           ) : item.state !== 'open' ? (
             <div style={{ ...S.empty, borderTop: LINE }}>
-              This item is {item.state}, so it is not offered a reply — the state filter shows it for history.
+              {t('attention.notOpen', { state: item.state })}
             </div>
           ) : (
             <AttentionReply api={api} item={item} onSettled={reload} />
@@ -3073,8 +3079,8 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
         <Card title={t('attention.limits')}>
           <Gaps gaps={payload.gaps} cap={12} />
           {payload.gaps.length === 0 && <div style={S.empty}>{t('gaps.none')}</div>}
-          <Row label="pause means" value={payload.controls.paused_means ?? PAUSE_SCOPE_FALLBACK} alt />
-          <Row label="reply door" value={(payload.items[0]?.reply_door ?? []).join(' · ') || '—'} alt />
+          <Row label={t('row.pauseMeans')} value={payload.controls.paused_means ?? PAUSE_SCOPE_FALLBACK} alt />
+          <Row label={t('row.replyDoor')} value={(payload.items[0]?.reply_door ?? []).join(' · ') || '—'} alt />
         </Card>
       )}
     </>
@@ -3171,16 +3177,7 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
         />
       </div>
 
-      <p style={S.note}>
-        Control centre with four deliberate writes. It reads our own workflow database and event log, the
-        Kanban board through a read-only connection, and the host’s profile list — and it can create the
-        Kanban task for one node, hand work over to a bound task (comment, link, review, unblock), answer a
-        Needs Attention item on the task that raised it, and pause or resume this plugin’s own next step.
-        Nothing else: no apply of a revision, no dispatch and no nudge exist here (§ 17), and every one of
-        the four needs a ticked acknowledgement that says what it does. Sessions come from the host’s own
-        gateway calls, the board from a read-only connection, the graph from our event log — polled by
-        cursor, plus one host push event for the session roster, and the badges above say which is which.
-      </p>
+      <p style={S.note}>{t('pane.intro')}</p>
 
       <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} style={{ margin: '0 0 0.9rem' }}>
         <TabsList aria-label={t('pane.title')} style={{ flexWrap: 'wrap', height: 'auto', justifyContent: 'flex-start' }}>
