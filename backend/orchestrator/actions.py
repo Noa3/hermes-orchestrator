@@ -1182,6 +1182,17 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                                                                 "nothing was created",
                        workflow_id=workflow_id, gaps=gaps)
 
+    # Handing the Validator `[board]` as the list of known boards would certify the very value under
+    # check, so the list is read from the host instead. When it cannot be read the board is still used as
+    # named — Standalone has no boards at all — but the gap says it was never verified.
+    live_boards, live_board_gaps = kanban_view.list_boards()
+    if live_boards:
+        known_boards: list[str] | None = live_boards
+    else:
+        known_boards = None
+        gaps.append(f"board {board!r} was not checked against the host's boards"
+                    f" ({'; '.join(live_board_gaps) or 'no boards listed'}); it is used as named")
+
     probe = registry_mod.registry()
     if not probe.get("ok"):
         probe = kanban_view.assignee_probe(board=board)
@@ -1213,11 +1224,14 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
 
     report = validate_mod.validate_graph(
         graph, limits=policy_mod.Limits.from_json(ctx["limits"]), mode=ctx["mode"], registry=probe,
-        bindings=dict(ctx["bindings"]), boards=[board], workflow_board=board, caller=origin.caller)
+        bindings=dict(ctx["bindings"]), boards=known_boards, workflow_board=board,
+        caller=origin.caller)
     if not report.ok:
         errors = [f"{f.rule}: {f.message}" for f in report.errors]
-        _raise_attention(
-            workflow_id=workflow_id, node_id=None, kanban_task_id=None,
+        # A refusal is the one moment the person most needs a record, so the item is raised here rather
+        # than left to the caller — through the helper that exists, inside its own write transaction.
+        att_id, att_created = db_mod.with_write(lambda conn: open_attention(
+            conn, workflow_id=workflow_id, node_id=None, kanban_task_id=None,
             cause_class="apply_refused_by_validator",
             problem=f"applying revision {ctx['head_revision']} was refused",
             observed_cause="; ".join(errors)[:500],
@@ -1226,13 +1240,15 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
             options=["fix the definition and store a new revision",
                      "import a board that already has the missing links"],
             recommendation="the Validator is the gate; nothing is created until it agrees",
-            mode_context=f"{ctx['mode']} via {origin.door}")
+            mode_context=f"{ctx['mode']} via {origin.door}"))
         return _result(origin, "create_tasks", ok=False,
                        reason="the Validator refused this revision, so no Kanban task was created: "
                               + "; ".join(errors[:5]),
                        workflow_id=workflow_id, gaps=gaps + list(report.gaps),
                        validation=report.to_dict(),
-                       effect={"created": [], "skipped": [], "kanban_writes": "none"})
+                       attention_id=att_id, attention_created=att_created,
+                       effect={"created": [], "skipped": [], "kanban_writes": "none",
+                               "attention_id": att_id})
 
     bindings = dict(ctx["bindings"])
     created: list[dict[str, Any]] = []

@@ -129,6 +129,12 @@ only verification and surface — one core door is missing.
   `orchestrator_define_workflow` agent tool — 19 new tests, including a new `tests/test_reachability.py`
   (category 16) that fails whenever a verb exists with no door, which is the class of bug A1 was. The
   remaining half of A1 is **the button**, now tracked with the DOM harness below rather than as a blocker.
+* **Run the create door inside the live gateway.** The door has a real-host proof on an isolated board
+  now (`TESTING.md` 11a): the host's own handler and schema, real ids, assignees taken from the stored
+  choices, a working dependency gate, a retry that creates nothing. What is left of A6 is the last mile —
+  enabling the plugin in this install's gateway and letting one confirmed `create_tasks` run against a board
+  the user names, then one `handoff`, one sweep, one `advisor_job` tick. That changes their install, so it
+  waits for them to say which board and when.
 * **Let a person pick the agent from the page.** `assign_agent` (RPC) stores the choice as its own row,
   `create_tasks` honours it as their pick, and `GET /workflows/{id}` shows the live and superseded choices —
   13 new tests (`test_actions.TestAssignAgent`, `test_phase4_surface`, `test_migrations_upgrade`), plus

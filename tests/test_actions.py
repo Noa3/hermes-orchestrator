@@ -293,6 +293,45 @@ class TestCreateTasks(ActionCase):
         self.assertIn("board", " ".join(result["gaps"]))
 
 
+    def test_a_board_the_host_never_created_is_refused_before_any_dispatch(self) -> None:
+        """A plan may not be validated, assigned and then die on its very first card.
+
+        Driving the real host write path showed the host refuses to open a board it never created
+        ("create it with `hermes kanban boards create <slug>`"), while this verb handed the Validator
+        `[board]` as the list of known boards — certifying the very value under check. The list now comes
+        from the host, so a typo in the slug is refused here, naming the command that fixes it, instead of
+        surfacing as a half-bound graph minutes later.
+        """
+        self.board.boards = ("default", "other")
+        wid = self.make_workflow(board="typoed-board")
+        result = actions.create_tasks(
+            wid, origin=Origin.ui(rpc="orchestrator.create_tasks", confirmed=True),
+            assignees={"n1": "coder"})
+        self.assertFalse(result["ok"])
+        self.assertEqual([t for t, _a in self.board.calls], [],
+                         "not one create may reach a board that does not exist")
+        self.assertIn("typoed-board", result["reason"])
+        self.assertIn("boards create", result["reason"])
+        self.assertIn("V10", json.dumps(result))
+
+    def test_an_unreadable_board_list_is_used_as_named_and_said(self) -> None:
+        """Standalone has no board directory at all, so ignorance must not become a refusal.
+
+        The difference matters: "we checked and it is wrong" stops the call, "we could not check" is
+        reported in the gaps and the named board is used. A plugin that cannot find Hermes would otherwise
+        be unable to do anything anywhere.
+        """
+        self.addCleanup(setattr, kanban_view, "list_boards", kanban_view.list_boards)
+        kanban_view.list_boards = lambda: ([], ["hermes_cli.kanban_db not importable"])
+        wid = self.make_workflow(board="wherever")
+        result = actions.create_tasks(
+            wid, origin=Origin.ui(rpc="orchestrator.create_tasks", confirmed=True),
+            assignees={"n1": "coder"})
+        self.assertTrue(result["ok"], result["reason"])
+        self.assertIn("not checked", " ".join(result["gaps"]))
+        self.assertIn("kanban_create", [t for t, _a in self.board.calls])
+
+
 class TestPauseGate(ActionCase):
 
     def test_paused_workflow_creates_nothing(self) -> None:

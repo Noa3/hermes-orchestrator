@@ -75,6 +75,22 @@ class GraphRules(unittest.TestCase):
         errs, _ = rules(validate.validate_graph(g, caller="user"))
         self.assertIn("V10", errs)
 
+    def test_the_workflows_own_board_must_be_one_the_host_has(self):
+        # The workflow board is the slug every create carries, and Hermes refuses a board it never
+        # created. Finding this at apply time means a plan gets authored, validated and assigned before
+        # the first card fails, so V10 covers it at definition time too.
+        g = build([("n1", "task", "Do"), ("end", "terminal", "Done")], [("n1", "end")])
+        errs, _ = rules(validate.validate_graph(g, caller="user", boards=["default", "ops"],
+                                                workflow_board="typo"))
+        self.assertIn("V10", errs)
+        clean = validate.validate_graph(g, caller="user", boards=["default", "ops"],
+                                        workflow_board="ops")
+        self.assertNotIn("V10", [f.rule for f in clean.errors])
+        # An empty list means nothing could be read. That is a gap the caller reports, never a
+        # violation invented here — Standalone installs have no boards to list.
+        unknown = validate.validate_graph(g, caller="user", boards=[], workflow_board="typo")
+        self.assertNotIn("V10", [f.rule for f in unknown.errors])
+
     def test_policy_limits_are_enforced_by_the_validator(self):
         # V5: the plan is well formed but wider than the policy allows.
         nodes = [("p", "parallel", "Fan")] + [(f"t{i}", "task", f"T{i}") for i in range(6)] + \

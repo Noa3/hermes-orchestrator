@@ -61,6 +61,23 @@ as clickable.
   Python quietly let the later definition win, and the route table went on looking complete. The guard was
   falsified against a synthetic copy before being trusted.
 
+* **Tasks getting created was made real, once.** The create door was driven against the actual Hermes
+  write path — the host's own `kanban_create` handler, the host's own schema, a real board file in a
+  scratch `HERMES_HOME`, `tools.registry.dispatch` bound as our seam — and it produced three real cards
+  whose assignees came from step 4's stored choices, with the child gated on its parent, our read-only
+  reader agreeing row for row, and a retry sending **zero** create calls. Isolated, and said as much: this
+  was not the plugin running inside a live gateway, and no dispatcher was alive to pick the cards up
+  (`TESTING.md` 11a, `REQUIREMENTS.md` A6).
+* **A board that does not exist is refused before anything is created.** V10 now covers the workflow's own
+  board in both doors, and `create_tasks` reads the board list from the host instead of certifying the one
+  value under check. Hermes refuses to open a board it never created, so the old behaviour let a plan be
+  authored, validated and *assigned* before failing on its first card. Where no board list can be read —
+  Standalone, no Hermes install — the board is used as named and the answer says it was never verified:
+  "we checked and it is wrong" is not the same sentence as "we could not check" (`REQUIREMENTS.md` A12).
+* **A name gate** (`tools/check_names.py`, `TESTING.md` category 17, wired into CI): an AST pass over
+  `backend/` that fails when a call site reads a name the file never defines. Byte-compiling and the import
+  gate both accept such a call; only running that exact branch finds it, which is how the bug below survived
+  251 green tests.
 * **A door that selects an agent.** `assign_agent` (RPC) records that the person on the page chose a
   given agent for a given node, against the current head revision. Until then an agent could be named in
   exactly two places — inside the graph payload while authoring, or as an argument at the moment tasks were
@@ -89,19 +106,26 @@ as clickable.
 
 ### Fixed
 
-* **A bad `caller` name was reported as a missing workflow.*** **The declared schema version is a cap now.** `apply_migrations` looped over the entire migration list
-  and merely *reported* `LATEST_VERSION`, so a database could be taken past the version the running process
-  claims to understand whenever the list and the constant disagreed. Nothing shipped could hit it
-  (`LATEST_VERSION` is the last entry by construction); the upgrade test found it by trying to simulate an
-  older build, which is exactly the situation a cap exists for. Migrations above the declared version are
-  skipped rather than applied.
+* **The *stop and explain* path crashed.** When the Validator refused a revision at apply time,
+  `create_tasks` called `_raise_attention(...)` — a helper that was never defined anywhere — so the plugin
+  raised `NameError` at the exact moment it was supposed to write a Needs Attention item and tell the
+  person why nothing had been created. It now raises the item through the helper that exists, in its own
+  write transaction, and returns the `attention_id` inside the refusal. No test had ever made the Validator
+  refuse there; two of them have to now, and `tools/check_names.py` fails the build on the shape of it.
 
- `GET /workflows/{id}/validate` mapped any
+* **A bad `caller` name was reported as a missing workflow.** `GET /workflows/{id}/validate` mapped any
   error without a revision to **404**, so asking whose permission a caller the plugin does not have holds
   answered "workflow not found" about a workflow that was there all along. The validator now names which
   client mistake it made (`bad_request`) and which workflow is missing (`unknown_workflow`), and the route
   answers **400** and **404** accordingly; **422** still means the plan is the problem, and an assignee the
   probe cannot see is still a V6 error rather than a quiet pass.
+
+* **The declared schema version is a cap now.** `apply_migrations` looped over the entire migration list
+  and merely *reported* `LATEST_VERSION`, so a database could be taken past the version the running process
+  claims to understand whenever the list and the constant disagreed. Nothing shipped could hit it
+  (`LATEST_VERSION` is the last entry by construction); the upgrade test found it by trying to simulate an
+  older build, which is exactly the situation a cap exists for. Migrations above the declared version are
+  skipped rather than applied.
 
 * **`orchestrator_reconcile` showed the model no arguments.** Its schema carried its arguments under
   `input_schema` — the provider's wire shape — instead of `parameters`, which is the key the host reads

@@ -43,6 +43,9 @@ jobs:
       - name: Import gate (no sockets, no threads, no unlisted host modules)
         run: python3 tools/check_imports.py
 
+      - name: Name gate (no call site may name something undefined)
+        run: python3 tools/check_names.py backend
+
       - name: Tests
         working-directory: tests
         run: python3 -m unittest discover -s . -t . -p "test_*.py" -v

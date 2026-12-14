@@ -8,7 +8,7 @@ without ever becoming a second scheduler.
 **Version 0.1.0 — released.** The backend package, its SQLite core (migrations, idempotency, policy,
 validation, event log), the read-only HTTP surface, the **Desktop page**, and the Phase-4 loop — a
 Reconciler that reports drift between a plan and the board, and an Advisor that detects seven kinds of
-stuck and proposes bounded recovery — exist and are covered by 251 tests. Build the bundle
+stuck and proposes bounded recovery — exist and are covered by 257 tests. Build the bundle
 (`npm --prefix desktop ci && npm --prefix desktop run build`), run `install.sh`, enable the plugin, and
 Hermes Desktop gains an **Orchestrator** entry in the sidebar: the workflow graph with live node states,
 the event log behind it, the Kanban board with an import preview, the agent registry, the session tables,
@@ -108,7 +108,8 @@ No pytest, no network, no Hermes install:
 ```bash
 python3 -m compileall -q backend tools tests
 python3 tools/check_imports.py                      # no sockets/threads/subprocesses; imports allow-listed
-cd tests && python3 -m unittest discover -s . -t .  # 251 tests
+python3 tools/check_names.py backend                # no call site names something undefined
+cd tests && python3 -m unittest discover -s . -t .  # 257 tests
 ```
 
 `.github/workflows/ci.yml` runs exactly those commands, plus `npm run typecheck && npm run build` for
@@ -126,7 +127,8 @@ backend/            plugin package the gateway imports (register(ctx))
   dashboard/        plugin_api.py + manifest.json — the HTTP door the host mounts at
                     /api/plugins/hermes-orchestrator
 desktop/            esbuild bundle for the desktop sidebar (react stays external)
-tools/              gen_manifest.py (single source of the file set), check_imports.py (import gate)
+tools/              gen_manifest.py (single source of the file set), check_imports.py (import
+                    gate), check_names.py (name gate: no call site names something undefined)
 tests/              stdlib unittest suite; each test asserts against the declared surface
 ```
 

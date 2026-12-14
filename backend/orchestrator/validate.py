@@ -341,6 +341,17 @@ def validate_graph(
         if workflow_board and node.board and node.board != workflow_board:
             add(Finding("V10", f"node {node.id} uses board {node.board!r} but the workflow board is "
                                f"{workflow_board!r}", (node.id,)))
+    # The workflow's own board is the slug every single create will carry, and Hermes refuses to open a
+    # board it never created (`kanban_db_connect._refuse_dead_board_resurrection`, which answers "create
+    # it with `hermes kanban boards create <slug>`"). Checking this only at apply time meant a plan could
+    # be authored, validated, assigned and *then* fail on its first card — found by driving the real host
+    # write path, not by reading it. `boards` is empty when nothing could be read, and an unknown board
+    # is a gap someone reports, never a violation invented here.
+    if workflow_board and boards and workflow_board not in boards:
+        add(Finding("V10", f"board {workflow_board!r} is not a board this Hermes install has (known:"
+                           f" {', '.join(sorted(boards)) or 'none'}). Every task here would be created on"
+                           f" it and the host refuses a board it never created, so ask for"
+                           f" `hermes kanban boards create {workflow_board}` first"))
 
     # V5 / V11 — width, depth, node count, and the policy limits a plan would exceed.
     estimated = estimate(graph)

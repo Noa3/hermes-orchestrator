@@ -167,7 +167,7 @@ run one gateway per Hermes home. For tests and offline runs, point the package a
 ## Import gate or manifest check fails in CI
 
 ```bash
-python3 tools/check_imports.py       # "import gate: ok (41 files; …)" on a good tree
+python3 tools/check_imports.py       # "import gate: ok (43 files; …)" and "name gate: ok (24 files; 0 unresolved reference(s))" on a good tree
 python3 tools/gen_manifest.py        # regenerate after adding/removing a shipped file
 python3 tools/gen_manifest.py --check
 ```
