@@ -1,0 +1,101 @@
+/** The exact JSON each pane control puts on the wire, as pure functions.
+ *
+ *  Why this is separate from `api.ts`: `api.ts` imports `@hermes/plugin-sdk`, which exists only inside
+ *  the running host, so nothing in it can be exercised by a test process. These builders import nothing
+ *  at all, which is what makes "pressing this button sends exactly these fields" checkable with
+ *  `node:test` instead of by eye.
+ *
+ *  The rule every function here keeps: `confirmed` is the literal boolean `true`, never a truthy string
+ *  and never a variable that might be. The backend refuses anything else on every door (see
+ *  `backend/orchestrator/rpc.py`, and commit `cb23527` for why), so a builder that could produce `"true"`
+ *  would turn a security rule into a coin flip.
+ */
+
+export interface SetPolicyInput {
+  workflowId: string
+  mode: string
+  limits?: Record<string, number>
+}
+
+export function setPolicyParams(input: SetPolicyInput): Record<string, unknown> {
+  const params: Record<string, unknown> = {
+    workflow_id: input.workflowId,
+    mode: input.mode,
+    confirmed: true,
+  }
+  // Omitted rather than sent as `undefined`: the handler distinguishes "no limits given" (keep what is
+  // stored) from "limits given" (replace them), and JSON has no undefined.
+  if (input.limits) params.limits = input.limits
+  return params
+}
+
+export interface DefineWorkflowInput {
+  key: string
+  graph: { nodes: Array<Record<string, unknown>>; edges: Array<Record<string, unknown>> }
+  title?: string
+  board?: string
+  baseRevision?: number
+}
+
+export function defineWorkflowParams(input: DefineWorkflowInput): Record<string, unknown> {
+  const params: Record<string, unknown> = {
+    key: input.key,
+    graph: input.graph,
+    confirmed: true,
+  }
+  if (input.title) params.title = input.title
+  if (input.board) params.board = input.board
+  if (input.baseRevision !== undefined) params.base_revision = input.baseRevision
+  return params
+}
+
+export function importBoardParams(input: { board?: string; title?: string }): Record<string, unknown> {
+  const params: Record<string, unknown> = { confirmed: true }
+  if (input.board) params.board = input.board
+  if (input.title) params.title = input.title
+  return params
+}
+
+export interface AssignAgentInput {
+  workflowId: string
+  nodeId: string
+  assignee: string
+  reason?: string
+}
+
+export function assignAgentParams(input: AssignAgentInput): Record<string, unknown> {
+  const params: Record<string, unknown> = {
+    workflow_id: input.workflowId,
+    node_id: input.nodeId,
+    assignee: input.assignee,
+    confirmed: true,
+  }
+  if (input.reason) params.reason = input.reason
+  return params
+}
+
+/** Parse the graph the person typed into the create form. Returns the payload or the reason it cannot be
+ *  sent — never throws, because a half-typed JSON document is a normal state of a form, not a crash. */
+export function parseGraphText(text: string):
+  | { ok: true; graph: { nodes: Array<Record<string, unknown>>; edges: Array<Record<string, unknown>> } }
+  | { ok: false; error: string } {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch (error) {
+    return { ok: false, error: `not valid JSON: ${error instanceof Error ? error.message : String(error)}` }
+  }
+  if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'the plan must be a JSON object' }
+  const candidate = parsed as { nodes?: unknown; edges?: unknown }
+  if (!Array.isArray(candidate.nodes)) return { ok: false, error: 'the plan needs a "nodes" array' }
+  if (candidate.edges !== undefined && !Array.isArray(candidate.edges)) {
+    return { ok: false, error: 'if given, "edges" must be an array' }
+  }
+  return {
+    ok: true,
+    graph: {
+      nodes: candidate.nodes as Array<Record<string, unknown>>,
+      edges: (candidate.edges as Array<Record<string, unknown>> | undefined) ?? [],
+    },
+  }
+}

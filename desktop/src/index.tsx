@@ -111,7 +111,14 @@ const VERB = {
   handoff: bare(RPC.handoff),
   attentionReply: bare(RPC.attentionReply),
   pause: bare(RPC.pause),
+  setPolicy: bare(RPC.setPolicy),
 } as const
+
+/** The four autonomy modes, in the order `policy.MODES` declares them. Hard-coded here (rather than read
+ *  from `/policy`, which returns the whole decision table) because the *offer* must match the enum the
+ *  backend validates against; a mode the backend does not know would be refused on send, and offering it
+ *  would be a button that always fails. */
+const POLICY_MODES = ['manual', 'assisted', 'autonomous', 'unattended'] as const
 
 /** The four handoff kinds, in the order `actions.py` validates them (backend/orchestrator/actions.py:923
  *  refuses anything outside `HANDOFF_KINDS`). A fifth kind does not exist: no re-assign, no archive, no
@@ -1237,6 +1244,103 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
   )
 }
 
+/** Change a workflow's autonomy mode — the door that unlocks every other one.
+ *
+ *  Before this control existed every workflow was Manual with the default limits, forever: a plan with
+ *  more parallel cards than Manual allows could be authored and never started, and the only way out was
+ *  editing SQLite by hand (REQUIREMENTS.md finding A13). `actions.set_policy` now exists; this is the
+ *  button that reaches it.
+ *
+ *  Two rules, both visible in the code rather than promised in prose:
+ *
+ *  * the mode shown is `workflow.policy.mode` from the re-read `/status`, never the value that was
+ *    selected. The backend can refuse — an unconfirmed request, an unknown mode, a workflow that moved —
+ *    and in every one of those cases the stored mode did not move, so painting the selection would lie;
+ *  * the acknowledgement sentence names both ends ("from X to Y"), because `confirmed: true` is the
+ *    evidence `explicit_user_confirmation` rests on and a person has to know what they are widening.
+ */
+function PolicyControl({ api, workflow, reloadStatus }: {
+  api: Api
+  workflow: WorkflowSummary | null
+  reloadStatus: () => void
+}): JSX.Element {
+  const t = useT()
+  const mutation = useMutation()
+  const [ack, setAck] = useState(false)
+  const current = workflow?.policy.mode ?? null
+  const [mode, setMode] = useState<string>(current ?? 'manual')
+
+  // A different workflow, or a re-read that moved the mode, invalidates both the tick and the outcome:
+  // an acknowledgement belongs to one target, and an outcome to the state it described.
+  useEffect(() => {
+    setAck(false)
+    setMode(current ?? 'manual')
+    mutation.reset()
+  }, [workflow?.workflow_id, current])
+
+  if (workflow === null) {
+    return (
+      <span style={{ ...S.badge, cursor: 'default' }}>
+        {t('policy.noWorkflow')}
+      </span>
+    )
+  }
+
+  const busy = mutation.outcome.phase === 'running'
+  const unchanged = current !== null && mode === current
+
+  return (
+    <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
+      <span style={S.badge}>{t('policy.current', { mode: current ?? 'unknown' })}</span>
+      <span style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
+        <select
+          aria-label={t('policy.title')}
+          style={S.select}
+          value={mode}
+          disabled={busy}
+          onChange={(e) => {
+            setMode(e.target.value)
+            setAck(false)
+            mutation.reset()
+          }}
+        >
+          {POLICY_MODES.map((m) => (
+            <option key={m} value={m}>{t(`policy.mode.${m}`)}</option>
+          ))}
+        </select>
+      </span>
+      {mutation.outcome.phase === 'settled' && (
+        <div style={{ ...S.card, maxWidth: 620, marginBottom: 0 }}>
+          <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
+        </div>
+      )}
+      {mutation.outcome.phase !== 'settled' && (
+        <ConfirmControl
+          ack={ack}
+          onAck={setAck}
+          disabled={unchanged ? t('policy.noChange') : null}
+          busy={busy}
+          buttonLabel={t('policy.send', { mode })}
+          onClick={() => {
+            void mutation
+              .run(
+                () => api.mutate.setPolicy({ workflowId: workflow.workflow_id, mode }),
+                `${VERB.setPolicy} for ${workflow.workflow_id}`,
+              )
+              // Re-read first, render second: the badge above must show what /status says now.
+              .then(() => {
+                setAck(false)
+                reloadStatus()
+              })
+          }}
+        >
+          {t('policy.ack', { plugin: PLUGIN_ID, from: current ?? 'unknown', to: mode })}
+        </ConfirmControl>
+      )}
+    </span>
+  )
+}
+
 /** Pause / resume THIS PLUGIN's control plane for one workflow.
  *
  *  The scope sentence sits above the tick, not below the button: `confirmed` is the evidence the policy
@@ -2148,6 +2252,7 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
           because it carries a scope sentence, and that sentence must not be squeezed next to a badge. */}
       <div style={{ ...S.head, alignItems: 'flex-start', margin: '0.5rem 0 0' }}>
         <PauseControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} pausedMeans={pausedMeans} />
+        <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
       </div>
 
       <p style={S.note}>

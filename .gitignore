@@ -9,3 +9,7 @@ plugin-files.local.json
 *.db-wal
 *.db-shm
 .DS_Store
+
+# Plans and working notes produced inside the workspace (`.hermes/plans/...`). They belong to the
+# workspace, not to the shipped tree: a plan that ships becomes documentation nobody maintains.
+.hermes/

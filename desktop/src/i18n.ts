@@ -121,6 +121,18 @@ const en: Messages = {
   'host.viewport': 'Window',
   'host.statusbar': 'Status bar',
 
+  // ── autonomy control ────────────────────────────────────────────────────────
+  'policy.title': 'Autonomy',
+  'policy.current': 'autonomy in force (re-read): {mode}',
+  'policy.noWorkflow': 'no workflow selected — autonomy is per workflow',
+  'policy.noChange': 'pick a mode other than the one in force; sending the same mode would only write an audit row',
+  'policy.send': 'Send policy_set ({mode})',
+  'policy.ack': 'I understand this changes what {plugin} may do without asking me again: from “{from}” to “{to}”. It cannot grant permissions Hermes itself withholds, and it never lets an agent raise its own autonomy.',
+  'policy.mode.manual': 'Manual — ask before every step',
+  'policy.mode.assisted': 'Assisted — act, then report so I can veto',
+  'policy.mode.autonomous': 'Autonomous — act within the limits above',
+  'policy.mode.unattended': 'Unattended — only the scheduled advisor, no edits',
+
   // ── errors ──────────────────────────────────────────────────────────────────
   'error.noSession': 'The host has not opened a session yet, so this read cannot run.',
   'error.rpcMissing': 'This host version does not expose the call this action needs.',
@@ -198,6 +210,17 @@ const de: Messages = {
   'host.title': 'Host-Zustand',
   'host.viewport': 'Fenster',
   'host.statusbar': 'Statusleiste',
+
+  'policy.title': 'Autonomie',
+  'policy.current': 'geltende Autonomie (neu gelesen): {mode}',
+  'policy.noWorkflow': 'kein Workflow gewählt — Autonomie gilt pro Workflow',
+  'policy.noChange': 'wähle einen anderen Modus als den geltenden; denselben Modus zu senden schriebe nur eine Audit-Zeile',
+  'policy.send': 'policy_set senden ({mode})',
+  'policy.ack': 'Ich verstehe, dass sich damit ändert, was {plugin} ohne erneute Nachfrage tun darf: von „{from}" zu „{to}". Es erweitert keine Rechte, die Hermes selbst verweigert, und niemals darf ein Agent seine eigene Autonomie erhöhen.',
+  'policy.mode.manual': 'Manual — vor jedem Schritt fragen',
+  'policy.mode.assisted': 'Assisted — handeln und melden, damit ich vetoen kann',
+  'policy.mode.autonomous': 'Autonomous — innerhalb der obigen Grenzen handeln',
+  'policy.mode.unattended': 'Unattended — nur der geplante Advisor, keine Änderungen',
 
   'error.noSession': 'Der Host hat noch keine Sitzung geöffnet, daher kann dieses Lesen nicht laufen.',
   'error.rpcMissing': 'Diese Host-Version bietet den Aufruf für diese Aktion nicht an.',

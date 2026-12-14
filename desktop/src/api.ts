@@ -17,6 +17,14 @@
 
 import { host, type PluginContext } from '@hermes/plugin-sdk'
 
+import {
+  assignAgentParams,
+  defineWorkflowParams,
+  importBoardParams,
+  setPolicyParams,
+  type DefineWorkflowInput,
+} from './payloads'
+
 /** Our plugin id — the same string as `backend/orchestrator/version.py:PLUGIN_ID` and the default
  *  export's `id` in `src/index.tsx`. If these ever disagree, the pane's own reads 404 loudly. */
 export const PLUGIN_ID = 'hermes-orchestrator'
@@ -467,6 +475,10 @@ export const RPC = {
   handoff: `plugin.${PLUGIN_ID}.handoff`,
   attentionReply: `plugin.${PLUGIN_ID}.attention_reply`,
   pause: `plugin.${PLUGIN_ID}.pause`,
+  setPolicy: `plugin.${PLUGIN_ID}.policy_set`,
+  defineWorkflow: `plugin.${PLUGIN_ID}.define_workflow`,
+  importBoard: `plugin.${PLUGIN_ID}.import_board`,
+  assignAgent: `plugin.${PLUGIN_ID}.assign_agent`,
 } as const
 
 /** One send for all four verbs: POST semantics over the gateway door, since this plugin has no POST
@@ -543,6 +555,23 @@ export const mutations = {
       reason: input.reason,
       confirmed: input.confirmed,
     }),
+
+  /** Autonomy is the person's own decision; the payload builder guarantees the literal `true` the
+   *  handler requires, and `limits` is omitted when the form did not change it (the backend then keeps
+   *  what is stored rather than resetting it). */
+  setPolicy: (input: { workflowId: string; mode: string; limits?: Record<string, number> }) =>
+    send(RPC.setPolicy, setPolicyParams(input)),
+
+  /** Store a plan as a new revision. Writes our rows only — no Kanban task is created here. */
+  defineWorkflow: (input: DefineWorkflowInput) => send(RPC.defineWorkflow, defineWorkflowParams(input)),
+
+  /** Adopt the board the preview is showing, as a workflow of our own. Confirmed click required. */
+  importBoard: (input: { board?: string; title?: string }) =>
+    send(RPC.importBoard, importBoardParams(input)),
+
+  /** Name the agent for one node. Refused for a node already bound to a task (Hermes has no re-assign). */
+  assignAgent: (input: { workflowId: string; nodeId: string; assignee: string; reason?: string }) =>
+    send(RPC.assignAgent, assignAgentParams(input)),
 }
 
 /** The one polling rule the pane follows, stated once (ARCHITECTURE.md § 13): the cursor is a
