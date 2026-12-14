@@ -5,6 +5,42 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 0.3.0 — the four doors a person could not press
+
+The backend had four verbs that worked, were tested, and were unreachable from the pane:
+`define_workflow`, `import_board`, `assign_agent` and `set_policy`. That is finding A1's shape repeated
+one layer out — a feature that exists and cannot be used — and it is exactly what § 37 refuses to call
+production ready. All four now have a control, a confirmation sentence and a test.
+
+`set_policy` had no handler at all: `store.set_policy` was written, tested and called by nothing, so every
+workflow was Manual with the default limits forever and a plan with more parallel cards than Manual allows
+could be authored and never started (A13). The door is a row on the policy table rather than a bypass —
+manual can be left while in manual, an agent and the scheduled advisor are declined by name, and the audit
+row records the mode the change came FROM, so a reader can tell which limits were in force when autonomy
+was widened.
+
+### Added
+
+* **Create a workflow from the pane.** A form with a valid starter plan; the JSON is parsed before the
+  send, so a half-typed document says so in the form instead of costing a refusal round-trip. Its tick
+  states what the write does not touch: no Kanban task, no agent start, no repository.
+* **Adopt the board the preview is showing.** The button disables itself while the preview reports
+  validator errors, because storing a plan that cannot start is a refusal the backend would only repeat.
+* **Choose who works a node.** The pick comes from `/agents` (host profiles plus the board's own history),
+  never from typing. It disables for the three cases the backend refuses and names which: a bound node
+  (Hermes has no re-assign), no options read, or no change.
+* **`desktop/src/payloads.ts`** — every request body as a pure function, so "this button sends exactly
+  these fields" is checkable without a host. Ten `node:test` cases, run through esbuild.
+* **`desktop/test/i18n.test.ts`** — the guard the register needed: every key in every locale, and a
+  translation keeps its English placeholders.
+
+### Changed
+
+* **Every sentence in the pane now comes from the register.** Fourteen card titles and tooltips were still
+  hard-coded English, so German left half the pane untranslated. `grep -c 'title="[A-Z]'
+  desktop/src/index.tsx` is the check: it was 14, it is 0.
+* Reachability's verb inventory now names nine verbs (it exists to force that list to be updated).
+
 ## 0.2.0 — the half where the app loads it
 
 The plugin could be installed and enabled and still show no tab. The cause was not the manifest and not
