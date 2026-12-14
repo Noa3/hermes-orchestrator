@@ -130,6 +130,9 @@ Events this plugin appends (all `orchestrator.*` except the Kanban hooks it reco
 | `orchestrator.advisor.sweep` | End of an applying sweep; payload carries `cost`, `summary`, `workflow_ids`, `apply` and `source` is the trigger (`cron` or `ui`) |
 | `orchestrator.observation.blocked` | First time we see a bound task blocked — our own clock for "blocked too long", because we do not own a status timestamp |
 | `orchestrator.attention.opened` | A Needs Attention item opened (or found already open, which is how dedupe becomes visible) |
+| `orchestrator.handoff.comment` / `.link` / `.review` / `.unblock` | A handoff the host accepted; the payload carries the tool and the reply it returned |
+| `orchestrator.handoff.<kind>.failed` | The host refused the write. Refusals are ordinary traffic here — a gated card cannot be reviewed, a reviewer may not be an installed profile — so the outcome is in the *type*, not only in the reason string |
+| `attention.reply.sent` / `attention.reply.failed` | Answering a Needs Attention item, including the refusal: a failed write that raises no attention item is still logged, because an audit log that is silent about a refusal is a log that says it never happened |
 | `orchestrator.recovery.proposed` | A bounded recovery the advisor *proposes*; `executed: false`, always, from the advisor |
 | `orchestrator.advisor.job_enabled` / `orchestrator.advisor.job_refused` | The outcome of a confirmed `advisor_job` enable, including the host's error type and the row it returned |
 | `kanban.task.claimed`, `kanban.task.blocked`, `kanban.worker.exited`, `kanban.worker.stale_claim` | Host hooks, stored as observed with payload redaction applied |

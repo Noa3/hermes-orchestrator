@@ -488,6 +488,26 @@ class TestHandoff(ActionCase):
         self.assertEqual(args["board"], "default")
         self.assertEqual(len(self.events_of("orchestrator.handoff.comment")), 1)
 
+    def test_a_refused_handoff_is_logged_as_a_failure(self) -> None:
+        """The refusal has to be readable in the *type*, not only in the reason string.
+
+        Discovered by driving the real host: `kanban_request_review` refuses a reviewer that is not an
+        installed profile and refuses a review on a card whose parents are open, so refused reviews are
+        normal traffic — and each one used to log the same row type as a handover that worked.
+        """
+        self.board.replies["kanban_comment"] = {"error": "task t-1 is archived; cannot comment"}
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        result = actions.handoff(wid, origin=Origin.ui(rpc="orchestrator.handoff", confirmed=True),
+                                 kind="comment", node_id="n1", body="here is the result")
+        self.assertFalse(result["ok"])
+        self.assertIn("archived", result["reason"])
+        self.assertEqual(len(self.events_of("orchestrator.handoff.comment.failed")), 1)
+        self.assertEqual(self.events_of("orchestrator.handoff.comment")[0]["type"],
+                         "orchestrator.handoff.comment.failed",
+                         "the refusal must not also read as a successful handoff")
+        self.assertEqual(len(self.attention(wid)), 1, "a refused write still needs the Needs Attention row")
+        self.assertEqual(self.attention(wid)[0]["cause_class"], "handoff_failed:comment")
+
     def test_manual_handoff_without_confirmation_refused(self) -> None:
         wid = self.make_workflow(bindings={"n1": "t-1"})
         result = actions.handoff(wid, origin=Origin.ui(rpc="orchestrator.handoff"),
@@ -567,6 +587,27 @@ class TestAttentionReply(ActionCase):
                          "routing evidence is the session we read back, not a claimed deep link")
         self.assertEqual(self.attention(wid)[0]["state"], "resolved")
         self.assertEqual(len(self.events_of("attention.reply.sent")), 1)
+
+    def test_a_failed_reply_is_logged_as_a_failure_and_still_returns(self) -> None:
+        """The refusal branch of the reply path has its own code, so it needs its own test.
+
+        It matters more than it looks: this branch builds the same event dict as the success branch, and
+        an edit that changes the type there lands in a path no test entered — which is how a handoff fix
+        once ended up writing `orchestrator.handoff....failed` into the reply path, referencing a variable
+        that does not exist there.
+        """
+        self.board.replies["kanban_comment"] = {"error": "task t-1 is archived; cannot comment"}
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        item_id = self.open_item(wid)
+        result = actions.reply_attention(item_id, origin=Origin.ui(rpc="orchestrator.attention_reply",
+                                                                  confirmed=True),
+                                         text="use branch feature/x")
+        self.assertFalse(result["ok"])
+        self.assertIn("archived", result["reason"])
+        self.assertEqual(len(self.events_of("attention.reply.failed")), 1)
+        self.assertEqual(self.events_of("attention.reply")[0]["type"], "attention.reply.failed")
+        self.assertEqual(self.attention(wid)[0]["state"], "open",
+                         "a reply that never landed leaves the item open")
 
     def test_same_reply_is_not_posted_twice(self) -> None:
         wid = self.make_workflow(bindings={"n1": "t-1"})

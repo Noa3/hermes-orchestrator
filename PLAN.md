@@ -129,6 +129,13 @@ only verification and surface — one core door is missing.
   `orchestrator_define_workflow` agent tool — 19 new tests, including a new `tests/test_reachability.py`
   (category 16) that fails whenever a verb exists with no door, which is the class of bug A1 was. The
   remaining half of A1 is **the button**, now tracked with the DOM harness below rather than as a blocker.
+* **Say in the editor what a reviewer name costs.** Proven live (`TESTING.md` 11b″): `kanban_create` takes
+  any assignee string, but `kanban_request_review` refuses a reviewer that is not an installed profile —
+  the one verb that changes who owns a card is the one where an invented name fails, and it fails only when
+  the handoff is attempted. We cannot pre-check it: there is no verified read API for the profile registry
+  (`REQUIREMENTS.md` A3), and inventing one is not allowed. The honest version is the one we now have — the
+  host's refusal, with its own list of installed profiles, quoted verbatim — plus a line of pane copy where
+  the reviewer field is filled in (belongs to A5).
 * **Give a person a door to set the autonomy policy.** `store.set_policy` exists and is tested, and no
   door calls it: every workflow is Manual with `Limits()` (four cards in flight) forever. It surfaced while
   proving step 6 — a five-card fan-out is a reasonable plan that this plugin cannot authorise through any

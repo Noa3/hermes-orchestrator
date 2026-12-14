@@ -15,6 +15,11 @@ task is created, edited or reassigned anywhere in here. None of it has a pane co
 untested gets a button (`TESTING.md` category 12, `REQUIREMENTS.md` finding A5), so nothing below is claimed
 as clickable.
 
+### Fixed
+
+* **A refused handoff no longer reads as a handover.** The event row was typed `orchestrator.handoff.<kind>` whether the host accepted the write or refused it, so a log reader counting handovers counted refusals too. Refusals now carry a `.failed` suffix, matching `orchestrator.task.create_failed` and `attention.reply.failed`. Found by driving the real host: `kanban_request_review` refuses a card whose parents are still open and a reviewer that is not an installed profile, so refusals are normal traffic, not a corner case.
+* **A failed write that raised no Needs Attention item left no event at all.** `_settle` appended the event only on success, or on a failure that also opened an attention item; a refused attention reply — the one place a person answers a worker — was therefore invisible in the audit log. It is recorded now, and the reply's failure branch has its own test.
+
 ### Added
 
 * **Parallel and sequential work is now what the board enforces, not just what the plan draws.** A card

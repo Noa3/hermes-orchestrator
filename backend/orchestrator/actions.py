@@ -475,15 +475,22 @@ def _settle(op: str, *, ok: bool, result: Mapping[str, Any] | None = None, error
         if intent_status:
             conn.execute("UPDATE node_task_intent SET status=?, updated_at=? WHERE op_id=?",
                          (intent_status, model.utc_now(), op))
+        att_id: int | None = None
+        created = False
         if attention:
             att_id, created = open_attention(conn, **attention)
-            if event:
-                events_mod.append_event(conn, source=event["source"], type=event["type"],
-                                        source_ref=event.get("source_ref"),
-                                        payload=dict(event.get("payload") or {}) | {"attention_id": att_id},
-                                        **{k: v for k, v in event.items()
-                                           if k in ("workflow_id", "node_id", "kanban_task_id", "board",
-                                                    "actor", "reason")})
+        if event:
+            # Recorded whether or not the failure also raised a Needs Attention item. A refused write
+            # that leaves no event is a write the audit log denies happening, and the reply path — the
+            # one place a person answers a worker — failed exactly like that.
+            events_mod.append_event(conn, source=event["source"], type=event["type"],
+                                    source_ref=event.get("source_ref"),
+                                    payload=dict(event.get("payload") or {})
+                                    | ({"attention_id": att_id} if att_id is not None else {}),
+                                    **{k: v for k, v in event.items()
+                                       if k in ("workflow_id", "node_id", "kanban_task_id", "board",
+                                                "actor", "reason")})
+        if attention:
             try:
                 idempotency.fail(conn, op, error or "failed")
             except idempotency.UnknownOperation:
@@ -1560,6 +1567,10 @@ def handoff(workflow_id: str, *, origin: Origin, kind: str, node_id: str | None 
                          "reply": outcome.get("data") if outcome.get("ok") else None}}
     if not outcome.get("ok"):
         error = str(outcome.get("error"))
+        # The log is append-only and read by people, so the type has to carry the outcome: five
+        # `orchestrator.handoff.review` rows of which two were refusals would tell a reader that five
+        # handovers happened. Same convention as `orchestrator.task.create_failed`, attention.reply.failed.
+        event["type"] = f"orchestrator.handoff.{kind}.failed"
         event["reason"] = error[:500]
         settled = _settle(op, ok=False, error=error, event=event,
                           attention={"workflow_id": workflow_id, "node_id": node_for_target,
