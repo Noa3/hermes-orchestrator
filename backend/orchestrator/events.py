@@ -35,6 +35,13 @@ _REDACT_MARKERS = (
 _MAX_REASON_CHARS = 400
 
 
+def _scalar(value: Any) -> Any:
+    """Keep a nested leaf honest: numbers and bools stay numbers and bools, text is bounded."""
+    if isinstance(value, (int, float, bool)) or value is None:
+        return value
+    return str(value)[:120]
+
+
 def redact(payload: Mapping[str, Any] | None) -> dict[str, Any]:
     """Drop privacy-bearing keys and bound the size of what stays."""
     if not payload:
@@ -51,6 +58,10 @@ def redact(payload: Mapping[str, Any] | None) -> dict[str, Any]:
             out[key] = value[:_MAX_REASON_CHARS]
         elif isinstance(value, (list, tuple)):
             out[key] = [str(v)[:120] for v in list(value)[:20]]
+        elif isinstance(value, Mapping):
+            # Our own sweep records carry numbers inside sub-objects (cost, summary). Privacy
+            # filtering must not turn those into nothing at all, so recurse one level.
+            out[key] = {str(k)[:64]: _scalar(v) for k, v in list(value.items())[:20]}
         else:
             # DispatchResult and friends: keep the field names, which are the contract, not the values.
             keys = list(getattr(value, "__dict__", {}) or {})

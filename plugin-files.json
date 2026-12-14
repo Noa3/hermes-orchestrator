@@ -20,6 +20,10 @@
       "dest": "orchestrator/actions.py"
     },
     {
+      "source": "backend/orchestrator/advisor.py",
+      "dest": "orchestrator/advisor.py"
+    },
+    {
       "source": "backend/orchestrator/api.py",
       "dest": "orchestrator/api.py"
     },
@@ -62,6 +66,10 @@
     {
       "source": "backend/orchestrator/preflight.py",
       "dest": "orchestrator/preflight.py"
+    },
+    {
+      "source": "backend/orchestrator/reconcile.py",
+      "dest": "orchestrator/reconcile.py"
     },
     {
       "source": "backend/orchestrator/registry.py",

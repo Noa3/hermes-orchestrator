@@ -39,6 +39,10 @@ ACTION_START_SESSION = "start_session"
 ACTION_HANDOFF = "handoff"
 ACTION_REPLY_ATTENTION = "reply_attention"
 ACTION_PAUSE_RESUME = "pause_resume"
+#: Installing or refreshing the one named cron job that wakes the Advisor (§ 9). It is a row on the
+#: table because it is a mutation with a blast radius: whoever can schedule the sweeper can schedule
+#: anything, so it is the user's decision in every mode and nobody's button in Unattended.
+ACTION_SCHEDULE_ADVISOR = "schedule_advisor_job"
 
 #: The one sentence that has to be true whenever pause is offered. It lives here, next to the action it
 #: qualifies, because the UI, the RPC and the audit row must not be able to disagree about what pausing
@@ -52,7 +56,7 @@ ACTIONS: tuple[str, ...] = (
     ACTION_READ, ACTION_EDIT_DEFINITION, ACTION_APPLY_REVISION, ACTION_ASSIGN_AGENT, ACTION_SPLIT,
     ACTION_SKIP_CANCEL, ACTION_CREATE_RECOVERY, ACTION_NUDGE_DISPATCH, ACTION_GIT_WORKTREE,
     ACTION_NETWORK, ACTION_ANSWER_APPROVAL, ACTION_START_SESSION, ACTION_HANDOFF,
-    ACTION_REPLY_ATTENTION, ACTION_PAUSE_RESUME,
+    ACTION_REPLY_ATTENTION, ACTION_PAUSE_RESUME, ACTION_SCHEDULE_ADVISOR,
 )
 
 USER_CALLER = "user"
@@ -111,6 +115,15 @@ class Limits:
     max_cost_usd: float | None = None
     max_cost_usd_per_node: float | None = None
     max_automatic_retries: int = 1
+    #: § 11's bounded response. One automatic recovery per node per cause class is the per-node
+    #: ceiling (``max_automatic_retries``); this is the second, global ceiling for a whole workflow.
+    #: When either is reached the Advisor proposes nothing further and the item stays in Needs
+    #: Attention — a bounded loop that stops is a feature, an unbounded one is an incident.
+    max_automatic_recoveries_per_workflow: int = 2
+    #: § 11, row "Blocked too long": how long a task may sit blocked — measured from the moment we
+    #: first *observed* it blocked, because we do not own a status timestamp — before it becomes an
+    #: attention item. 0 means "report the first observation immediately".
+    blocked_attention_window_s: int = 3600
     allowed_models: tuple[str, ...] = ()
     allowed_providers: tuple[str, ...] = ()
     allowed_toolsets: tuple[str, ...] = ()
@@ -130,6 +143,8 @@ class Limits:
             "max_tokens_per_workflow": self.max_tokens_per_workflow,
             "max_cost_usd": self.max_cost_usd, "max_cost_usd_per_node": self.max_cost_usd_per_node,
             "max_automatic_retries": self.max_automatic_retries,
+            "max_automatic_recoveries_per_workflow": self.max_automatic_recoveries_per_workflow,
+            "blocked_attention_window_s": self.blocked_attention_window_s,
             "allowed_models": list(self.allowed_models), "allowed_providers": list(self.allowed_providers),
             "allowed_toolsets": list(self.allowed_toolsets), "allowed_hosts": list(self.allowed_hosts),
             "allowed_directories": list(self.allowed_directories),
@@ -164,6 +179,7 @@ class Limits:
             ("workflow_cost_usd", self.max_cost_usd),
             ("node_cost_usd", self.max_cost_usd_per_node),
             ("retries", self.max_automatic_retries),
+            ("automatic_recoveries", self.max_automatic_recoveries_per_workflow),
         )
         for key, cap in pairs:
             value = usage.get(key)
@@ -331,6 +347,17 @@ def _decide(action: str, mode: str, limits: Limits, caller: str,
                            "ready"), (REQ_BOARD_SCOPE,)
         return True, ("the user paused or resumed our control plane after reading what that does and "
                       "does not change on the board"), (REQ_BOARD_SCOPE,)
+
+    if action == ACTION_SCHEDULE_ADVISOR:
+        if caller == ADVISOR_CALLER:
+            return False, ("the sweeper cannot install or move its own trigger: a job that can "
+                           "re-schedule itself is a feedback loop, and the person running the gateway "
+                           "decides what runs on a clock (ARCHITECTURE.md § 9)"), ()
+        if caller == AGENT_CALLER:
+            return False, ("an agent may not install the cron job that wakes the advisor; putting work "
+                           "on a clock is the user's decision, not a side effect of a tool call"), ()
+        return True, (f"{mode}: the user may enable the named advisor job after reading what it does "
+                      f"and does not do"), (REQ_USER_CONFIRMATION,)
 
     return False, f"unknown action {action!r}: denied", ()
 
