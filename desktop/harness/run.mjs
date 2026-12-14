@@ -191,6 +191,27 @@ class Page {
     }
     await new Promise((r) => setTimeout(r, 150))
   }
+  /** A real mouse drag (trusted pointer events, so pointer capture works as in the app). */
+  async drag(finder, dx) {
+    const box = await this.js(`(() => { const el = ${finder}; if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+    if (!box) throw new Error(`nothing to drag: ${finder}`)
+    await this.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y })
+    await this.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 })
+    for (let i = 1; i <= 8; i += 1) {
+      await this.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x + (dx * i) / 8, y: box.y, button: 'left', buttons: 1 })
+    }
+    await this.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x + dx, y: box.y, button: 'left', clickCount: 1 })
+  }
+
+  async dblclick(finder) {
+    const box = await this.js(`(() => { const el = ${finder}; if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+    if (!box) throw new Error(`nothing to double-click: ${finder}`)
+    for (const clickCount of [1, 2]) {
+      await this.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount })
+      await this.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount })
+    }
+  }
+
   async shot(name) {
     const r = await this.call('Page.captureScreenshot', { format: 'png' })
     writeFileSync(join(out, name), Buffer.from(r.data, 'base64'))
@@ -398,6 +419,27 @@ async function scenario(page, base, seeded) {
     })
   }
 
+  await attempt('the side columns resize by drag, keep their width across a reload, and reset on double-click', async () => {
+    const width = (side) => page.js(`document.querySelector('[data-splitter="${side}"]').parentElement.getBoundingClientRect().width`)
+    const before = await width('left')
+    await page.drag(`document.querySelector('[data-splitter="left"]')`, 120)
+    await new Promise((r) => setTimeout(r, 150))
+    const after = await width('left')
+    if (Math.abs(after - before - 120) > 4) throw new Error(`left column ${before} → ${after}, wanted +120`)
+    const stored = await page.js(`localStorage.getItem('hermes.plugin.hermes-orchestrator.studioSides')`)
+    if (!stored) throw new Error('the width was not stored')
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    const reloaded = await width('left')
+    if (Math.abs(reloaded - after) > 2) throw new Error(`after reload ${reloaded}, before ${after}`)
+    await page.shot('studio-resized-de.png')
+    await page.dblclick(`document.querySelector('[data-splitter="left"]')`)
+    await new Promise((r) => setTimeout(r, 150))
+    const reset = await width('left')
+    if (Math.abs(reset - before) > 2) throw new Error(`reset to ${reset}, automatic was ${before}`)
+    if (await page.js(`localStorage.getItem('hermes.plugin.hermes-orchestrator.studioSides')`) !== null) throw new Error('reset kept the stored width')
+    return `left ${Math.round(before)} → ${Math.round(after)} px, kept across reload, reset to ${Math.round(reset)}`
+  })
   await attempt('a new Needs Attention item becomes one native notification — old ones never do', async () => {
     await page.goto(`${studio}&watch=fast`)
     await page.waitFor(hasText('Verifizierter Fortschritt'))

@@ -9,6 +9,12 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **Side columns you can size.** In the three-column studio a handle sits between each side column and the
+  canvas: drag it, or focus it and press ← / →; a double-click (or Enter) gives the column back to the automatic
+  layout. The widths are kept app-wide in the plugin's storage and clamped so the canvas keeps at least 420 px
+  (`studio.ts` `clampSides`, tested). Harness: +120 px by a real mouse drag, kept across a reload, reset on
+  double-click.
+
 * **A native notification when the orchestrator needs you.** Once a minute the pane reads the open Needs
   Attention items of the orchestrator bot (the same door as every read) and announces the ones that are new —
   *Der Orchestrator braucht dich: Release notes 0.5: Welches Dateiformat …*; a click opens the tab. A stored mark

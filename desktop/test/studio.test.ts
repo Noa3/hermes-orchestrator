@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { boardCounts, metrics, planRows, studioColumns, waves, type StudioGraph } from '../src/studio'
+import { SIDE_BOUNDS, boardCounts, clampSides, metrics, planRows, readSides, studioColumns, waves, type StudioGraph } from '../src/studio'
 
 // A split into two parallel branches that merge, then a review: the shape every view below has to agree on.
 const graph: StudioGraph = {
@@ -88,4 +88,25 @@ test('board counts: a read that returned nothing while reporting gaps is unread,
   // The same empty answer without a gap is a real answer: the card is not on the board.
   assert.deepEqual(boardCounts(['t1'], {}, false), { bound: 1, found: 0, missing: 1, unread: false, counts: {} })
   assert.deepEqual(boardCounts([], undefined, false), { bound: 0, found: 0, missing: 0, unread: false, counts: {} })
+})
+
+
+test('side columns stay within their bounds', () => {
+  assert.deepEqual(clampSides(3000, { left: 100, right: 900 }), { left: SIDE_BOUNDS.left[0], right: SIDE_BOUNDS.right[1] })
+  assert.deepEqual(clampSides(0, { left: 300, right: 300 }), { left: 300, right: 300 })
+})
+
+test('on a page too narrow for both sides, they shrink in proportion and the canvas keeps its minimum', () => {
+  const total = 1180
+  const out = clampSides(total, { left: 500, right: 500 })
+  assert.ok(out.left + out.right <= total - SIDE_BOUNDS.canvasMin - SIDE_BOUNDS.gaps, JSON.stringify(out))
+  assert.ok(out.left >= SIDE_BOUNDS.left[0] && out.right >= SIDE_BOUNDS.right[0])
+  assert.equal(out.left, out.right)
+})
+
+test('a stored width that is not two numbers is no choice at all', () => {
+  assert.deepEqual(readSides({ left: 320, right: 300 }), { left: 320, right: 300 })
+  assert.equal(readSides({ left: '320', right: 300 }), null)
+  assert.equal(readSides(null), null)
+  assert.equal(readSides({ left: Number.NaN, right: 1 }), null)
 })

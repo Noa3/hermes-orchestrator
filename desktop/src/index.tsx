@@ -81,6 +81,7 @@ import { workerLine, type RunNow } from './worker'
 import { zoomStep, type CanvasZoom } from './zoom'
 import { decide, markKey, nextDelaySeconds } from './notify'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
+import { SIDE_BOUNDS, clampSides, readSides, type StudioSides } from './studio'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
 import {
@@ -196,6 +197,8 @@ const LOCAL_PLUGIN_VERSION = VERSION
 
 /** Our page's route inside the app router (one hash route segment). */
 const PAGE_PATH = '/hermes-orchestrator'
+/** Storage key of the studio's side-column widths (app-wide, like the orchestrator choice). */
+const SIDES_KEY = 'studioSides'
 
 /** Poll cadence for the event log. Deliberately not "as fast as possible": the log is the truth and
  *  a stale cursor is harmless, while an eager loop is gateway traffic (§ 15 concurrency notes). */
@@ -3734,6 +3737,77 @@ function useRoomBelow(minimum: number, reserve: number): [(el: HTMLDivElement | 
   return [ref, room]
 }
 
+/** The handle between a side column and the canvas: drag it, or focus it and use ← / →; a double-click (or Enter)
+ *  gives the column back to the automatic layout. It sits in the grid gap, on the side column's inner edge, and
+ *  reports the width the person asked for — the studio clamps and stores it. */
+function ColumnSplitter({ side, width, onWidth, onDone, onReset, label }: {
+  side: 'left' | 'right'
+  /** The column's width right now, measured: the drag starts from what is on screen. */
+  width: () => number
+  onWidth: (px: number) => void
+  onDone: () => void
+  onReset: () => void
+  label: string
+}): JSX.Element {
+  const [active, setActive] = useState(false)
+  const [near, setNear] = useState(false)
+  // Dragging toward the canvas widens a column: rightwards for the left one, leftwards for the right one.
+  const sign = side === 'left' ? 1 : -1
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={Math.round(width())}
+      tabIndex={0}
+      title={label}
+      data-splitter={side}
+      onPointerDown={(event) => {
+        event.preventDefault()
+        const startX = event.clientX
+        const startWidth = width()
+        const target = event.currentTarget
+        target.setPointerCapture(event.pointerId)
+        setActive(true)
+        const move = (e: PointerEvent): void => onWidth(startWidth + sign * (e.clientX - startX))
+        const up = (): void => {
+          target.removeEventListener('pointermove', move)
+          target.removeEventListener('pointerup', up)
+          target.removeEventListener('pointercancel', up)
+          setActive(false)
+          onDone()
+        }
+        target.addEventListener('pointermove', move)
+        target.addEventListener('pointerup', up)
+        target.addEventListener('pointercancel', up)
+      }}
+      onDoubleClick={onReset}
+      onPointerEnter={() => setNear(true)}
+      onPointerLeave={() => setNear(false)}
+      onFocus={() => setNear(true)}
+      onBlur={() => setNear(false)}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault()
+          onWidth(width() + sign * (event.key === 'ArrowRight' ? 16 : -16))
+          onDone()
+        } else if (event.key === 'Enter') {
+          event.preventDefault()
+          onReset()
+        }
+      }}
+      style={{
+        position: 'absolute', top: 0, bottom: 0, width: 10, zIndex: 2, cursor: 'col-resize', touchAction: 'none',
+        [side === 'left' ? 'right' : 'left']: -12,
+        display: 'flex', justifyContent: 'center', outline: 'none',
+      }}
+    >
+      <div style={{ width: 2, height: '100%', borderRadius: 1,
+        background: active ? C.primary : near ? C.strokeStrong : 'transparent', transition: 'background 120ms' }} />
+    </div>
+  )
+}
+
 type HeaderAction = 'dry' | 'new' | 'pause' | 'resume' | 'policy' | 'complete'
 
 /** Grid areas per layout: the canvas gets the room, the side columns stay readable (handoff V2 § 7). */
@@ -3829,6 +3903,30 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
       <Button variant="ghost" size="sm" type="button" onClick={openChoice}>{t('choice.open')}</Button>
     </span>
   )
+
+  // Hooks stay above the early return below (rules of hooks: the same hooks on every render).
+  // The side columns as the person sized them (app-wide, in this plugin's storage), or the automatic layout.
+  const gridEl = useRef<HTMLDivElement | null>(null)
+  const leftEl = useRef<HTMLDivElement | null>(null)
+  const rightEl = useRef<HTMLDivElement | null>(null)
+  const [sides, setSides] = useState<StudioSides | null>(() => readSides(ctx.storage?.get<unknown>(SIDES_KEY, null)))
+  const sidesNow = useRef(sides)
+  sidesNow.current = sides
+  const resize = (change: Partial<StudioSides>): void => {
+    const base: StudioSides = sidesNow.current ?? {
+      left: leftEl.current?.getBoundingClientRect().width ?? 320,
+      right: rightEl.current?.getBoundingClientRect().width ?? 300,
+    }
+    const next = clampSides(gridEl.current?.getBoundingClientRect().width ?? 0, { ...base, ...change })
+    sidesNow.current = next
+    setSides(next)
+  }
+  const keepSides = (): void => { if (sidesNow.current) ctx.storage?.set(SIDES_KEY, sidesNow.current) }
+  const resetSides = (): void => {
+    sidesNow.current = null
+    setSides(null)
+    ctx.storage?.remove(SIDES_KEY)
+  }
 
   if (notHere) {
     // No controls at all: every one of them would read or write a backend this profile does not have.
@@ -4024,8 +4122,12 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
       {tab === 'graph' && columns === 'three' && (
         // The Workflow Studio on a wide page: three columns that fill the window, each panel scrolling on its own.
         // Every panel is fed by the same selection, so picking a node anywhere moves all of them to it.
-        <div ref={roomRef} style={{ display: 'grid', gap: '0.9rem', height: room || undefined, ...STUDIO_GRID.three }}>
-          <div style={{ gridArea: 'left', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+        <div ref={(el) => { roomRef(el); gridEl.current = el }} style={{ display: 'grid', gap: '0.9rem',
+          height: room || undefined, ...STUDIO_GRID.three,
+          ...(sides ? { gridTemplateColumns: `${sides.left}px minmax(${SIDE_BOUNDS.canvasMin}px, 1fr) ${sides.right}px` } : {}) }}>
+          <div ref={leftEl} style={{ gridArea: 'left', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.9rem', position: 'relative' }}>
+            <ColumnSplitter side="left" label={t('studio.resizeLeft')} width={() => leftEl.current?.getBoundingClientRect().width ?? 320}
+              onWidth={(px) => resize({ left: px })} onDone={keepSides} onReset={resetSides} />
             <Slot grow={3}>
               <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode}
                 reloadStatus={reloadStatus} events={log.events} detail={detail} reloadDetail={reloadDetail} />
@@ -4038,7 +4140,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
                 report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />
             </Slot>
           </div>
-          <div style={{ gridArea: 'right', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div ref={rightEl} style={{ gridArea: 'right', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.9rem', position: 'relative' }}>
+            <ColumnSplitter side="right" label={t('studio.resizeRight')} width={() => rightEl.current?.getBoundingClientRect().width ?? 300}
+              onWidth={(px) => resize({ right: px })} onDone={keepSides} onReset={resetSides} />
             <Slot grow={3}>
               <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
             </Slot>

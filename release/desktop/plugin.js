@@ -988,6 +988,8 @@ var en = {
   "graphCanvas.type": "type {type}",
   "graphCanvas.state": "state {state}",
   "graphCanvas.selected": "selected",
+  "studio.resizeLeft": "Resize the inspector column — drag or ← →; double-click or Enter resets",
+  "studio.resizeRight": "Resize the plan column — drag or ← →; double-click or Enter resets",
   "notify.one": "The orchestrator needs you",
   "notify.many": "The orchestrator needs you ({count} new items)",
   "zoom.group": "Canvas size",
@@ -1544,6 +1546,8 @@ var de = {
   "graphCanvas.type": "Typ {type}",
   "graphCanvas.state": "Zustand {state}",
   "graphCanvas.selected": "ausgewählt",
+  "studio.resizeLeft": "Breite der Inspektor-Spalte — ziehen oder ← →; Doppelklick oder Enter setzt zurück",
+  "studio.resizeRight": "Breite der Plan-Spalte — ziehen oder ← →; Doppelklick oder Enter setzt zurück",
   "notify.one": "Der Orchestrator braucht dich",
   "notify.many": "Der Orchestrator braucht dich ({count} neue Punkte)",
   "zoom.group": "Größe der Zeichenfläche",
@@ -2236,6 +2240,25 @@ function studioColumns(width) {
   if (width >= 760) return "canvas-first";
   return "stacked";
 }
+var SIDE_BOUNDS = { left: [240, 560], right: [220, 520], canvasMin: 420, gaps: 30 };
+var within = (value, [low, high]) => Math.min(high, Math.max(low, value));
+function clampSides(total, wanted) {
+  let left = within(wanted.left, SIDE_BOUNDS.left);
+  let right = within(wanted.right, SIDE_BOUNDS.right);
+  const room = total - SIDE_BOUNDS.canvasMin - SIDE_BOUNDS.gaps;
+  if (total > 0 && left + right > room) {
+    const over = left + right - room;
+    const shrinkLeft = Math.min(left - SIDE_BOUNDS.left[0], over * (left / (left + right)));
+    left -= shrinkLeft;
+    right = Math.max(SIDE_BOUNDS.right[0], right - (over - shrinkLeft));
+  }
+  return { left: Math.round(left), right: Math.round(right) };
+}
+function readSides(value) {
+  if (!value || typeof value !== "object") return null;
+  const { left, right } = value;
+  return typeof left === "number" && Number.isFinite(left) && typeof right === "number" && Number.isFinite(right) ? { left, right } : null;
+}
 
 // src/host-sessions.ts
 var SESSIONS_CHANGED = "sessions.changed";
@@ -2612,6 +2635,7 @@ var PAUSE_SCOPE_FALLBACK = "Paused means this plugin will not create or change K
 var LOCAL_PLUGIN_ID = PLUGIN_ID;
 var LOCAL_PLUGIN_VERSION = VERSION;
 var PAGE_PATH = "/hermes-orchestrator";
+var SIDES_KEY = "studioSides";
 var POLL_MS = 5e3;
 var LOG_WINDOW = 200;
 var LINE = `1px solid ${C.strokeFaint}`;
@@ -5152,6 +5176,77 @@ function useRoomBelow(minimum, reserve) {
   });
   return [ref, room];
 }
+function ColumnSplitter({ side, width, onWidth, onDone, onReset, label }) {
+  const [active, setActive] = useState2(false);
+  const [near, setNear] = useState2(false);
+  const sign = side === "left" ? 1 : -1;
+  return /* @__PURE__ */ jsx2(
+    "div",
+    {
+      role: "separator",
+      "aria-orientation": "vertical",
+      "aria-label": label,
+      "aria-valuenow": Math.round(width()),
+      tabIndex: 0,
+      title: label,
+      "data-splitter": side,
+      onPointerDown: (event) => {
+        event.preventDefault();
+        const startX = event.clientX;
+        const startWidth = width();
+        const target = event.currentTarget;
+        target.setPointerCapture(event.pointerId);
+        setActive(true);
+        const move = (e) => onWidth(startWidth + sign * (e.clientX - startX));
+        const up = () => {
+          target.removeEventListener("pointermove", move);
+          target.removeEventListener("pointerup", up);
+          target.removeEventListener("pointercancel", up);
+          setActive(false);
+          onDone();
+        };
+        target.addEventListener("pointermove", move);
+        target.addEventListener("pointerup", up);
+        target.addEventListener("pointercancel", up);
+      },
+      onDoubleClick: onReset,
+      onPointerEnter: () => setNear(true),
+      onPointerLeave: () => setNear(false),
+      onFocus: () => setNear(true),
+      onBlur: () => setNear(false),
+      onKeyDown: (event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          onWidth(width() + sign * (event.key === "ArrowRight" ? 16 : -16));
+          onDone();
+        } else if (event.key === "Enter") {
+          event.preventDefault();
+          onReset();
+        }
+      },
+      style: {
+        position: "absolute",
+        top: 0,
+        bottom: 0,
+        width: 10,
+        zIndex: 2,
+        cursor: "col-resize",
+        touchAction: "none",
+        [side === "left" ? "right" : "left"]: -12,
+        display: "flex",
+        justifyContent: "center",
+        outline: "none"
+      },
+      children: /* @__PURE__ */ jsx2("div", { style: {
+        width: 2,
+        height: "100%",
+        borderRadius: 1,
+        background: active ? C.primary : near ? C.strokeStrong : "transparent",
+        transition: "background 120ms"
+      } })
+    }
+  );
+}
 var STUDIO_GRID = {
   three: {
     gridTemplateColumns: "minmax(280px, 340px) minmax(420px, 1fr) minmax(260px, 330px)",
@@ -5219,6 +5314,29 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     /* @__PURE__ */ jsx2("span", { title: t("scope.profileHint"), children: /* @__PURE__ */ jsx2(Badge, { tone: "stale", children: t("scope.follows", { profile }) }) }),
     /* @__PURE__ */ jsx2(Button, { variant: "ghost", size: "sm", type: "button", onClick: openChoice, children: t("choice.open") })
   ] });
+  const gridEl = useRef2(null);
+  const leftEl = useRef2(null);
+  const rightEl = useRef2(null);
+  const [sides, setSides] = useState2(() => readSides(ctx.storage?.get(SIDES_KEY, null)));
+  const sidesNow = useRef2(sides);
+  sidesNow.current = sides;
+  const resize = (change) => {
+    const base = sidesNow.current ?? {
+      left: leftEl.current?.getBoundingClientRect().width ?? 320,
+      right: rightEl.current?.getBoundingClientRect().width ?? 300
+    };
+    const next = clampSides(gridEl.current?.getBoundingClientRect().width ?? 0, { ...base, ...change });
+    sidesNow.current = next;
+    setSides(next);
+  };
+  const keepSides = () => {
+    if (sidesNow.current) ctx.storage?.set(SIDES_KEY, sidesNow.current);
+  };
+  const resetSides = () => {
+    sidesNow.current = null;
+    setSides(null);
+    ctx.storage?.remove(SIDES_KEY);
+  };
   if (notHere) {
     return /* @__PURE__ */ jsxs2("div", { style: S.page, children: [
       /* @__PURE__ */ jsxs2("div", { style: S.head, children: [
@@ -5411,8 +5529,28 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     ] }),
     tab === "graph" && columns === "three" && // The Workflow Studio on a wide page: three columns that fill the window, each panel scrolling on its own.
     // Every panel is fed by the same selection, so picking a node anywhere moves all of them to it.
-    /* @__PURE__ */ jsxs2("div", { ref: roomRef, style: { display: "grid", gap: "0.9rem", height: room || void 0, ...STUDIO_GRID.three }, children: [
-      /* @__PURE__ */ jsxs2("div", { style: { gridArea: "left", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: "0.9rem" }, children: [
+    /* @__PURE__ */ jsxs2("div", { ref: (el) => {
+      roomRef(el);
+      gridEl.current = el;
+    }, style: {
+      display: "grid",
+      gap: "0.9rem",
+      height: room || void 0,
+      ...STUDIO_GRID.three,
+      ...sides ? { gridTemplateColumns: `${sides.left}px minmax(${SIDE_BOUNDS.canvasMin}px, 1fr) ${sides.right}px` } : {}
+    }, children: [
+      /* @__PURE__ */ jsxs2("div", { ref: leftEl, style: { gridArea: "left", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: "0.9rem", position: "relative" }, children: [
+        /* @__PURE__ */ jsx2(
+          ColumnSplitter,
+          {
+            side: "left",
+            label: t("studio.resizeLeft"),
+            width: () => leftEl.current?.getBoundingClientRect().width ?? 320,
+            onWidth: (px) => resize({ left: px }),
+            onDone: keepSides,
+            onReset: resetSides
+          }
+        ),
         /* @__PURE__ */ jsx2(Slot, { grow: 3, children: /* @__PURE__ */ jsx2(
           Inspector,
           {
@@ -5441,7 +5579,18 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           onSelectNode: selectNode
         }
       ) }) }),
-      /* @__PURE__ */ jsxs2("div", { style: { gridArea: "right", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: "0.9rem" }, children: [
+      /* @__PURE__ */ jsxs2("div", { ref: rightEl, style: { gridArea: "right", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: "0.9rem", position: "relative" }, children: [
+        /* @__PURE__ */ jsx2(
+          ColumnSplitter,
+          {
+            side: "right",
+            label: t("studio.resizeRight"),
+            width: () => rightEl.current?.getBoundingClientRect().width ?? 300,
+            onWidth: (px) => resize({ right: px }),
+            onDone: keepSides,
+            onReset: resetSides
+          }
+        ),
         /* @__PURE__ */ jsx2(Slot, { grow: 3, children: /* @__PURE__ */ jsx2(PlanPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode }) }),
         /* @__PURE__ */ jsx2(Slot, { grow: 2, children: /* @__PURE__ */ jsx2(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode }) })
       ] })

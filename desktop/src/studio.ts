@@ -169,3 +169,36 @@ export function studioColumns(width: number): StudioColumns {
   if (width >= 760) return 'canvas-first'
   return 'stacked'
 }
+
+
+/** The studio's side columns as the person sized them (px), or the automatic layout when none is stored. */
+export type StudioSides = { left: number; right: number }
+
+/** Bounds of a side column, and what the canvas between them keeps whatever the sides ask for. */
+export const SIDE_BOUNDS = { left: [240, 560], right: [220, 520], canvasMin: 420, gaps: 30 } as const
+
+const within = (value: number, [low, high]: readonly [number, number]): number => Math.min(high, Math.max(low, value))
+
+/** Widths that fit: each side within its bounds, and — on a page too narrow for both — the two sides shrunk in
+ *  proportion so the canvas keeps its minimum. `total` 0 (not measured yet) applies only the bounds. */
+export function clampSides(total: number, wanted: StudioSides): StudioSides {
+  let left = within(wanted.left, SIDE_BOUNDS.left)
+  let right = within(wanted.right, SIDE_BOUNDS.right)
+  const room = total - SIDE_BOUNDS.canvasMin - SIDE_BOUNDS.gaps
+  if (total > 0 && left + right > room) {
+    const over = left + right - room
+    const shrinkLeft = Math.min(left - SIDE_BOUNDS.left[0], over * (left / (left + right)))
+    left -= shrinkLeft
+    right = Math.max(SIDE_BOUNDS.right[0], right - (over - shrinkLeft))
+  }
+  return { left: Math.round(left), right: Math.round(right) }
+}
+
+/** A stored value read back defensively: anything but two finite numbers is "no choice". */
+export function readSides(value: unknown): StudioSides | null {
+  if (!value || typeof value !== 'object') return null
+  const { left, right } = value as { left?: unknown; right?: unknown }
+  return typeof left === 'number' && Number.isFinite(left) && typeof right === 'number' && Number.isFinite(right)
+    ? { left, right }
+    : null
+}
