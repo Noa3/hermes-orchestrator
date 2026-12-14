@@ -27,9 +27,54 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state on `feat/production-ready`: **416 tests, OK**; import gate **60 files, no forbidden
+Current verified state on `feat/production-ready`: **420 tests, OK**; import gate **60 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**70 pane tests** green; browser harness **21/21**.
+**70 pane tests** green; browser harness **21/21**; desktop E2E **green** in the real app.
+
+### The desktop E2E — the real Hermes Desktop, clicked
+
+```bash
+npm --prefix desktop run e2e        # Hermes checkout at ~/.hermes/hermes-agent, or HERMES_AGENT_ROOT=…
+```
+
+`desktop/e2e/orchestrator.e2e.ts`, run by the Hermes checkout's own Playwright: **real Electron, the real
+renderer, plugin loader and SDK, a real `hermes serve`, the gateway's real JSON-RPC and REST doors, Hermes' real
+Kanban** — and this plugin installed with `install.sh`. Stood in: the model (`tools/mock_model.py`, a scripted
+OpenAI-compatible endpoint; nothing in this path needs a model to think) and the screen (Chromium's headless ozone
+platform, `--ozone-override-screen-size`: no window appears). Everything lives in a throw-away `HOME` whose
+`.hermes` is the data root; the run's own Hermes runtime variables, credentials and `TERMINAL_ENV` are stripped
+first, and the teardown stops every process that still believes it lives in the sandbox.
+
+One continuous path, each step asserted in the app and, where it matters, outside it:
+
+| Step | Asserted |
+| --- | --- |
+| install | `install.sh` places both halves; consent is `plugins.enabled` in the sandbox config |
+| open | the Orchestrator entry is reachable (no overlay on top of it) and the page says *backend reachable* |
+| project | **New project** → name → tick → send; the project is listed |
+| plan | **New workflow** → key, title → tick → send; *stored revision 1*, the studio shows it |
+| start | node → assignee picked from the agent list → tick → send; *created 1 Kanban task*; **`hermes kanban list --json` shows exactly one card**; the head reads *board default* |
+| no second card | the node's start is disabled, the board still holds one card |
+| pause / resume | header **Pause** → tick → send → the header offers **Resume** → tick → send |
+| restart | app closed, sandbox backend stopped, **backend pid differs after the relaunch**; binding still there, start still disabled, still one card |
+| complete | header **Complete** → tick → send; still one card |
+
+Last run: green, 38 s (`backend restarted: pid 968623 → 970076`, `board after the run: t_7bc92ceb ready default`).
+Screenshots land in `desktop/e2e/out/`. What it found on its way to green: the empty studio showed three read
+errors instead of an empty state, disabled header buttons gave no reason, the top row sat under the window's
+close button, two buttons were both called *Pause*, and — a real I7 breach — a workflow stored without a board
+never recorded the board its first card landed on (`tests/test_board_pin.py`).
+
+Not covered: the planning hand-over (*Plan & build*) — it needs the mock model to answer the brief with a tool
+call that stores a plan (`tools/mock_model.py` can script that; the step is not written yet); a worker actually
+finishing a card (the sandbox dispatcher did not run it within the test); Windows and macOS.
+
+Why it does not import `apps/desktop/e2e/fixtures.ts`: that module also loads the `tests-js` workspace, whose
+dependencies (`zod`, its own `@playwright/test`) a normal Hermes install does not have. The spec mirrors its
+`createSandbox`/`buildAppEnv`/`stripCredentials` and uses the pieces that load on their own (`test.ts` with its
+error-toast guard, `electron-binary.ts`, `run-tmp-reaper.ts`). Two Hermes behaviours it works around, both
+reproduced outside Electron: a sandbox at `<root>/hermes-home` (as `fixtures.ts` lays it out) is refused with
+`profile_parked: only one profile exists` by `gateway ensure`, and an unstamped `config.yaml` reads as pre-v12.
 
 ### The browser harness — the shipped pane, rendered, clicked
 

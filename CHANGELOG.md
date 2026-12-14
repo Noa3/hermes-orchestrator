@@ -7,10 +7,20 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
-Pane only, apart from a developer-facing storage fix: reloading the Orchestrator tab after installing is enough.
+Backend and pane: after installing, restart the gateway once (the board pin) and reload the Orchestrator tab.
 
 ### Fixed
 
+* **A workflow's cards stay on one board (I7).** A plan stored through the pane's form carries no board, and
+  every start resolved "the board the host currently has selected" again without recording it: the tab said
+  *no board pinned* next to a card on `default`, and switching boards in Hermes between two starts would have
+  put the second card on another board. The first card now pins the workflow to its board (audited as
+  `workflow.board.pinned`); a workflow that already has cards but no pin follows its cards, and cards on two
+  boards refuse further starts instead of picking one. `tests/test_board_pin.py`, four tests, red before.
+* **Found by clicking through the real app:** the empty studio showed three read errors ("no workflow
+  selected") instead of saying what to do; disabled header buttons now say why (*Create or pick a workflow
+  first*); the top row keeps clear of the window's own controls (the host's titlebar padding rule); the
+  activity panel's toggle is *Pause live updates*, no longer a second button called *Pause*.
 * **The canvas badge reads the board correctly.** `kanban_now.tasks` holds the bound *cards* by id; the pane
   declared and read it as counts per status. In the running app that never showed, because the real reader
   always adds an informational note ("state is a read, not a subscription") and the pane took any note for
@@ -32,6 +42,11 @@ Pane only, apart from a developer-facing storage fix: reloading the Orchestrator
 
 ### Added
 
+* **Desktop E2E in the real Hermes Desktop** (`npm --prefix desktop run e2e`, `desktop/e2e/`): Playwright drives
+  real Electron and a real `hermes serve` in a sandbox, with the plugin installed by `install.sh` — project,
+  plan, start (one card, counted with Hermes' own CLI), no second card, pause, resume, restart of app and backend
+  (new pid, still one card), complete. No window (headless ozone), no real model (`tools/mock_model.py`, a
+  scripted OpenAI-compatible endpoint). See TESTING.md.
 * **Browser harness** (`npm --prefix desktop run harness`, `desktop/harness/`, `tools/pane_server.py`): the
   unchanged `dist/plugin.js` in headless Chromium against the real backend handlers on a scratch database,
   21 checks and screenshots — see TESTING.md. `react-dom` 19.3.0 is a dev dependency for it only.

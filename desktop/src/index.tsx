@@ -1820,11 +1820,11 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
           onSelectNode={onSelectNode}
           t={t}
           emptyReason={
-            detail.error
-              ? t('graph.notReadable', { error: detail.error })
-              : workflowId
-                ? t('graph.noNodes')
-                : t('graph.selectHead')
+            workflowId === null
+              ? t('graph.noWorkflow')
+              : detail.error
+                ? t('graph.notReadable', { error: detail.error })
+                : t('graph.noNodes')
           }
         />
       </div>
@@ -1843,10 +1843,12 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
           <Findings findings={[...(report.data.errors ?? []), ...(report.data.warnings ?? [])]} />
         </div>
       )}
-      <ReadState read={detail} label={t('readState.workflowDetail')} />
+      {workflowId !== null && <ReadState read={detail} label={t('readState.workflowDetail')} />}
       <Gaps gaps={detail.data?.projection.length === 0 ? [t('graph.gapNoProjection')] : []} />
       <div style={{ ...S.cardBody, borderTop: LINE }}>
-        <Button variant="outline" size="sm" type="button" onClick={() => { reloadDetail(); reloadReport() }}>
+        <Button variant="outline" size="sm" type="button" disabled={workflowId === null}
+          title={workflowId === null ? t('action.needsWorkflow') : undefined}
+          onClick={() => { reloadDetail(); reloadReport() }}>
           {t('graph.rereadRevision')}
         </Button>
       </div>
@@ -2291,10 +2293,11 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
   }
 
   if (d === null) {
+    // Without a workflow there is nothing to read, so nothing has failed: say what to do instead.
     return (
       <Card title={t('inspector.title')}>
-        <ReadState read={detail} label={t('readState.inspector')} />
-        {detail.error === null && <div style={S.empty}>{t('inspector.selectWorkflow')}</div>}
+        {workflowId !== null && <ReadState read={detail} label={t('readState.inspector')} />}
+        {(workflowId === null || detail.error === null) && <div style={S.empty}>{t('inspector.selectWorkflow')}</div>}
       </Card>
     )
   }
@@ -3631,8 +3634,10 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
 
   return (
     <div ref={pageRef} style={S.page}>
-      {/* Where we are — the workflow is picked here — and the plugin's own technical state, small. */}
-      <div style={{ ...S.head, justifyContent: 'space-between' }}>
+      {/* Where we are — the workflow is picked here — and the plugin's own technical state, small. The right
+          padding is the host's own titlebar rule, so nothing sits under its window controls. */}
+      <div style={{ ...S.head, justifyContent: 'space-between',
+        paddingRight: 'calc(var(--titlebar-tools-right, 0.75rem) + var(--titlebar-tools-width, 0px) + 0.75rem)' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: 12, color: C.textMuted }}>
           {t('studio.root')} <span aria-hidden>›</span>
           {workflows.length === 0 ? (
@@ -3701,15 +3706,19 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
           <Button type="button" size="sm" variant={openAction === 'dry' ? 'secondary' : 'outline'}
-            disabled={noWorkflow} onClick={() => toggle('dry')}>{t('action.dryRun')}</Button>
+            disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
+            onClick={() => toggle('dry')}>{t('action.dryRun')}</Button>
           <Button type="button" size="sm" variant={openAction === 'new' ? 'secondary' : 'outline'}
             onClick={() => toggle('new')}>{t('action.newWorkflow')}</Button>
           <Button type="button" size="sm" variant={openAction === 'policy' ? 'secondary' : 'outline'}
-            disabled={noWorkflow} onClick={() => toggle('policy')}>{t('action.policy')}</Button>
+            disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
+            onClick={() => toggle('policy')}>{t('action.policy')}</Button>
           <Button type="button" size="sm" variant={openAction === 'complete' ? 'secondary' : 'outline'}
-            disabled={noWorkflow} onClick={() => toggle('complete')}>{t('action.complete')}</Button>
+            disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
+            onClick={() => toggle('complete')}>{t('action.complete')}</Button>
           <Button type="button" size="sm" variant={openAction === pauseAction ? 'secondary' : 'default'}
-            disabled={noWorkflow} onClick={() => toggle(pauseAction)}>
+            disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
+            onClick={() => toggle(pauseAction)}>
             {paused ? t('action.resume') : t('action.pause')}
           </Button>
         </div>

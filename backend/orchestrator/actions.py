@@ -332,9 +332,11 @@ def _read_context(workflow_id: str) -> dict[str, Any]:
             return {}
         head = row.get("head_revision")
         graph = model.Graph.from_dict(row["head_graph"]) if head else model.Graph((), ())
-        bindings = {b["node_id"]: str(b["kanban_task_id"]) for b in conn.execute(
-            "SELECT node_id, kanban_task_id FROM node_task_binding WHERE workflow_id = ?",
-            (workflow_id,)).fetchall()}
+        rows = conn.execute(
+            "SELECT node_id, kanban_task_id, board FROM node_task_binding WHERE workflow_id = ?",
+            (workflow_id,)).fetchall()
+        bindings = {b["node_id"]: str(b["kanban_task_id"]) for b in rows}
+        binding_boards = sorted({str(b["board"]) for b in rows if b["board"]})
         pol = store_mod.get_policy(conn, workflow_id)
         mode = pol["mode"]
         limits = pol.get("limits")
@@ -344,8 +346,8 @@ def _read_context(workflow_id: str) -> dict[str, Any]:
             conn, workflow_id, state=store_mod.CHOICE_ACTIVE)}
     return {"row": row, "head": head, "head_revision": int(head["revision"]) if head else 0,
             "content_hash": str(head["content_hash"]) if head else "", "graph": graph,
-            "bindings": bindings, "mode": mode, "limits": limits, "board": board, "status": status,
-            "choices": choices}
+            "bindings": bindings, "binding_boards": binding_boards, "mode": mode, "limits": limits,
+            "board": board, "status": status, "choices": choices}
 
 
 def _pin_board(workflow_id: str, ctx: dict[str, Any]) -> tuple[str | None, list[str]]:
@@ -357,6 +359,14 @@ def _pin_board(workflow_id: str, ctx: dict[str, Any]) -> tuple[str | None, list[
     """
     if ctx.get("board"):
         return str(ctx["board"]), []
+    # Unpinned but with cards (written before the first card pinned the board): the cards decide, never the
+    # host's current selection, which may have moved since.
+    on = list(ctx.get("binding_boards") or [])
+    if len(on) == 1:
+        return on[0], [f"the workflow carries no board of its own; its cards are on {on[0]!r}, so that is used"]
+    if len(on) > 1:
+        return None, [f"this workflow's cards are on more than one board ({', '.join(map(repr, on))}); "
+                      f"no further card is created until that is resolved (I7)"]
     slug, gaps = kanban_view.current_board()
     if slug:
         return slug, [f"the workflow carries no board of its own; mutations are pinned to the board "
@@ -1540,6 +1550,12 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                 event=event)
         created.append({"node_id": node.id, "task_id": task_id, "assignee": assignee,
                         "status": data.get("status"), "gated": data.get("gated")})
+
+    if created and not ctx.get("board"):
+        # The first card decides where this workflow lives; every later call reads the pin (I7).
+        db_mod.with_write(lambda conn: store_mod.pin_board(
+            conn, workflow_id, board, reason=f"first Kanban task created on {board!r} through {origin.source_ref}",
+            actor=origin.actor, source=origin.event_source))
 
     if created and ctx["status"] == "draft":
         # The first task that exists is the moment this workflow is running, and we say so once.

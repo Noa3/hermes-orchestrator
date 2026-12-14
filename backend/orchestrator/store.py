@@ -141,6 +141,22 @@ def set_status(conn: sqlite3.Connection, workflow_id: str, status: str, *, reaso
             "event_id": cursor}
 
 
+def pin_board(conn: sqlite3.Connection, workflow_id: str, board: str, *, reason: str, actor: str,
+              source: str = "tool") -> bool:
+    """Record the board a workflow's cards live on, once (I7). Only an unpinned workflow is written: a pin is
+    never moved, because the cards already on the old board would not move with it. True when it wrote."""
+    from . import events as events_mod
+
+    cur = conn.execute("UPDATE workflow SET board = ?, updated_at = ? WHERE id = ? AND (board IS NULL OR board = '')",
+                       (board, utc_now(), workflow_id))
+    if not cur.rowcount:
+        return False
+    events_mod.append_event(conn, source=source, source_ref=reason, type="workflow.board.pinned",
+                            workflow_id=workflow_id, board=board, actor=actor, reason=reason,
+                            payload={"board": board})
+    return True
+
+
 # --- policy -------------------------------------------------------------------
 
 def default_policy() -> tuple[str, policy_mod.Limits]:

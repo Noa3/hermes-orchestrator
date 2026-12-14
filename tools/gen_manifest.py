@@ -131,6 +131,9 @@ def render_desktop_package_json() -> str:
             # The shipped bundle in headless Chromium against the real backend (tools/pane_server.py);
             # needs `build` first and a chromium on PATH (or HARNESS_CHROMIUM).
             "harness": "node harness/run.mjs",
+            # The REAL Hermes Desktop + `hermes serve` in a sandbox, clicked through by Playwright from a Hermes
+            # checkout (HERMES_AGENT_ROOT, default ~/.hermes/hermes-agent); no window, no real model.
+            "e2e": "node e2e/run.mjs",
         },
         # Pinned to what the host app compiles with (apps/desktop/package.json: react 19.3.0,
         # @types/react 19.3.0, typescript 6.0.3) and to the esbuild the build was verified against
