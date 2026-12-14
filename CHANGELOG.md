@@ -5,9 +5,29 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
-## Unreleased
+## 0.5.5 — one orchestrator for all bots
 
-Backend and pane: after installing, restart the gateway once (the board pin) and reload the Orchestrator tab.
+Backend and pane: install into the bot that becomes the orchestrator (`./install.sh --profile <bot>`), enable
+it there, restart the gateway once, then pick it under Settings ▸ Plugins ▸ Orchestrator.
+
+### Added
+
+* **Choose which bot is the orchestrator — once, for the whole app.** Hermes discovers plugin backends per
+  profile only, so "install it globally" is not something Hermes offers; instead the backend lives in one
+  bot and the tab, which is app-wide, talks to it from every chat. The choice sits where people look for it,
+  **Settings ▸ Plugins ▸ Orchestrator** (`ctx.registerSettingsPage`), and in the tab's own Settings; it lists
+  every bot, probes each one (`/health` through that bot's route) and only offers *Use as orchestrator* where
+  the backend answers, with the two lines to set it up elsewhere. It is kept in the plugin's app-wide storage
+  (`ctx.storage`), so it survives restarts. With a choice, every read, write, session list and planning
+  session goes to that bot through `host.requestProfile`; the header says *orchestrator: alpha*. Without one,
+  the tab follows the focused chat as before and offers the choice.
+* **`read`, a read-only RPC verb** answering every GET read through the same route table and handlers as the
+  REST surface (`api.resolve_get`; nothing outside the GET table resolves, `..`/schemes/hosts are refused).
+  Needed because the plugin REST door always follows the focused chat and cannot be pointed at another bot.
+  A backend older than the verb is still read over REST where that reaches the same bot.
+* **`install.sh --profile NAME`**: install into a bot by name (`default` is the root home); an unknown bot or a
+  path is refused, nothing is created. The closing lines name the enable command for that bot and where to
+  pick the orchestrator.
 
 ### Fixed
 

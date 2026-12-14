@@ -24,13 +24,12 @@ import argparse
 import json
 import mimetypes
 import os
-import re
 import sys
 import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import urlsplit
 
 REPO = Path(__file__).resolve().parent.parent
 os.environ.setdefault("HERMES_ORCHESTRATOR_DATA", tempfile.mkdtemp(prefix="hermes-orchestrator-pane-"))
@@ -181,15 +180,6 @@ def seed_studio() -> dict[str, Any]:
 SEEDS = {"studio": seed_studio, "empty": lambda: {}}
 
 
-def match_route(path: str) -> tuple[dict[str, Any] | None, dict[str, str]]:
-    for route in api.ROUTES:
-        pattern = "^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", route["path"]) + "$"
-        found = re.match(pattern, path)
-        if found and route["method"] == "GET":
-            return route, found.groupdict()
-    return None, {}
-
-
 def host_method(method: str, params: dict[str, Any]) -> dict[str, Any]:
     """The host's own JSON-RPC methods the pane calls: recorded, answered with their documented shape."""
     HOST_CALLS.append({"method": method, "params": params})
@@ -226,10 +216,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802 (http.server's name)
         parts = urlsplit(self.path)
         if parts.path.startswith(API_PREFIX):
-            route, path_params = match_route(parts.path[len(API_PREFIX):] or "/")
-            if route is None:
+            # The same resolver the `read` verb uses (api.resolve_get), so REST and RPC reads cannot drift.
+            resolved = api.resolve_get((parts.path[len(API_PREFIX):] or "/") + (f"?{parts.query}" if parts.query else ""))
+            if resolved is None:
                 return self._send(404, {"detail": "Not Found"})
-            status, body = route["handler"](dict(parse_qsl(parts.query)), path_params)
+            route, path_params, query = resolved
+            status, body = route["handler"](query, path_params)
             return self._send(status, body)
         if parts.path == "/__state":
             return self._send(200, {"seeded": self.seeded, "board": BOARD.tasks, "board_calls": BOARD.calls,

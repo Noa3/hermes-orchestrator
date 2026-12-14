@@ -33,8 +33,9 @@ from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_
                       RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_PROJECT_ARCHIVE,
                       RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_LINK, RPC_PROJECT_PLAN_RECORD,
                       RPC_PROJECT_PLAN_START, RPC_PROJECT_RENAME,
-                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_RECONCILE, RPC_SETTINGS_SET,
+                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_READ, RPC_RECONCILE, RPC_SETTINGS_SET,
                       RPC_STATUS, RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
+from . import api as api_mod
 from . import planning as planning_mod
 from . import settings as settings_mod
 
@@ -505,9 +506,32 @@ def advisor_job_handler(params: dict[str, Any] | None = None, *, session_id: str
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+
+def read_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                 **_kw: Any) -> dict[str, Any]:
+    """Any GET read of ``api.ROUTES``, answered by the same handler the REST route uses: ``{"path":
+    "/workflows/wf_1?x=y"}`` → ``{"ok", "status", "body"}``. It exists because ``host.requestProfile`` — the only
+    door that reaches the chosen orchestrator profile from a chat of another bot — carries JSON-RPC, not REST.
+    Reads only: nothing outside the GET table resolves."""
+    target = str((params or {}).get("path") or "")
+    resolved = api_mod.resolve_get(target)
+    if resolved is None:
+        bad = not target.startswith("/") or target.startswith("//") or ".." in target or "://" in target
+        return {"ok": False, "status": 400 if bad else 404,
+                "error": "not a read of this plugin" if bad else f"no read at {target.split('?')[0]!r}"}
+    route, path_params, query = resolved
+    try:
+        status, body = route["handler"](query, path_params)
+    except Exception as exc:
+        return {"ok": False, "status": 500, "error": f"{type(exc).__name__}: {exc}"}
+    return {"ok": 200 <= int(status) < 300, "status": int(status), "body": body}
+
 RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
     (RPC_STATUS, status_handler, "Workflows, mode, event totals and a fresh read of bound Kanban tasks"),
     (RPC_EVENTS, events_handler, "One page of the append-only event log from a cursor"),
+    (RPC_READ, read_handler,
+     "Any read of this plugin's GET surface (`/status`, `/workflows/{id}`, …) through JSON-RPC, so a pane"
+     " can reach the chosen orchestrator profile from another bot's chat; reads only"),
     (RPC_PREFLIGHT, preflight_handler, "Capability probe: what this build can actually see, with evidence"),
     (RPC_VALIDATE_REVISION, validate_revision_handler,
      "Validator report V1-V13 for a stored revision, plus whether the mode in force would let it be"

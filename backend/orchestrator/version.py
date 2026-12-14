@@ -8,7 +8,7 @@ in ``PLUGIN_MINING.md`` P11. Nothing else in the tree may hardcode the plugin id
 from __future__ import annotations
 
 PLUGIN_ID = "hermes-orchestrator"
-VERSION = "0.5.4"
+VERSION = "0.5.5"
 LABEL = "Orchestrator"
 DESCRIPTION = (
     "Visual multi-agent orchestration over the Hermes Kanban board: workflow DAGs, autonomy "
@@ -107,8 +107,12 @@ RPC_RECONCILE = "reconcile"
 RPC_ADVISOR = "advisor"
 RPC_ADVISOR_RUN = "advisor_run"
 RPC_ADVISOR_JOB = "advisor_job"
+#: Every GET read, through JSON-RPC: the pane reaches the orchestrator profile with `host.requestProfile`,
+#: which carries RPC only; `ctx.rest` would follow the focused chat instead.
+RPC_READ = "read"
 RPC_NAMES: tuple[str, ...] = (
     RPC_STATUS,
+    RPC_READ,
     RPC_EVENTS,
     RPC_PREFLIGHT,
     RPC_VALIDATE_REVISION,

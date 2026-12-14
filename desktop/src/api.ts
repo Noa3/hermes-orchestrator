@@ -38,7 +38,32 @@ import {
   type SettingInput,
   type DefineWorkflowInput,
 } from './payloads'
+import { isUnknownMethod, makeChoiceStore, type ChoiceStorage, type ChoiceStore } from './orchestrator'
 import { actingProfile, scopedRequest, scopedSequence, type Acting, type Request, type ScopeHost } from './scope'
+
+// --- the orchestrator bot ------------------------------------------------------------------------------------
+// One choice for the whole app, kept in this plugin's storage once `register(ctx)` binds it (until then, and on a
+// host without storage, it lives for the session only). Every reader subscribes through `orchestratorChoice`.
+let choiceStore: ChoiceStore = makeChoiceStore(null)
+const choiceListeners = new Set<() => void>()
+
+/** Called once from `register(ctx)` with `ctx.storage`. */
+export function bindChoiceStorage(storage: ChoiceStorage | null | undefined): void {
+  choiceStore = makeChoiceStore(storage ?? null)
+  choiceListeners.forEach((listener) => listener())
+}
+
+export const orchestratorChoice = {
+  get: (): string | null => choiceStore.get(),
+  set: (profile: string | null): void => {
+    choiceStore.set(profile)
+    choiceListeners.forEach((listener) => listener())
+  },
+  subscribe: (listener: () => void): (() => void) => {
+    choiceListeners.add(listener)
+    return () => { choiceListeners.delete(listener) }
+  },
+}
 
 /** `host`, seen through the one question that matters for every host call: which profile does it act on.
  *  Members the running desktop does not have stay undefined, and `scope.ts` refuses a cross-profile call
@@ -49,6 +74,7 @@ export const hostScope: ScopeHost = {
   // An older desktop without the atom also had `profile` = the gateway profile, so the two agree there.
   gatewayProfile: () => host.state.gatewayProfile?.get() ?? host.state.profile.get() ?? '',
   connectionId: () => host.state.connectionId.get(),
+  chosen: () => orchestratorChoice.get(),
   request: (method, params, timeoutMs) => host.request(method, params, timeoutMs),
   ...(typeof host.requestProfile === 'function'
     ? { requestProfile: <T,>(route: Parameters<NonNullable<ScopeHost['requestProfile']>>[0], method: string,
@@ -84,6 +110,16 @@ export function inScopedSequence<T>(run: (request: Request) => Promise<T>): Prom
  *  `_plugin_consent_withheld`). The pane is installed once for the app, so it shows in every profile. */
 export function isNotInstalledHere(error: string | null): boolean {
   return error !== null && /\b404\b/.test(error) && /plugin not found/i.test(error)
+}
+
+/** Whether `ctx.rest` reaches the acting profile: it always goes to the focused chat's owner, so it does
+ *  exactly when no orchestrator is chosen, or the chosen one is that owner. */
+function restReachesActing(): boolean {
+  const where = acting()
+  if (!where.chosen) return true
+  const focused = host.state.focusedSessionOwner?.get()?.profile ?? host.state.profile.get() ?? ''
+  const norm = (value: string): string => value.trim().toLowerCase() || 'default'
+  return norm(focused) === norm(where.profile)
 }
 
 /** Our plugin id — the same string as `backend/orchestrator/version.py:PLUGIN_ID` and the default
@@ -622,17 +658,43 @@ function gapsOf(body: unknown): string[] {
   return []
 }
 
+/** `rpc.read_handler`'s answer: the status and body the REST route would have given. */
+type ReadAnswer = { ok: boolean; status: number; body?: unknown; error?: string }
+
 /** Reads never silently return `{}`: a failure becomes a `ReadFailure` the pane renders. A 503 from
  *  a degradable route is still a failure here — the pane shows the gaps, and the gap text is the
- *  product, not an error to hide. */
+ *  product, not an error to hide.
+ *
+ *  Reads go through the `read` verb on the ACTING profile (`host.requestProfile` when it is not the gateway's),
+ *  because that is the only door that reaches a chosen orchestrator bot from another bot's chat; `ctx.rest`
+ *  always reads the focused chat's profile. A backend older than the verb answers "unknown method": where
+ *  `ctx.rest` reaches the same profile, that read is used instead (and the version notice says to update);
+ *  elsewhere it is reported as "not set up there", never answered from another profile. */
 async function call<T>(ctx: PluginContext, path: string, params: Record<string, unknown> = {}): Promise<T> {
-  const suffix = qs(params as Record<string, string | number | boolean | null | undefined>)
+  const target = `${path}${qs(params as Record<string, string | number | boolean | null | undefined>)}`
+  let answer: ReadAnswer
   try {
-    return await ctx.rest<T>(`${path}${suffix}`, { method: 'GET', timeoutMs: 8000 })
+    answer = await scopedRequest<ReadAnswer>(hostScope, RPC.read, { path: target }, 8000)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    throw new ReadFailure(`${path}: ${message}`, 0, gapsOf(error))
+    if (isUnknownMethod(message) && restReachesActing()) {
+      try {
+        return await ctx.rest<T>(target, { method: 'GET', timeoutMs: 8000 })
+      } catch (restError) {
+        const restMessage = restError instanceof Error ? restError.message : String(restError)
+        throw new ReadFailure(`${path}: ${restMessage}`, 0, gapsOf(restError))
+      }
+    }
+    if (isUnknownMethod(message)) {
+      throw new ReadFailure(`${path}: 404: {"detail":"Plugin not found"} — profile "${acting().profile}" has no `
+        + `orchestrator backend that answers the shared read (not installed, not enabled, or older than 0.5.5)`, 404, [])
+    }
+    throw new ReadFailure(`${path}: ${message}`, 0, [])
   }
+  if (answer && answer.ok && answer.status >= 200 && answer.status < 300) return answer.body as T
+  const status = Number(answer?.status ?? 0)
+  const detail = answer?.body !== undefined ? JSON.stringify(answer.body) : String(answer?.error ?? 'no answer')
+  throw new ReadFailure(`${path}: ${status}: ${detail}`, status, gapsOf(answer?.body))
 }
 
 export type Api = {
@@ -700,6 +762,7 @@ export function makeApi(ctx: PluginContext): Api {
  *  namespace is the host's — `plugin.<plugin_id>.<name>` (hermes_cli/plugin_rpc.py:18) — so a typo here
  *  fails as a transport error on screen, never as a silent no-op. */
 export const RPC = {
+  read: `plugin.${PLUGIN_ID}.read`,
   createTasks: `plugin.${PLUGIN_ID}.create_tasks`,
   handoff: `plugin.${PLUGIN_ID}.handoff`,
   attentionReply: `plugin.${PLUGIN_ID}.attention_reply`,

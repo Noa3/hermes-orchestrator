@@ -23,7 +23,25 @@ async function rest<T>(path: string): Promise<T> {
 }
 
 const contributions: Contribution[] = []
+type SettingsPage = { id: string; title: string; render: () => ReactNode }
+const settingsPages: SettingsPage[] = []
+/** The host's plugin storage: app-wide, namespaced `hermes.plugin.<id>.` (contrib/plugin.ts:55-61). */
+const storagePrefix = 'hermes.plugin.hermes-orchestrator.'
+const storage = {
+  get<T>(key: string, fallback: T): T {
+    const raw = localStorage.getItem(storagePrefix + key)
+    if (raw === null) return fallback
+    try { return JSON.parse(raw) as T } catch { return fallback }
+  },
+  set(key: string, value: unknown) { localStorage.setItem(storagePrefix + key, JSON.stringify(value)) },
+  remove(key: string) { localStorage.removeItem(storagePrefix + key) },
+}
 const ctx = {
+  storage,
+  registerSettingsPage(page: SettingsPage) {
+    settingsPages.push(page)
+    return () => undefined
+  },
   rest,
   registerMany(list: Contribution[]) {
     contributions.push(...list)
@@ -45,8 +63,12 @@ const ctx = {
 // Built as a separate file by the harness, at the path the import map does not touch.
 const plugin = (await import('/plugin.js')) as { default: { register(c: typeof ctx): void } }
 plugin.default.register(ctx)
-const page = contributions.find((c) => c.area === 'routes')
 const root = document.getElementById('root')
-if (!page?.render || !root) throw new Error('the plugin registered no page')
+if (!root) throw new Error('no #root')
+// `?view=settings` renders the plugin's Settings ▸ Plugins page instead of its route, as the host would there.
+const view = query.get('view')
+const page = view === 'settings' ? settingsPages[0] : contributions.find((c) => c.area === 'routes')
+if (!page?.render) throw new Error(view === 'settings' ? 'the plugin registered no settings page' : 'the plugin registered no page')
 document.documentElement.dataset.booted = '1'
+document.documentElement.dataset.settingsPages = String(settingsPages.length)
 createRoot(root).render(page.render())

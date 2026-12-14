@@ -312,6 +312,21 @@ test('a user installs the plugin, plans, starts, pauses, resumes, restarts and c
   })
   const page = () => current!.page
 
+  await test.step('choose the orchestrator bot in Hermes Settings ▸ Plugins ▸ Orchestrator', async () => {
+    await expect(page().getByText(/follows the focused chat/i).filter({ visible: true }).first()).toBeVisible()
+    await page().getByRole('button', { name: 'Choose the orchestrator bot' }).first().click()
+    // Hermes' own settings page, rendered by the host from ctx.registerSettingsPage.
+    await expect(page().getByText(/orchestrator bot/i).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
+    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^default$/ }) }).last()
+    await expect(row.getByText(/ready · v\d/).first()).toBeVisible({ timeout: 30_000 })
+    await page().waitForTimeout(500)  // let the button's enable transition finish before the picture
+    await shot(page(), '01b-settings-choice')
+    await row.getByRole('button', { name: 'Use as orchestrator' }).click()
+    await expect(page().getByText('The orchestrator is “default”.').filter({ visible: true }).first()).toBeVisible()
+    await openOrchestrator(page())
+    await expect(page().getByText('orchestrator: default').filter({ visible: true }).first()).toBeVisible()
+  })
+
   await test.step('create a project', async () => {
     await page().getByRole('tab', { name: 'Projects' }).click()
     await page().getByRole('button', { name: 'New project' }).click()
@@ -377,6 +392,8 @@ test('a user installs the plugin, plans, starts, pauses, resumes, restarts and c
     expect(after, 'the backend after the restart is a new process').not.toBe(before)
     console.log(`backend restarted: pid ${before} → ${after}`)
     await openOrchestrator(page())
+    // The choice is the app's, kept in the plugin's storage: it survives the restart of app and backend.
+    await expect(page().getByText('orchestrator: default').filter({ visible: true }).first()).toBeVisible()
     await expect(page().getByText('E2E flow').filter({ visible: true }).first()).toBeVisible()
     await page().getByRole('button', { name: /Do the thing/ }).first().click()
     const send = sendButton(page(), /Send create_tasks/)

@@ -52,7 +52,7 @@ function fakeHost(over: Partial<{
 
 test('the acting profile is the one reads go to: the focused chat owner, not the gateway socket', () => {
   const { host } = fakeHost()
-  assert.deepEqual(actingProfile(host), { profile: 'code', connectionId: 'local', viaGateway: false })
+  assert.deepEqual(actingProfile(host), { profile: 'code', connectionId: 'local', viaGateway: false, chosen: false })
 })
 
 test('without a focused owner it falls back to the focused profile, then to default', () => {

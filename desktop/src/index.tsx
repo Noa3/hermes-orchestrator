@@ -55,6 +55,7 @@ import {
   Checkbox,
   host,
   Input,
+  pluginSettingsHref,
   ROUTES_AREA,
   SegmentedControl,
   SIDEBAR_NAV_AREA,
@@ -76,6 +77,7 @@ import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
+import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
 import {
@@ -94,8 +96,10 @@ import {
   ReadFailure,
   PLUGIN_ID,
   acting,
+  bindChoiceStorage,
   inScopedSequence,
   isNotInstalledHere,
+  orchestratorChoice,
   scopedHost,
   type AgentsPayload,
   type Api,
@@ -3446,30 +3450,138 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
   // so nothing selected, typed or armed for one profile survives into another.
   useValue((host.state.focusedSessionOwner ?? host.state.profile) as ReadableAtom<unknown>)
   useValue(host.state.profile)
+  // The orchestrator bot chosen in Settings wins over the focused chat; a new choice remounts the page.
+  useSyncExternalStore(orchestratorChoice.subscribe, orchestratorChoice.get)
   const where = acting()
-  return <OrchestratorForProfile key={`${where.connectionId ?? ''}::${where.profile}`} ctx={ctx} profile={where.profile} />
+  return (
+    <OrchestratorForProfile key={`${where.chosen ? 'chosen' : 'focus'}::${where.connectionId ?? ''}::${where.profile}`}
+      ctx={ctx} profile={where.profile} chosen={where.chosen} />
+  )
 }
 
 /** The two lines that set the orchestrator up in one profile, for the standard profile layout. */
 function setupLines(profile: string): string {
-  const home = profile.trim() === '' || profile.trim().toLowerCase() === 'default'
-    ? '~/.hermes'
-    : `~/.hermes/profiles/${profile.trim()}`
-  return `HERMES_HOME=${home} ./install.sh\nHERMES_HOME=${home} hermes plugins enable ${LOCAL_PLUGIN_ID}`
+  const name = profile.trim() || 'default'
+  return `./install.sh --profile ${name}\nhermes --profile ${name} plugins enable ${LOCAL_PLUGIN_ID}`
 }
 
-function NotSetUpHere({ profile }: { profile: string }): JSX.Element {
+function NotSetUpHere({ profile, chosen, onChoose }: { profile: string; chosen: boolean; onChoose: () => void }): JSX.Element {
   const t = useT()
   return (
     <div role="status" style={{ ...S.card, marginTop: '0.75rem' }}>
-      <div style={S.cardHead}>{t('notHere.title', { profile })}</div>
+      <div style={S.cardHead}>{chosen ? t('notHere.chosenTitle', { profile }) : t('notHere.title', { profile })}</div>
       <div style={S.cardBody}>
-        <p style={{ margin: '0 0 0.6rem' }}>{t('notHere.body', { profile })}</p>
-        <p style={{ margin: '0 0 0.3rem' }}>{t('notHere.switch')}</p>
+        <p style={{ margin: '0 0 0.6rem' }}>{chosen ? t('notHere.chosenBody', { profile }) : t('notHere.body', { profile })}</p>
         <p style={{ margin: '0 0 0.3rem' }}>{t('notHere.install', { profile })}</p>
-        <pre style={{ ...S.mono, margin: 0, whiteSpace: 'pre-wrap' }}>{setupLines(profile)}</pre>
+        <pre style={{ ...S.mono, margin: '0 0 0.6rem', whiteSpace: 'pre-wrap' }}>{setupLines(profile)}</pre>
+        <p style={{ margin: '0 0 0.4rem' }}>{chosen ? t('notHere.chooseOther') : t('notHere.choose')}</p>
+        <Button variant="outline" size="sm" type="button" onClick={onChoose}>{t('choice.open')}</Button>
       </div>
     </div>
+  )
+}
+
+/** Which bot is the orchestrator: shown under Settings ▸ Plugins ▸ Orchestrator and in the pane's own Settings
+ *  tab. Every bot is probed once, on open and on request — the shared read `/health` through that bot's own
+ *  route — so a person can only pick a bot where the backend really answers, and sees what to do where it does
+ *  not. Choosing writes nothing to any bot: it is this app's preference (`ctx.storage`). */
+function OrchestratorChoiceCard(): JSX.Element {
+  const t = useT()
+  const chosen = useSyncExternalStore(orchestratorChoice.subscribe, orchestratorChoice.get)
+  const [rows, setRows] = useState<Array<{ profile: string; probe: ProfileProbe | null }> | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const [round, setRound] = useState(0)
+
+  useEffect(() => {
+    let live = true
+    setFailure(null)
+    const profileRoutes = host.profileRoutes
+    const requestProfile = host.requestProfile
+    if (typeof profileRoutes !== 'function' || typeof requestProfile !== 'function') {
+      setFailure(t('choice.noRoutes'))
+      return undefined
+    }
+    void (async () => {
+      const routes = await profileRoutes()
+      const names = choosableProfiles(routes)
+      if (!live) return
+      setRows(names.map((profile) => ({ profile, probe: null })))
+      await Promise.all(names.map(async (profile) => {
+        const norm = profile.toLowerCase()
+        const route = routes.find((r) => (r.profile.trim() || 'default').toLowerCase() === norm && r.mode === 'local')
+          ?? routes.find((r) => (r.profile.trim() || 'default').toLowerCase() === norm)
+        let probe: ProfileProbe
+        try {
+          probe = probeFromAnswer(await requestProfile(route ?? profile, RPC.read, { path: '/health' }, 6000))
+        } catch (error) {
+          probe = probeFromError(error)
+        }
+        if (live) setRows((current) => current?.map((row) => (row.profile === profile ? { ...row, probe } : row)) ?? null)
+      }))
+    })().catch((error: unknown) => {
+      if (live) setFailure(error instanceof Error ? error.message : String(error))
+    })
+    return () => { live = false }
+  }, [round])
+
+  const isChosen = (profile: string): boolean => (chosen ?? '').toLowerCase() === profile.toLowerCase()
+
+  return (
+    <Card
+      title={t('choice.title')}
+      right={<Button variant="ghost" size="xs" type="button" onClick={() => setRound((r) => r + 1)}>{t('choice.recheck')}</Button>}
+    >
+      <div style={S.cardBody}>
+        <p style={{ margin: '0 0 0.5rem' }}>{t('choice.intro')}</p>
+        <p style={{ margin: 0, color: C.textMuted }}>
+          {chosen ? t('choice.currentIs', { profile: chosen }) : t('choice.none')}
+        </p>
+      </div>
+      {failure !== null && <div style={S.empty}>{failure}</div>}
+      {rows === null && failure === null && <div style={S.empty}>{t('choice.checking')}</div>}
+      {rows?.map(({ profile, probe }) => {
+        const ready = probe?.state === 'ready'
+        return (
+          <div key={profile} style={{ ...S.cardBody, borderTop: LINE }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+              <strong>{profile}</strong>
+              {isChosen(profile) && <Badge tone="accent">{t('choice.current')}</Badge>}
+              <Badge tone={probe === null ? 'plain' : ready ? 'live' : probe.state === 'missing' ? 'stale' : 'error'}>
+                {probe === null
+                  ? t('choice.checking')
+                  : probe.state === 'ready'
+                    ? t('choice.ready', { version: probe.version })
+                    : probe.state === 'missing' ? t('choice.missing') : t('choice.error')}
+              </Badge>
+              <span style={{ flex: 1 }} />
+              {!isChosen(profile) && (
+                <Button variant={ready ? 'default' : 'outline'} size="sm" type="button" disabled={!ready}
+                  title={ready ? undefined : t('choice.needsBackend')}
+                  onClick={() => orchestratorChoice.set(profile)}>
+                  {t('choice.use')}
+                </Button>
+              )}
+            </div>
+            {probe?.state === 'missing' && (
+              <div style={{ marginTop: '0.4rem' }}>
+                <div style={{ color: C.textMuted, fontSize: 12 }}>{t('choice.installIn', { profile })}</div>
+                <pre style={{ ...S.mono, margin: '0.25rem 0 0', whiteSpace: 'pre-wrap' }}>{setupLines(profile)}</pre>
+              </div>
+            )}
+            {probe?.state === 'error' && (
+              <div style={{ marginTop: '0.3rem', color: C.textMuted, fontSize: 12 }}>{probe.detail}</div>
+            )}
+          </div>
+        )
+      })}
+      {chosen !== null && (
+        <div style={{ ...S.cardBody, borderTop: LINE }}>
+          <Button variant="outline" size="sm" type="button" onClick={() => orchestratorChoice.set(null)}>
+            {t('choice.clear')}
+          </Button>
+        </div>
+      )}
+    </Card>
   )
 }
 
@@ -3532,7 +3644,7 @@ const STATUS_TONE: Record<string, Tone> = {
  *  local read-only SQLite query, and it stops as soon as every card is done or another tab is shown. */
 const BOARD_POLL_MS = 20000
 
-function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile: string }): JSX.Element {
+function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; profile: string; chosen: boolean }): JSX.Element {
   const api = useMemo(() => makeApi(ctx), [ctx])
   const t = useT()
   const viewport = useValue(host.state.viewport)
@@ -3593,9 +3705,17 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
 
   const notHere = isNotInstalledHere(health.error)
 
-  const profileBadge = (
-    <span title={t('scope.profileHint')}>
-      <Badge tone="plain">{t('scope.profile', { profile })}</Badge>
+  const openChoice = (): void => { window.location.hash = pluginSettingsHref(PLUGIN_ID) }
+  const profileBadge = chosen ? (
+    <span title={t('scope.orchestratorHint')}>
+      <Badge tone="plain">{t('scope.orchestrator', { profile })}</Badge>
+    </span>
+  ) : (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+      <span title={t('scope.profileHint')}>
+        <Badge tone="stale">{t('scope.follows', { profile })}</Badge>
+      </span>
+      <Button variant="ghost" size="sm" type="button" onClick={openChoice}>{t('choice.open')}</Button>
     </span>
   )
 
@@ -3612,7 +3732,7 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
             {t('pane.reload')}
           </Button>
         </div>
-        <NotSetUpHere profile={profile} />
+        <NotSetUpHere profile={profile} chosen={chosen} onChoose={openChoice} />
       </div>
     )
   }
@@ -3865,7 +3985,12 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
               </>
             )}
             {tab === 'attention' && <AttentionView api={api} workflowId={effectiveId} />}
-            {tab === 'settings' && <SettingsPane api={api} />}
+            {tab === 'settings' && (
+              <>
+                <OrchestratorChoiceCard />
+                <SettingsPane api={api} />
+              </>
+            )}
           </div>
           <div>
             {/* The fixed host-state panel fills the right column on every tab outside the studio. */}
@@ -3888,6 +4013,13 @@ const plugin: HermesPlugin = {
     // renders English, which is the host's own fallback, instead of failing to load.
     if (ctx.i18n && typeof ctx.i18n.register === 'function') {
       ctx.i18n.register(pluginLocaleBundles())
+    }
+    // Which bot is the orchestrator: one choice for the app, kept in this plugin's own storage, and offered
+    // where people look for it — Settings ▸ Plugins ▸ Orchestrator (and the pane's Settings tab).
+    bindChoiceStorage(ctx.storage)
+    if (typeof ctx.registerSettingsPage === 'function') {
+      ctx.registerSettingsPage({ id: 'orchestrator', title: 'Orchestrator', icon: 'organization', order: 10,
+        render: () => <div style={{ padding: '0.25rem 0' }}><OrchestratorChoiceCard /></div> })
     }
     // `routes` + `sidebar.nav`: a real page with a real navigation entry — both contributions do
     // something (the row navigates to the route; the route renders the page). Areas verified:

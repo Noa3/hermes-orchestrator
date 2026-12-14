@@ -83,16 +83,19 @@ cd hermes-orchestrator
 
 npm --prefix desktop ci && npm --prefix desktop run build   # baut die Desktop-Hälfte
 python3 tools/gen_manifest.py --check                      # die Dateiliste ist generiert, nie handgepflegt
-./install.sh --dry-run                                     # zeigt jede geplante Kopie + sha256, schreibt nichts
-./install.sh                                               # installiert; überschreibt nichts stillschweigend
+./install.sh --profile alpha --dry-run                     # zeigt jede geplante Kopie + sha256, schreibt nichts
+./install.sh --profile alpha                               # installiert in den Bot „alpha"; überschreibt nichts stillschweigend
 ```
 
-Dann aktivieren:
+Dann aktivieren und der App sagen, welcher Bot der Orchestrator ist:
 
 ```bash
-hermes plugins enable hermes-orchestrator    # Plugins neu laden oder das Gateway neu starten
-curl -s localhost:PORT/api/plugins/hermes-orchestrator/health
+hermes --profile alpha plugins enable hermes-orchestrator  # danach das Gateway einmal neu starten
 ```
+
+**Hermes Desktop ▸ Einstellungen ▸ Plugins ▸ Orchestrator** listet alle Bots, zeigt, wo der Orchestrator
+eingerichtet ist, und lässt einen wählen: *Als Orchestrator verwenden*. (Die Einstellungen im Tab zeigen
+dieselbe Wahl, und der Kopf des Tabs verlinkt dorthin.)
 
 `install.sh` ermittelt das Hermes-Home aus `$HERMES_HOME`, sonst `~/.hermes` — dieselbe Reihenfolge wie der
 Host — und legt **zwei Hälften** ab, und wohin, ist nicht geraten:
@@ -104,12 +107,16 @@ Host — und legt **zwei Hälften** ab, und wohin, ist nicht geraten:
   schreiben ist der Grund, warum ein Plugin „installiert und aktiviert" sein kann und trotzdem keinen Tab
   zeigt.
 
-**Ein Tab, jeweils ein Profil.** Der Tab gehört der App und erscheint deshalb in jedem Profil; die
-Agenten-Hälfte und damit die Daten gibt es pro Profil. Der Tab folgt dem Chat im Fokus — das Profil-Abzeichen
-im Kopf sagt, welchem — und alles, was er tut, wirkt auf dieses Profil: Lesen, Schreiben, Sitzungslisten und
-der Planungsagent, den er startet. In einem Profil ohne installierte oder aktivierte Agenten-Hälfte sagt der
-Tab genau das und bietet keine Bedienelemente an, statt woanders zu lesen oder zu schreiben. Für ein anderes
-Profil die Installations- und Aktivierungszeilen oben mit `HERMES_HOME=~/.hermes/profiles/<name>` ausführen.
+**Ein Orchestrator für alle Bots.** Hermes lädt Plugin-Backends pro Bot (Profil) — ein „einmal für alle
+Profile installieren" gibt es in Hermes selbst nicht —, also kommt das Backend in *einen* Bot, den
+Orchestrator: Er hält die Projekte und Pläne, startet den Planungsagenten und hat die Steuerung. Der Tab gehört
+der App und erscheint neben jedem Bot; sobald ein Orchestrator gewählt ist, spricht er aus **jedem** Chat mit
+diesem Bot — Lesen, Schreiben, Sitzungslisten und Planung gehen dorthin (über `host.requestProfile` und das
+nur lesende `read`-Verb des Backends, weil die REST-Tür eines Plugins immer dem Chat im Fokus folgt). Die
+anderen Bots bleiben, was sie sind: Arbeiter auf dem gemeinsamen Kanban-Board von Hermes, wählbar als
+Zuständige. Der Kopf des Tabs sagt, welcher Bot der Orchestrator ist. Ohne Wahl folgt der Tab wie bisher dem
+Chat im Fokus; ein Bot ohne Backend bekommt einen Hinweis mit den zwei Zeilen zum Einrichten — nie ein Lesen
+oder Schreiben in einem anderen Bot.
 
 Agenten-**Tools** erscheinen in der nächsten Sitzung; Hooks und RPC sind nach dem Reload live. Das
 Datenverzeichnis ist `$HERMES_HOME/plugin-data/hermes-orchestrator/` (überschreibbar mit

@@ -27,9 +27,9 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state on `feat/production-ready`: **420 tests, OK**; import gate **60 files, no forbidden
+Current verified state on `feat/production-ready`: **431 tests, OK**; import gate **60 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**70 pane tests** green; browser harness **21/21**; desktop E2E **green** in the real app.
+**78 pane tests** green; browser harness **27/27**; desktop E2E **green** in the real app.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
 
@@ -51,6 +51,7 @@ One continuous path, each step asserted in the app and, where it matters, outsid
 | --- | --- |
 | install | `install.sh` places both halves; consent is `plugins.enabled` in the sandbox config |
 | open | the Orchestrator entry is reachable (no overlay on top of it) and the page says *backend reachable* |
+| choose | the header's *Choose the orchestrator bot* opens **Hermes' own Settings ▸ Plugins ▸ Orchestrator**; the bot shows *ready*; *Use as orchestrator*; the tab's header then says *orchestrator: default* — and still does after the restart below |
 | project | **New project** → name → tick → send; the project is listed |
 | plan | **New workflow** → key, title → tick → send; *stored revision 1*, the studio shows it |
 | start | node → assignee picked from the agent list → tick → send; *created 1 Kanban task*; **`hermes kanban list --json` shows exactly one card**; the head reads *board default* |

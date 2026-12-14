@@ -44,6 +44,8 @@ export interface ScopeHost {
   gatewayProfile(): string
   /** `host.state.connectionId` — the registry source of the gateway socket (null on the local pool). */
   connectionId(): string | null
+  /** The orchestrator bot chosen in Settings (`orchestrator.ts`), or null: follow the focused chat. */
+  chosen?(): string | null
   request: Request
   requestProfile?: <T = unknown>(route: ProfileRoute | string, method: string, params: Record<string, unknown>,
     timeoutMs?: number) => Promise<T>
@@ -54,6 +56,8 @@ export interface ScopeHost {
 export type Acting = Owner & {
   /** True when the gateway socket already IS this profile, so `host.request` is the right door. */
   viaGateway: boolean
+  /** True when this profile was chosen as the orchestrator, false when it only follows the focused chat. */
+  chosen: boolean
 }
 
 /** The host's own normalisation for a profile key: the empty name is the launch profile, case is folded. */
@@ -62,14 +66,21 @@ function key(profile: string | null | undefined): string {
   return trimmed === '' ? 'default' : trimmed
 }
 
-/** The profile every call of this pane should act on: the one the reads already come from. */
+/** The profile every call of this pane acts on: the chosen orchestrator when there is one — whichever bot's
+ *  chat is focused — else the owner of the focused chat, which is where `ctx.rest` would read. */
 export function actingProfile(h: ScopeHost): Acting {
+  const chosen = (h.chosen?.() ?? '').trim()
+  if (chosen) {
+    // A profile belongs to one gateway: the chosen orchestrator is addressed on the window's own connection.
+    const connectionId = h.connectionId()
+    return { profile: chosen, connectionId, viaGateway: key(chosen) === key(h.gatewayProfile()), chosen: true }
+  }
   const owner = h.owner()
   const profile = (owner?.profile ?? '').trim() || h.focusedProfile().trim() || 'default'
   const connectionId = owner?.connectionId ?? h.connectionId()
   const gatewayConnection = h.connectionId()
   const sameConnection = !connectionId || !gatewayConnection || connectionId === gatewayConnection
-  return { profile, connectionId, viaGateway: key(profile) === key(h.gatewayProfile()) && sameConnection }
+  return { profile, connectionId, viaGateway: key(profile) === key(h.gatewayProfile()) && sameConnection, chosen: false }
 }
 
 async function routeFor(h: ScopeHost, acting: Acting): Promise<ProfileRoute | string> {

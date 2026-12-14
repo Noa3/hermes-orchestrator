@@ -136,7 +136,38 @@ declare module '@hermes/plugin-sdk' {
      *  :181-188 (`createPluginI18n`: register / onLocaleChange / registerAppLocale / t),
      *  /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1700-1730 (`ctx.i18n` in the public export list) */
     i18n: PluginI18n
+    /** Namespaced JSON persistence, app-wide (keys live under `hermes.plugin.<id>.`; plugins cannot read each
+     *  other's). Holds the orchestrator-bot choice, which is one choice for the whole app, not one per bot.
+     *  verified: ~/.hermes/hermes-agent/apps/desktop/src/contrib/plugin.ts:55-61 (`PluginStorage`),
+     *  :191-192 (`storage: PluginStorage`), :412 (`storage: createPluginStorage(pluginId)`) */
+    readonly storage?: PluginStorage
+    /** A page of this plugin under Settings ▸ Plugins. Returns a disposer.
+     *  verified: ~/.hermes/hermes-agent/apps/desktop/src/contrib/plugin.ts:127 (signature), :400 (wiring),
+     *  ~/.hermes/hermes-agent/apps/desktop/src/contrib/settings-pages.ts:47-60 (`PluginSettingsPage`) */
+    registerSettingsPage?(page: PluginSettingsPage): () => void
   }
+
+  export interface PluginStorage {
+    get<T>(key: string, fallback: T): T
+    set(key: string, value: unknown): void
+    remove(key: string): void
+  }
+
+  export interface PluginSettingsPage {
+    /** Unique within the plugin (namespaced to `<pluginId>:<id>` on register). */
+    id: string
+    /** Rail label and breadcrumb. */
+    title: string
+    /** Codicon name for the rail; a plug when omitted. */
+    icon?: string
+    order?: number
+    render: () => ReactNode
+  }
+
+  /** Hash-route path to Settings ▸ Plugins (▸ entry (▸ sub-page)), e.g. `/settings?tab=plugins&plugin=<id>`.
+   *  verified: ~/.hermes/hermes-agent/apps/desktop/src/contrib/settings-pages.ts:327-330,
+   *  ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:1700-1701 (public export) */
+  export function pluginSettingsHref(plugin?: string, page?: string): string
 
   /** What `onEvent` hands a listener: the gateway envelope, not the body.
    *  verified: /opt/hermes-agent/apps/desktop/src/contrib/events.ts:11 (`GatewayEventListener = (event: GatewayEvent) => void`)

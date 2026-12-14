@@ -320,6 +320,55 @@ async function scenario(page, base, seeded) {
     })
   }
 
+  // --- one orchestrator for every bot ---------------------------------------------------------------------------
+  await attempt('reads go through the shared read verb, to the focused bot while none is chosen', async () => {
+    const reads = await page.js(`window.__harness.calls.filter((c) => c.method === 'plugin.hermes-orchestrator.read')
+      .map((c) => [c.door, c.route?.profile ?? null, c.params.path])`)
+    if (reads.length === 0) throw new Error('no read went through plugin.hermes-orchestrator.read')
+    // The choice card probes every bot's /health on purpose; everything else must stay on the focused bot.
+    const elsewhere = reads.filter(([door, profile, path]) => path !== '/health' && (door !== 'profile' || profile !== 'alpha'))
+    if (elsewhere.length) throw new Error(`reads left the focused bot: ${JSON.stringify(elsewhere.slice(0, 3))}`)
+    return `${reads.length} reads, all requestProfile(alpha)`
+  })
+  await attempt('the plugin registers a page under Settings ▸ Plugins', async () => {
+    const n = await page.js('document.documentElement.dataset.settingsPages')
+    if (n !== '1') throw new Error(`settings pages registered: ${n}`)
+  })
+  await attempt('choosing the orchestrator moves every call to it, whatever chat is focused', async () => {
+    await page.click(byText('button', 'Einstellungen'))
+    await page.waitFor(hasText('Orchestrator-Bot'))
+    await page.waitFor(`[...document.querySelectorAll('strong')].some((e) => e.textContent.trim() === 'default')
+      && document.body.innerText.split('bereit · v').length >= 3`, 15000)
+    await page.shot('choice-de.png')
+    await page.click(`[...document.querySelectorAll('strong')].find((e) => e.textContent.trim() === 'default').parentElement.querySelector('button')`)
+    await page.waitFor(hasText('Orchestrator: default'))
+    await page.js('window.__harness.calls.length = 0')
+    await page.click(byText('button', 'Neu laden'))
+    await page.waitFor(`window.__harness.calls.some((c) => c.method === 'plugin.hermes-orchestrator.read')`)
+    await new Promise((r) => setTimeout(r, 400))
+    const doors = await page.js(`[...new Set(window.__harness.calls.filter((c) => c.method.startsWith('plugin.hermes-orchestrator.'))
+      .map((c) => c.door + ':' + (c.route?.profile ?? 'gateway')))]`)
+    if (doors.length !== 1 || doors[0] !== 'gateway:gateway') throw new Error(`calls went to ${doors.join(', ')}`)
+    return 'focused bot alpha, orchestrator default (the gateway profile): every plugin call via the gateway socket'
+  })
+  await attempt('the choice survives a restart of the app', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Orchestrator: default'))
+  })
+  await attempt('the Settings ▸ Plugins page renders the same choice', async () => {
+    await page.goto(`${base}/?locale=en&theme=dark&view=settings`)
+    await page.waitFor(`document.body.innerText.toLowerCase().includes('orchestrator bot')` + ' && ' + hasText('The orchestrator is “default”.'))
+    await page.shot('settings-page-en.png')
+    const issues = page.takeIssues()
+    if (issues.length) throw new Error(issues.join(' | '))
+  })
+  await attempt('clearing the choice returns to following the focused chat', async () => {
+    await page.click(byText('button', 'Follow the focused chat instead'))
+    await page.waitFor(hasText('No orchestrator chosen yet'))
+    const kept = await page.js(`localStorage.getItem('hermes.plugin.hermes-orchestrator.orchestratorProfile')`)
+    if (kept !== null) throw new Error(`still stored: ${kept}`)
+  })
+
   await page.goto(studio)
   await page.waitFor(hasText('Verifizierter Fortschritt'))
   for (const [w, h, name] of [[3440, 1440, 'studio-3440-dark-de.png'], [1280, 800, 'studio-1280-dark-de.png'],

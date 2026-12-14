@@ -17,6 +17,7 @@ behind authentication we do not control, reachable without the click that ``conf
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable
 
 from . import views
@@ -200,6 +201,57 @@ ROUTES: tuple[dict[str, Any], ...] = (
      "summary": "Advisor read model: last sweep and cost, open items by cause, recovery budget, "
                 "and whether the host's cron door exists."},
 )
+
+
+
+def _route_pattern(template: str) -> re.Pattern[str]:
+    return re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/?#]+)", template) + "$")
+
+
+_GET_PATTERNS = tuple((_route_pattern(r["path"]), r) for r in ROUTES if r["method"] == "GET")
+
+
+def _unquote(text: str) -> str:
+    """Percent-decoding of what the pane's ``encodeURIComponent`` produces (``%XX`` in UTF-8, no ``+``).
+    Written out because ``urllib`` is outside this package's import allow-list (tools/check_imports.py)."""
+    out = bytearray()
+    i = 0
+    while i < len(text):
+        chunk = text[i:i + 3]
+        if text[i] == "%" and len(chunk) == 3 and all(c in "0123456789abcdefABCDEF" for c in chunk[1:]):
+            out.append(int(chunk[1:], 16))
+            i += 3
+        else:
+            out += text[i].encode("utf-8")
+            i += 1
+    return out.decode("utf-8", "replace")
+
+
+def _query(text: str) -> dict[str, str]:
+    pairs: dict[str, str] = {}
+    for part in text.split("&"):
+        if not part:
+            continue
+        name, _, value = part.partition("=")
+        pairs[_unquote(name)] = _unquote(value)
+    return pairs
+
+
+def resolve_get(target: str) -> tuple[dict[str, Any], dict[str, str], dict[str, str]] | None:
+    """``(route, path_params, query)`` for a path relative to ``API_PREFIX`` — ``/workflows/wf_1?x=y`` — or
+    None. Only the GET table is searched: the read verb (``rpc.read_handler``) can reach nothing else. A path
+    that is not a plain absolute path (a scheme, a host, ``..``) resolves to nothing rather than being
+    normalised into something else."""
+    if not isinstance(target, str) or not target.startswith("/") or target.startswith("//") or "://" in target:
+        return None
+    path, _, query = target.split("#", 1)[0].partition("?")
+    if ".." in path.split("/"):
+        return None
+    for pattern, route in _GET_PATTERNS:
+        found = pattern.match(path)
+        if found:
+            return route, {k: _unquote(v) for k, v in found.groupdict().items()}, _query(query)
+    return None
 
 
 def build_router(health_extra: Callable[[], dict] | None = None):

@@ -9,14 +9,22 @@
 # POSIX shell only (Linux/macOS, or WSL/Git Bash on Windows): the plugin tree is the same layout
 # everywhere because it is derived from $HERMES_HOME, never from a compiled-in path.
 #
-#   ./install.sh --dry-run      print every planned action and checksum, write nothing
-#   ./install.sh --print-home   print the detected Hermes home and exit
-#   ./install.sh                install (refuses to overwrite nothing; re-running is safe)
+#   ./install.sh --dry-run          print every planned action and checksum, write nothing
+#   ./install.sh --print-home       print the detected Hermes home and exit
+#   ./install.sh --profile alpha    install into the bot (profile) "alpha" — the one you make the
+#                                   orchestrator; `default` is the root home. Combines with the above.
+#   ./install.sh                    install into $HERMES_HOME (refuses to overwrite nothing; re-running is safe)
+#
+# One bot is the orchestrator; install the backend there. The desktop half is app-wide, so the
+# Orchestrator tab appears beside every bot and talks to the one chosen under
+# Settings ▸ Plugins ▸ Orchestrator.
 set -euo pipefail
 
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ID="hermes-orchestrator"
 DRY_RUN=0
+PRINT_HOME=0
+PROFILE=""
 
 log() { printf '%s\n' "$*"; }
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
@@ -57,14 +65,38 @@ detect_desktop_root() {
   fi
 }
 
-for arg in "$@"; do
-  case "$arg" in
+while [[ $# -gt 0 ]]; do
+  case "$1" in
     --dry-run) DRY_RUN=1 ;;
-    --print-home) printf '%s\n' "$(detect_home)"; exit 0 ;;
+    --print-home) PRINT_HOME=1 ;;
+    --profile) [[ $# -ge 2 && -n "$2" ]] || die "--profile needs a bot (profile) name"; PROFILE="$2"; shift ;;
+    --profile=*) PROFILE="${1#--profile=}"; [[ -n "$PROFILE" ]] || die "--profile needs a bot (profile) name" ;;
     -h|--help) usage; exit 0 ;;
-    *) die "unknown argument: $arg (try --help)" ;;
+    *) die "unknown argument: $1 (try --help)" ;;
   esac
+  shift
 done
+
+# --- a named bot -------------------------------------------------------------
+# `--profile NAME` resolves the way Hermes lays profiles out: `default` is the root home, any other
+# name is `<root>/profiles/NAME`. The root is the app root of whatever HERMES_HOME says (so this also
+# works from inside a profile's shell). An unknown name is refused, never created: making a bot is
+# Hermes' job (`hermes profile create`), not an installer's.
+if [[ -n "$PROFILE" ]]; then
+  [[ "$PROFILE" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "not a profile name: $PROFILE"
+  ROOT_HOME="$(detect_desktop_root)"
+  if [[ "${PROFILE,,}" == "default" ]]; then
+    HERMES_HOME="$ROOT_HOME"
+  else
+    HERMES_HOME="$ROOT_HOME/profiles/$PROFILE"
+    [[ -d "$HERMES_HOME" ]] || die "no bot \"$PROFILE\" under $ROOT_HOME/profiles (create it in Hermes first)"
+  fi
+  export HERMES_HOME
+fi
+if [[ "$PRINT_HOME" -eq 1 ]]; then
+  printf '%s\n' "$(detect_home)"
+  exit 0
+fi
 
 command -v python3 >/dev/null 2>&1 || die "python3 is required (the plugin needs it too)"
 command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required"
@@ -153,8 +185,15 @@ fi
 # The files are in place; the plugin is *not* active, and saying otherwise would be a lie.
 log ""
 log "Installed. Two steps remain, and both belong to a human or a session that owns the gateway:"
-log "  1. make it enabled:      hermes plugins enable $PLUGIN_ID"
+if [[ -n "$PROFILE" ]]; then
+  log "  1. make it enabled:      hermes --profile $PROFILE plugins enable $PLUGIN_ID"
+else
+  log "  1. make it enabled:      hermes plugins enable $PLUGIN_ID"
+fi
 log "  2. make it live:         reload plugins (restart the gateway, or use the host's reload action)"
+log ""
+log "  3. pick the orchestrator: Hermes Desktop ▸ Settings ▸ Plugins ▸ Orchestrator — the tab then works"
+log "                          from every bot's chat and always talks to that bot"
 log ""
 log "Verify afterwards:  hermes plugins list | grep $PLUGIN_ID"
 log "Health afterwards:  GET /api/plugins/$PLUGIN_ID/health"

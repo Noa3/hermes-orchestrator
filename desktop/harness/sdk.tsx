@@ -69,8 +69,15 @@ export function useValue<T>(a: Atom<T>): T {
 
 const actingProfile = query.get('profile') ?? 'alpha'
 
+/** `?notInstalled=1`: no backend of ours in any profile — every plugin method answers like the host does for a
+ *  method nobody registered (tui_gateway/contracts/registry.py:74). */
+const notInstalled = query.get('notInstalled') === '1'
+
 async function rpc(door: string, method: string, params: Record<string, unknown> = {}, route?: unknown): Promise<unknown> {
   harness.calls.push({ door, method, params, ...(route === undefined ? {} : { route }) })
+  if (notInstalled && method.startsWith('plugin.hermes-orchestrator.')) {
+    throw new Error(`unknown method: ${method} — not available on this Hermes backend`)
+  }
   const answer = await fetch('/rpc', { method: 'POST', body: JSON.stringify({ method, params }) })
   if (!answer.ok) throw new Error(`rpc ${method}: HTTP ${answer.status}`)
   const body = (await answer.json()) as { result: unknown }
@@ -117,6 +124,14 @@ window.addEventListener('resize', () => {
 
 export const ROUTES_AREA = 'routes'
 export const SIDEBAR_NAV_AREA = 'sidebar.nav'
+
+/** The host's settings deep link (contrib/settings-pages.ts:327-330): a hash-route path. */
+export function pluginSettingsHref(plugin?: string, page?: string): string {
+  const params = new URLSearchParams({ tab: 'plugins' })
+  if (plugin) params.set('plugin', plugin)
+  if (plugin && page) params.set('ppage', page)
+  return `/settings?${params}`
+}
 
 // --- i18n: the host's dotted path walk over the registered bundle ---------------------------------------------
 function resolvePath(tree: unknown, key: string): string | undefined {
