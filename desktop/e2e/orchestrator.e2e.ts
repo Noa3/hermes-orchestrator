@@ -235,6 +235,17 @@ function sandboxProcesses(root: string): number[] {
   return found
 }
 
+/** Script the next answers of the mock model (tools/mock_model.py `/__script`). */
+async function script(turns: unknown[]): Promise<void> {
+  const answer = await fetch(`${model!.url}/__script`, { method: 'POST', body: JSON.stringify({ turns }) })
+  if (!answer.ok) throw new Error(`scripting the model failed: ${answer.status}`)
+}
+
+/** What the agents asked the model, in order (tools offered, tool calls answered). */
+async function modelRequests(): Promise<any[]> {
+  return ((await (await fetch(`${model!.url}/__requests`)).json()) as { requests: any[] }).requests
+}
+
 async function shot(page: any, name: string): Promise<void> {
   await page.screenshot({ path: path.join(OUT, `${name}.png`) })
 }
@@ -297,7 +308,7 @@ test.afterAll(async () => {
   }
 })
 
-test('a user installs the plugin, plans, starts, pauses, resumes, restarts and completes — in the real app', async () => {
+test('a user installs the plugin, has an agent plan a project, runs it, pauses, resumes, restarts and completes — in the real app', async () => {
   await test.step('install the way the README says: install.sh (consent is in the sandbox config)', async () => {
     const installed = execFileSync('bash', [path.join(REPO, 'install.sh')], { env: cliEnv, cwd: REPO, encoding: 'utf8' })
     expect(installed).toContain('Files:')
@@ -327,24 +338,73 @@ test('a user installs the plugin, plans, starts, pauses, resumes, restarts and c
     await expect(page().getByText('orchestrator: default').filter({ visible: true }).first()).toBeVisible()
   })
 
-  await test.step('create a project', async () => {
+  await test.step('create a project with a description', async () => {
     await page().getByRole('tab', { name: 'Projects' }).click()
     await page().getByRole('button', { name: 'New project' }).click()
     await page().getByLabel('Name').first().fill('E2E project')
+    await page().getByLabel(/What should be built/).fill('Write one short E2E note. One task is enough.')
     await confirmAndSend(page(), /Send project_create/)
     await expect(page().getByText('E2E project').filter({ visible: true }).first()).toBeVisible()
   })
 
-  await test.step('store a plan with the workflow form', async () => {
+  await test.step('"Plan & build": the brief goes to a real agent session, which stores the plan with our tool', async () => {
+    // The scripted planner: on the brief, one call of this plugin's tool with the ids the brief names.
+    await script([{
+      when: 'Orchestrator plan:',
+      text: '',
+      tool_calls: [{
+        name: 'orchestrator_define_workflow',
+        arguments: {
+          key: '{{match:stable key such as "(project:pr_[0-9a-f]+)"}}',
+          project_id: '{{match:project_id="(pr_[0-9a-f]+)"}}',
+          title: 'E2E flow',
+          graph: {
+            nodes: [
+              { id: 'n1', type: 'task', title: 'Do the thing', prompt: 'E2E-WORKER-TOKEN: close this card.' },
+              { id: 'end', type: 'terminal', title: 'Done' },
+            ],
+            edges: [{ source: 'n1', target: 'end' }],
+          },
+          note: 'stored by the scripted planner',
+        },
+      }],
+    }])
+    await page().getByRole('button', { name: 'Plan & build' }).first().click()
+    await confirmAndSend(page(), /Send project_plan_start/)
+    await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())
+      .toBeVisible({ timeout: 120_000 })
+    // The agent's turn runs on after the click; the plan exists once its tool call went through.
+    await expect.poll(async () => {
+      await page().getByRole('button', { name: 'Reload', exact: true }).click()
+      return page().locator('select option', { hasText: 'E2E flow' }).count()
+    }, { timeout: 180_000, intervals: [2_000], message: 'the planning agent never stored a plan' }).toBeGreaterThan(0)
+    const asked = await modelRequests()
+    const planner = asked.find((r: any) => r.answered.tool_calls.includes('orchestrator_define_workflow'))
+    expect(planner, 'the planner called the plugin tool').toBeTruthy()
+    // Hermes may list plugin tools in its deferred catalog (tool_search / tool_call) instead of offering them
+    // directly; the stored plan above is the proof the call went through either way.
+    console.log(`planner: orchestrator_define_workflow ${planner.tools.includes('orchestrator_define_workflow')
+      ? 'offered directly' : 'not in the direct list (deferred catalog)'}; ${planner.tools.length} tools offered, `
+      + `tool_call ${planner.tools.includes('tool_call') ? 'present' : 'absent'}`)
     await page().getByRole('tab', { name: 'Workflow' }).click()
+    await page().locator('select', { has: page().locator('option', { hasText: 'E2E flow' }) }).first()
+      .selectOption({ label: (await page().locator('select option', { hasText: 'E2E flow' }).first().textContent())!.trim() })
+    await expect(page().getByRole('button', { name: /Do the thing/ }).first()).toBeVisible()
+    await shot(page(), '02-planned-by-agent')
+  })
+
+  await test.step('the workflow form stores a plan too', async () => {
     await page().getByRole('button', { name: 'New workflow' }).click()
-    await page().getByLabel(/^Key/).fill('e2e-flow')
-    await page().getByLabel(/^Title/).fill('E2E flow')
+    await page().getByLabel(/^Key/).fill('form-flow')
+    await page().getByLabel(/^Title/).fill('Form flow')
     await confirmAndSend(page(), /Send define_workflow/)
     await expect(page().getByText(/stored revision 1/).filter({ visible: true }).first()).toBeVisible()
     await page().getByRole('button', { name: 'Close' }).first().click()
-    await expect(page().getByText('E2E flow').filter({ visible: true }).first()).toBeVisible()
-    await shot(page(), '02-plan')
+    await expect(page().locator('select option', { hasText: 'Form flow' })).toHaveCount(1)
+    // Back to the agent's plan for the rest of the path.
+    await page().locator('select', { has: page().locator('option', { hasText: 'E2E flow' }) }).first()
+      .selectOption({ label: (await page().locator('select option', { hasText: 'E2E flow' }).first().textContent())!.trim() })
+    await expect(page().getByRole('button', { name: /Do the thing/ }).first()).toBeVisible()
   })
 
   await test.step('start the task: one confirmed click creates one card', async () => {
@@ -402,13 +462,32 @@ test('a user installs the plugin, plans, starts, pauses, resumes, restarts and c
     await shot(page(), '05-after-restart')
   })
 
-  await test.step('complete the workflow', async () => {
+  await test.step("Hermes' dispatcher gives the card to a worker, which closes it; the tab shows 100 %", async () => {
+    await script([{ when: 'E2E-WORKER-TOKEN', scope: 'all', text: '',
+      tool_calls: [{ name: 'kanban_complete', arguments: { summary: 'closed by the scripted worker' } }] }])
+    hermes(['kanban', 'dispatch', '--max', '1'])
+    await expect.poll(() => boardCards()[0]?.status, { timeout: 240_000, intervals: [2_000],
+      message: 'the worker did not close the card' }).toBe('done')
+    await expect.poll(async () => {
+      await page().getByRole('button', { name: 'Reload', exact: true }).click()
+      return page().getByText('100 %').filter({ visible: true }).count()
+    }, { timeout: 60_000, intervals: [2_000], message: 'the tab never showed the finished card' }).toBeGreaterThan(0)
+    await expect(page().getByText(/board: 1 of 1 done/i).filter({ visible: true }).first()).toBeVisible()
+    // Every panel reads the same detail: the inspector must not still say "ready" (it once did).
+    await page().getByRole('button', { name: /Do the thing/ }).first().click()
+    const derived = page().locator('div', { has: page().locator('span', { hasText: /^derived state$/ }) }).last()
+    await expect(derived).toContainText('done')
+    await shot(page(), '06-worker-done')
+  })
+
+  await test.step('complete the workflow: nothing open, nothing unread', async () => {
     await page().getByRole('button', { name: 'Complete', exact: true }).click()
     await confirmAndSend(page(), /Send workflow_complete/)
     await expect(page().getByText(/completed/).filter({ visible: true }).first()).toBeVisible()
-    await shot(page(), '06-completed')
+    await shot(page(), '07-completed')
     const cards = boardCards()
     expect(cards).toHaveLength(1)
+    expect(cards[0].status).toBe('done')
     console.log(`board after the run: ${cards.map((c) => `${c.id} ${c.status} ${c.assignee}`).join(', ')}`)
   })
 })

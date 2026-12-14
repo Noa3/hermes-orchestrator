@@ -29,7 +29,7 @@ backend has zero third-party dependencies, and the desktop dev dependencies are 
 
 Current verified state on `feat/production-ready`: **431 tests, OK**; import gate **60 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**78 pane tests** green; browser harness **27/27**; desktop E2E **green** in the real app.
+**78 pane tests** green; browser harness **28/28**; desktop E2E **green** in the real app.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
 
@@ -52,23 +52,27 @@ One continuous path, each step asserted in the app and, where it matters, outsid
 | install | `install.sh` places both halves; consent is `plugins.enabled` in the sandbox config |
 | open | the Orchestrator entry is reachable (no overlay on top of it) and the page says *backend reachable* |
 | choose | the header's *Choose the orchestrator bot* opens **Hermes' own Settings ▸ Plugins ▸ Orchestrator**; the bot shows *ready*; *Use as orchestrator*; the tab's header then says *orchestrator: default* — and still does after the restart below |
-| project | **New project** → name → tick → send; the project is listed |
-| plan | **New workflow** → key, title → tick → send; *stored revision 1*, the studio shows it |
+| project | **New project** → name and description → tick → send; the project is listed |
+| plan by an agent | **Plan & build** → tick → send: the brief goes to a **real Hermes agent session**; the scripted model answers it with one call of `orchestrator_define_workflow` carrying the project id the brief named; the plan appears under the project and in the studio |
+| plan by form | **New workflow** → key, title → tick → send; *stored revision 1*; listed beside the agent's plan |
 | start | node → assignee picked from the agent list → tick → send; *created 1 Kanban task*; **`hermes kanban list --json` shows exactly one card**; the head reads *board default* |
 | no second card | the node's start is disabled, the board still holds one card |
 | pause / resume | header **Pause** → tick → send → the header offers **Resume** → tick → send |
 | restart | app closed, sandbox backend stopped, **backend pid differs after the relaunch**; binding still there, start still disabled, still one card |
-| complete | header **Complete** → tick → send; still one card |
+| worker | `hermes kanban dispatch` hands the card to a **worker session**; the scripted model closes it with `kanban_complete`; the card is `done` on the board, the tab shows **100 %** and *board: 1 of 1 done*, and the inspector says *done* too |
+| complete | header **Complete** → tick → send; one card, done |
 
-Last run: green, 38 s (`backend restarted: pid 968623 → 970076`, `board after the run: t_7bc92ceb ready default`).
+Last run: green, 54 s (`backend restarted: pid 1034715 → 1037087`, `board after the run: t_3587b80f done default`).
+The planner's tool call reached our tool although Hermes listed it in its deferred catalog (`tool_search` /
+`tool_call`) rather than offering it directly — the run logs which path it took.
 Screenshots land in `desktop/e2e/out/`. What it found on its way to green: the empty studio showed three read
 errors instead of an empty state, disabled header buttons gave no reason, the top row sat under the window's
 close button, two buttons were both called *Pause*, and — a real I7 breach — a workflow stored without a board
 never recorded the board its first card landed on (`tests/test_board_pin.py`).
 
-Not covered: the planning hand-over (*Plan & build*) — it needs the mock model to answer the brief with a tool
-call that stores a plan (`tools/mock_model.py` can script that; the step is not written yet); a worker actually
-finishing a card (the sandbox dispatcher did not run it within the test); Windows and macOS.
+Not covered: a real model in this path (the scripted model proves the wiring, not the planning quality —
+`tools/live_plan.py` covers a real model separately); a chat of a second bot (the sandbox has one bot; routing
+across bots is proven in the browser harness); Windows and macOS.
 
 Why it does not import `apps/desktop/e2e/fixtures.ts`: that module also loads the `tests-js` workspace, whose
 dependencies (`zod`, its own `@playwright/test`) a normal Hermes install does not have. The spec mirrors its

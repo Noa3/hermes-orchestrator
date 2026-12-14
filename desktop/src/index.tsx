@@ -1874,7 +1874,8 @@ function ActivityCard({ log, nodeId }: { log: ReturnType<typeof useEventLog>; no
       right={
         <span style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}>
           <Badge tone={log.tone}>{log.detail}</Badge>
-          <Button type="button" variant="ghost" size="xs" onClick={() => log.setPaused(!log.paused)}>
+          <Button type="button" variant="ghost" size="xs" onClick={() => log.setPaused(!log.paused)}
+            title={log.paused ? t('log.resumeHint') : t('log.pauseHint')}>
             {log.paused ? t('log.resume') : t('log.pause')}
           </Button>
         </span>
@@ -2271,9 +2272,14 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
   )
 }
 
-function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events }: {
+function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events, detail, reloadDetail }: {
   api: Api
   workflowId: string | null
+  /** The page's read of this workflow — the same one the canvas, plan and order draw from. The inspector once
+   *  kept its own copy, which "Reload" never refreshed: in the real app it said "ready" next to a graph, a
+   *  plan and a board badge that all said "done". */
+  detail: Load<DetailPayload>
+  reloadDetail: () => void
   nodeId: string | null
   onSelectNode: (id: string) => void
   /** The page's /status reload. A write changes bindings and possibly the workflow status, both of which
@@ -2283,10 +2289,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
   events: readonly EventRow[]
 }): JSX.Element {
   const t = useT()
-  const [detail, reload] = useResource(
-    () => (workflowId ? api.detail(workflowId) : Promise.reject(new Error('no workflow selected'))),
-    [workflowId],
-  )
+  const reload = reloadDetail
   // The assignee picker's options come from this read only. It is a second resource on purpose: /agents is
   // the payload that already answers "who can be assigned here" (host profiles + board history), and
   // inventing names in the pane would let a mutation carry an assignee nothing has ever observed.
@@ -2315,7 +2318,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
   return (
     <Card
       title={t('inspector.title')}
-      right={<Badge tone="plain">{nodes.length} nodes</Badge>}
+      right={<Badge tone="plain">{t('inspector.nodes', { count: nodes.length })}</Badge>}
     >
       <div style={S.cardBody}>
         <label>
@@ -3917,7 +3920,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
           <div style={{ gridArea: 'left', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
             <Slot grow={3}>
               <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode}
-                reloadStatus={reloadStatus} events={log.events} />
+                reloadStatus={reloadStatus} events={log.events} detail={detail} reloadDetail={reloadDetail} />
             </Slot>
             <Slot grow={2}><ActivityCard log={log} nodeId={effectiveNode} /></Slot>
           </div>
@@ -3947,7 +3950,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
           </div>
           <div style={{ gridArea: 'left', minWidth: 0 }}>
             <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode}
-              reloadStatus={reloadStatus} events={log.events} />
+              reloadStatus={reloadStatus} events={log.events} detail={detail} reloadDetail={reloadDetail} />
             <ActivityCard log={log} nodeId={effectiveNode} />
           </div>
           <div style={{ gridArea: 'right', minWidth: 0 }}>

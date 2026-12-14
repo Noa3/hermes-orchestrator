@@ -5,6 +5,24 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Fixed
+
+* **The inspector said "ready" while everything else said "done".** It kept its own copy of the workflow,
+  which *Reload* never refreshed — seen in the real app after a worker closed the card. It now reads the
+  page's single detail read, like the canvas, the plan and the order. Harness check, red on the old code.
+* The activity panel's toggle is *Hold* / *Go live* (it was cut off in a narrow column), and the inspector's
+  node count is translated.
+
+### Added
+
+* **The desktop E2E now covers the planning agent and the worker.** *Plan & build* is clicked in the real app
+  and a real Hermes agent session stores the plan through `orchestrator_define_workflow`; later Hermes'
+  dispatcher hands the card to a worker session that closes it with `kanban_complete`, and the tab shows
+  100 %. The scripted model (`tools/mock_model.py`) learned `{{match:REGEX}}` arguments (to pass on the
+  project id the brief names) and `"scope": "all"` (a worker gets its card outside the user message).
+
 ## 0.5.5 — one orchestrator for all bots
 
 Backend and pane: install into the bot that becomes the orchestrator (`./install.sh --profile <bot>`), enable

@@ -308,6 +308,17 @@ async function scenario(page, base, seeded) {
     await page.waitFor(hasText('50 %'))
     return '25 % → 50 % after the card went done on the board'
   })
+  await attempt('the inspector says what the graph says (one read for every panel)', async () => {
+    // The selected node is "features", whose card just went done. The inspector once kept its own copy of
+    // the workflow and kept saying "ready" after Reload, next to a graph that said "done" (seen in the app).
+    const derived = await page.js(`(() => {
+      const label = [...document.querySelectorAll('span, div')].find((e) => e.children.length === 0
+        && e.textContent.trim() === 'abgeleiteter Zustand')
+      return label ? label.parentElement.textContent.replace('abgeleiteter Zustand', '').trim() : null
+    })()`)
+    if (derived !== 'done') throw new Error(`inspector derived state: ${JSON.stringify(derived)}`)
+    return 'inspector: done, like the graph and the plan'
+  })
 
   for (const tab of ['Projekte', 'Board & Import', 'Agenten', 'Sitzungen', 'Needs Attention (0)', 'Einstellungen', 'Workflow']) {
     await attempt(`tab "${tab}" renders without an error`, async () => {

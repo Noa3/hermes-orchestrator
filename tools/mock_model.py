@@ -7,9 +7,11 @@ kept, so a test can say what the agent was asked.
 
 What it says is scripted per request with ``POST /__script``: a list of turns, each ``{"when": "<text the
 latest user/tool message must contain>", "text": "...", "tool_calls": [{"name": ..., "arguments": {...}}]}``.
-The first matching turn is used and consumed; with none matching it replies ``mock reply`` and stops. That is
-enough to play a planning agent that stores a plan through this plugin's tool, and nothing more: it does not
-think, and no test may treat its output as a model's.
+The first matching turn is used and consumed; with none matching it replies ``mock reply`` and stops. A string
+anywhere in a tool call's arguments may be ``{{match:REGEX}}``: it is replaced by the first group of REGEX found
+in the latest input — how a scripted planner passes on the project id its brief named. That is enough to play a
+planning agent that stores a plan through this plugin's tool, or a worker that closes its card, and nothing
+more: it does not think, and no test may treat its output as a model's.
 
 Usage: python3 tools/mock_model.py --port 0   (prints {"ready": true, "port": N} on the first line)
 """
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import threading
 import time
@@ -43,17 +46,51 @@ def _latest_input(messages: list[dict[str, Any]]) -> str:
     return ""
 
 
-def _next_turn(latest: str) -> dict[str, Any]:
+def _all_text(messages: list[dict[str, Any]]) -> str:
+    """Every message's text content, system prompt included (a Kanban worker gets its card there)."""
+    parts: list[str] = []
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, list):
+            parts += [str(part.get("text", "")) for part in content if isinstance(part, dict)]
+        elif content:
+            parts.append(str(content))
+    return "\n".join(parts)
+
+
+def _next_turn(latest: str, everything: str) -> dict[str, Any]:
+    """The first scripted turn whose ``when`` occurs in the latest input — or, with ``"scope": "all"``, anywhere
+    in the conversation — consumed so it answers once."""
     with _lock:
         for index, turn in enumerate(_script):
-            if str(turn.get("when", "")) in latest:
+            haystack = everything if turn.get("scope") == "all" else latest
+            if str(turn.get("when", "")) in haystack:
                 return _script.pop(index)
     return {"text": DEFAULT_TEXT}
 
 
-def _tool_calls(turn: dict[str, Any]) -> list[dict[str, Any]]:
+_MATCH = re.compile(r"^\{\{match:(.+)\}\}$", re.S)
+
+
+def _fill(value: Any, latest: str) -> Any:
+    """Replace every ``{{match:REGEX}}`` string with the first group REGEX finds in ``latest`` (or ``""``)."""
+    if isinstance(value, str):
+        found = _MATCH.match(value)
+        if not found:
+            return value
+        hit = re.search(found.group(1), latest)
+        return (hit.group(1) if hit and hit.groups() else hit.group(0) if hit else "")
+    if isinstance(value, list):
+        return [_fill(v, latest) for v in value]
+    if isinstance(value, dict):
+        return {k: _fill(v, latest) for k, v in value.items()}
+    return value
+
+
+def _tool_calls(turn: dict[str, Any], latest: str = "") -> list[dict[str, Any]]:
     return [{"id": f"call_{uuid.uuid4().hex[:12]}", "type": "function",
-             "function": {"name": str(call["name"]), "arguments": json.dumps(call.get("arguments") or {})}}
+             "function": {"name": str(call["name"]),
+                          "arguments": json.dumps(_fill(call.get("arguments") or {}, latest))}}
             for call in turn.get("tool_calls") or []]
 
 
@@ -92,10 +129,12 @@ class Handler(BaseHTTPRequestHandler):
 
         messages = body.get("messages") or []
         latest = _latest_input(messages)
-        turn = _next_turn(latest)
-        calls = _tool_calls(turn)
+        everything = _all_text(messages)
+        turn = _next_turn(latest, everything)
+        calls = _tool_calls(turn, latest)
         with _lock:
-            _requests.append({"latest": latest[:4000], "tools": [t.get("function", {}).get("name")
+            _requests.append({"latest": latest[:4000], "chars": len(everything),
+                              "tools": [t.get("function", {}).get("name")
                                                                for t in body.get("tools") or []],
                               "answered": {"text": turn.get("text", ""), "tool_calls": [c["function"]["name"]
                                                                                        for c in calls]}})
