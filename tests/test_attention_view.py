@@ -226,6 +226,71 @@ class AttentionView(unittest.TestCase):
         self.assertFalse(row["progress"]["all_done"])
         self.assertIsNone(row["progress"]["seen_at"])
 
+    # --- verification: the end-of-run pointer, and what it must not contain --------
+    def _bind(self, workflow, node, task) -> None:
+        def write(conn):
+            conn.execute("INSERT OR REPLACE INTO node_task_binding (workflow_id, node_id,"
+                         " kanban_task_id, board, op_id, bound_at) VALUES (?, ?, ?, ?, 'v', 'now')",
+                         (workflow["id"], node, task, workflow["board"]))
+        db.with_write(write)
+
+    def _amend_board(self, slug, sql, params) -> None:
+        conn = sqlite3.connect(self.boards / f"{slug}.db")
+        conn.execute(sql, params)
+        conn.commit()
+        conn.close()
+
+    def test_verification_points_at_the_branch_the_host_recorded(self) -> None:
+        self._bind(self.alpha, "n1", "t-1")
+        # Epoch seconds, the unit the host's own `tasks` table uses for these columns.
+        self._amend_board("alpha", "UPDATE tasks SET status='done', workspace_kind='git',"
+                          " branch_name='feat/a', completed_at=? WHERE id='t-1'",
+                         (1797238783,))
+
+        detail = views.workflow_detail(self.alpha["id"])
+        item = detail["verification"]["items"][0]
+        self.assertEqual("done", item["board_status"], "read live from the board, not from our projection")
+        self.assertEqual("feat/a", item["branch_name"])
+        self.assertEqual("mica", item["assignee"])
+        self.assertIn("feat/a", item["where_to_check"])
+        # The raw value keeps the column's own type: INTEGER on a real board, TEXT in this fixture.
+        self.assertEqual("1797238783", str(item["completed_at_raw"]), "the board's value, untouched")
+        self.assertTrue(str(item["completed_at"]).startswith("2026-12-14T"),
+                        f"epoch seconds rendered as a time a person can read: {item['completed_at']}")
+        self.assertIn("does not read result", item["where_to_check"])
+        self.assertEqual([], detail["verification"]["missing_tasks"])
+
+    def test_verification_quotes_nothing_the_worker_wrote(self) -> None:
+        """The end-of-run view must not become a way to read another profile's output."""
+        self._bind(self.alpha, "n1", "t-1")
+        canary = "SECRET-worker-output-do-not-read"
+        conn = sqlite3.connect(self.boards / "alpha.db")
+        conn.execute("ALTER TABLE tasks ADD COLUMN result TEXT")
+        conn.execute("ALTER TABLE tasks ADD COLUMN body TEXT")
+        conn.execute("ALTER TABLE tasks ADD COLUMN workspace_path TEXT")
+        conn.execute("UPDATE tasks SET result=?, body=?, workspace_path=?, workspace_kind='scratch'"
+                     " WHERE id='t-1'",
+                     (canary, canary, "/home/noa3/private/repo"))
+        conn.commit()
+        conn.close()
+
+        detail = views.workflow_detail(self.alpha["id"])
+        blob = json.dumps(detail)
+        self.assertNotIn(canary, blob, "result and body stay on the board")
+        self.assertNotIn("/home/noa3/private", blob, "workspace_path is never read either")
+        for column in ("result", "body", "workspace_path"):
+            self.assertIn(column, detail["verification"]["columns_never_read"])
+        # The host's own default for an unprovisioned card, seen live: `workspace_kind='scratch'`.
+        self.assertIn("scratch workspace", detail["verification"]["items"][0]["where_to_check"],
+                      "no branch to review is a different answer from an unreadable one")
+        self.assertIsNone(detail["verification"]["items"][0]["completed_at"])
+        self.assertIsNone(detail["verification"]["items"][0]["completed_at_raw"])
+
+    def test_verification_is_honest_before_anything_is_bound(self) -> None:
+        detail = views.workflow_detail(self.beta["id"])
+        self.assertEqual([], detail["verification"]["items"])
+        self.assertIn("columns named in columns_read", detail["verification"]["basis"])
+
     def test_missing_table_is_a_gap_not_a_fabricated_empty_list(self) -> None:
         """The suite always migrates; production may not have gotten there yet."""
         def boom(*_a, **_kw):

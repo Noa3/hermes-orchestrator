@@ -8,7 +8,7 @@ without ever becoming a second scheduler.
 **Version 0.1.0 — released.** The backend package, its SQLite core (migrations, idempotency, policy,
 validation, event log), the read-only HTTP surface, the **Desktop page**, and the Phase-4 loop — a
 Reconciler that reports drift between a plan and the board, and an Advisor that detects seven kinds of
-stuck and proposes bounded recovery — exist and are covered by 287 tests. Build the bundle
+stuck and proposes bounded recovery — exist and are covered by 291 tests. Build the bundle
 (`npm --prefix desktop ci && npm --prefix desktop run build`), run `install.sh`, enable the plugin, and
 Hermes Desktop gains an **Orchestrator** entry in the sidebar: the workflow graph with live node states,
 the event log behind it, the Kanban board with an import preview, the agent registry, the session tables,

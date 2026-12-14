@@ -29,6 +29,40 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def host_timestamp(value: Any) -> datetime | None:
+    """Read a Kanban timestamp as an aware UTC datetime, or ``None`` when it cannot be read.
+
+    The `tasks` table keeps ``created_at`` / ``started_at`` / ``completed_at`` as **epoch seconds** — the
+    same unit as ``claim_expires``, which the host computes as ``int(time.time()) + ttl`` — while our own
+    columns are ISO-8601 strings. Reading only the ISO form is not a harmless simplification: every
+    duration built on a board timestamp silently ages nothing, which is exactly how § 8's "running for X"
+    stayed invisible against a real board. A bare number is therefore read as epoch seconds, UTC; anything
+    else returns ``None`` so the caller says it does not know instead of guessing.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        try:
+            return datetime.fromtimestamp(float(value), tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    text = str(value).strip()
+    if not text:
+        return None
+    if text.isdigit():
+        try:
+            return datetime.fromtimestamp(float(text), tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+
+
 def canonical_json(value: Any) -> str:
     """Stable serialisation: sorted keys, no incidental whitespace.
 

@@ -46,6 +46,70 @@ def _projection(conn, workflow_id: str) -> list[dict[str, Any]]:
         " FROM projection WHERE workflow_id = ? ORDER BY node_id", (workflow_id,)).fetchall()]
 
 
+def _verification(board: Any, bindings: list[dict[str, Any]],
+                  projection: list[dict[str, Any]]) -> dict[str, Any]:
+    """Where a person goes to check what this workflow produced, using only columns we may read.
+
+    The end of a run is a question about content: did the work happen, and where is it now. The answer the
+    user wants lives in ``tasks.result``, ``tasks.body`` and ``tasks.workspace_path`` — columns this plugin
+    never reads (`kanban_view.EXCLUDED_COLUMNS`), because a worker's output belongs to the profile that
+    produced it (§ 2). So the honest offer is the pointer the host itself recorded: which assignee did the
+    card, when the host says it finished, and the branch or workspace kind it worked in. The block names
+    both lists instead of paraphrasing them, so a change to the allow-list shows up here.
+    """
+    ids = sorted({str(b["kanban_task_id"]) for b in bindings if b.get("kanban_task_id")})
+    if ids:
+        snapshot = kanban_view.tasks_snapshot(ids, board=str(board) if board else None)
+    else:
+        snapshot = {"tasks": {}, "missing": [], "gaps": [], "read_at": None}
+    by_task = {str(r.get("kanban_task_id")): r for r in projection if r.get("kanban_task_id")}
+    items = []
+    for b in bindings:
+        task_id = str(b.get("kanban_task_id") or "")
+        task = snapshot["tasks"].get(task_id) or {}
+        kind = str(task.get("workspace_kind") or "")
+        branch = str(task.get("branch_name") or "")
+        if branch:
+            where = f"the host recorded branch {branch!r} (workspace_kind {kind or 'unrecorded'})"
+        elif kind == "scratch":
+            # The host's own default for a card nobody provisioned a checkout for: there is no branch to
+            # review, so saying "no branch" alone would leave a person looking for one.
+            where = ("the host recorded a scratch workspace: there is no branch to review, and the "
+                     "output lives where the worker left it")
+        elif kind:
+            where = f"the host recorded workspace_kind {kind!r} and no branch"
+        else:
+            where = "the host recorded no branch and no workspace kind for this card"
+        completed = model.host_timestamp(task.get("completed_at"))
+        items.append({
+            "node_id": b["node_id"],
+            "kanban_task_id": task_id or None,
+            "board_status": task.get("status"),
+            "derived_state": by_task.get(task_id, {}).get("derived_state"),
+            "assignee": task.get("assignee"),
+            # Both forms, because the board's unit is epoch seconds and a pane that prints that number
+            # tells the user nothing (`model.host_timestamp`); the raw value stays so nothing is hidden.
+            "completed_at": completed.isoformat(timespec="seconds") if completed else None,
+            "completed_at_raw": task.get("completed_at"),
+            "workspace_kind": kind or None,
+            "branch_name": branch or None,
+            "bound_at": b.get("bound_at"),
+            "where_to_check": where + "; open the card in Hermes to read what the worker wrote — this"
+                                      " plugin does not read result, body or workspace_path",
+        })
+    return {
+        "items": items,
+        "board": board,
+        "read_at": snapshot.get("read_at"),
+        "missing_tasks": sorted(snapshot.get("missing") or []),
+        "gaps": list(snapshot.get("gaps") or []),
+        "columns_read": list(kanban_view.TASK_COLUMNS),
+        "columns_never_read": list(kanban_view.EXCLUDED_COLUMNS),
+        "basis": "a fresh read of exactly the columns named in columns_read, from the board pinned to"
+                 " this workflow; the worker's own summary is not among them",
+    }
+
+
 def _progress(projection: list[dict[str, Any]]) -> dict[str, Any]:
     """Where the work actually got to, read from the projection the last sweep wrote.
 
@@ -185,6 +249,8 @@ def workflow_detail(workflow_id: str) -> dict[str, Any]:
             if row is None:
                 return {"ok": False, "error": f"unknown workflow {workflow_id!r}", "not_found": workflow_id}
             head = store_mod.head_revision(conn, workflow_id)
+            binding_rows = _bindings(conn, workflow_id)
+            projection_rows = _projection(conn, workflow_id)
             return {
                 "ok": True,
                 "plugin_version": VERSION,
@@ -197,8 +263,10 @@ def workflow_detail(workflow_id: str) -> dict[str, Any]:
                 "head_graph": row.get("head_graph"),
                 "head_content_hash": (row.get("head_revision") or {}).get("content_hash"),
                 "policy": store_mod.get_policy(conn, workflow_id),
-                "bindings": _bindings(conn, workflow_id),
-                "projection": _projection(conn, workflow_id),
+                "bindings": binding_rows,
+                "projection": projection_rows,
+                "progress": _progress(projection_rows),
+                "verification": _verification(row.get("board"), binding_rows, projection_rows),
                 # Who a person chose per node, and the history behind it. Kept apart on purpose: the
                 # graph says what the plan is, this says whom we picked and whether that pick still
                 # speaks for the head revision. `stale` is what the pane must not present as a live

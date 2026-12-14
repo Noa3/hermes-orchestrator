@@ -129,6 +129,11 @@ only verification and surface — one core door is missing.
   `orchestrator_define_workflow` agent tool — 19 new tests, including a new `tests/test_reachability.py`
   (category 16) that fails whenever a verb exists with no door, which is the class of bug A1 was. The
   remaining half of A1 is **the button**, now tracked with the DOM harness below rather than as a blocker.
+* **Let a person record that they checked.** Step 12 ended the loop as far as a read model can: the detail
+  view points at the branch or explains there is nothing to review, and the worker's own columns stay
+  unread. What is missing is the verdict — A17 — and it pairs with A16's question about `completed`. Build
+  them together or not at all: an acceptance record that cannot move the workflow's state is decoration,
+  and a state move that pretends to be a human judgement is a lie about who decided.
 * **Decide what "finished" means in our own status column.** Step 11 continued a real workflow to its last
   card and the read model now shows it (`progress.all_done`), but `workflow.status` still says `running`:
   `completed` and `abandoned` have no writer, and `validated`/`blocked` never get set either

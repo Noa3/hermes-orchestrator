@@ -102,6 +102,28 @@ class PureMath(unittest.TestCase):
         self.assertIsNotNone(advisor._parse_ts("2026-12-01T12:00:00Z"))
         self.assertIsNone(advisor._age_seconds("not a date", T0))
 
+    def test_the_boards_own_epoch_seconds_actually_age(self) -> None:
+        """`tasks.created_at` / `started_at` / `completed_at` are epoch seconds on a real board.
+
+        An ISO-only reader is not a harmless simplification: every duration we print aged nothing, so § 8's
+        "running for X" and the waiting-on wording both went silently blank against the real host while the
+        suite — whose fixtures are ISO strings — stayed green. `claim_expires` is `int(time.time()) + ttl`,
+        the same unit, so a bare number is read as epoch seconds and nothing else is guessed at.
+        """
+        epoch = int(T0.timestamp())
+        self.assertEqual(T0.replace(microsecond=0), advisor._parse_ts(epoch))
+        self.assertEqual(T0.replace(microsecond=0), advisor._parse_ts(str(epoch)))
+        self.assertIsNone(advisor._parse_ts(True), "a flag is not a timestamp")
+        self.assertIsNone(advisor._parse_ts(10 ** 30), "a number off the calendar ages nothing")
+        running = advisor._since_text({"status": "running", "started_at": epoch - 5400,
+                                       "created_at": epoch - 9000}, T0)
+        self.assertIn("running for", running)
+        self.assertIn("hour", running)
+        waiting = advisor._since_text({"status": "blocked", "started_at": None,
+                                       "created_at": epoch - 9000}, T0)
+        self.assertIn("on the board for", waiting)
+        self.assertEqual("", advisor._since_text({"status": "blocked"}, T0))
+
     def test_age_is_worded_for_a_reader_not_a_database(self) -> None:
         self.assertIn("minute", advisor._human_age(90))
         self.assertIn("hour", advisor._human_age(4 * 3600))

@@ -84,15 +84,12 @@ ADVISOR_JOB_PROMPT = (
 
 
 def _parse_ts(value: Any) -> datetime | None:
-    """ISO-8601 → aware datetime, or ``None``. A timestamp we cannot read ages nothing."""
-    text = str(value or "").strip()
-    if not text:
-        return None
-    try:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+    """A board or our own timestamp → aware datetime, or ``None``. One reader, in `model`.
+
+    The Kanban columns are epoch seconds, not ISO text: an ISO-only reader ages nothing, and every
+    duration in § 8's wording quietly disappeared against a real board (see `model.host_timestamp`).
+    """
+    return model.host_timestamp(value)
 
 
 def _age_seconds(ts: Any, now: datetime) -> int | None:

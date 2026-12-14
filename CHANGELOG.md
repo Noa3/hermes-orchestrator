@@ -15,6 +15,27 @@ task is created, edited or reassigned anywhere in here. None of it has a pane co
 untested gets a button (`TESTING.md` category 12, `REQUIREMENTS.md` finding A5), so nothing below is claimed
 as clickable.
 
+### Fixed
+
+* **Board timestamps are epoch seconds, and reading them as text silently aged nothing.**
+  `tasks.created_at` / `started_at` / `completed_at` (and `claim_expires`) are integers — the host computes
+  them from `int(time.time())` — while `advisor._parse_ts` understood only ISO-8601. Every duration we
+  print therefore came back blank against a real board: § 9's *"which is running (running for 2 hour(s))"*
+  never appeared, and no error was raised, because "cannot read it" is a legitimate answer. `model.host_timestamp`
+  now reads both units (and refuses a bare `True` or an off-calendar number), the advisor delegates to it,
+  and `workflow_detail.verification` returns the ISO form next to `completed_at_raw` instead of a number
+  nobody can read. Found while proving step 12 (`TESTING.md` 12a, which also corrects 11c′).
+
+### Added
+
+* **`/workflows/{id}` now answers "where do I look?"** A `verification` block lists, per bound task, the
+  host's own `assignee`, completion time, `workspace_kind`, `branch_name` and a `where_to_check` sentence —
+  including the case the host actually produces for an unprovisioned card, `workspace_kind='scratch'`,
+  which means *there is no branch to review* and is not the same answer as "we could not read the board".
+  The block prints `columns_read` and `columns_never_read` from the allow-list itself, and a test plants a
+  canary in `result`/`body`/`workspace_path` and fails if it ever reaches the payload: the end of a run is
+  answered with a pointer, and the worker's output stays the profile that made it (§ 2).
+
 ### Changed
 
 * **Resuming a workflow no longer announces work that does not exist.** Resume used to read "there is a head revision" as "this is running": define a plan, pause it, resume it, and the list said `running` over zero cards. Resume now restores the status the pause recorded (read back from our own `orchestrator.control.paused` event), and only when no such record exists falls back to `running` if a card was ever created and `draft` if not — naming the basis in `effect.restore_note`. A workflow that is genuinely `blocked` comes back `blocked` (`TESTING.md` 11e).
