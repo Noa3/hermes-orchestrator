@@ -120,6 +120,8 @@ key together with `node_id`:
 
 `blocked_too_long` reads the board's `block_kind` — the host's own word for which kind of stopped a card is (`dependency` / `needs_input` / `capability` / `transient`, or `NULL` when the failure breaker parked it) — and puts it in `observed_cause`, in the first entry of `options`, and in `evidence` as `block_kind`, `block_recurrences` and `consecutive_failures`. A word we have never seen stays the host's word: an unrecognised kind falls back to "the board does not say why it stopped" rather than to our nearest guess.
 
+It also says **what the card waits on**, from the board's own `task_links` (the Reconciler's single read — a sweep still costs 3 board reads, not 4): each parent id, whether it is a task of this workflow, its status and how long it has been where it is. A parent belonging to another workflow is named but not judged, because we do not read tasks outside the workflow that bound them; if the links could not be read, `evidence.parents_read_ok` is `false` and the text says the gate is *unknown* rather than absent. When a real gate exists it becomes the first option, ahead of the generic advice for the block kind — an answer that lets a card start while its parent is mid-run is not an answer.
+
 Reconciler cause classes (`orchestrator.reconcile`): `task_gone`, `unbound_node`, `intent_not_landed`,
 `intent_ambiguous`, `orphan_task`, `board_unreachable`, `dependency_drift`.
 

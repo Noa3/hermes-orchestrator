@@ -129,12 +129,12 @@ only verification and surface — one core door is missing.
   `orchestrator_define_workflow` agent tool — 19 new tests, including a new `tests/test_reachability.py`
   (category 16) that fails whenever a verb exists with no door, which is the class of bug A1 was. The
   remaining half of A1 is **the button**, now tracked with the DOM harness below rather than as a blocker.
-* **Name the parents a waiting card is waiting on.** `blocked_too_long` now reads the board's `block_kind`
-  and says "it waits on a parent task that is not finished", but it stops there while the Reconciler already
-  reads `task_links` for `dependency_drift`. Carrying that read into the advisor's facts turns the advice
-  from "look at the parent" into "it waits on `t-abc`, which has been `running` for 40 minutes" — the
-  difference between an advisor a person trusts and one they skim. No new board read: the links are already
-  fetched in the same sweep.
+* **Say how long the gate has been held, honestly.** A blocked card now names its parents and their
+  status (`… which is running, node 'hold' of this workflow`), but `tasks` carries no per-status timestamp:
+  `started_at` is set by the worker's own start, so a card claimed and left idle shows no running age and
+  we say only "running" (`kanban_view` reads `created_at`/`started_at`/`completed_at` and nothing else).
+  The claim would be worth having for the stalled-run detector too; it needs a host timestamp we do not
+  have, so the honest options are asking upstream or dropping the age rather than implying one.
 * **Say in the editor what a reviewer name costs.** Proven live (`TESTING.md` 11b″): `kanban_create` takes
   any assignee string, but `kanban_request_review` refuses a reviewer that is not an installed profile —
   the one verb that changes who owns a card is the one where an invented name fails, and it fails only when

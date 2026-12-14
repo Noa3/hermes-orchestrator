@@ -439,6 +439,11 @@ def sweep_workflow(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = 
             # The task rows themselves, carried to the Advisor so the breaker counter can be read
             # without paying for a second board query in the same sweep.
             "found_tasks": sorted(tasks.values(), key=lambda t: str(t.get("id") or "")),
+            # Same argument as `found_tasks` directly above: `task_links` was read once for the drift
+            # check, so the Advisor gets the board's real dependency edges from this return instead of
+            # paying for a second query in the same sweep.
+            "board_parents": {k: list(v) for k, v in board_parents.items()},
+            "parents_read_ok": parents_read_ok,
             "projections": projections, "findings": findings, "read_at": read_at,
             "gaps": gaps, "applied": bool(apply)}
 

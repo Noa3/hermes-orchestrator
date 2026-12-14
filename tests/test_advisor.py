@@ -44,6 +44,9 @@ CREATE TABLE tasks (
     -- kanban_view._readable_columns tolerates that; a test below covers the shape without them.
     block_kind TEXT, block_recurrences INTEGER
 );
+CREATE TABLE task_links (
+    parent_id TEXT NOT NULL, child_id TEXT NOT NULL, PRIMARY KEY (parent_id, child_id)
+);
 """
 
 #: Sweep clock. Ages in these tests are computed against this instant, never against the real one.
@@ -290,6 +293,16 @@ class Sweeps(unittest.TestCase):
         finally:
             board.close()
 
+    def link(self, parent_id: str, child_id: str) -> None:
+        """Add a dependency edge the way the host does, so the advisor reads the board's truth."""
+        board = sqlite3.connect(self.board_file)
+        try:
+            board.execute("INSERT OR REPLACE INTO task_links (parent_id, child_id) VALUES (?, ?)",
+                          (parent_id, child_id))
+            board.commit()
+        finally:
+            board.close()
+
     def board_task_count(self) -> int:
         board = sqlite3.connect(self.board_file)
         try:
@@ -408,6 +421,89 @@ class Sweeps(unittest.TestCase):
         self.assertEqual(finding["options"][0],
                          "read the worker's session output before deciding anything")
         self.assertEqual(finding["evidence"]["consecutive_failures"], 1)
+
+    def test_a_dependency_block_names_the_parent_and_says_what_it_is_doing(self) -> None:
+        """"Look at the parent" is only useful if the item says which parent and what holds it up.
+
+        The links come from the Reconciler's own `task_links` read, so this is the board's truth: a card
+        the plan gates on another one, with the parent sitting `running`.
+        """
+        wid = self.make_workflow(node_ids=("n-blocked", "n-hold"))
+        self.bind(wid, "n-blocked", "t-blocked")
+        self.bind(wid, "n-hold", "t-hold")
+        self.set_block("t-blocked", kind="dependency")
+        self.link("t-hold", "t-blocked")
+        finding = self._blocked_past_the_window(wid)
+        self.assertIn("it waits on t-hold, which is running", finding["observed_cause"])
+        self.assertIn("node 'n-hold' of this workflow", finding["observed_cause"])
+        self.assertIn("the gate is t-hold, a task of this workflow", finding["options"][0],
+                      "a card gated on something is answered by looking at the gate first")
+        self.assertEqual(finding["evidence"]["parents"], ["t-hold"],
+                         "the pane reads the structured facts, not the sentence")
+        self.assertTrue(finding["evidence"]["parents_read_ok"])
+
+    def test_a_parent_that_is_not_ours_says_so_instead_of_guessing_its_state(self) -> None:
+        """Another workflow's task is not ours to read or judge (§ 2 ownership)."""
+        wid = self.make_workflow(node_ids=("n-blocked",))
+        self.bind(wid, "n-blocked", "t-blocked")
+        self.set_block("t-blocked", kind="dependency")
+        self.link("t-someone-elses", "t-blocked")
+        finding = self._blocked_past_the_window(wid)
+        self.assertIn("t-someone-elses, which is not a task of this workflow", finding["observed_cause"])
+        self.assertIn("the gate is t-someone-elses, which is not a task of this workflow",
+                      " ".join(finding["options"]))
+        self.assertNotIn("a task of this workflow: see what is holding it up",
+                         " ".join(finding["options"]),
+                         "we do not advise touching a task that belongs to someone else")
+
+    def test_a_card_waiting_for_a_person_also_names_its_gate(self) -> None:
+        """`needs_input` and an open parent are not alternatives — a stopped card can have both.
+
+        Proven live (step 9): a worker blocks, then a dependency is linked onto the stopped card, so the
+        board carries `needs_input` *and* an edge. The gate still has to be named first, because an
+        answer that lets the card start while its parent is mid-run is a card that cannot run.
+        """
+        wid = self.make_workflow(node_ids=("n-blocked", "n-hold"))
+        self.bind(wid, "n-blocked", "t-blocked")
+        self.bind(wid, "n-hold", "t-hold")
+        self.set_block("t-blocked", kind="needs_input")
+        self.link("t-hold", "t-blocked")
+        finding = self._blocked_past_the_window(wid)
+        self.assertIn("it waits on t-hold, which is running", finding["observed_cause"])
+        self.assertIn("the gate is t-hold", finding["options"][0])
+        self.assertIn("answer it on the task with orchestrator_reply_attention", finding["options"][1],
+                      "the host's own reason for stopping still matters, it just is not the first move")
+
+    def test_links_we_cannot_read_are_reported_as_unknown_not_as_absent(self) -> None:
+        """A missing `task_links` table means the board is older than the feature, not that nothing gates."""
+        board = sqlite3.connect(self.board_file)
+        try:
+            board.execute("DROP TABLE task_links")
+            board.commit()
+        finally:
+            board.close()
+        wid = self.make_workflow(node_ids=("n-blocked",))
+        self.bind(wid, "n-blocked", "t-blocked")
+        self.set_block("t-blocked", kind="dependency")
+        finding = self._blocked_past_the_window(wid)
+        self.assertIn("could not be read this sweep", finding["observed_cause"])
+        self.assertFalse(finding["evidence"]["parents_read_ok"])
+        self.assertEqual(finding["evidence"]["parents"], [],
+                         "empty means we could not see, and the flag above is what says so")
+        self.assertNotIn("no parent for this card", finding["observed_cause"])
+
+    def test_a_dependency_word_with_no_link_on_the_board_says_both(self) -> None:
+        """The card claims to wait, the board shows no edge — we print both facts, not the tidier one.
+
+        This is the shape `dependency_drift` raises on its own terms; the blocker text still has to be
+        readable on its own, because a person reads the item and not the detector that produced it.
+        """
+        wid = self.make_workflow(node_ids=("n-blocked",))
+        self.bind(wid, "n-blocked", "t-blocked")
+        self.set_block("t-blocked", kind="dependency")
+        finding = self._blocked_past_the_window(wid)
+        self.assertIn("sequential work, not a failure", finding["observed_cause"])
+        self.assertIn("the board shows no parent for this card", finding["observed_cause"])
 
     def test_the_host_four_words_are_the_only_ones_we_claim_to_read(self) -> None:
         """A kind we have never seen stays the host's word, not our nearest guess."""

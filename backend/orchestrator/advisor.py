@@ -264,6 +264,63 @@ _NO_EVIDENCE = ("the card carries no block kind and no failure counter, so the b
                 "stopped", "read the task's blocker in the Live Session Inspector")
 
 
+def _since_text(row: Mapping[str, Any], now: datetime) -> str:
+    """How long the parent has been where it is, from the timestamps the board gives us.
+
+    ``tasks`` has no per-status timestamp (`kanban_view` reads `created_at`/`started_at`/`completed_at`
+    and nothing else), so a running card is measured from when it started and anything else from when it
+    was created — and the word says which one it is, rather than implying a status age we cannot read.
+    """
+    status = str(row.get("status") or "")
+    started = _parse_ts(row.get("started_at"))
+    created = _parse_ts(row.get("created_at"))
+    if status == "running" and started is not None:
+        age = _age_seconds(started.isoformat(), now)
+        return f" (running for {_human_age(age)})" if age is not None else ""
+    stamp = started or created
+    if stamp is None:
+        return ""
+    age = _age_seconds(stamp.isoformat(), now)
+    # `tasks` gives us no per-status timestamp, so when there is no start time the honest word is about
+    # the card's age, not about how long it has held the status it happens to have.
+    return f" (on the board for {_human_age(age)})" if age is not None else ""
+
+
+def _waiting_on(facts: dict[str, Any], task_id: str | None) -> str:
+    """What the board's own `task_links` say this card waits on, or why we cannot say.
+
+    The links come from the Reconciler's single read, so this is the board's truth and not the plan's
+    claim: an unlink on the board would show up here as *fewer* parents than the graph has, which is the
+    `dependency_drift` finding's job to raise — here it just stops us inventing a blocker.
+    """
+    if not facts.get("parents_read_ok", True):
+        return ("the board's dependency links could not be read this sweep, so what this card waits on "
+                "is unknown rather than absent")
+    parents = [str(t) for t in ((facts.get("parents") or {}).get(task_id or "") or [])]
+    if not parents:
+        return ("the board shows no parent for this card, so nothing upstream is gating it — whatever is "
+                "keeping it stopped is on the card itself")
+    rows = facts.get("task_rows") or {}
+    # `bindings()` maps node → binding row (§ 5 C9), so the task id has to be read out of the row.
+    by_task = {str((row or {}).get("kanban_task_id")): str(node_id)
+               for node_id, row in (facts.get("bindings") or {}).items()
+               if (row or {}).get("kanban_task_id")}
+    bits = []
+    for parent in parents[:3]:
+        row = rows.get(parent)
+        if row is None:
+            bits.append(f"{parent}, which is not a task of this workflow, so we do not read its state — "
+                        f"it belongs to another workflow or profile on this board")
+            continue
+        status = str(row.get("status") or "unknown")
+        ours = by_task.get(parent)
+        bits.append(f"{parent}, which is {status}{_since_text(row, facts['now'])}"
+                    + (f", node {ours!r} of this workflow" if ours else
+                       ", a task of another workflow on this board"))
+    more = f", plus {len(parents) - 3} more" if len(parents) > 3 else ""
+    return "it waits on " + "; ".join(bits) + more
+
+
 def _stopped_meaning(kind: str | None, failures: int) -> tuple[str, str]:
     """Read the host's word, or the two facts that stand in for it when there is no word."""
     if kind in _BLOCK_MEANING:
@@ -298,6 +355,18 @@ def detect_blocked_too_long(facts: dict[str, Any]) -> tuple[list[dict[str, Any]]
         recurrences = int(kind_info.get("recurrences") or 0)
         failures = int((facts.get("failure_counts") or {}).get(task_id or "", 0) or 0)
         meaning, first_move = _stopped_meaning(kind, failures)
+        first_parent = str(((facts.get("parents") or {}).get(task_id or "") or [""])[0])
+        first_parent_ours = first_parent in {str((row or {}).get("kanban_task_id"))
+                                             for row in (facts.get("bindings") or {}).values()}
+        has_parents = bool((facts.get("parents") or {}).get(task_id or ""))
+        # Named whenever there is a gate or we cannot rule one out: a card that waits on something is a
+        # different conversation whatever word the board used for why it stopped.
+        # Named whenever there is a gate, whenever the board's word claims one (`dependency`), and
+        # whenever we cannot rule one out — a card that waits on something is a different conversation
+        # whatever word the board used for why it stopped.
+        waiting = (_waiting_on(facts, task_id)
+                   if has_parents or kind == "dependency" or not facts.get("parents_read_ok", True)
+                   else "")
         if first is None:
             observations += 1
             continue
@@ -320,17 +389,26 @@ def detect_blocked_too_long(facts: dict[str, Any]) -> tuple[list[dict[str, Any]]
             observed_cause=(f"blocked since {first['ts']} (our first observation); the board says "
                             f"block_kind={kind!r} — {meaning}"
                             + (f"; blocker as the host reported it: {quote!r}" if quote else
-                               "; no blocker text reached us on the kanban_task_blocked hook")),
+                               "; no blocker text reached us on the kanban_task_blocked hook")
+                            + (f"; {waiting}" if waiting else "")),
             tried=["read the board (status, block_kind, consecutive_failures)",
                    "read our observation log", "read the kanban_task_blocked hook payload"],
-            options=[first_move,
-                     "orchestrator_handoff to route the question to the right profile",
-                     "orchestrator_reply_attention to answer it on the task itself"],
+            options=(([f"the gate is {first_parent}, a task of this workflow: see what is holding it up "
+                       f"before touching this card"] if first_parent_ours else
+                      [f"the gate is {first_parent}, which is not a task of this workflow: ask whoever "
+                       f"owns it rather than changing it here"] if first_parent else [])
+                     + [first_move]
+                     + ["orchestrator_handoff to route the question to the right profile"]),
             recommendation=(f"{meaning}: {first_move}"),
             evidence={"blocked_seconds": age, "window_seconds": window,
                       "first_observed_at": first["ts"], "hook_events": len(blocked),
                       "block_kind": kind, "block_recurrences": recurrences,
-                      "consecutive_failures": failures}))
+                      "consecutive_failures": failures,
+                      # Structured, so the pane does not have to parse the sentence above to show what a
+                      # card waits on, and so `parents_read_ok: false` reads as "unknown" rather than
+                      # "nothing gates this card".
+                      "parents": [str(t) for t in ((facts.get("parents") or {}).get(task_id or "") or [])],
+                      "parents_read_ok": bool(facts.get("parents_read_ok", True))}))
     return findings, observations
 
 
@@ -513,11 +591,18 @@ def _facts(conn: sqlite3.Connection, workflow_id: str, now: datetime, trigger: s
             "head_revision": node_info.get("head_revision"),
             "bindings": reconcile.bindings(conn, workflow_id),
             "projection": {}, "events": {}, "budget": {}, "recorded_runs": recorded,
-            "failure_counts": {}, "block_kinds": {}, "now": now}
+            "failure_counts": {}, "block_kinds": {}, "parents": {}, "parents_read_ok": True,
+            "task_rows": {}, "now": now}
 
 
 def _project(facts: dict[str, Any], recon: Mapping[str, Any]) -> None:
     facts["projection"] = {p["node_id"]: p for p in recon.get("projections") or []}
+    # The board's dependency edges, carried from the Reconciler's single `task_links` read (step 6
+    # added that read for `dependency_drift`). If that read failed we say nothing about parents rather
+    # than repeating the plan's edges as if the board had confirmed them.
+    facts["parents"] = {str(k): [str(t) for t in v]
+                        for k, v in (recon.get("board_parents") or {}).items()}
+    facts["parents_read_ok"] = bool(recon.get("parents_read_ok", True))
     # The board's breaker counter is not in the projection row; it came from the same read, so it is
     # carried here instead of paying for a second board query.
     for task in (recon.get("found_tasks") or []):
@@ -526,6 +611,10 @@ def _project(facts: dict[str, Any], recon: Mapping[str, Any]) -> None:
             "kind": task.get("block_kind"),
             "recurrences": int(task.get("block_recurrences") or 0),
         }
+        # The row as read, for one reason: a card that waits on a parent is a different conversation
+        # when we can name the parent and say what it is doing. No extra query — this is the same
+        # snapshot the breaker counter and the block kind came from.
+        facts["task_rows"][str(task["id"])] = task
 
 
 def _record_observations(conn: sqlite3.Connection, facts: dict[str, Any], task_ids: list[str]) -> int:
