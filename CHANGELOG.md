@@ -5,6 +5,40 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 0.4.0 — the two hinges the goal names, and the restart proof
+
+A project could be created and could not hold a plan; a workflow had a status column and no door to
+finish it. Both are what "create a project and run a workflow" and "abschließen" actually require, so this
+release adds them — and proves the restart criterion the goal states, instead of asserting it.
+
+### Added
+
+* **`project_link` / `project_unlink`** — a plan can be filed under a project and taken out again. Both
+  sides must exist, linking twice is not an error (while unlinking nothing is), and unlink says the plan
+  is untouched: it removes one join row and nothing else. Pane: a `Link plan` button per project, whose
+  plan list comes from the `/status` read rather than a typed id.
+* **`workflow_complete`** — finishing a workflow. It writes *our* status column (I2 keeps Kanban the
+  truth about the work) and reports every bound card the last board read still shows unfinished as a
+  gap, so a person closing a workflow sees what they are closing over. Pane: `CompleteControl` beside
+  pause and autonomy, showing the re-read status rather than "completed because it was clicked".
+* **`tests/test_crash_recovery.py`** — the acceptance criterion as a test, not a promise:
+  * the same `op_id` never dispatches a second `kanban_create`;
+  * a lost binding with an intact ledger **replays** instead of recreating;
+  * an in-flight claim (the state a killed process leaves) is refused rather than retried;
+  * a fresh `op_id` still cannot duplicate a bound node, because the binding is the second guard.
+
+### Fixed
+
+* **The shared board fake moved to `tests/_support.py`.** `test_crash_recovery` imported `test_actions`,
+  which the import gate refuses — and it was right to: a test importing another test module is how a
+  suite grows hidden coupling. The gate caught it on the first full run.
+
+### Changed
+
+* `model.DONE_STATE` names the one node state that means finished, instead of the literal `"done"`
+  appearing at each call site where a typo would silently make every completion check say "nothing is
+  done".
+
 ## 0.3.0 — the four doors a person could not press
 
 The backend had four verbs that worked, were tested, and were unreachable from the pane:

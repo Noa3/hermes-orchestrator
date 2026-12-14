@@ -15,80 +15,11 @@ import tempfile
 import unittest
 
 import _support  # noqa: F401  (must be imported first: sets HERMES_ORCHESTRATOR_DATA)
-from _support import graph as make_graph, two_node_plan
+from _support import FakeBoard, graph as make_graph, two_node_plan
 
 from orchestrator import actions, db, events, idempotency, kanban_view, store, views
 from orchestrator import policy as policy_mod
 from orchestrator.actions import Origin
-
-
-class FakeBoard:
-    """Stands in for kanban_view's readers and for ctx.dispatch_tool."""
-
-    def __init__(self, *, replies=None, tasks=None, boards=("default",), current="default",
-                 assignees=("coder",)):
-        self.replies = dict(replies or {})
-        self.default_reply = {"ok": True, "task_id": "t-9"}
-        self.calls: list[tuple[str, dict]] = []
-        self.tasks = tasks if tasks is not None else [
-            {"id": "t-1", "title": "First", "assignee": "coder", "status": "running",
-             "session_id": "sess-1"},
-            {"id": "t-2", "title": "Second", "assignee": "coder", "status": "todo",
-             "session_id": None},
-        ]
-        self.links = {}
-        self.boards = list(boards)
-        self.current = current
-        self.assignees = list(assignees)
-
-    # --- ctx.dispatch_tool -------------------------------------------------
-    def dispatch(self, tool: str, args: dict) -> str:
-        self.calls.append((tool, dict(args)))
-        reply = self.replies.get(tool, self.default_reply)
-        if callable(reply):
-            reply = reply(args)
-        if isinstance(reply, str):
-            return reply
-        return json.dumps(reply)
-
-    def tool_args(self, tool: str) -> list[dict]:
-        return [a for t, a in self.calls if t == tool]
-
-    # --- kanban_view readers ----------------------------------------------
-    def patch(self, case: unittest.TestCase) -> None:
-        for name, replacement in (
-                ("task_list", self._task_list), ("parents_by_child", self._parents),
-                ("tasks_snapshot", self._snapshot), ("list_boards", self._boards),
-                ("current_board", self._current), ("assignee_probe", self._probe),
-                ("availability", self._availability)):
-            case.addCleanup(setattr, kanban_view, name, getattr(kanban_view, name))
-            setattr(kanban_view, name, replacement)
-
-    def _task_list(self, *, board=None, status=None, assignee=None, limit=200):
-        return {"tasks": list(self.tasks), "total": len(self.tasks), "board": board,
-                "limit": limit, "returned": len(self.tasks), "read_at": "now", "gaps": []}
-
-    def _parents(self, task_ids, *, board=None):
-        return {"parents": dict(self.links), "gaps": []}
-
-    def _snapshot(self, task_ids, *, board=None):
-        ids = [str(t) for t in task_ids]
-        found = {t["id"]: dict(t) for t in self.tasks if t["id"] in ids}
-        return {"tasks": found, "found": sorted(found), "missing": sorted(set(ids) - set(found)),
-                "read_at": "now", "gaps": []}
-
-    def _boards(self):
-        return list(self.boards), []
-
-    def _current(self):
-        return self.current, [] if self.current else ["no current board"]
-
-    def _probe(self, *, board=None):
-        return {"assignees": list(self.assignees), "capabilities": {}, "source": "test",
-                "observed_at": "now", "gaps": []}
-
-    def _availability(self):
-        return True, "test fake"
 
 
 class ActionCase(unittest.TestCase):
