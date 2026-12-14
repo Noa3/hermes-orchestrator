@@ -5,17 +5,28 @@ into something you can see, steer and replay: workflow graphs, an explicit auton
 workflow, a Needs Attention queue, and an append-only event log that explains *why* the board moved —
 without ever becoming a second scheduler.
 
-**Status: step 6 of 8.** The backend package, its SQLite core (migrations, idempotency, policy,
-validation, event log), the read-only HTTP surface and the **read-only Desktop page** exist and are
-tested. Build the bundle (`npm --prefix desktop ci && npm --prefix desktop run build`), run
-`install.sh`, enable the plugin, and Hermes Desktop gains an **Orchestrator** entry in the sidebar:
-the workflow graph with live node states, the event log behind it, the Kanban board with an import
-preview, the agent registry, and the session tables.
+**Status: step 7 of 8.** The backend package, its SQLite core (migrations, idempotency, policy,
+validation, event log), the read-only HTTP surface and the **Desktop page** exist and are tested. Build
+the bundle (`npm --prefix desktop ci && npm --prefix desktop run build`), run `install.sh`, enable the
+plugin, and Hermes Desktop gains an **Orchestrator** entry in the sidebar: the workflow graph with live
+node states, the event log behind it, the Kanban board with an import preview, the agent registry, the
+session tables, and a **Needs Attention** queue you can reply to.
 
-It reads; it does not change anything. The visual workflow editor, the apply/recovery paths and the
-advisor are not built yet, so nothing here pretends to be usable end-to-end — see
-[`PLAN.md`](PLAN.md) for the step table and [`ARCHITECTURE.md`](ARCHITECTURE.md) § 17 for what is
-*not* built. The *webapp* dashboard tab stays `hidden: true` on purpose: the host would render it from
+The page reads plus four deliberate writes, and nothing else — the four RPC methods this plugin registers
+under its own namespace (`plugin.hermes-orchestrator.<name>`, `backend/orchestrator/rpc.py`), reachable
+from the page over `host.request` and from an agent over the matching `orchestrator_*` tools:
+`create_tasks` for the Kanban tasks a validated revision describes, `handoff` for work handed to a task
+that already exists (comment, link, review, unblock), `attention_reply` to answer a Needs Attention item
+on the task that raised it, and `pause` to stop or restart **our** control plane for one workflow.
+Every one of them is decided server-side against the workflow's autonomy mode
+before it touches anything, needs a ticked acknowledgement on the page, and is replay-safe. Pausing stops
+*this plugin* from creating or changing Kanban work; it does **not** stop Hermes' dispatcher from
+dispatching tasks that are already ready — taking that engine over would make us a second scheduler
+([`ARCHITECTURE.md`](ARCHITECTURE.md) § 9).
+
+The visual workflow editor, the apply/recovery paths and the advisor are not built yet, so nothing here
+pretends to be usable end-to-end — see [`PLAN.md`](PLAN.md) for the step table and
+[`ARCHITECTURE.md`](ARCHITECTURE.md) § 17 for what is *not* built. The *webapp* dashboard tab stays `hidden: true` on purpose: the host would render it from
 `entry` (`web_server_dashboard.py:625`), and we refuse to ship a second bundle implementing the same
 page twice. The visible entry point is the Desktop plugin's own `routes` + `sidebar.nav` contribution.
 
@@ -24,6 +35,7 @@ page twice. The visible entry point is the Desktop plugin's own `routes` + `side
 | It does | It never does |
 | --- | --- |
 | Reads the Hermes Kanban database **read-only** (`mode=ro`) | write `tasks.status`, `claim_lock`, `worker_pid` |
+| Writes Kanban work only through the host's own tools (`kanban_create`, `kanban_comment`, `kanban_link`, `kanban_request_review`, `kanban_unblock`) | open the board read-write, or invent a Hermes API that does not exist |
 | Stores workflow graphs as immutable, content-hashed revisions | run tasks, spawn workers, or own a queue |
 | Answers "is this action allowed in this mode?" from one table | answer a Hermes approval prompt |
 | Records every decision, including denials | call outbound APIs or phone home |
@@ -82,7 +94,8 @@ the desktop pane, a check that the bundle keeps only host-provided specifiers ex
 ```
 backend/            plugin package the gateway imports (register(ctx))
   orchestrator/     the engine: db, migrations, model, validate, policy, store, events,
-                    idempotency, kanban_view (read-only), hooks, tools, rpc, views, api, preflight
+                    idempotency, kanban_view (read-only), preflight, views, api,
+                    actions (the write engine), hooks, tools, rpc
   dashboard/        plugin_api.py + manifest.json — the HTTP door the host mounts at
                     /api/plugins/hermes-orchestrator
 desktop/            esbuild bundle for the desktop sidebar (react stays external)

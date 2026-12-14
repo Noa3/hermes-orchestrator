@@ -15,7 +15,7 @@
  * `tests/test_views_phase2.py`. A field we have not observed is not declared.
  */
 
-import type { PluginContext } from '@hermes/plugin-sdk'
+import { host, type PluginContext } from '@hermes/plugin-sdk'
 
 /** Our plugin id — the same string as `backend/orchestrator/version.py:PLUGIN_ID` and the default
  *  export's `id` in `src/index.tsx`. If these ever disagree, the pane's own reads 404 loudly. */
@@ -103,6 +103,7 @@ export type WorkflowSummary = {
   events: EventCounts
   bindings: BindingRow[]
   projection: ProjectionRow[]
+  attention: Record<string, number>
 }
 
 export type StatusPayload = {
@@ -112,6 +113,7 @@ export type StatusPayload = {
   not_found: string[]
   event_totals: EventCounts
   event_cursor: number
+  attention_totals: Record<string, number>
   kanban_now: { tasks: Record<string, number>; read_at: string | null; gaps: string[] }
   honesty: Honesty
 }
@@ -261,6 +263,103 @@ export type HealthPayload = {
 }
 
 /** A failed read, kept as data: status code + the message + whatever `gaps` the body carried. */
+/**
+ * Needs Attention, as `views.attention()` renders it (ARCHITECTURE.md § 12).
+ *
+ * Two of these fields decide whether the pane may offer a reply box at all, and both are reads the
+ * backend did against the live board rather than assumptions: `task_now` (the Kanban task still exists)
+ * and `replyable` (that task carries a `session_id`, the only evidence in this build that a comment can
+ * reach a worker). An item with `replyable: false` is shown as unanswerable on purpose — posting into a
+ * task nobody reads is worse than saying the routing is missing.
+ */
+export type AttentionItem = {
+  id: number
+  workflow_id: string | null
+  node_id: string | null
+  kanban_task_id: string | null
+  cause_class: string
+  problem: string
+  observed_cause: string | null
+  tried: string[]
+  options: string[]
+  recommendation: string | null
+  mode_context: string | null
+  state: string
+  created_at: string
+  resolved_at: string | null
+  workflow_title: string | null
+  workflow_board: string | null
+  workflow_status: string | null
+  task_now: Record<string, unknown> | null
+  task_missing: boolean
+  replyable: boolean
+  reply_door: string[]
+  routing_note: string
+}
+
+export type AttentionPayload = {
+  ok: boolean
+  plugin_version: string
+  state: string
+  workflow_id: string | null
+  items: AttentionItem[]
+  totals: Record<string, number>
+  controls: { paused_means: string; pause_via: string[]; note: string }
+  read_at: string | null
+  gaps: string[]
+  honesty: Honesty
+}
+
+/** `policy.Decision.to_dict()` — the answer the engine gave, quoted verbatim on screen. */
+export type PolicyDecision = {
+  action: string
+  mode: string
+  allowed: boolean
+  reason: string
+  requires: string[]
+  limits_breached: string[]
+}
+
+/**
+ * The uniform answer of every mutation (`actions._result`). A refusal is DATA here, not an exception:
+ * `ok: false` with the policy sentence in `reason` and the missing requirement in `gaps`. The pane
+ * shows both unchanged, because the point of the denial is that the user reads the real rule.
+ */
+export type MutationResult = {
+  ok: boolean
+  action: string
+  plugin_id: string
+  plugin_version: string
+  door: string
+  actor: string
+  reason: string
+  workflow_id: string | null
+  gaps: string[]
+  honesty: Honesty
+  policy?: PolicyDecision
+  effect?: Record<string, unknown>
+  created?: Array<Record<string, unknown>>
+  skipped?: Array<Record<string, unknown>>
+  validation?: Record<string, unknown>
+  node_id?: string
+  task_id?: string
+  board?: string
+  [key: string]: unknown
+}
+
+/** Transport failure only (gateway not open, method not registered). A policy refusal never throws. */
+export class MutationTransportFailure extends Error {
+  readonly method: string
+  readonly gaps: string[]
+
+  constructor(method: string, message: string) {
+    super(`${method}: ${message}`)
+    this.name = 'MutationTransportFailure'
+    this.method = method
+    this.gaps = ['the mutation never reached the gateway, so nothing was written']
+  }
+}
+
 export class ReadFailure extends Error {
   readonly status: number
   readonly gaps: string[]
@@ -310,6 +409,7 @@ export type Api = {
   detail(workflowId: string): Promise<DetailPayload>
   validate(workflowId: string): Promise<ValidateReport>
   agents(): Promise<AgentsPayload>
+  mutate: typeof mutations
   board(input: {
     board?: string
     status?: string
@@ -318,6 +418,7 @@ export type Api = {
     preview?: boolean
   }): Promise<BoardPayload>
   preflight(): Promise<PreflightPayload>
+  attention(input?: { workflowId?: string; state?: string; limit?: number }): Promise<AttentionPayload>
   policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>
 }
 
@@ -341,7 +442,99 @@ export function makeApi(ctx: PluginContext): Api {
       }),
     preflight: () => call<PreflightPayload>(ctx, '/preflight'),
     policy: () => call<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>(ctx, '/policy'),
+    attention: (input = {}) =>
+      call<AttentionPayload>(ctx, '/attention', {
+        workflow_id: input.workflowId,
+        state: input.state,
+        limit: input.limit,
+      }),
+    mutate: mutations,
   }
+}
+
+/** The wire names our own backend registers (`backend/orchestrator/rpc.py` + `version.py`). The
+ *  namespace is the host's — `plugin.<plugin_id>.<name>` (hermes_cli/plugin_rpc.py:18) — so a typo here
+ *  fails as a transport error on screen, never as a silent no-op. */
+export const RPC = {
+  createTasks: `plugin.${PLUGIN_ID}.create_tasks`,
+  handoff: `plugin.${PLUGIN_ID}.handoff`,
+  attentionReply: `plugin.${PLUGIN_ID}.attention_reply`,
+  pause: `plugin.${PLUGIN_ID}.pause`,
+} as const
+
+/** One send for all four verbs: POST semantics over the gateway door, since this plugin has no POST
+ *  routes by design (api.py docstring). `host.request` throws before the first socket opens
+ *  (apps/desktop/src/sdk/index.ts:1463-1467), which becomes a visible failure, never a guess. */
+async function send(method: string, params: Record<string, unknown>): Promise<MutationResult> {
+  let answer: unknown
+  try {
+    answer = await host.request<unknown>(method, params, 20000)
+  } catch (error) {
+    throw new MutationTransportFailure(method, error instanceof Error ? error.message : String(error))
+  }
+  if (!answer || typeof answer !== 'object' || typeof (answer as MutationResult).action !== 'string') {
+    throw new MutationTransportFailure(method, `replied with ${JSON.stringify(answer)?.slice(0, 160) ?? 'nothing'} instead of a mutation answer`)
+  }
+  return answer as MutationResult
+}
+
+/**
+ * The four verbs, each with the parameter its handler documents.
+ *
+ * `confirmed: true` is only ever passed after a person pressed the button that stated the effect —
+ * that flag is the whole difference between this door and an agent calling the same verb as a tool
+ * (ARCHITECTURE.md § 10). For `setPause` it means something narrower and stated on screen: the user
+ * understood that pausing stops *our* next step and not Hermes' dispatch of tasks that are ready.
+ */
+export const mutations = {
+  createTasks: (input: { workflowId: string; nodeIds?: string[]; assignees?: Record<string, string>; confirmed: boolean }) =>
+    send(RPC.createTasks, {
+      workflow_id: input.workflowId,
+      node_ids: input.nodeIds,
+      assignees: input.assignees,
+      confirmed: input.confirmed,
+    }),
+  handoff: (input: {
+    workflowId: string
+    kind: 'comment' | 'link' | 'review' | 'unblock'
+    nodeId?: string
+    taskId?: string
+    parentNodeId?: string
+    parentTaskId?: string
+    childNodeId?: string
+    childTaskId?: string
+    body?: string
+    summary?: string
+    reviewer?: string
+    confirmed: boolean
+  }) =>
+    send(RPC.handoff, {
+      workflow_id: input.workflowId,
+      kind: input.kind,
+      node_id: input.nodeId,
+      task_id: input.taskId,
+      parent_node_id: input.parentNodeId,
+      parent_task_id: input.parentTaskId,
+      child_node_id: input.childNodeId,
+      child_task_id: input.childTaskId,
+      body: input.body,
+      summary: input.summary,
+      reviewer: input.reviewer,
+      confirmed: input.confirmed,
+    }),
+  attentionReply: (input: { attentionId: number; text: string; resolve?: boolean }) =>
+    send(RPC.attentionReply, {
+      attention_id: input.attentionId,
+      text: input.text,
+      resolve: input.resolve ?? true,
+    }),
+  setPause: (input: { workflowId: string; paused: boolean; reason?: string; confirmed: boolean }) =>
+    send(RPC.pause, {
+      workflow_id: input.workflowId,
+      paused: input.paused,
+      reason: input.reason,
+      confirmed: input.confirmed,
+    }),
 }
 
 /** The one polling rule the pane follows, stated once (ARCHITECTURE.md § 13): the cursor is a

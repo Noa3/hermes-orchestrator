@@ -115,7 +115,7 @@ including which component writes each row and what no one may write at all, is `
 | 4 | Architecture and integration strategy | `ARCHITECTURE.md`: 15 components, per-entity ownership, event schema, DAG validation and revisions, state machines, no-second-scheduler rule, autonomy decision table, variant deltas | Implemented |
 | 5 | Scaffold the dual-layout package and CI | `backend/` + `desktop/` build, `install.sh --dry-run`, migrations, packaging, CI checks | Implemented |
 | 6 | Phase 2 — read-only vertical slice | Orchestrator page: agent discovery, imported Kanban tasks, live graph, session inspector | Implemented |
-| 7 | Phase 3 — interactive orchestration | Validated orchestrator tools, assignment and handoffs, Needs Attention replies, pause/resume | Planned |
+| 7 | Phase 3 — interactive orchestration | Validated orchestrator tools, assignment and handoffs, Needs Attention replies, pause/resume | Implemented |
 | 8 | Phase 4+ — autonomy, tests, release | Advisor, blocker detection, bounded recovery, the mandated test matrix, docs, tagged release | Planned |
 
 Steps 1–5 are Phase 1 groundwork; 6 is Phase 2; 7 is Phase 3; 8 opens Phases 4–7.
@@ -144,6 +144,62 @@ mount — so the graph is live by cursor polling, which is § 13's default and i
 than apologised for. Carried into step 7/8: the package-install door for the desktop half
 (`<package>/desktop/plugin.js` via the installer's `.hermes-package.json` marker) is not wired; the
 supported path remains `install.sh`, which copies the built bundle to `<hermes home>/desktop-plugins/`.
+
+### Step 7 record — the write path, and the door it had to be proven through
+
+Backend, `backend/orchestrator/actions.py` (new). One engine, eight fixed steps per write: read the facts,
+check the pause gate, validate, decide + audit, claim, dispatch, interpret the host's reply, settle. Every
+Kanban effect leaves through the host's own `ctx.dispatch_tool` (`hermes_cli/plugins_context.py:574`) calling
+five Kanban tools that were read in source before any write path existed — `kanban_create`, `kanban_comment`,
+`kanban_link`, `kanban_request_review`, `kanban_unblock` — and their `_ok(...)` success shapes
+(`tools/kanban_tools.py:351`) are what the engine interprets. A refusal is returned as data (`ok: false` +
+`reason` + `gaps`), never raised, so a policy denial is a legible answer and not a broken pane.
+
+`orchestrator.create_tasks` materialises only `is_task` nodes from the *head validated* revision, with an
+assignee either picked per node or read from the node — an unassigned task is skipped, because Kanban never
+dispatches one. `orchestrator.handoff` has exactly four kinds; there is no fifth, because there is no
+re-assign, archive or status tool (`kanban_request_review(reviewer=…)` is the only sanctioned owner change).
+`orchestrator.reply_attention` resolves an item **on the task that raised it**, routing to the `session_id`
+the board reports now, and says so when the task is gone. `orchestrator.pause` writes only our own
+`workflow.status`; it names, in the same sentence everywhere it appears, that the host's dispatcher keeps
+running (§ 9). `PAUSE_SCOPE` lives in `policy.py` so engine, RPC and page quote one string.
+
+Two hard cases were closed honestly rather than papered over. Claim and external effect commit in
+**separate** transactions — holding `BEGIN IMMEDIATE` across a dispatch that spawns a worker would block
+host writers — and that gap is closed by Kanban's own `idempotency_key` plus an intent row, a marker line in
+every comment we write, and a `STALE_CLAIM_S` reclaim, so a repeat answers "already performed" instead of
+creating a second task. And `validate.py`'s registry check no longer guesses: `probe_assignees()` returns
+`None` when the registry module is absent, which becomes a gap and a warning, not a false failure.
+
+Reads that the page needs for those writes: `GET /attention` (`views.attention`) — items grouped per board,
+each with a fresh read of its task (`task_now`, `replyable`), the backend's own `routing_note`, the
+reply-door names, and the pause scope; `/status` carries `attention` counts and `attention_totals`.
+Mutations are mounted **only** via `ctx.register_rpc` (`rpc.py`, 7 methods) — no POST route was added,
+because a POST would be a second mutation door reachable without the click that `confirmed` stands for.
+`preflight` gained `mutations.door`, which reports whether a dispatch handle is actually bound.
+
+Page, `desktop/src/index.tsx`: one `useMutation()` hook for all four verbs (an in-flight guard drops a
+double press; it resolves only after the reply, so callers re-read after the write settled, never racing
+it), a `ConfirmControl` where the tick *is* `confirmed: true` and the button cannot fire unticked, and
+`MutationOutcomeView`, which prints `reason`, `policy.requires[]` and `gaps[]` verbatim — the engine's
+sentence is the UI text. A transport failure is shown as "outcome unknown", not as a refusal. Fifth tab
+**Needs Attention** with a reply box only where the backend says the item is replyable; create/handoff
+controls in the Inspector, where assignee names come only from the `/agents` read and `link` parents only
+from the revision's own bound edges; pause/resume in the header, badge read from a re-fetched `/status`.
+
+Verified by running: `tests/test_actions.py` 38 tests and `tests/test_attention_view.py` 11 tests against
+two real SQLite board files and a fake board that mimics the host's `_ok` replies; suite
+**127 tests OK**; `tools/check_imports.py` 34 files clean; `tools/gen_manifest.py --check`;
+`install.sh --dry-run` 25 files + desktop half; desktop `npm run typecheck && build && check` green,
+externals unchanged (`@hermes/plugin-sdk`, `react`, `react/jsx-runtime`).
+
+Where it stops. Status `Implemented`, not `Tested`, for the page: it is gated by `tsc` and the bundle
+self-check and has no automated UI test (step 8's matrix). The door was proven by reading host source and
+by `probe_mutation_door()` / `preflight` in an offline process; **no write has been executed against a live
+host board**, so step 8's live run is the first end-to-end proof. Assisted-mode handoff is refused by policy
+until the advisor exists — `advisor_recommendation` is unreachable from the UI door by design, and the page
+shows that refusal instead of forging the evidence. No dispatch, nudge, apply-revision, definition edit,
+archive or re-assign control exists (§ 17 unchanged).
 
 ## Working rules
 

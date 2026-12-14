@@ -1,16 +1,36 @@
 /**
- * Hermes Visual Orchestrator — the read-only Orchestrator page (Phase 2 vertical slice).
+ * Hermes Visual Orchestrator — the Orchestrator page: reads plus four deliberate writes.
  *
- * What this page is, and nothing else: four panes over real reads.
+ * What this page is, and nothing else: five panes over real reads.
  *   • Graph + live event log     ← GET /status, /workflows/{id}, /workflows/{id}/validate, /events?after=
  *   • Node inspector             ← the same detail payload + the projection rows (derived state, lease)
  *   • Agents                     ← GET /agents (host profiles + assignees observed on the board)
  *   • Board & import preview     ← GET /board (uri mode=ro) + what an import WOULD validate to
+ *   • Needs Attention            ← GET /attention (+ a reply on the task that raised an item)
  *
- * It writes nothing. There is no apply, no edit, no dispatch and no task mutation on this page —
- * that is ARCHITECTURE.md § 17 ("not built") and it stays that way until the step that defines the
- * mutation contract, so every control here either re-reads or selects. A button that did nothing
- * would be worse than no button, so there are exactly three kinds of control: reload, select, tab.
+ * It is no longer read-only, and the write surface is exactly four verbs — no more, no fewer:
+ *   createTasks  → plugin.hermes-orchestrator.create_tasks
+ *   handoff      → plugin.hermes-orchestrator.handoff          (comment | link | review | unblock)
+ *   attentionReply → plugin.hermes-orchestrator.attention_reply
+ *   setPause     → plugin.hermes-orchestrator.pause
+ * They go over `host.request` (api.ts `send()`), NOT over HTTP: our backend deliberately mounts no POST
+ * route at all, because a POST would be a second mutation surface behind authentication we do not
+ * control and reachable without the click that `confirmed` stands for
+ * (backend/orchestrator/api.py:12-17, backend/orchestrator/rpc.py:8-13; ARCHITECTURE.md § 16). The wire
+ * names above are what the host serves those handlers under — bare method name, namespace forced by the
+ * host (backend/orchestrator/rpc.py:143-144 → hermes_cli/plugin_rpc.py:18).
+ *
+ * What a write on this page guarantees, in code and not in prose:
+ *   • Nothing is sent until a person ticks an acknowledgement, and the sentence next to that tick states
+ *     the real effect. The tick IS `confirmed: true`; the button stays disabled without it (I5, § 10).
+ *   • A refusal is DATA (`ok: false`), never an exception, so `reason`, `gaps[]` and `policy.requires[]`
+ *     are rendered verbatim — the same way `Gaps` renders a backend gap. The UI has no sentence of its
+ *     own to substitute for the engine's (§ 10: authorisation is decided server-side).
+ *   • After any settled verb the affected read is re-fetched and the next render shows what it now says.
+ *     No status is painted locally as if it had happened; the page still has no optimistic state at all.
+ *   • Pause/resume says out loud that Hermes' dispatcher keeps running (§ 9). There is still no dispatch,
+ *     no nudge, no edit of a definition and no apply of a revision here — § 17 "not built" applies to
+ *     those unchanged. A button that implied more than the verb does would be worse than no button.
  *
  * Where the data comes from (all verified in /opt/hermes-agent/apps/desktop, cited in sdk.d.ts):
  *   `ctx.rest` — the plugin-namespaced REST door (src/contrib/plugin.ts:154,396 → src/api/plugins.ts:73).
@@ -30,7 +50,7 @@
  * (src/contrib/plugin.ts:119-121) — which is why every subscription and timer below is disposed.
  */
 import { host, ROUTES_AREA, SIDEBAR_NAV_AREA, useValue, type HermesPlugin, type PluginContext } from '@hermes/plugin-sdk'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import { GraphCanvas, type GraphDoc as CanvasGraph, type ProjectionRow as CanvasProjection } from './graph'
 import {
@@ -43,19 +63,65 @@ import {
 } from './host-sessions'
 import {
   makeApi,
+  MutationTransportFailure,
+  RPC,
   nextCursor,
   ReadFailure,
   PLUGIN_ID,
   type AgentsPayload,
   type Api,
+  type AttentionItem,
+  type AttentionPayload,
+  type BindingRow,
   type BoardPayload,
   type EventRow,
   type Finding,
   type GraphDoc,
+  type GraphEdge,
+  type GraphNode,
+  type MutationResult,
   type ProjectionRow,
   type StatusPayload,
   type ValidateReport,
+  type WorkflowSummary,
 } from './api'
+
+/**
+ * The four verbs as the backend names them, DERIVED from the wire names in `api.ts` rather than retyped.
+ *
+ * A label that names a method the host does not serve is a small lie with long legs, so the strings here
+ * are what `send()` actually calls with the forced namespace stripped (`plugin.<id>.` is added by the host,
+ * hermes_cli/plugin_rpc.py:18 — our own handler keys are in backend/orchestrator/rpc.py:RPC_METHODS). The
+ * short form is therefore greppable in rpc.py, which is the point of printing it on a button at all.
+ */
+const bare = (method: string) => method.replace(`plugin.${PLUGIN_ID}.`, '')
+const VERB = {
+  createTasks: bare(RPC.createTasks),
+  handoff: bare(RPC.handoff),
+  attentionReply: bare(RPC.attentionReply),
+  pause: bare(RPC.pause),
+} as const
+
+/** The four handoff kinds, in the order `actions.py` validates them (backend/orchestrator/actions.py:923
+ *  refuses anything outside `HANDOFF_KINDS`). A fifth kind does not exist: no re-assign, no archive, no
+ *  status edit (§ 17), so nothing here offers one. */
+const HANDOFF_KINDS = ['comment', 'link', 'review', 'unblock'] as const
+type HandoffKind = (typeof HANDOFF_KINDS)[number]
+
+/** Node types that materialise as a Kanban task. Mirrors `TASK_NODE_TYPES` in
+ *  backend/orchestrator/model.py:17; the other types are control-flow nodes and `create_tasks` filters
+ *  them out with `n.is_task` (backend/orchestrator/actions.py:659), so offering them would be a lie. */
+const TASK_NODE_TYPES = ['task', 'review', 'recovery'] as const
+
+/** The sentence the backend attaches to every pause refusal and every accepted pause
+ *  (policy.PAUSE_SCOPE, backend/orchestrator/policy.py:46-50; surfaced to us as
+ *  `attention.controls.paused_means`, backend/orchestrator/views.py:358). It is duplicated here because the
+ *  header offers pause from the /status read, which does not carry it — and § 9 says the UI must never be
+ *  able to disagree with the engine about what pausing does NOT stop. */
+const PAUSE_SCOPE_FALLBACK =
+  'Paused means this plugin will not create or change Kanban work for this workflow. It does not ' +
+  "stop Hermes' dispatcher from dispatching tasks that are already ready — that engine is the " +
+  "host's, and taking it over would be a second scheduler (ARCHITECTURE.md § 9)."
 
 // ----------------------------------------------------------------------------------------------
 // Identity. Source of truth: backend/orchestrator/version.py (PLUGIN_ID, VERSION); the generator
@@ -201,6 +267,71 @@ function useResource<T>(load: () => Promise<T>, deps: readonly unknown[]): [Load
   }, [run])
 
   return [state, run]
+}
+
+/** What one press of a mutation button did. Three states, because the three answers are different
+ *  facts and collapsing them would lie about one of them:
+ *    idle     — nothing pressed yet; render nothing
+ *    running  — a request is in flight; its outcome is UNKNOWN until it comes back (§ 15)
+ *    settled  — we hold either the backend's own `MutationResult`, or the fact that the RPC transport
+ *               itself failed. A transport failure is deliberately not an `ok:false` result: with no
+ *               reply there is no evidence about what happened, and calling it "refused" would be a
+ *               claim this pane cannot make (api.ts:483-491 `MutationTransportFailure`). */
+type MutationPhase = 'idle' | 'running' | 'settled'
+
+type MutationOutcome = {
+  phase: MutationPhase
+  /** The last thing this control tried, kept while running so the label can say WHICH verb is in flight. */
+  label: string | null
+  result: MutationResult | null
+  transportError: string | null
+}
+
+const IDLE_MUTATION: MutationOutcome = { phase: 'idle', label: null, result: null, transportError: null }
+
+/** One hook for all four verbs — the mechanics are identical and a per-verb copy would be four places to
+ *  keep honest.
+ *
+ *  Why a ref guards the in-flight case instead of just disabling the button: the host repaints this pane
+ *  on its own schedule, so a double-click can land between the click and the re-render that would disable
+ *  anything. The backend is idempotency-keyed and answers a repeat with "already performed"
+ *  (backend/orchestrator/actions.py:1013-1017), but a UI that lets two sends leave is a UI that shows two
+ *  outcomes for one action, so the second press is dropped here.
+ *
+ *  `run` leaves the settled outcome in `.outcome` for rendering and resolves only once it is settled, so a
+ *  caller can await it before reloading: the re-read then happens after the write settled rather than
+ *  racing it. That ordering is what keeps this page free of optimistic state. */
+function useMutation() {
+  const [outcome, setOutcome] = useState<MutationOutcome>(IDLE_MUTATION)
+  const inFlight = useRef(false)
+
+  const run = useCallback(async (fn: () => Promise<MutationResult>, label: string): Promise<void> => {
+    if (inFlight.current) return
+    inFlight.current = true
+    setOutcome({ phase: 'running', label, result: null, transportError: null })
+    let settled: MutationOutcome
+    try {
+      // A refusal arrives as a value here — `api.mutate.*` never throws on `ok:false` (api.ts:487-490).
+      settled = { phase: 'settled', label, result: await fn(), transportError: null }
+    } catch (error) {
+      settled = {
+        phase: 'settled',
+        label,
+        result: null,
+        transportError: error instanceof Error ? error.message : String(error),
+      }
+    } finally {
+      inFlight.current = false
+    }
+    setOutcome(settled)
+  }, [])
+
+  const reset = useCallback(() => {
+    if (inFlight.current) return
+    setOutcome(IDLE_MUTATION)
+  }, [])
+
+  return { outcome, run, reset }
 }
 
 function ReadState<T>({ read, label }: { read: Load<T>; label: string }): JSX.Element | null {
@@ -378,6 +509,245 @@ function Findings({ findings }: { findings: Finding[] }): JSX.Element | null {
         ))}
       </tbody>
     </table>
+  )
+}
+
+/** Pulls the task ids a verb actually wrote out of `result.effect`.
+ *
+ *  Every id shown on this page comes from here — nothing is composed from what we sent. The backend's
+ *  effect carries its own shape per verb (`created[].task_id` for create_tasks, actions.py:841-843;
+ *  `target_task` for a handoff, actions.py:1057; `task_id`/`comment_id` for a reply, actions.py:1200-1201),
+ *  so a person can see WHICH real task was written rather than trusting the pane's arithmetic. */
+/** A value out of a `Record<string, unknown>` backend row, rendered as text or as an honest dash. The
+ *  created/skipped rows are typed loosely because their keys differ per verb (actions.py:841 vs :744), so
+ *  this keeps the table from printing "[object Object]" and from pretending a key exists. */
+function cellText(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return JSON.stringify(value)
+}
+
+function effectTaskIds(effect: Record<string, unknown> | undefined): string[] {
+  if (!effect) return []
+  const out = new Set<string>()
+  const single = ['target_task', 'task_id'] as const
+  for (const key of single) {
+    const v = effect[key]
+    if (typeof v === 'string' && v !== '') out.add(v)
+  }
+  const created = effect.created
+  if (Array.isArray(created)) {
+    for (const row of created) {
+      if (row && typeof row === 'object') {
+        const t = (row as Record<string, unknown>).task_id
+        if (typeof t === 'string' && t !== '') out.add(t)
+      }
+    }
+  }
+  return [...out]
+}
+
+/** The reply a mutation left behind. Refused and accepted answers are rendered with the same honesty
+ *  treatment as a read: `reason` verbatim, `gaps[]` through `Gaps`, `policy.requires[]` verbatim.
+ *
+ *  There is deliberately no rephrasing here. § 10 puts the decision server-side and I5 makes "no data" a
+ *  value, so the engine's sentence IS the UI text; a generic "something went wrong" would hide the one
+ *  string that says what to do next (a missing tick, a paused workflow, an unbound task).
+ *
+ *  `onDismiss` exists because an answer REPLACES the control that produced it, and a refusal that leaves no
+ *  way back is a dead end: after a person resumes the workflow or picks an assignee, the same node has to be
+ *  offerable again without hunting for another node to select. Dismissing forgets only the answer we already
+ *  displayed — it does not retry, re-tick or undo anything, so it cannot misreport what the backend did. */
+function MutationOutcomeView({
+  outcome,
+  onDismiss,
+}: {
+  outcome: MutationOutcome
+  onDismiss?: () => void
+}): JSX.Element | null {
+  if (outcome.phase === 'idle') return null
+  if (outcome.phase === 'running') {
+    // Unknown-outcome state (§ 15): the request is out there and we refuse to imply anything about it.
+    return <div style={S.empty}>{outcome.label ?? 'The request'}: sent, waiting for the answer…</div>
+  }
+  if (outcome.transportError !== null) {
+    return (
+      <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+        <Row label="transport" value={outcome.transportError} />
+        <div style={{ ...S.empty, padding: '0.3rem 0 0' }}>
+          No reply arrived, so this page cannot say whether anything was written. Nothing is claimed below;
+          reload and read the state itself. The verb would be safe to press again — it is idempotency-keyed
+          ({VERB.handoff} / {VERB.createTasks} answer a repeat with "already performed") — but that is the
+          backend's guarantee, not evidence from this pane.
+        </div>
+      </div>
+    )
+  }
+  const r = outcome.result
+  if (r === null) return null
+  const ids = effectTaskIds(r.effect)
+  const requires = r.policy?.requires ?? []
+  const breached = r.policy?.limits_breached ?? []
+  return (
+    <div style={{ borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+      <Row label={r.ok ? 'written' : 'refused'} value={r.reason} />
+      {r.policy && (
+        <Row
+          label="policy"
+          alt
+          value={`${r.policy.action} · mode says ${r.policy.allowed ? 'allowed' : 'not allowed'} — ${r.policy.reason}`}
+        />
+      )}
+      {requires.length > 0 && (
+        <>
+          <div style={{ ...S.cardBody, paddingBottom: 0 }}>This call did not satisfy:</div>
+          {/* Verbatim requirement names, same list idiom as `Gaps` — they are greppable in policy.py. */}
+          <ul style={{ ...S.gaps, ...S.cardBody, paddingTop: 0 }}>
+            {requires.map((req, i) => (
+              <li key={i} style={S.mono}>
+                {req}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {breached.length > 0 && (
+        <ul style={{ ...S.gaps, ...S.cardBody }}>
+          {breached.map((b, i) => (
+            <li key={i} style={S.mono}>
+              limit breached: {b}
+            </li>
+          ))}
+        </ul>
+      )}
+      {ids.length > 0 && <Row label="task(s)" alt value={ids.join(', ')} />}
+      {r.effect?.kanban_writes !== undefined && (
+        <Row label="kanban" alt value={String(r.effect.kanban_writes)} />
+      )}
+      {Array.isArray(r.created) && r.created.length > 0 && (
+        <table style={{ ...S.table, marginTop: '0.3rem' }}>
+          <thead>
+            <tr>
+              <th style={S.th}>node</th>
+              <th style={S.th}>task created</th>
+              <th style={S.th}>assignee</th>
+              <th style={S.th}>status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.created.map((c, i) => (
+              <tr key={i}>
+                <td style={{ ...S.td, ...S.mono }}>{cellText(c.node_id)}</td>
+                <td style={{ ...S.td, ...S.mono }}>{cellText(c.task_id)}</td>
+                <td style={S.td}>{cellText(c.assignee)}</td>
+                <td style={S.td}>{cellText(c.status)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {Array.isArray(r.skipped) && r.skipped.length > 0 && (
+        <>
+          <div style={{ ...S.cardBody, paddingBottom: 0 }}>Not created:</div>
+          <ul style={{ ...S.gaps, ...S.cardBody, paddingTop: 0 }}>
+            {r.skipped.map((s, i) => (
+              <li key={i}>
+                <span style={S.mono}>{cellText(s.node_id)}</span> — {cellText(s.reason)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <Gaps gaps={r.gaps} />
+      {onDismiss && (
+        <div style={{ ...S.cardBody, display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+          <button type="button" style={S.button} onClick={onDismiss}>
+            Dismiss answer
+          </button>
+          <span style={{ opacity: 0.7, fontSize: 12 }}>
+            hides this reply only — it does not send anything again or change what happened
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The acknowledgement tick, and the sentence beside it.
+ *
+ *  `ack` is what becomes `confirmed: true` on the wire, so this component owns the whole claim that the
+ *  backend's `explicit_user_confirmation` / `user_understands_board_keeps_running` requirements rest on
+ *  (backend/orchestrator/policy.py:348-350, :376). Two consequences are structural here rather than by
+ *  convention: the button cannot be pressed unticked, and there is no other path that sends `confirmed`.
+ *  The caller supplies the plain-English effect text; this component never writes one itself. */
+function ConfirmControl({
+  ack,
+  onAck,
+  disabled,
+  busy,
+  buttonLabel,
+  onClick,
+  children,
+}: {
+  ack: boolean
+  onAck: (next: boolean) => void
+  /** Why the action cannot be offered at all right now (no target, no assignee option…). Shown verbatim. */
+  disabled: string | null
+  busy: boolean
+  buttonLabel: string
+  onClick: () => void
+  children: ReactNode
+}): JSX.Element {
+  const blocked = disabled !== null
+  return (
+    <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+      <label style={{ display: 'flex', gap: '0.45rem', alignItems: 'flex-start', cursor: blocked ? 'default' : 'pointer' }}>
+        <input type="checkbox" checked={ack} disabled={blocked || busy} onChange={(e) => onAck(e.target.checked)} />
+        <span>{children}</span>
+      </label>
+      {blocked && <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>{disabled}</div>}
+      <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginTop: '0.45rem' }}>
+        <button type="button" style={S.button} disabled={blocked || busy || !ack} onClick={onClick}>
+          {busy ? 'sending…' : buttonLabel}
+        </button>
+        {!blocked && !ack && <span style={{ opacity: 0.7, fontSize: 12 }}>tick the line above first</span>}
+      </div>
+    </div>
+  )
+}
+
+/** Small labelled text field in the pane's idiom. `value`/`onChange` only — the value stays in the
+ *  calling control so a refusal leaves what the person typed exactly where it was typed. */
+function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+  multiline,
+}: {
+  label: string
+  value: string
+  onChange: (next: string) => void
+  placeholder?: string
+  multiline?: boolean
+}): JSX.Element {
+  const style = {
+    font: 'inherit',
+    width: '100%',
+    boxSizing: 'border-box' as const,
+    padding: '0.25rem 0.35rem',
+    borderRadius: 4,
+  }
+  return (
+    <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
+      <span style={S.label}>{label}</span>
+      {multiline ? (
+        <textarea style={style} rows={3} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input style={style} type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      )}
+    </label>
   )
 }
 
@@ -694,16 +1064,23 @@ function BoardPane({ api }: { api: Api }): JSX.Element {
   )
 }
 
-function Inspector({ api, workflowId, nodeId, onSelectNode }: {
+function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
   api: Api
   workflowId: string | null
   nodeId: string | null
   onSelectNode: (id: string) => void
+  /** The page's /status reload. A write changes bindings and possibly the workflow status, both of which
+   *  the header badges read from /status, so a settled verb re-reads the detail AND that. */
+  reloadStatus: () => void
 }): JSX.Element {
   const [detail, reload] = useResource(
     () => (workflowId ? api.detail(workflowId) : Promise.reject(new Error('no workflow selected'))),
     [workflowId],
   )
+  // The assignee picker's options come from this read only. It is a second resource on purpose: /agents is
+  // the payload that already answers "who can be assigned here" (host profiles + board history), and
+  // inventing names in the pane would let a mutation carry an assignee nothing has ever observed.
+  const [agents] = useResource(() => api.agents(), [])
   const d = detail.data
   const select = (id: string | null): void => {
     if (id !== null) onSelectNode(id)
@@ -759,6 +1136,20 @@ function Inspector({ api, workflowId, nodeId, onSelectNode }: {
           <Row label="seen at" value={projection?.seen_at ?? '—'} alt />
         </div>
       )}
+      {node && workflowId !== null && (
+        <NodeControls
+          api={api}
+          workflowId={workflowId}
+          node={node}
+          binding={binding}
+          agents={agents.data}
+          revision={d.head_revision}
+          edges={d.head_graph?.edges ?? []}
+          bindings={d.bindings}
+          reloadDetail={reload}
+          reloadStatus={reloadStatus}
+        />
+      )}
       {node && related.length > 0 && (
         <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
           <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
@@ -786,6 +1177,462 @@ function Inspector({ api, workflowId, nodeId, onSelectNode }: {
       </div>
     </Card>
   )
+}
+
+/** Pause / resume THIS PLUGIN's control plane for one workflow.
+ *
+ *  The scope sentence sits above the tick, not below the button: `confirmed` is the evidence the policy
+ *  requires a person to have understood the scope (backend/orchestrator/policy.py:321-329 →
+ *  `user_understands_board_keeps_running`), so it has to be readable before the tick, and it comes from
+ *  the backend's own `attention.controls.paused_means` whenever that read is available. The button says
+ *  "our next step", never "the board": pausing writes our workflow row and nothing else — there is no
+ *  Kanban call in this verb at all (backend/orchestrator/actions.py:1234-1240).
+ *
+ *  What the badge shows afterwards is `workflow.status` from the re-read, not the value that was clicked.
+ *  The backend can answer `ok:false` for honest reasons — already paused, not paused, or a refusal — and
+ *  in every one of those cases the status did not move, so painting the clicked value would be false
+ *  (backend/orchestrator/actions.py:1225-1232). */
+function PauseControl({ api, workflow, reloadStatus, pausedMeans }: {
+  api: Api
+  workflow: WorkflowSummary | null
+  reloadStatus: () => void
+  pausedMeans: string
+}): JSX.Element {
+  const mutation = useMutation()
+  const [ack, setAck] = useState(false)
+  // The tick is per intent: switching from pause to resume asks the question again.
+  const [intent, setIntent] = useState<'pause' | 'resume'>('pause')
+
+  const status = workflow?.status ?? null
+  const isPaused = status === 'paused'
+  const wantPaused = intent === 'pause'
+
+  // Selecting another workflow, or a re-read that moved the status, invalidates both the tick and an
+  // outcome that no longer describes this row.
+  useEffect(() => {
+    setAck(false)
+    setIntent(isPaused ? 'resume' : 'pause')
+    mutation.reset()
+  }, [workflow?.workflow_id, isPaused])
+
+  if (workflow === null) {
+    return (
+      <span style={{ ...S.badge, cursor: 'default' }} title="No workflow selected — pause is per workflow.">
+        pause: no workflow selected
+      </span>
+    )
+  }
+
+  const busy = mutation.outcome.phase === 'running'
+  const effect = wantPaused
+    ? `I understand this stops ${PLUGIN_ID} from creating or changing Kanban work for “${workflow.title ?? workflow.workflow_id}”. It does NOT stop Hermes’ dispatcher: tasks that are already ready keep being dispatched by the host.`
+    : `I understand this lets ${PLUGIN_ID} create and change Kanban work for “${workflow.title ?? workflow.workflow_id}” again. The status goes back to running (or validated if no revision exists); we do not guess what the status was before the pause — Kanban is the truth about the work.`
+
+  return (
+    <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
+      <span style={{ ...S.badge, ...(isPaused ? S.badgeStale : undefined) }}>
+        workflow status (re-read): {status ?? 'unknown'}
+      </span>
+      <span style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
+        <button
+          type="button"
+          style={S.button}
+          disabled={busy}
+          onClick={() => {
+            setIntent(isPaused ? 'resume' : 'pause')
+            setAck(false)
+            mutation.reset()
+          }}
+        >
+          {isPaused ? 'Resume our control plane' : 'Pause our control plane'}
+        </button>
+      </span>
+      {mutation.outcome.phase === 'settled' && (
+        <div style={{ ...S.card, maxWidth: 620, marginBottom: 0 }}>
+          <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
+        </div>
+      )}
+      {mutation.outcome.phase !== 'settled' && (
+        <>
+          <p style={{ ...S.note, margin: 0, fontSize: 12 }}>{pausedMeans}</p>
+          <ConfirmControl
+            ack={ack}
+            onAck={setAck}
+            disabled={null}
+            busy={busy}
+            buttonLabel={wantPaused ? `Send ${VERB.pause} (paused: true)` : `Send ${VERB.pause} (paused: false)`}
+            onClick={() => {
+              void mutation
+                .run(
+                  () => api.mutate.setPause({ workflowId: workflow.workflow_id, paused: wantPaused, confirmed: true }),
+                  `${VERB.pause} for ${workflow.workflow_id}`,
+                )
+                // Re-read first, render second: the badge above must show what /status now says.
+                .then(() => {
+                  setAck(false)
+                  reloadStatus()
+                })
+            }}
+          >
+            {effect}
+          </ConfirmControl>
+        </>
+      )}
+    </span>
+  )
+}
+
+/** Why `create_tasks` cannot be offered for this node right now, in the backend's own terms.
+ *
+ *  These mirror the skips the executor itself performs (backend/orchestrator/actions.py:735-747): a node
+ *  that is not a task node is never materialised, an already-bound one is refused as "nothing to create"
+ *  (:662-671), and a node with no assignee in the pick AND none in its definition is skipped because
+ *  Kanban never dispatches an unassigned task. Offering a send that the backend would only skip would be
+ *  a fake control, so each case disables the button and says which precondition is missing. */
+function createBlocked(
+  nodeType: string,
+  taskId: string | null,
+  optionCount: number,
+  agentsUnloaded: boolean,
+): string | null {
+  if (!(TASK_NODE_TYPES as readonly string[]).includes(nodeType)) {
+    return `${nodeType} is not a task node (task, review and recovery are), so this node never becomes a Kanban task.`
+  }
+  if (taskId !== null) {
+    return `This node is already bound to task ${taskId}; the backend answers "nothing to create: every selected task node is already bound", so nothing is offered.`
+  }
+  if (optionCount === 0) {
+    return agentsUnloaded
+      ? 'The /agents read has not arrived yet, so there is no assignee list to pick from. Nothing is sent until it loads — an invented name would be refused as unconfirmed by the Registry probe.'
+      : 'The /agents read returned no profiles and no observed assignees, so there is nothing honest to pick. The backend skips a create with no assignee rather than making a task nobody owns, so the choice cannot be faked here.'
+  }
+  return null
+}
+
+/** The two write controls for the selected node: make its Kanban task, and hand work over to it.
+ *
+ *  Both are offered only where the backend can resolve a target: `create_tasks` needs an UNBOUND task
+ *  node (backend/orchestrator/actions.py:662-671 refuses an already-bound one), and every handoff kind
+ *  needs a task that is BOUND to this workflow — an unbound task belongs to whoever created it and the
+ *  refusal is structural, whatever the autonomy mode says (actions.py:958-963). So the disabled reason
+ *  shown here is the real precondition, not a decoration. */
+function NodeControls({ api, workflowId, revision, node, binding, agents, edges, bindings, reloadDetail, reloadStatus }: {
+  api: Api
+  workflowId: string
+  /** Head revision the edges came from, shown so the parent list can be traced to a stored revision. */
+  revision: number
+  node: GraphNode
+  binding: BindingRow | null
+  agents: AgentsPayload | null
+  /** Edges of the stored head revision — a dependency the definition actually records, not one inferred
+   *  here (model.py:98-99 stores them; views.py:159 returns that doc). */
+  edges: GraphEdge[]
+  /** All bindings of this workflow, so a parent's task id can be shown instead of guessed. */
+  bindings: BindingRow[]
+  reloadDetail: () => void
+  reloadStatus: () => void
+}): JSX.Element {
+  const create = useMutation()
+  const handoff = useMutation()
+  const [assignee, setAssignee] = useState('')
+  const [createAck, setCreateAck] = useState(false)
+  const [kind, setKind] = useState<HandoffKind>('comment')
+  const [body, setBody] = useState('')
+  const [summary, setSummary] = useState('')
+  const [reviewer, setReviewer] = useState('')
+  const [handoffAck, setHandoffAck] = useState(false)
+  /** The parent task chosen for a `link`, always a value read from the revision's own edges. */
+  const [parentId, setParentId] = useState('')
+
+  const taskId = binding ? String(binding.kanban_task_id) : null
+  const isTaskNode = (TASK_NODE_TYPES as readonly string[]).includes(node.type)
+
+  // Assignee options are the ones the reads actually reported — never a name typed into this pane.
+  // `agents.profiles` is the host's profile list and `observed_assignees` the board's own task history
+  // (api.ts:297-305); both feed the backend's assignee probe (validate.probe_assignees, actions.py:691).
+  const options = useMemo(() => {
+    if (!agents) return []
+    const names = new Set<string>()
+    // `profiles` is the host profile read wrapped with its source and gaps (api.ts:178), so the rows live
+    // one level down; reading them here means an assignee name on the wire always came from a real read.
+    for (const p of agents.profiles.agents) if (p.name !== '') names.add(p.name)
+    for (const a of agents.observed_assignees) if (a !== '') names.add(a)
+    return [...names].sort()
+  }, [agents])
+
+  // Parent candidates for a `link`: incoming edges of this node in the stored revision, narrowed to the
+  // ones whose task is bound to THIS workflow — because the backend refuses to link against an unbound
+  // task whatever the mode says (actions.py:944-963). An edge with no binding is listed as such rather
+  // than dropped silently: "bind or create that parent first" is information, silence is not.
+  const parentOptions = useMemo(() => {
+    const boundByNode = new Map(bindings.map((b) => [String(b.node_id), String(b.kanban_task_id)]))
+    return edges
+      .filter((e) => e.target === node.id)
+      .map((e) => ({ nodeId: e.source, taskId: boundByNode.get(e.source) ?? null }))
+  }, [edges, bindings, node.id])
+
+  const linkableParents = parentOptions.filter((o) => o.taskId !== null)
+
+  // Reset the whole form when the selection moves: an acknowledgement belongs to one target, and text
+  // typed for task A must not be sendable against task B.
+  // Reset on node change only — deliberately NOT on `taskId`. When our own create binds the node, the
+  // re-read moves `taskId` from null to a task id; that is the result we are reporting, so wiping the
+  // outcome at that moment would hide the proof that the write worked.
+  useEffect(() => {
+    setAssignee('')
+    setCreateAck(false)
+    create.reset()
+  }, [node.id])
+
+  useEffect(() => {
+    setHandoffAck(false)
+    setBody('')
+    setSummary('')
+    setReviewer('')
+    setParentId('')
+    handoff.reset()
+  }, [node.id, taskId, kind])
+
+  const handoffBlocked: string | null = !isTaskNode
+    ? `${node.type} is a control-flow node; the four handoffs write to a Kanban task and only task, review and recovery nodes have one.`
+    : taskId === null
+      ? 'This node has no Kanban task bound to it, so there is nothing to hand off to. Create the task first, or import the board that already has it.'
+      : kind === 'comment' && body.trim() === ''
+        ? 'a comment handoff needs the text to write — the backend refuses an empty body rather than posting a blank comment.'
+        : kind === 'review' && summary.trim() === ''
+          ? 'kanban_request_review needs a summary of what was done; without one nothing is sent.'
+          : kind === 'link' && linkableParents.length === 0
+            ? 'A link needs a parent task this workflow owns. This revision records no incoming edge for this node whose source is bound to a Kanban task, so any parent would be a guess — nothing is offered.'
+            : kind === 'link' && parentId === ''
+              ? 'Pick which recorded parent this node should be linked under; the option list is the revision’s own edges, so the choice is between real dependencies.'
+              : null
+
+  return (
+    <div style={{ borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+      {/* --- verb 1: create the Kanban task for this node ------------------------------------- */}
+      <div style={{ ...S.cardBody, borderBottom: '1px solid rgba(128,128,128,0.15)' }}>
+        <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
+          Write · {VERB.createTasks}
+        </div>
+        <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>
+          Creates one Kanban task on the board this workflow is pinned to ({workflowId}). There is no
+          re-assign tool in Hermes, so the assignee you pick here is fixed at creation.
+        </div>
+        <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
+          <span style={S.label}>assignee (from {agents ? '/agents' : 'the agents read, not loaded yet'})</span>
+          <select
+            value={assignee}
+            disabled={options.length === 0}
+            onChange={(e) => {
+              setAssignee(e.target.value)
+              // The sentence below names the assignee, so a new pick is a different action and has to be
+              // ticked again.
+              setCreateAck(false)
+            }}
+            style={{ font: 'inherit', maxWidth: '100%' }}
+          >
+            {options.length === 0 ? (
+              <option value="">no assignee option available</option>
+            ) : (
+              <>
+                {/* No "keep the definition's assignee" option: `user_choice` is satisfied by the pick itself
+                    (policy.py:351-353), so leaving it empty would send a create the Manual policy refuses. */}
+                <option value="">select an assignee…</option>
+                {options.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </>
+            )}
+          </select>
+        </label>
+      </div>
+      {create.outcome.phase === 'settled' && (
+        <MutationOutcomeView outcome={create.outcome} onDismiss={create.reset} />
+      )}
+      {create.outcome.phase !== 'settled' && (
+        <ConfirmControl
+          ack={createAck}
+          onAck={setCreateAck}
+          busy={create.outcome.phase === 'running'}
+          disabled={
+            createBlocked(node.type, taskId, options.length, agents === null) ??
+            (assignee === ''
+              ? 'Pick which profile from the list above. The backend counts that pick as the user choice ' +
+                '(policy.py:351-353); without it there is no evidence of a choice and the create is refused.'
+              : null)
+          }
+          buttonLabel={`Send ${VERB.createTasks}`}
+          onClick={() => {
+            void create
+              .run(
+                () =>
+                  api.mutate.createTasks({
+                    workflowId,
+                    nodeIds: [node.id],
+                    ...(assignee === '' ? {} : { assignees: { [node.id]: assignee } }),
+                    confirmed: true,
+                  }),
+                `${VERB.createTasks} for ${node.id}`,
+              )
+              .then(() => {
+                setCreateAck(false)
+                reloadDetail()
+                reloadStatus()
+              })
+          }}
+        >
+          I understand this creates a real Kanban task on the board for node “{node.title ?? node.id}”{' '}
+          assigned to {assignee} — fixed at creation, because Hermes has no re-assign tool — and that
+          Hermes’ dispatcher, not this plugin, decides when it runs.
+        </ConfirmControl>
+      )}
+
+      {/* --- verb 2: handoff -------------------------------------------------------------------- */}
+      <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+        <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
+          Write · {VERB.handoff}
+        </div>
+        <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
+          {HANDOFF_KINDS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              style={{ ...S.tab, ...(k === kind ? S.tabOn : undefined) }}
+              onClick={() => setKind(k)}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+        <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>{handoffBlurb(kind)}</div>
+        {taskId !== null && <Row label="target task" value={taskId} />}
+        {kind === 'comment' && (
+          <Field label="body — written verbatim as a kanban_comment" value={body} onChange={setBody} multiline />
+        )}
+        {kind === 'review' && (
+          <>
+            <Field label="summary — what was done (required by kanban_request_review)" value={summary} onChange={setSummary} multiline />
+            <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
+              <span style={S.label}>reviewer (optional, from /agents)</span>
+              <select
+                value={reviewer}
+                disabled={options.length === 0}
+                onChange={(e) => setReviewer(e.target.value)}
+                style={{ font: 'inherit', maxWidth: '100%' }}
+              >
+                {options.length === 0 ? (
+                  <option value="">no reviewer option available</option>
+                ) : (
+                  <>
+                    <option value="">— leave the current owner —</option>
+                    {options.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </>
+                )}
+              </select>
+            </label>
+          </>
+        )}
+        {kind === 'link' && (
+          <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
+            <span style={S.label}>parent task (incoming edges of this node in revision {revision})</span>
+            <select
+              value={parentId}
+              disabled={linkableParents.length === 0}
+              onChange={(e) => setParentId(e.target.value)}
+              style={{ font: 'inherit', maxWidth: '100%' }}
+            >
+              {linkableParents.length === 0 ? (
+                <option value="">no bound parent task in this revision</option>
+              ) : (
+                <>
+                  <option value="">select a parent…</option>
+                  {linkableParents.map((o) => (
+                    <option key={o.nodeId} value={o.taskId ?? ''}>
+                      {`${o.taskId} ← ${o.nodeId}`}
+                    </option>
+                  ))}
+                </>
+              )}
+            </select>
+            {parentOptions.length > 0 && linkableParents.length === 0 && (
+              <span style={{ ...S.empty, padding: 0 }}>
+                This node has incoming edges from{' '}
+                {parentOptions.map((o) => o.nodeId).join(', ')} but none of those nodes is bound to a Kanban
+                task of this workflow, so there is no parent to link against — the backend refuses to link
+                against an unbound task (actions.py:944-963). Create or import that parent first.
+              </span>
+            )}
+          </label>
+        )}
+      </div>
+      {handoff.outcome.phase === 'settled' && (
+        <MutationOutcomeView outcome={handoff.outcome} onDismiss={handoff.reset} />
+      )}
+      {handoff.outcome.phase !== 'settled' && (
+        <ConfirmControl
+          ack={handoffAck}
+          onAck={setHandoffAck}
+          busy={handoff.outcome.phase === 'running'}
+          disabled={handoffBlocked}
+          buttonLabel={`Send ${VERB.handoff} (${kind})`}
+          onClick={() => {
+            void handoff
+              .run(
+                () =>
+                  api.mutate.handoff({
+                    workflowId,
+                    kind,
+                    nodeId: node.id,
+                    ...(kind === 'comment' ? { body: body.trim() } : {}),
+                    ...(kind === 'review'
+                      ? { summary: summary.trim(), ...(reviewer === '' ? {} : { reviewer }) }
+                      : {}),
+                    // For `link` the backend resolves BOTH ends on its own (actions.py:943-951): the child
+                    // is this node's bound task, the parent is the task id read from the revision's edge —
+                    // never a name typed here.
+                    ...(kind === 'link' ? { childTaskId: taskId ?? undefined, parentTaskId: parentId } : {}),
+                    confirmed: true,
+                  }),
+                `${VERB.handoff} ${kind} on ${node.id}`,
+              )
+              .then(() => {
+                setHandoffAck(false)
+                reloadDetail()
+                reloadStatus()
+              })
+          }}
+        >
+          {handoffAckSentence(kind, taskId, node, reviewer, parentId)}
+        </ConfirmControl>
+      )}
+    </div>
+  )
+}
+
+/** One honest sentence per kind about what the write does. These describe the tool the backend calls —
+ *  `kanban_comment` / `kanban_link` / `kanban_request_review` / `kanban_unblock`
+ *  (backend/orchestrator/actions.py:987-1001) — and nothing more, because there is no fifth kind. */
+function handoffBlurb(kind: HandoffKind): string {
+  if (kind === 'comment') return 'Writes a kanban_comment on the bound task. The host decides which worker sees it; this plugin does not wake a session.'
+  if (kind === 'link') return 'Adds a parent→child dependency with kanban_link, after the fact. It makes work available in an order; it does not dispatch anything.'
+  if (kind === 'review') return 'Moves the task to review with kanban_request_review. If you name a reviewer, that tool reassigns the task — the host’s own reassignment, not ours.'
+  return 'kanban_unblock: the only sanctioned wake from blocked. It changes the task’s state on the board; the dispatcher still decides when it runs.'
+}
+
+function handoffAckSentence(
+  kind: HandoffKind,
+  taskId: string | null,
+  node: GraphNode,
+  reviewer: string,
+  parentTaskId: string,
+): string {
+  const target = taskId ?? `the task bound to ${node.id}`
+  if (kind === 'comment') return `I understand this posts the text above as a comment on Kanban task ${target} — visible to whoever reads that task, and it cannot be taken back from here.`
+  if (kind === 'link') return `I understand this links Kanban task ${parentTaskId} as the PARENT of ${target}, so the board gates ${target} behind it — a dependency another profile's work now waits on.`
+  if (kind === 'review') return `I understand this moves Kanban task ${target} to review${reviewer === '' ? '' : ` and reassigns it to ${reviewer}`}, which is a write another profile can see.`
+  return `I understand this unblocks Kanban task ${target} on the board, making it eligible for Hermes’ dispatcher.`
 }
 
 /** Live + stored sessions, read from the HOST (not from our backend), refreshed by the one gateway
@@ -988,8 +1835,200 @@ function HostStateCard({ viewport }: { viewport: { width: number; height: number
   )
 }
 
-const TABS = ['graph', 'board', 'agents', 'sessions'] as const
+const TABS = ['graph', 'board', 'agents', 'sessions', 'attention'] as const
 type Tab = (typeof TABS)[number]
+
+/** The four states this filter offers. `open`, `resolved` and `dismissed` are the backend's own
+ *  `ATTENTION_STATES`; `all` is accepted by the read and means "no state clause"
+ *  (backend/orchestrator/views.py:284-290). Anything else would make the backend add a gap and quietly
+ *  fall back to open, so nothing here sends one. */
+const ATTENTION_FILTERS = ['open', 'resolved', 'dismissed', 'all'] as const
+type AttentionFilter = (typeof ATTENTION_FILTERS)[number]
+
+/** One item's reply box. It exists only when the backend said this item can be answered — see
+ *  `AttentionItem.replyable`, which is a fresh read of the task and its `session_id`
+ *  (backend/orchestrator/views.py:341-347), not a property of the item row. */
+function AttentionReply({ api, item, onSettled }: {
+  api: Api
+  item: AttentionItem
+  onSettled: () => void
+}): JSX.Element {
+  const mutation = useMutation()
+  const [text, setText] = useState('')
+  const [ack, setAck] = useState(false)
+
+  // Drop what was typed only when the reply belongs to a DIFFERENT item. A re-read that moved this same
+  // item's state (resolved by another door) must not wipe a refusal this pane just rendered: the outcome is
+  // evidence about the send we performed, and it stays until the person moves on or presses Re-read.
+  useEffect(() => {
+    setText('')
+    setAck(false)
+    mutation.reset()
+  }, [item.id])
+
+  const busy = mutation.outcome.phase === 'running'
+  return (
+    <div style={{ borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+      {mutation.outcome.phase === 'settled' && (
+        <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
+      )}
+      {mutation.outcome.phase !== 'settled' && (
+        <>
+          <div style={{ ...S.cardBody, paddingBottom: 0 }}>
+            <Field
+              label={`reply to item #${item.id} — written as a kanban_comment on task ${item.kanban_task_id ?? '—'}`}
+              value={text}
+              onChange={setText}
+              multiline
+            />
+          </div>
+          <ConfirmControl
+            ack={ack}
+            onAck={setAck}
+            busy={busy}
+            disabled={text.trim() === '' ? 'The reply is empty — the backend refuses it and leaves the item open, so nothing is offered.' : null}
+            buttonLabel={`Send ${VERB.attentionReply}`}
+            onClick={() => {
+              void mutation
+                .run(
+                  () => api.mutate.attentionReply({ attentionId: item.id, text: text.trim() }),
+                  `${VERB.attentionReply} #${item.id}`,
+                )
+                // The list is the truth about whether this item is now resolved; re-read it.
+                .then(() => {
+                  setAck(false)
+                  onSettled()
+                })
+            }}
+          >
+            I understand this posts the text above as a comment on Kanban task{' '}
+            {item.kanban_task_id ?? '—'} and marks attention item #{item.id} resolved. The host — not this
+            plugin — decides which worker reads that comment, and the author identity on it is the host’s.
+          </ConfirmControl>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** § 12 Needs Attention centre: what is stuck, what was observed, what has been tried, and — only where a
+ *  task can actually receive it — an answer that goes back to the work.
+ *
+ *  Two facts decide whether a reply box appears, and both are reads: the item's Kanban task must still be
+ *  on the board, and that task must carry a `session_id` (views.py:341-347). Where either is false the pane
+ *  shows the backend's own reason instead of a box, because an answer that posts into nowhere is worse than
+ *  none (§ 12). */
+function AttentionView({ api, workflowId }: { api: Api; workflowId: string | null }): JSX.Element {
+  const [stateFilter, setStateFilter] = useState<AttentionFilter>('open')
+  // Filtered by the displayed workflow so this pane cannot answer an item beside a graph of another one.
+  const [attention, reload] = useResource(
+    () => api.attention({ state: stateFilter, limit: 60, ...(workflowId === null ? {} : { workflowId }) }),
+    [stateFilter, workflowId],
+  )
+  const payload = attention.data
+  const totals = payload?.totals ?? null
+
+  return (
+    <>
+      <Card
+        title="Needs Attention"
+        right={
+          <span style={{ display: 'inline-flex', gap: '0.3rem' }}>
+            {totals !== null && (
+              <Badge tone={(totals.open ?? 0) > 0 ? 'stale' : 'plain'}>
+                open {totals.open ?? 0} · resolved {totals.resolved ?? 0} · dismissed {totals.dismissed ?? 0}
+              </Badge>
+            )}
+            <Badge tone="plain">{payload?.read_at ?? 'board read time unknown'}</Badge>
+            <button type="button" style={S.button} onClick={reload}>
+              Re-read
+            </button>
+          </span>
+        }
+      >
+        <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', ...S.cardBody }}>
+          {ATTENTION_FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              style={{ ...S.tab, ...(f === stateFilter ? S.tabOn : undefined) }}
+              onClick={() => setStateFilter(f)}
+            >
+              {/* Counts come from `totals`, never from the length of a page: the page is capped at 60. */}
+              {f}
+              {f !== 'all' && totals !== null ? ` (${totals[f] ?? 0})` : ''}
+            </button>
+          ))}
+        </div>
+        <ReadState read={attention} label="Attention list" />
+        {payload?.controls.note && (
+          <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+            {payload.controls.note}
+          </div>
+        )}
+      </Card>
+
+      {(payload?.items ?? []).map((item) => (
+        <Card
+          key={item.id}
+          title={`#${item.id} · ${item.cause_class}`}
+          right={<Badge tone={item.state === 'open' ? 'stale' : 'plain'}>{item.state}</Badge>}
+        >
+          <div style={S.rows}>
+            <Row label="workflow" value={`${item.workflow_title ?? item.workflow_id} · board ${item.workflow_board ?? '—'} · status ${item.workflow_status ?? '—'}`} alt />
+            <Row label="node / task" value={`${item.node_id ?? '—'} / ${item.kanban_task_id ?? '—'}`} alt />
+            <Row label="problem" value={item.problem} alt />
+            <Row label="observed cause" value={item.observed_cause || '— (nothing observed was recorded)'} alt />
+            <Row label="tried" value={item.tried.length === 0 ? '— (nothing recorded)' : item.tried.join(' · ')} alt />
+            <Row label="options" value={item.options.length === 0 ? '— (none offered)' : item.options.join(' · ')} alt />
+            <Row label="recommendation" value={item.recommendation || '—'} alt />
+            <Row label="mode context" value={item.mode_context || '—'} alt />
+            <Row label="created" value={item.created_at} alt />
+            {/* `task_now` is a raw Kanban task row (Record<string, unknown>), so every field goes through
+                cellText: an unexpected shape renders as text instead of crashing React. */}
+            {item.task_now !== null && (
+              <Row label="task now" value={`status ${cellText(item.task_now.status)} · session ${cellText(item.task_now.session_id)}`} alt />
+            )}
+          </div>
+
+          {/* The three reply-availability cases, each with the backend's own words. */}
+          {item.task_missing ? (
+            <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+              the Kanban task this item pointed at is gone — {item.routing_note}
+            </div>
+          ) : !item.replyable ? (
+            <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+              No reply box: {item.routing_note}
+            </div>
+          ) : item.state !== 'open' ? (
+            <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
+              This item is {item.state}, so it is not offered a reply — the state filter shows it for history.
+            </div>
+          ) : (
+            <AttentionReply api={api} item={item} onSettled={reload} />
+          )}
+        </Card>
+      ))}
+
+      {payload !== null && payload.items.length === 0 && (
+        <div style={S.empty}>
+          No {stateFilter === 'all' ? '' : `${stateFilter} `}attention items for{' '}
+          {workflowId ?? 'any workflow'} in this read. That is the backend’s answer, not an empty default:
+          the table was queried and nothing matched.
+        </div>
+      )}
+
+      {payload !== null && (
+        <Card title="What this list cannot say">
+          <Gaps gaps={payload.gaps} cap={12} />
+          {payload.gaps.length === 0 && <div style={S.empty}>No gaps reported by this read.</div>}
+          <Row label="pause means" value={payload.controls.paused_means ?? PAUSE_SCOPE_FALLBACK} alt />
+          <Row label="reply door" value={(payload.items[0]?.reply_door ?? []).join(' · ') || '—'} alt />
+        </Card>
+      )}
+    </>
+  )
+}
 
 function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
   const api = useMemo(() => makeApi(ctx), [ctx])
@@ -1013,6 +2052,18 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
   const serving = health.data?.plugin_version ?? null
   const mismatch = serving !== null && serving !== LOCAL_PLUGIN_VERSION
 
+  // The workflow the header's pause control acts on, taken from the same /status read that renders its
+  // status. `effectiveId` alone is not enough: after a write the list re-reads and this lookup follows it,
+  // which is exactly why the badge can show a RE-READ status instead of the clicked one.
+  const selectedWorkflow = workflows.find((w) => w.workflow_id === effectiveId) ?? null
+
+  // The scope sentence comes from the backend when that read is available (attention.controls.paused_means,
+  // views.py:358). It is read here rather than hardcoded so the header cannot drift from policy.PAUSE_SCOPE;
+  // the fallback below is the identical string and exists only for the case where this pane has not loaded
+  // /attention yet — pause is offered from /status, which does not carry it.
+  const [pauseScopeRead] = useResource(() => api.attention({ state: 'open', limit: 1 }), [])
+  const pausedMeans = pauseScopeRead.data?.controls.paused_means ?? PAUSE_SCOPE_FALLBACK
+
   return (
     <div style={S.page}>
       <div style={S.head}>
@@ -1029,19 +2080,35 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
         </button>
       </div>
 
+      {/* The control-plane pause, next to the workflow badges it belongs to (§ 9). It sits in its own row
+          because it carries a scope sentence, and that sentence must not be squeezed next to a badge. */}
+      <div style={{ ...S.head, alignItems: 'flex-start', margin: '0.5rem 0 0' }}>
+        <PauseControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} pausedMeans={pausedMeans} />
+      </div>
+
       <p style={S.note}>
-        Read-only control centre. It reads our own workflow database and event log, the Kanban board
-        through a read-only connection, and the host’s profile list — and it changes nothing: no
-        apply, no dispatch, no task mutation exists in this build. Sessions come from the host’s own
+        Control centre with four deliberate writes. It reads our own workflow database and event log, the
+        Kanban board through a read-only connection, and the host’s profile list — and it can create the
+        Kanban task for one node, hand work over to a bound task (comment, link, review, unblock), answer a
+        Needs Attention item on the task that raised it, and pause or resume this plugin’s own next step.
+        Nothing else: no apply of a revision, no dispatch and no nudge exist here (§ 17), and every one of
+        the four needs a ticked acknowledgement that says what it does. Sessions come from the host’s own
         gateway calls, the board from a read-only connection, the graph from our event log — polled by
-        cursor, plus one host push event for the session roster, and the badges above say which is
-        which.
+        cursor, plus one host push event for the session roster, and the badges above say which is which.
       </p>
 
       <div style={S.tabs}>
         {TABS.map((t) => (
           <button key={t} type="button" style={{ ...S.tab, ...(t === tab ? S.tabOn : undefined) }} onClick={() => setTab(t)}>
-            {t === 'graph' ? 'Graph & events' : t === 'board' ? 'Board & import' : t === 'agents' ? 'Agents' : 'Sessions'}
+            {t === 'graph'
+              ? 'Graph & events'
+              : t === 'board'
+                ? 'Board & import'
+                : t === 'agents'
+                  ? 'Agents'
+                  : t === 'attention'
+                    ? `Needs Attention (${status.data?.attention_totals.open ?? 0})`
+                    : 'Sessions'}
           </button>
         ))}
       </div>
@@ -1077,14 +2144,20 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
               <SessionPane api={api} workflowId={effectiveId} />
             </>
           )}
+          {tab === 'attention' && <AttentionView api={api} workflowId={effectiveId} />}
         </div>
         <div>
           {tab === 'graph' && (
-            <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode} />
+            <Inspector
+              api={api}
+              workflowId={effectiveId}
+              nodeId={effectiveNode}
+              onSelectNode={selectNode}
+              reloadStatus={reloadStatus}
+            />
           )}
-          {(tab === 'board' || tab === 'agents' || tab === 'sessions') && (
-            <HostStateCard viewport={viewport} />
-          )}
+          {/* The fixed host-state panel fills the right column on every tab that has no inspector. */}
+          {tab !== 'graph' && <HostStateCard viewport={viewport} />}
         </div>
       </div>
     </div>
