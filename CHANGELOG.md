@@ -5,7 +5,27 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
-## Unreleased
+## 0.5.7 — the import preview tells the truth; calmer tabs
+
+Backend and pane: reinstall into the orchestrator bot (or `hermes plugins update hermes-orchestrator`) and
+restart the gateway once.
+
+### Fixed
+
+* **The board import preview reported two errors the import does not have.** It validated a bare pile of
+  tasks — without the terminal node the importer adds and without the board's own links — and under a caller
+  name the policy does not know (`'import-preview'`), so every preview said *V4: no terminal node* and *V12:
+  unknown caller: denied*, and the pane told the person a plan that cannot start would be stored. The preview
+  now builds the graph with the same function as the import (`views._import_graph`: tasks, the board's links,
+  the added terminal) and judges it for the user who would click. Tests: the preview and the stored revision
+  have the same nodes and edges and no errors (red on the old code with exactly the two findings seen).
+* The rule table's headers are translated (*Regel · Knoten · Befund*).
+
+### Changed
+
+* **Tabs outside the studio use one readable column** (up to 1400 px) instead of a right column that showed the
+  host state — profile, model, working directory and the window size — on every tab. That panel is now
+  *Umgebung* at the end of Settings.
 
 ### Added
 

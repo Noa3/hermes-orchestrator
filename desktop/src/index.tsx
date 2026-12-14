@@ -671,14 +671,15 @@ function Gaps({ gaps, cap = 6 }: { gaps: string[]; cap?: number }): JSX.Element 
 }
 
 function Findings({ findings }: { findings: Finding[] }): JSX.Element | null {
+  const t = useT()
   if (findings.length === 0) return null
   return (
     <table style={S.table}>
       <thead>
         <tr>
-          <th style={S.th}>rule</th>
-          <th style={S.th}>node</th>
-          <th style={S.th}>finding</th>
+          <th style={S.th}>{t('col.rule')}</th>
+          <th style={S.th}>{t('col.node')}</th>
+          <th style={S.th}>{t('col.finding')}</th>
         </tr>
       </thead>
       <tbody>
@@ -4173,7 +4174,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
       )}
 
       {tab !== 'graph' && (
-        <div style={{ ...S.cols, ...(viewport.narrow ? S.colsNarrow : undefined) }}>
+        // One column, capped so a line stays readable on a wide screen. The host-state panel used to fill a right
+        // column on every tab (its viewport size included) — information for a diagnosis, now in Settings.
+        <div style={{ maxWidth: 1400, minWidth: 0 }}>
           <div>
             {tab === 'projects' && (
               <>
@@ -4188,7 +4191,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
                     setTab('graph')
                   }}
                 />
-                <p style={S.note}>{t('pane.intro')}</p>
+                <p style={{ ...S.note, maxWidth: 900, marginTop: '0.75rem', color: C.textMuted }}>{t('pane.intro')}</p>
               </>
             )}
             {tab === 'board' && <BoardPane api={api} reloadStatus={reloadStatus} />}
@@ -4204,12 +4207,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
               <>
                 <OrchestratorChoiceCard />
                 <SettingsPane api={api} />
+                <HostStateCard viewport={viewport} />
               </>
             )}
-          </div>
-          <div>
-            {/* The fixed host-state panel fills the right column on every tab outside the studio. */}
-            <HostStateCard viewport={viewport} />
           </div>
         </div>
       )}

@@ -29,7 +29,7 @@ backend has zero third-party dependencies, and the desktop dev dependencies are 
 
 Current verified state on `feat/production-ready`: **443 tests, OK**; import gate **60 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**97 pane tests** green; browser harness **34/34**; desktop E2E **green** in the real app.
+**97 pane tests** green; browser harness **35/35**; desktop E2E **green** in the real app.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
 

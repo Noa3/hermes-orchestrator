@@ -642,6 +642,44 @@ def attention(*, workflow_id: str | None = None, state: str = "open",
 
 # --- board import preview -----------------------------------------------------
 
+def _import_graph(tasks: list[dict[str, Any]], parents: dict[str, list[str]], *, board: str | None,
+                 read_at: Any = None, add_terminal: bool = True) -> tuple[model.Graph, list[str], bool]:
+    """The workflow graph a board import stores, and the gaps of building it: one task node per card (ids from
+    ``_safe_node_id``), the board's own ``task_links`` between imported cards as edges, and — when asked — the
+    terminal node a plain pile of tasks lacks (§ 7). Shared by the import and its preview, so the preview judges
+    exactly what the import would store."""
+    gaps: list[str] = []
+    nodes = [model.Node(
+        id=_safe_node_id(str(t["id"])), type="task",
+        title=str(t.get("title") or t["id"])[:140],
+        assignee=str(t.get("assignee") or "") or None, board=board,
+        metadata={"kanban_task_id": str(t["id"]), "kanban_status": t.get("status"),
+                  "source": "board-import", "imported_at": read_at})
+        for t in tasks]
+    known = {n.id for n in nodes}
+    edges = [model.Edge(source=_safe_node_id(str(p)), target=_safe_node_id(str(c)), kind="finish_to_start")
+             for c, ps in parents.items()
+             for p in ps
+             if _safe_node_id(str(c)) in known and _safe_node_id(str(p)) in known]
+    dropped = sum(len(ps) for ps in parents.values()) - len(edges)
+    if dropped:
+        gaps.append(f"{dropped} Kanban link(s) point at tasks outside this import and are not drawn; "
+                    f"they still gate the task on the board")
+    added_terminal = False
+    if add_terminal:
+        sinks = sorted(known - {e.source for e in edges})
+        if sinks and not any(e.target == "orchestrator-terminal" for e in edges):
+            nodes.append(model.Node(id="orchestrator-terminal", type="terminal",
+                                    title="Imported board complete",
+                                    metadata={"source": "board-import",
+                                              "note": "added by the importer: a straight board import "
+                                                      "has no explicit end, and § 7 requires one. A "
+                                                      "control node never claims a task."}))
+            edges.extend(model.Edge(source=s, target="orchestrator-terminal") for s in sinks)
+            added_terminal = True
+    return model.Graph(nodes=tuple(nodes), edges=tuple(edges)), gaps, added_terminal
+
+
 def _safe_node_id(task_id: str) -> str:
     """A node id the Validator will accept for a Kanban task id (§ 7, V1)."""
     cleaned = "".join(ch if (ch.isalnum() or ch == "-") else "-" for ch in str(task_id)).strip("-")
@@ -675,26 +713,29 @@ def board_view(board: str | None = None, *, status: str | None = None,
         "gaps": sorted(set(list(page.get("gaps", [])) + list(board_gaps) + list(counts.get("gaps", [])))),
     }
     if preview_import:
-        nodes = [model.Node(id=_safe_node_id(t["id"]), type="task",
-                            title=str(t.get("title") or t["id"]),
-                            assignee=str(t.get("assignee") or "") or None)
-                 for t in page["tasks"] if t.get("id")]
-        graph = model.Graph(nodes=nodes, edges=())
+        # The graph the import would store (the same builder `actions.import_board` uses: tasks, the board's own
+        # links, the terminal node the importer adds), judged for the person who would click Import — not under a
+        # caller name the policy does not know, which once made every preview report V12 and a missing terminal.
+        tasks = [t for t in page["tasks"] if t.get("id")]
+        links = kanban_view.parents_by_child([str(t["id"]) for t in tasks], board=board)
+        graph, built_gaps, _added = _import_graph(tasks, links.get("parents") or {}, board=page.get("board") or board,
+                                                 read_at=page.get("read_at"))
+        nodes = list(graph.nodes)
         probe = registry_mod.assignee_probe(board=board)
         report = validate_mod.validate_graph(
-            graph, registry=probe, boards=boards or None, workflow_board=board, caller="import-preview")
+            graph, registry=probe, boards=boards or None, workflow_board=board, caller=policy_mod.USER_CALLER)
         out["import_preview"] = {
             "nodes": [n.to_dict() for n in nodes],
-            "edges": [],
-            "would_bind": {n.id: str(t["id"]) for n, t in zip(nodes, page["tasks"])},
+            "edges": [e.to_dict() for e in graph.edges],
+            "would_bind": {_safe_node_id(str(t["id"])): str(t["id"]) for t in tasks},
             "validation": {"errors": [f.to_dict() for f in report.errors],
                            "warnings": [f.to_dict() for f in report.warnings]},
             "estimate": validate_mod.estimate(graph),
-            "note": "a straight import of board tasks is a set of unconnected nodes; the Validator "
-                    "says what is still missing (typically an explicit terminal node), and no "
-                    "revision is created by looking at this",
+            "note": "what an import would store: the board's tasks, the board's own links between them, and a "
+                    "terminal node the importer adds so the plan has an end; judged as for you, the person who "
+                    "would click Import; no revision is created by looking at this",
         }
-        out["gaps"] = sorted(set(out["gaps"] + list(report.gaps)))
+        out["gaps"] = sorted(set(out["gaps"] + list(report.gaps) + list(links.get("gaps") or []) + built_gaps))
     out["honesty"] = model.Honesty.build(
         evidence=("tasks table read with uri mode=ro through kanban_view",
                   "the preview is validated by the same validator that guards put_revision"),

@@ -114,7 +114,7 @@ const en: Messages = {
   'state.retry': 'Try again',
 
   // ── host state card ─────────────────────────────────────────────────────────
-  'host.title': 'Host state',
+  'host.title': 'Environment',
   'host.viewport': 'Window',
   'host.statusbar': 'Status bar',
 
@@ -230,6 +230,8 @@ const en: Messages = {
   'row.pauseMeans': 'pause means',
   'row.replyDoor': 'reply door',
   'col.node': 'node',
+  'col.rule': 'rule',
+  'col.finding': 'finding',
   'col.taskCreated': 'task created',
   'col.assignee': 'assignee',
   'col.status': 'status',
@@ -698,7 +700,7 @@ const de: Messages = {
   'state.noSelection': 'Nichts ausgewählt.',
   'state.retry': 'Erneut versuchen',
 
-  'host.title': 'Host-Zustand',
+  'host.title': 'Umgebung',
   'host.viewport': 'Fenster',
   'host.statusbar': 'Statusleiste',
 
@@ -809,6 +811,8 @@ const de: Messages = {
   'row.pauseMeans': 'Pause bedeutet',
   'row.replyDoor': 'Antwortweg',
   'col.node': 'Knoten',
+  'col.rule': 'Regel',
+  'col.finding': 'Befund',
   'col.taskCreated': 'erstellte Aufgabe',
   'col.assignee': 'zuständig',
   'col.status': 'Status',

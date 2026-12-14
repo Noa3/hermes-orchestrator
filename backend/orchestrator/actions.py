@@ -1183,37 +1183,9 @@ def import_board(*, origin: Origin, board: str | None = None, title: str | None 
     gaps += links["gaps"]
     parents = links["parents"]
 
-    nodes = [model.Node(
-        id=views_mod._safe_node_id(str(t["id"])), type="task",
-        title=str(t.get("title") or t["id"])[:140],
-        assignee=str(t.get("assignee") or "") or None, board=slug,
-        metadata={"kanban_task_id": str(t["id"]), "kanban_status": t.get("status"),
-                  "source": "board-import", "imported_at": page["read_at"]})
-        for t in tasks]
-    known = {n.id for n in nodes}
-    edges = [model.Edge(source=views_mod._safe_node_id(str(p)), target=views_mod._safe_node_id(str(c)),
-                        kind="finish_to_start")
-             for c, ps in parents.items()
-             for p in ps
-             if views_mod._safe_node_id(str(c)) in known and views_mod._safe_node_id(str(p)) in known]
-    dropped = sum(len(ps) for ps in parents.values()) - len(edges)
-    if dropped:
-        gaps.append(f"{dropped} Kanban link(s) point at tasks outside this import and are not drawn; "
-                    f"they still gate the task on the board")
-
-    added_terminal = False
-    if add_terminal:
-        sinks = sorted({n.id for n in nodes} - {e.source for e in edges})
-        if sinks and not any(e.target == "orchestrator-terminal" for e in edges):
-            nodes.append(model.Node(id="orchestrator-terminal", type="terminal",
-                                    title="Imported board complete",
-                                    metadata={"source": "board-import",
-                                              "note": "added by the importer: a straight board import "
-                                                      "has no explicit end, and § 7 requires one. A "
-                                                      "control node never claims a task."}))
-            edges.extend(model.Edge(source=s, target="orchestrator-terminal") for s in sinks)
-            added_terminal = True
-    graph = model.Graph(nodes=tuple(nodes), edges=tuple(edges))
+    graph, built_gaps, added_terminal = views_mod._import_graph(tasks, parents, board=slug, read_at=page["read_at"],
+                                                               add_terminal=add_terminal)
+    gaps += built_gaps
 
     probe = registry_mod.registry()
     if not probe.get("ok"):

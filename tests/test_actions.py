@@ -1009,6 +1009,23 @@ class TestImportBoard(ActionCase):
         self.assertEqual(detail["board"], "default")
         self.assertEqual(len(self.events_of("orchestrator.board.imported")), 1)
 
+    def test_the_preview_shows_what_the_import_stores_and_judges_it_for_the_person_who_clicks(self) -> None:
+        # Seen in the pane: the preview reported V4 (no terminal) and V12 ("unknown caller 'import-preview':
+        # denied") and told the person a plan that cannot start would be stored — while the import itself adds
+        # the terminal node and runs as the user, whom manual mode allows. Same graph, same caller, same verdict.
+        self.board.links = {"t-1": ["t-2"]}
+        preview = views.board_view(limit=200)["import_preview"]
+        errors = {f["rule"]: f["message"] for f in preview["validation"]["errors"]}
+        self.assertNotIn("V12", errors, errors)
+        self.assertNotIn("V4", errors, errors)
+        self.assertEqual(errors, {})
+        result = actions.import_board(origin=Origin.ui(rpc="orchestrator.import_board", confirmed=True))
+        self.assertTrue(result["ok"], result["reason"])
+        stored = views.workflow_detail(result["workflow_id"])["head_graph"]
+        self.assertEqual(sorted(n["id"] for n in preview["nodes"]), sorted(n["id"] for n in stored["nodes"]))
+        self.assertEqual(sorted((e["source"], e["target"]) for e in preview["edges"]),
+                         sorted((e["source"], e["target"]) for e in stored["edges"]))
+
     def test_empty_board_reports_instead_of_inventing_a_workflow(self) -> None:
         self.board.tasks = []
         result = actions.import_board(origin=Origin.ui(rpc="orchestrator.import_board"))

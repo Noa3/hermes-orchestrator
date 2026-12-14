@@ -419,6 +419,22 @@ async function scenario(page, base, seeded) {
     })
   }
 
+  await attempt('every tab renders without an error and without sideways overflow', async () => {
+    const tabs = ['Projekte', 'Board & Import', 'Agenten', 'Sitzungen', 'Needs Attention', 'Einstellungen', 'Workflow']
+    const seen = []
+    for (const name of tabs) {
+      await page.click(`[...document.querySelectorAll('[role="tab"], button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(name)}))`)
+      await new Promise((r) => setTimeout(r, 500))
+      const wide = await page.js(`document.documentElement.scrollWidth > document.documentElement.clientWidth + 1`)
+      if (wide) throw new Error(`${name}: the page scrolls sideways`)
+      const slug = name.toLowerCase().replace(/[^a-z]+/g, '-')
+      if (name !== 'Workflow') await page.shot(`tab-${slug}-de.png`)
+      seen.push(name)
+    }
+    const issues = page.takeIssues()
+    if (issues.length) throw new Error(issues.join(' | '))
+    return seen.join(', ')
+  })
   await attempt('the side columns resize by drag, keep their width across a reload, and reset on double-click', async () => {
     const width = (side) => page.js(`document.querySelector('[data-splitter="${side}"]').parentElement.getBoundingClientRect().width`)
     const before = await width('left')

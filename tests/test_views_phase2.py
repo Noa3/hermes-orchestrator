@@ -91,14 +91,16 @@ class BoardReader(unittest.TestCase):
         self.assertIn("none", view["writes"].lower())
         self.assertTrue(view["ok"], view["gaps"])
         preview = view["import_preview"]
-        self.assertEqual([n["id"] for n in preview["nodes"]],
+        self.assertEqual([n["id"] for n in preview["nodes"] if n["type"] == "task"],
                          [t_id and f"task-{t_id.replace('_', '-')}"
                           for t_id in [row["id"] for row in view["tasks"]]])
         self.assertEqual(preview["would_bind"]["task-t-1"], "t_1")
+        # The preview is the graph the import would store: the board's tasks plus the terminal node the importer
+        # adds (a plain pile of tasks has no end, § 7), so V4 is satisfied the same way the import satisfies it.
+        self.assertEqual({n["type"] for n in preview["nodes"]}, {"task", "terminal"})
+        self.assertEqual([n["id"] for n in preview["nodes"] if n["type"] == "terminal"], ["orchestrator-terminal"])
         rules = {f["rule"] for f in preview["validation"]["errors"]}
-        self.assertIn("V4", rules, "a pile of tasks with no terminal node must not validate")
-        for node in preview["nodes"]:
-            self.assertEqual(node["type"], "task")
+        self.assertNotIn("V4", rules)
         jsonable = json.dumps(view)
         self.assertNotIn("secret body", jsonable)
         self.assertNotIn("/home/x/private", jsonable)

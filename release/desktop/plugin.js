@@ -758,7 +758,7 @@ var en = {
   "state.noSelection": "Nothing selected.",
   "state.retry": "Try again",
   // ── host state card ─────────────────────────────────────────────────────────
-  "host.title": "Host state",
+  "host.title": "Environment",
   "host.viewport": "Window",
   "host.statusbar": "Status bar",
   // ── autonomy control ────────────────────────────────────────────────────────
@@ -869,6 +869,8 @@ var en = {
   "row.pauseMeans": "pause means",
   "row.replyDoor": "reply door",
   "col.node": "node",
+  "col.rule": "rule",
+  "col.finding": "finding",
   "col.taskCreated": "task created",
   "col.assignee": "assignee",
   "col.status": "status",
@@ -1321,7 +1323,7 @@ var de = {
   "state.error": "Lesen fehlgeschlagen — {error}",
   "state.noSelection": "Nichts ausgewählt.",
   "state.retry": "Erneut versuchen",
-  "host.title": "Host-Zustand",
+  "host.title": "Umgebung",
   "host.viewport": "Fenster",
   "host.statusbar": "Statusleiste",
   "policy.title": "Autonomie",
@@ -1427,6 +1429,8 @@ var de = {
   "row.pauseMeans": "Pause bedeutet",
   "row.replyDoor": "Antwortweg",
   "col.node": "Knoten",
+  "col.rule": "Regel",
+  "col.finding": "Befund",
   "col.taskCreated": "erstellte Aufgabe",
   "col.assignee": "zuständig",
   "col.status": "Status",
@@ -1854,7 +1858,7 @@ function translate(locale, key2, vars) {
 }
 
 // src/version.ts
-var VERSION = "0.5.6";
+var VERSION = "0.5.7";
 
 // src/payloads.ts
 function setPolicyParams(input) {
@@ -2993,12 +2997,13 @@ function Gaps({ gaps, cap = 6 }) {
   ] });
 }
 function Findings({ findings }) {
+  const t = useT();
   if (findings.length === 0) return null;
   return /* @__PURE__ */ jsxs2("table", { style: S.table, children: [
     /* @__PURE__ */ jsx2("thead", { children: /* @__PURE__ */ jsxs2("tr", { children: [
-      /* @__PURE__ */ jsx2("th", { style: S.th, children: "rule" }),
-      /* @__PURE__ */ jsx2("th", { style: S.th, children: "node" }),
-      /* @__PURE__ */ jsx2("th", { style: S.th, children: "finding" })
+      /* @__PURE__ */ jsx2("th", { style: S.th, children: t("col.rule") }),
+      /* @__PURE__ */ jsx2("th", { style: S.th, children: t("col.node") }),
+      /* @__PURE__ */ jsx2("th", { style: S.th, children: t("col.finding") })
     ] }) }),
     /* @__PURE__ */ jsx2("tbody", { children: findings.map((f, i) => /* @__PURE__ */ jsxs2("tr", { children: [
       /* @__PURE__ */ jsx2("td", { style: { ...S.td, ...S.mono }, children: f.rule }),
@@ -5631,38 +5636,38 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         /* @__PURE__ */ jsx2(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode })
       ] })
     ] }),
-    tab !== "graph" && /* @__PURE__ */ jsxs2("div", { style: { ...S.cols, ...viewport.narrow ? S.colsNarrow : void 0 }, children: [
-      /* @__PURE__ */ jsxs2("div", { children: [
-        tab === "projects" && /* @__PURE__ */ jsxs2(Fragment, { children: [
-          /* @__PURE__ */ jsx2(
-            ProjectBar,
-            {
-              api,
-              workflows,
-              refreshKey: log.cursor,
-              onOpenWorkflow: (id) => {
-                setWorkflowId(id);
-                setNode(null);
-                setTab("graph");
-              }
+    tab !== "graph" && // One column, capped so a line stays readable on a wide screen. The host-state panel used to fill a right
+    // column on every tab (its viewport size included) — information for a diagnosis, now in Settings.
+    /* @__PURE__ */ jsx2("div", { style: { maxWidth: 1400, minWidth: 0 }, children: /* @__PURE__ */ jsxs2("div", { children: [
+      tab === "projects" && /* @__PURE__ */ jsxs2(Fragment, { children: [
+        /* @__PURE__ */ jsx2(
+          ProjectBar,
+          {
+            api,
+            workflows,
+            refreshKey: log.cursor,
+            onOpenWorkflow: (id) => {
+              setWorkflowId(id);
+              setNode(null);
+              setTab("graph");
             }
-          ),
-          /* @__PURE__ */ jsx2("p", { style: S.note, children: t("pane.intro") })
-        ] }),
-        tab === "board" && /* @__PURE__ */ jsx2(BoardPane, { api, reloadStatus }),
-        tab === "agents" && /* @__PURE__ */ jsx2(AgentsPane, { api }),
-        tab === "sessions" && /* @__PURE__ */ jsxs2(Fragment, { children: [
-          /* @__PURE__ */ jsx2(HostSessionsCards, {}),
-          /* @__PURE__ */ jsx2(SessionPane, { api, workflowId: effectiveId })
-        ] }),
-        tab === "attention" && /* @__PURE__ */ jsx2(AttentionView, { api, workflowId: effectiveId }),
-        tab === "settings" && /* @__PURE__ */ jsxs2(Fragment, { children: [
-          /* @__PURE__ */ jsx2(OrchestratorChoiceCard, {}),
-          /* @__PURE__ */ jsx2(SettingsPane, { api })
-        ] })
+          }
+        ),
+        /* @__PURE__ */ jsx2("p", { style: { ...S.note, maxWidth: 900, marginTop: "0.75rem", color: C.textMuted }, children: t("pane.intro") })
       ] }),
-      /* @__PURE__ */ jsx2("div", { children: /* @__PURE__ */ jsx2(HostStateCard, { viewport }) })
-    ] })
+      tab === "board" && /* @__PURE__ */ jsx2(BoardPane, { api, reloadStatus }),
+      tab === "agents" && /* @__PURE__ */ jsx2(AgentsPane, { api }),
+      tab === "sessions" && /* @__PURE__ */ jsxs2(Fragment, { children: [
+        /* @__PURE__ */ jsx2(HostSessionsCards, {}),
+        /* @__PURE__ */ jsx2(SessionPane, { api, workflowId: effectiveId })
+      ] }),
+      tab === "attention" && /* @__PURE__ */ jsx2(AttentionView, { api, workflowId: effectiveId }),
+      tab === "settings" && /* @__PURE__ */ jsxs2(Fragment, { children: [
+        /* @__PURE__ */ jsx2(OrchestratorChoiceCard, {}),
+        /* @__PURE__ */ jsx2(SettingsPane, { api }),
+        /* @__PURE__ */ jsx2(HostStateCard, { viewport })
+      ] })
+    ] }) })
   ] });
 }
 function startAttentionWatch(ctx) {
