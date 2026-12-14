@@ -27,7 +27,7 @@ class InstallIntoABot(unittest.TestCase):
         env.update(HOME=str(self.home))
         if hermes_home:
             env["HERMES_HOME"] = hermes_home
-        return subprocess.run(["bash", str(REPO / "install.sh"), *args], env=env, capture_output=True, text=True,
+        return subprocess.run(["bash", str(REPO / "install.sh"), *args], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=60, cwd=REPO)
 
     def test_a_named_bot_resolves_under_profiles(self) -> None:

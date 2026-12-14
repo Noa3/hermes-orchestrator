@@ -31,7 +31,7 @@ def _host_schema() -> str | None:
     source = Path(root, "hermes_cli", "kanban_db.py")
     if not source.is_file():
         return None
-    for node in ast.parse(source.read_text(encoding="utf-8")).body:
+    for node in ast.parse(source.read_text(encoding="utf-8-sig")).body:
         if (isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "SCHEMA_SQL" for t in node.targets)
                 and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)):
             return node.value.value

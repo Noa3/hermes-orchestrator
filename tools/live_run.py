@@ -57,7 +57,7 @@ def profile_model(profile: str) -> str:
     if not config.is_file():
         return ""
     model_line, in_model = "", False
-    for raw in config.read_text(encoding="utf-8").splitlines():
+    for raw in config.read_text(encoding="utf-8-sig").splitlines():
         if raw.startswith("model:"):
             value = raw.split(":", 1)[1].strip()
             if value:
@@ -182,7 +182,7 @@ async def run(args: argparse.Namespace) -> int:
             await asyncio.sleep(15)
         report.check("the worker finished the card", board_status == DONE,
                      f"card states seen: {' -> '.join(seen) or 'none'}")
-        written = target.read_text(encoding="utf-8").strip() if target.is_file() else None
+        written = target.read_text(encoding="utf-8-sig").strip() if target.is_file() else None
         report.check("the work exists", written == line,
                      f"{target}: {written!r}" if written is not None else f"{target} not found")
 

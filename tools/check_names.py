@@ -125,7 +125,7 @@ class Collector(ast.NodeVisitor):
 
 
 def audit(path: pathlib.Path) -> list[str]:
-    tree = ast.parse(path.read_text(), filename=str(path))
+    tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
     c = Collector()
     c.visit(tree)
     if "*" in c.bound:

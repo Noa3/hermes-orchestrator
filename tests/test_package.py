@@ -177,7 +177,7 @@ class HttpSurface(unittest.TestCase):
         defaults to ``dist/index.js`` (web_server_dashboard.py:625). We ship no such bundle, so an
         un-hidden tab here would be a broken page in the user's dashboard.
         """
-        manifest = json.loads((REPO / "backend" / "dashboard" / "manifest.json").read_text())
+        manifest = json.loads((REPO / "backend" / "dashboard" / "manifest.json").read_text(encoding="utf-8-sig"))
         entry = manifest.get("entry", "dist/index.js")
         bundle = REPO / "backend" / "dashboard" / entry
         visible = not manifest.get("tab", {}).get("hidden", False)
@@ -187,7 +187,7 @@ class HttpSurface(unittest.TestCase):
         # which is the one thing this repo forbids outright. Only the code counts — the file's own
         # comment is allowed to say the word while explaining why the code must not.
         if bundle.exists():
-            text = _code_only(bundle.read_text())
+            text = _code_only(bundle.read_text(encoding="utf-8-sig"))
             for word in ("scaffold", "placeholder", "TODO", "coming soon"):
                 self.assertNotIn(word, text, f"dashboard bundle declares itself {word!r}")
         self.assertEqual(manifest.get("slots"), [],
@@ -239,7 +239,7 @@ class ShippedFileSet(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_every_shipped_file_exists_and_nothing_uninstallable_is_listed(self):
-        data = json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8"))
+        data = json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8-sig"))
         self.assertTrue(data["files"])
         banned = {".hermes-package.json", "INSTALL_ORIGIN", "plugin-files.local.json"}
         dests = {entry["dest"] for entry in data["files"]}
@@ -252,7 +252,7 @@ class ShippedFileSet(unittest.TestCase):
     def test_dashboard_api_file_is_a_module_the_host_can_import_by_path(self):
         # web_server_dashboard imports plugin_api.py as a standalone module, so relative imports in
         # it would fail at mount time.
-        text = (REPO / "backend" / "dashboard" / "plugin_api.py").read_text(encoding="utf-8")
+        text = (REPO / "backend" / "dashboard" / "plugin_api.py").read_text(encoding="utf-8-sig")
         self.assertNotIn("\nfrom .", text)
         self.assertIn("router", text)
 
@@ -273,14 +273,14 @@ class ShippedFileSet(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as home:
             env = {**os.environ, "HERMES_HOME": home}
-            real = subprocess.run([str(REPO / "install.sh")], capture_output=True, text=True,
+            real = subprocess.run([str(REPO / "install.sh")], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                   cwd=REPO, env=env)
             self.assertEqual(real.returncode, 0, real.stderr)
             installed = sorted(p.relative_to(Path(home) / "plugins" / version.PLUGIN_ID).as_posix()
                                for p in (Path(home) / "plugins" / version.PLUGIN_ID).rglob("*")
                                if p.is_file())
             declared = sorted(e["dest"] for e in
-                              json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8"))["files"])
+                              json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8-sig"))["files"])
             self.assertEqual(installed, declared)
 
     def test_import_gate_passes(self):
@@ -300,10 +300,10 @@ class DesktopBuild(unittest.TestCase):
     """
 
     def _pkg(self):
-        return json.loads((REPO / "desktop" / "package.json").read_text(encoding="utf-8"))
+        return json.loads((REPO / "desktop" / "package.json").read_text(encoding="utf-8-sig"))
 
     def test_ci_runs_the_declared_gate_script(self):
-        ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8-sig")
         self.assertIn("npm run check", ci, "the desktop job must run the packaging gate")
         self.assertNotIn('matchAll(/from', ci,
                          "the retired bundle-text regex must not come back; see desktop/check-externals.mjs")
@@ -311,7 +311,7 @@ class DesktopBuild(unittest.TestCase):
         self.assertTrue((REPO / "desktop" / "check-externals.mjs").is_file())
 
     def test_build_and_package_agree_on_what_may_stay_external(self):
-        cfg = (REPO / "desktop" / "esbuild.config.mjs").read_text(encoding="utf-8")
+        cfg = (REPO / "desktop" / "esbuild.config.mjs").read_text(encoding="utf-8-sig")
         match = re.search(r"const EXTERNALS = \[([^\]]*)\]", cfg)
         self.assertIsNotNone(match, "esbuild.config.mjs no longer declares EXTERNALS as a literal list")
         externals = set(re.findall(r"'([^']+)'", match.group(1)))

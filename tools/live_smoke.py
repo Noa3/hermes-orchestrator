@@ -135,7 +135,7 @@ class MiniWebSocket:
 
 
 def attach(home: str) -> dict[str, Any]:
-    proc = subprocess.run(["hermes", "gateway", "attach", "--json"], capture_output=True, text=True,
+    proc = subprocess.run(["hermes", "gateway", "attach", "--json"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                           env={**os.environ, "HERMES_HOME": home}, timeout=60)
     if proc.returncode != 0:
         raise SystemExit(f"hermes gateway attach failed (exit {proc.returncode}); is the gateway running?")

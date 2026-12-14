@@ -63,7 +63,7 @@ def inline_fields(kind: str) -> dict[str, Field] | None:
 
 def declared(type_name: str) -> dict[str, Field]:
     """`{field: (is_list, required, kind)}` for the top-level fields of one `export type X = { ... }` block."""
-    source = API_TS.read_text(encoding="utf-8")
+    source = API_TS.read_text(encoding="utf-8-sig")
     match = re.search(rf"export type {type_name} = \{{\n(.*?)\n\}}\n", source, re.S)
     assert match, f"no `export type {type_name} = {{ … }}` block in api.ts"
     return _fields(match.group(1), indent="  ")

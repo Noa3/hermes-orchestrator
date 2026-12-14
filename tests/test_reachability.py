@@ -37,7 +37,7 @@ _PACKAGE = Path(actions.__file__).resolve().parent
 
 def _door_text(name: str) -> str:
     path = _PACKAGE / name
-    return path.read_text(encoding="utf-8") if path.exists() else ""
+    return path.read_text(encoding="utf-8-sig") if path.exists() else ""
 
 
 def _verbs() -> list[str]:
@@ -140,7 +140,7 @@ class ReachabilityCase(unittest.TestCase):
         `import_board` have no button; that is finding A5, recorded in `REQUIREMENTS.md` as open, because
         a button is only allowed once the DOM harness can click it (`TESTING.md` category 12).
         """
-        source = (_PACKAGE.parent.parent / "desktop" / "src" / "api.ts").read_text(encoding="utf-8")
+        source = (_PACKAGE.parent.parent / "desktop" / "src" / "api.ts").read_text(encoding="utf-8-sig")
         pressed = set(re.findall(r"plugin\.\$\{PLUGIN_ID\}\.([a-z_]+)", source))
         self.assertTrue(pressed, "no RPC names found in the pane source: the pattern stopped matching")
         declared = set(version.RPC_NAMES)

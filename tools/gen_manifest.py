@@ -267,14 +267,14 @@ def main(argv: list[str]) -> int:
     drift: list[str] = []
     for path, render in TARGETS.items():
         wanted = render()
-        current = path.read_text() if path.exists() else None
+        current = path.read_text(encoding="utf-8") if path.exists() else None  # windows-footgun: ok — a BOM is drift here, so it must not be read away
         if current == wanted:
             continue
         if check:
             drift.append(path.relative_to(REPO).as_posix())
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(wanted)
+        path.write_text(wanted, encoding="utf-8", newline="\n")
         print(f"wrote {path.relative_to(REPO)}")
     if drift:
         print("manifest drift — run: python3 tools/gen_manifest.py\n  " + "\n  ".join(drift))

@@ -41,7 +41,7 @@ def sha256(path: Path) -> str:
 
 def _lay_out(target: Path) -> Path:
     """Write the package into exactly ``target`` (replacing it)."""
-    manifest = json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8"))
+    manifest = json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8-sig"))
     desktop_js = REPO / "desktop" / "dist" / "plugin.js"
     if not desktop_js.is_file():
         raise SystemExit("build_package: desktop/dist/plugin.js is missing — run `npm --prefix desktop run build`")
@@ -67,7 +67,7 @@ def _lay_out(target: Path) -> Path:
 
 def build(out_root: Path) -> Path:
     """``<out_root>/<plugin_id>/`` — a package folder named like the plugin."""
-    plugin_id = json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8"))["plugin_id"]
+    plugin_id = json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8-sig"))["plugin_id"]
     return _lay_out(out_root / plugin_id)
 
 

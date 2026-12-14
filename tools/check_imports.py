@@ -63,7 +63,7 @@ def module_root(name: str) -> str:
 def check_file(path: Path) -> list[str]:
     """Return file:line complaints for one source file."""
     problems: list[str] = []
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
     rel = path.relative_to(REPO)
     # The forbidden-import rule guards the *shipped* plugin. Tooling and tests may legitimately shell
     # out to the gates they check, and the allow-list above still applies to them.

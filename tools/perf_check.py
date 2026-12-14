@@ -20,7 +20,10 @@ from __future__ import annotations
 
 import json
 import os
-import resource
+try:
+    import resource  # POSIX only: the peak-memory line is skipped where it does not exist
+except ImportError:
+    resource = None  # type: ignore[assignment]
 import statistics
 import subprocess
 import sys
@@ -58,7 +61,7 @@ def cold_import_ms(runs: int = 5) -> list[float]:
             "import orchestrator.rpc, orchestrator.tools, orchestrator.hooks, orchestrator.api, orchestrator.actions, "
             "orchestrator.views, orchestrator.advisor; print((time.perf_counter() - t) * 1000)")
     env = dict(os.environ, PYTHONPATH=str(REPO / "backend"))
-    return [float(subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True,
+    return [float(subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
                                  check=True).stdout.strip()) for _ in range(runs)]
 
 
@@ -180,9 +183,11 @@ def main() -> int:
         print(f"{name:45} {statistics.median(ordered):8.1f} {p95:8.1f} {ordered[-1]:8.1f} {TARGETS_MS[name]:8.0f}"
               f"  {'ok' if ok else 'OVER'}")
     data_db = Path(os.environ["HERMES_ORCHESTRATOR_DATA"]) / "data.db"
+    peak = (f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB" if resource is not None
+            else "not measurable on this OS")
     print(f"\nplugin database: {data_db.stat().st_size / 1e6:.1f} MB · board: "
           f"{(SCRATCH / 'home' / 'kanban.db').stat().st_size / 1e6:.1f} MB · this process peak RSS "
-          f"(Hermes imports included): {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")
+          f"(Hermes imports included): {peak}")
     print("OK: every p95 within its target" if not failed else f"FAILED: {failed} read(s) over target")
     return 0 if not failed else 1
 

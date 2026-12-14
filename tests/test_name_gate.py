@@ -63,9 +63,9 @@ class NameGate(unittest.TestCase):
 
     def test_the_gate_is_wired_into_the_same_command_the_docs_promise(self) -> None:
         """A gate nobody runs is a comment. It must be reachable exactly as README says."""
-        readme = (_ROOT / "README.md").read_text(encoding="utf-8")
+        readme = (_ROOT / "README.md").read_text(encoding="utf-8-sig")
         self.assertIn("tools/check_names.py", readme)
-        workflow = (_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        workflow = (_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8-sig")
         self.assertIn("check_names.py", workflow)
         out = subprocess.run([sys.executable, str(_ROOT / "tools" / "check_names.py"),
                               str(_ROOT / "backend")], capture_output=True, text=True, cwd=_ROOT)

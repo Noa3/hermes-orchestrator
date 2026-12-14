@@ -129,7 +129,7 @@ class PaneWording(unittest.TestCase):
     def test_every_declared_setting_has_pane_wording_in_both_locales(self):
         import pathlib
         import re
-        source = (pathlib.Path(__file__).resolve().parents[1] / "desktop" / "src" / "i18n.ts").read_text()
+        source = (pathlib.Path(__file__).resolve().parents[1] / "desktop" / "src" / "i18n.ts").read_text(encoding="utf-8-sig")
         en, de = source.split("const de: Messages = {", 1)
         for name, block in (("en", en), ("de", de)):
             keys = set(re.findall(r"^\s*'([^']+)':", block, flags=re.M))

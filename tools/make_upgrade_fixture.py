@@ -94,7 +94,7 @@ def main(commit: str, out: Path) -> int:
         env = {k: v for k, v in os.environ.items() if not k.startswith("HERMES_")}
         env.update(PYTHONPATH=str(Path(tmp) / "backend"), HERMES_ORCHESTRATOR_DATA=str(data),
                    HERMES_HOME=str(Path(tmp) / "home"))
-        seeded = subprocess.run([sys.executable, "-c", SEED], env=env, capture_output=True, text=True)
+        seeded = subprocess.run([sys.executable, "-c", SEED], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if seeded.returncode != 0:
             print(seeded.stdout, seeded.stderr, file=sys.stderr)
             return 1

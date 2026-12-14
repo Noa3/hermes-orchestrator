@@ -29,7 +29,7 @@ def _load(sql_file: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(target)
     try:
-        conn.executescript(sql_file.read_text(encoding="utf-8"))
+        conn.executescript(sql_file.read_text(encoding="utf-8-sig"))
     finally:
         conn.close()
 

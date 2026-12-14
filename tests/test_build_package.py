@@ -41,7 +41,7 @@ class UnifiedPackage(unittest.TestCase):
 
     def test_the_package_is_the_shipped_files_plus_the_pane(self) -> None:
         target = build_package.build(self.out)
-        manifest = json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8"))
+        manifest = json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8-sig"))
         expected = {f["dest"] for f in manifest["files"]} | {"desktop/plugin.js", "PACKAGE.json", ".gitignore"}
         actual = {p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file()}
         self.assertEqual(actual, expected)
@@ -50,7 +50,7 @@ class UnifiedPackage(unittest.TestCase):
     def test_bytecode_never_ships(self) -> None:
         target = build_package.build(self.out)
         self.assertFalse([p for p in target.rglob("*") if p.suffix in (".pyc", ".pyo") or p.name == "__pycache__"])
-        self.assertIn("__pycache__/", (target / ".gitignore").read_text(encoding="utf-8"))
+        self.assertIn("__pycache__/", (target / ".gitignore").read_text(encoding="utf-8-sig"))
 
     def test_a_missing_pane_is_refused(self) -> None:
         saved = self.pane.read_bytes()
@@ -65,7 +65,7 @@ class UnifiedPackage(unittest.TestCase):
         # `hermes plugins validate` refuses tools and hooks the manifest does not name (plugin_validate.py:537).
         self.assertEqual(gen_manifest.declared_tools(), [name for name, _s, _h in tools_mod.TOOLS])
         self.assertEqual(gen_manifest.declared_hooks(), list(hooks_mod.HOOK_KANBAN))
-        text = (REPO / "backend" / "plugin.yaml").read_text(encoding="utf-8")
+        text = (REPO / "backend" / "plugin.yaml").read_text(encoding="utf-8-sig")
         for name in gen_manifest.declared_tools() + gen_manifest.declared_hooks():
             self.assertIn(f"  - {name}\n", text)
 
@@ -85,7 +85,7 @@ class UnifiedPackage(unittest.TestCase):
         data = self.out / "validator-data"
         data.mkdir()
         env = {**__import__("os").environ, "PYTHONDONTWRITEBYTECODE": "1", "HERMES_ORCHESTRATOR_DATA": str(data)}
-        out = subprocess.run(["hermes", "plugins", "validate", str(target)], capture_output=True, text=True,
+        out = subprocess.run(["hermes", "plugins", "validate", str(target)], capture_output=True, text=True, encoding="utf-8", errors="replace",
                              timeout=180, env=env)
         self.assertIn("Validation passed", out.stdout + out.stderr, out.stdout[-2000:] + out.stderr[-2000:])
 
