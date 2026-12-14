@@ -39,6 +39,15 @@ declare module '@hermes/plugin-sdk' {
     subscribe(listener: (value: T) => void): () => void
   }
 
+  /** `PluginProfileRoute`, verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/profile-request.ts:7-16 */
+  export interface ProfileRoute {
+    connectionId: string
+    mode: 'local' | 'remote'
+    primary?: true
+    profile: string
+    targetProfile: string
+  }
+
   /** Payload of a `routes` contribution's `data`.
    *  verified: /opt/hermes-agent/apps/desktop/src/app/routes.ts:111 (interface RouteContribution, field `path: string`) */
   export interface RouteContribution {
@@ -190,14 +199,24 @@ declare module '@hermes/plugin-sdk' {
       /** Owner profile of the focused chat.
        *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:588 */
       focusedSessionProfile: ReadableAtom<string>
+      /** Connection-qualified owner of the focused chat — the owner `ctx.rest` sends our reads to
+       *  (apps/desktop/src/api/plugins.ts `pluginRequestScope`). Optional: older desktops lack it.
+       *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:524-526,
+       *  store/focused-agent.ts:36-39 (`FocusedAgentOwner { connectionId: string; profile: string }`) */
+      focusedSessionOwner?: ReadableAtom<{ connectionId: string; profile: string } | null>
+      /** The profile the window's gateway socket — and so `host.request` — is homed on. "One backend serves
+       *  every agent, so this does not follow the chat on screen." Optional: older desktops lack it.
+       *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:551-554 */
+      gatewayProfile?: ReadableAtom<string>
       /** Gateway socket state: 'idle' | 'connecting' | 'open' | …. Not turn-busy.
        *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:599 */
       gateway: ReadableAtom<string>
       /** Current main model slug.
        *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:601 */
       model: ReadableAtom<string>
-      /** Active gateway profile key.
-       *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:606 */
+      /** "The agent the plugin is being used for: the focused chat's owner, a draft's agent, else the
+       *  window's own agent" — the profile our reads go to. NOT the gateway profile (see `gatewayProfile`).
+       *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:548-550 */
       profile: ReadableAtom<string>
       /** Window geometry ({ width, height, narrow }).
        *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:608 */
@@ -213,7 +232,25 @@ declare module '@hermes/plugin-sdk' {
      *  default). Used for "Open session" on a project whose planning agent may be waiting for the person.
      *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:767 (`openSession: async (storedSessionId,
      *  options = {})`), :211-226 (interface PluginOpenSessionOptions; all fields optional) */
-    openSession(storedSessionId: string, options?: { awaitHydration?: boolean; forceResume?: boolean }): Promise<void>
+    openSession(storedSessionId: string, options?: {
+      awaitHydration?: boolean
+      forceResume?: boolean
+      /** The profile that owns the session, so its RPCs reach that profile's backend.
+       *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:244-245, :783-785 */
+      profile?: null | string
+    }): Promise<void>
+    /** Gateway JSON-RPC on a named profile's route instead of the window's gateway socket. Optional: older
+     *  desktops lack it, and `scope.ts` refuses rather than fall back to `request`.
+     *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:1272-1278 (`requestProfile`),
+     *  sdk/profile-request.ts:24-77 (`requestPluginProfile`: descriptor, or a bare name for a sole local source) */
+    requestProfile?<T = unknown>(route: ProfileRoute | string, method: string, params?: Record<string, unknown>,
+      timeoutMs?: number): Promise<T>
+    /** Credential-free route descriptors, identity (connectionId, profile).
+     *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:1254, sdk/profile-request.ts:117-139 */
+    profileRoutes?(connectionId?: string): Promise<ProfileRoute[]>
+    /** Hold a route's socket open across a session-scoped sequence; returns a once-only release.
+     *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:1296-1315 (`retainProfile`, #93602) */
+    retainProfile?(route: ProfileRoute | string): Promise<() => void>
     /** Scoped i18n. Register this plugin's locale bundles ONCE in `register()`; the pane then translates
      *  with `usePluginI18n(id)`, which resolves against the language the user chose for Hermes Desktop —
      *  so the pane follows the app and needs no language control of its own. Registration is not

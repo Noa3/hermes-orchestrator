@@ -66,6 +66,7 @@ import {
   useValue,
   type HermesPlugin,
   type PluginContext,
+  type ReadableAtom,
 } from '@hermes/plugin-sdk'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { JSX } from 'react/jsx-runtime'
@@ -91,6 +92,10 @@ import {
   nextCursor,
   ReadFailure,
   PLUGIN_ID,
+  acting,
+  inScopedSequence,
+  isNotInstalledHere,
+  scopedHost,
   type AgentsPayload,
   type Api,
   type AttentionItem,
@@ -857,7 +862,7 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
   const t = useT()
   const [read, reload] = useResource(() => api.projects({ includeArchived: true }), [refreshKey])
   const pulse = useSyncExternalStore(sessionPulse.subscribe, sessionPulse.snapshot)
-  const [live] = useResource(() => fetchActiveSessions(host), [pulse])
+  const [live] = useResource(() => fetchActiveSessions(scopedHost), [pulse])
   /** Global settings, read for one decision: does creating a described project also start planning?
    *  The create sentence changes with it, so the click always says what it will set in motion. */
   const [globals] = useResource(() => api.settings(), [])
@@ -944,11 +949,11 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
                     const projectId = made?.ok ? made.effect?.project_id : undefined
                     if (!planAfter || typeof projectId !== 'string') return
                     setAutoResult('running')
-                    const out = await runPlanning(projectId, {
+                    const out = await inScopedSequence((request) => runPlanning(projectId, {
                       startPlan: (id) => api.mutate.projectPlanStart({ projectId: id }),
                       recordPlan: (input) => api.mutate.projectPlanRecord(input),
-                      hostRequest: (method, params) => host.request(method, params),
-                    }).catch((error: unknown): PlanRunResult => ({
+                      hostRequest: request,
+                    })).catch((error: unknown): PlanRunResult => ({
                       ok: false, stage: 'start', error: error instanceof Error ? error.message : String(error),
                     }))
                     setAutoResult(out)
@@ -1180,8 +1185,12 @@ function ProjectStatus({ project, live, onOpenWorkflow }: {
               type="button"
               onClick={() => {
                 setOpenError(null)
-                host.openSession(run.session_id as string).catch((error: unknown) =>
-                  setOpenError(error instanceof Error ? error.message : String(error)))
+                // The session lives in the acting profile; without the profile the host would open it
+                // against the window's gateway profile, which never owned it.
+                const where = acting()
+                host.openSession(run.session_id as string, where.viaGateway ? {} : { profile: where.profile })
+                  .catch((error: unknown) =>
+                    setOpenError(error instanceof Error ? error.message : String(error)))
               }}
             >
               {t('agent.open')}
@@ -1258,11 +1267,11 @@ function PlanControl({ api, project, onChanged }: {
             buttonLabel={phase === 'running' ? t('plan.running') : t('plan.send')}
             onClick={() => {
               setPhase('running')
-              void runPlanning(project.project_id, {
+              void inScopedSequence((request) => runPlanning(project.project_id, {
                 startPlan: (projectId) => api.mutate.projectPlanStart({ projectId }),
                 recordPlan: (input) => api.mutate.projectPlanRecord(input),
-                hostRequest: (method, params) => host.request(method, params),
-              })
+                hostRequest: request,
+              }))
                 .then((out) => setResult(out))
                 .catch((error: unknown) => setResult({
                   ok: false, stage: 'start', error: error instanceof Error ? error.message : String(error),
@@ -2880,8 +2889,8 @@ function HostSessionsCards(): JSX.Element {
   const pulse = useSyncExternalStore(sessionPulse.subscribe, sessionPulse.snapshot)
   const focusedSessionId = useValue(host.state.focusedSessionId)
   const gateway = useValue(host.state.gateway)
-  const [live, reloadLive] = useResource(() => fetchActiveSessions(host), [pulse])
-  const [stored, reloadStored] = useResource(() => fetchStoredSessions(host), [pulse])
+  const [live, reloadLive] = useResource(() => fetchActiveSessions(scopedHost), [pulse])
+  const [stored, reloadStored] = useResource(() => fetchStoredSessions(scopedHost), [pulse])
   const refetch = (): void => {
     reloadLive()
     reloadStored()
@@ -3287,6 +3296,39 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
 }
 
 function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
+  // The reads follow the chat in focus (ctx.rest), and so — since scope.ts — do every write, session read
+  // and planning start. Subscribing here re-renders on a focus change; the key remounts everything below,
+  // so nothing selected, typed or armed for one profile survives into another.
+  useValue((host.state.focusedSessionOwner ?? host.state.profile) as ReadableAtom<unknown>)
+  useValue(host.state.profile)
+  const where = acting()
+  return <OrchestratorForProfile key={`${where.connectionId ?? ''}::${where.profile}`} ctx={ctx} profile={where.profile} />
+}
+
+/** The two lines that set the orchestrator up in one profile, for the standard profile layout. */
+function setupLines(profile: string): string {
+  const home = profile.trim() === '' || profile.trim().toLowerCase() === 'default'
+    ? '~/.hermes'
+    : `~/.hermes/profiles/${profile.trim()}`
+  return `HERMES_HOME=${home} ./install.sh\nHERMES_HOME=${home} hermes plugins enable ${LOCAL_PLUGIN_ID}`
+}
+
+function NotSetUpHere({ profile }: { profile: string }): JSX.Element {
+  const t = useT()
+  return (
+    <div role="status" style={{ ...S.card, marginTop: '0.75rem' }}>
+      <div style={S.cardHead}>{t('notHere.title', { profile })}</div>
+      <div style={S.cardBody}>
+        <p style={{ margin: '0 0 0.6rem' }}>{t('notHere.body', { profile })}</p>
+        <p style={{ margin: '0 0 0.3rem' }}>{t('notHere.switch')}</p>
+        <p style={{ margin: '0 0 0.3rem' }}>{t('notHere.install', { profile })}</p>
+        <pre style={{ ...S.mono, margin: 0, whiteSpace: 'pre-wrap' }}>{setupLines(profile)}</pre>
+      </div>
+    </div>
+  )
+}
+
+function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile: string }): JSX.Element {
   const api = useMemo(() => makeApi(ctx), [ctx])
   const t = useT()
   const viewport = useValue(host.state.viewport)
@@ -3321,6 +3363,31 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
   // /attention yet — pause is offered from /status, which does not carry it.
   const [pauseScopeRead] = useResource(() => api.attention({ state: 'open', limit: 1 }), [])
   const pausedMeans = pauseScopeRead.data?.controls.paused_means ?? PAUSE_SCOPE_FALLBACK
+  const notHere = isNotInstalledHere(health.error)
+
+  const profileBadge = (
+    <span title={t('scope.profileHint')}>
+      <Badge tone="plain">{t('scope.profile', { profile })}</Badge>
+    </span>
+  )
+
+  if (notHere) {
+    // No controls at all: every one of them would read or write a backend this profile does not have.
+    return (
+      <div style={S.page}>
+        <div style={S.head}>
+          <span style={S.title}>{t('pane.title')}</span>
+          <span style={S.version}>{LOCAL_PLUGIN_ID} · pane v{LOCAL_PLUGIN_VERSION}</span>
+          {profileBadge}
+          <Badge tone="error">{t('badge.backend.notHere')}</Badge>
+          <Button variant="outline" size="sm" type="button" onClick={() => { reloadStatus(); reloadHealth() }}>
+            {t('pane.reload')}
+          </Button>
+        </div>
+        <NotSetUpHere profile={profile} />
+      </div>
+    )
+  }
 
   return (
     <div style={S.page}>
@@ -3329,6 +3396,7 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
         <span style={S.version}>
           {LOCAL_PLUGIN_ID} · pane v{LOCAL_PLUGIN_VERSION} · api v{serving ?? 'unknown'}
         </span>
+        {profileBadge}
         <Badge tone={mismatch ? 'stale' : health.error ? 'error' : 'live'}>
           {health.error
             ? t('badge.backend.unreachable')

@@ -10,6 +10,22 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 Backend and pane: after installing, restart the gateway once (`hermes gateway restart`) and reload the
 Orchestrator tab — the pane says so itself until the backend has caught up.
 
+### Fixed
+
+* **The tab no longer reads one profile and writes another.** Hermes Desktop gives a plugin two doors:
+  its REST reads go to the profile of the chat in focus, while `host.request` goes to the profile the
+  window's gateway socket is homed on, which "does not follow the chat on screen". With a chat of a
+  profile that has no orchestrator in focus, every read failed with `404 Plugin not found` while
+  creating a project or a plan still worked — into the gateway's profile, where the tab could not show
+  it; and "Plan & build" would have started its agent in that other profile too. Every host call now
+  follows the reads (`desktop/src/scope.ts`): writes, the Sessions tab, the planning sequence (held open
+  with `host.retainProfile` so the new session survives between `session.create` and `prompt.submit`)
+  and "Open session". A desktop that cannot address the focused profile refuses instead of writing to
+  the gateway's. The header shows the profile the tab acts on; switching chats starts the tab afresh for
+  the new profile; and a profile without the orchestrator gets one card that says so, with the two lines
+  that set it up there — no controls, no wall of red reads. Proven by 12 pane tests that record which
+  door each call took (4 fail when the module falls back to the gateway socket).
+
 ### Added
 
 * **Dry run (REQUIREMENTS 39.4).** "What would happen?" in the Graph tab, backed by

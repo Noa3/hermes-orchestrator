@@ -38,6 +38,53 @@ import {
   type SettingInput,
   type DefineWorkflowInput,
 } from './payloads'
+import { actingProfile, scopedRequest, scopedSequence, type Acting, type Request, type ScopeHost } from './scope'
+
+/** `host`, seen through the one question that matters for every host call: which profile does it act on.
+ *  Members the running desktop does not have stay undefined, and `scope.ts` refuses a cross-profile call
+ *  rather than send it to the gateway's profile. */
+export const hostScope: ScopeHost = {
+  owner: () => host.state.focusedSessionOwner?.get() ?? null,
+  focusedProfile: () => host.state.profile.get() ?? '',
+  // An older desktop without the atom also had `profile` = the gateway profile, so the two agree there.
+  gatewayProfile: () => host.state.gatewayProfile?.get() ?? host.state.profile.get() ?? '',
+  connectionId: () => host.state.connectionId.get(),
+  request: (method, params, timeoutMs) => host.request(method, params, timeoutMs),
+  ...(typeof host.requestProfile === 'function'
+    ? { requestProfile: <T,>(route: Parameters<NonNullable<ScopeHost['requestProfile']>>[0], method: string,
+        params: Record<string, unknown>, timeoutMs?: number) => host.requestProfile!<T>(route, method, params, timeoutMs) }
+    : {}),
+  ...(typeof host.profileRoutes === 'function'
+    ? { profileRoutes: (connectionId?: string) => host.profileRoutes!(connectionId) }
+    : {}),
+  ...(typeof host.retainProfile === 'function'
+    ? { retainProfile: (route: Parameters<NonNullable<ScopeHost['retainProfile']>>[0]) => host.retainProfile!(route) }
+    : {}),
+}
+
+/** The profile this pane acts on right now (reads, writes, sessions). */
+export function acting(): Acting {
+  return actingProfile(hostScope)
+}
+
+/** `host.request` on the acting profile — for the host's own session tables (`host-sessions.ts`). */
+export const scopedHost = {
+  request: <T = unknown>(method: string, params: Record<string, unknown> = {}, timeoutMs?: number): Promise<T> =>
+    scopedRequest<T>(hostScope, method, params, timeoutMs),
+}
+
+/** Several host calls held together on the acting profile (`session.create` → `prompt.submit`). */
+export function inScopedSequence<T>(run: (request: Request) => Promise<T>): Promise<T> {
+  return scopedSequence(hostScope, run)
+}
+
+/** Whether a read failed because this profile has no backend of ours: the host's plugin gate answers 404
+ *  "Plugin not found" for a plugin that is not installed — or not enabled — in the profile a request acts
+ *  for (hermes_cli/web_server.py `_plugin_api_runtime_gate`, web_server_dashboard.py
+ *  `_plugin_consent_withheld`). The pane is installed once for the app, so it shows in every profile. */
+export function isNotInstalledHere(error: string | null): boolean {
+  return error !== null && /\b404\b/.test(error) && /plugin not found/i.test(error)
+}
 
 /** Our plugin id — the same string as `backend/orchestrator/version.py:PLUGIN_ID` and the default
  *  export's `id` in `src/index.tsx`. If these ever disagree, the pane's own reads 404 loudly. */
@@ -666,7 +713,8 @@ export const RPC = {
 async function send(method: string, params: Record<string, unknown>): Promise<MutationResult> {
   let answer: unknown
   try {
-    answer = await host.request<unknown>(method, params, 20000)
+    // The acting profile — the one our reads come from — not the window's gateway profile (scope.ts).
+    answer = await scopedRequest<unknown>(hostScope, method, params, 20000)
   } catch (error) {
     throw new MutationTransportFailure(method, error instanceof Error ? error.message : String(error))
   }

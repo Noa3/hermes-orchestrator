@@ -99,6 +99,13 @@ curl -s localhost:PORT/api/plugins/hermes-orchestrator/health
   grandparent when you are profile-scoped (`<root>/profiles/<name>`). Writing the half into a profile is
   why a plugin can be "installed and enabled" and still show no tab.
 
+**One tab, one profile at a time.** The tab is the app's, so it shows in every profile; the agent half,
+and with it the data, is per profile. The tab follows the chat in focus — the profile badge in its header
+says which one — and everything it does acts on that profile: reads, writes, session lists, and the
+planning agent it starts. In a profile where the agent half is not installed or not enabled, the tab says
+so and offers no controls instead of reading or writing somewhere else. To use it in another profile, run
+the install and enable lines above with `HERMES_HOME=~/.hermes/profiles/<name>`.
+
 Agent **tools** appear in the next session; hooks and RPC are live after the reload. The data directory is
 `$HERMES_HOME/plugin-data/hermes-orchestrator/` (override with `HERMES_ORCHESTRATOR_DATA`). Uninstall is
 `rm -rf "$HERMES_HOME/plugins/hermes-orchestrator"` and `rm -rf "<app root>/desktop-plugins/hermes-orchestrator"`,

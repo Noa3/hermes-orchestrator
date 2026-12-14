@@ -104,6 +104,13 @@ Host — und legt **zwei Hälften** ab, und wohin, ist nicht geraten:
   schreiben ist der Grund, warum ein Plugin „installiert und aktiviert" sein kann und trotzdem keinen Tab
   zeigt.
 
+**Ein Tab, jeweils ein Profil.** Der Tab gehört der App und erscheint deshalb in jedem Profil; die
+Agenten-Hälfte und damit die Daten gibt es pro Profil. Der Tab folgt dem Chat im Fokus — das Profil-Abzeichen
+im Kopf sagt, welchem — und alles, was er tut, wirkt auf dieses Profil: Lesen, Schreiben, Sitzungslisten und
+der Planungsagent, den er startet. In einem Profil ohne installierte oder aktivierte Agenten-Hälfte sagt der
+Tab genau das und bietet keine Bedienelemente an, statt woanders zu lesen oder zu schreiben. Für ein anderes
+Profil die Installations- und Aktivierungszeilen oben mit `HERMES_HOME=~/.hermes/profiles/<name>` ausführen.
+
 Agenten-**Tools** erscheinen in der nächsten Sitzung; Hooks und RPC sind nach dem Reload live. Das
 Datenverzeichnis ist `$HERMES_HOME/plugin-data/hermes-orchestrator/` (überschreibbar mit
 `HERMES_ORCHESTRATOR_DATA`). Deinstallieren heißt: `rm -rf "$HERMES_HOME/plugins/hermes-orchestrator"` und
