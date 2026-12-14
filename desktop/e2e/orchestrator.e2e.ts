@@ -14,7 +14,8 @@ import { confirmAndSend, createRig, expect, openOrchestrator, sendButton, shot, 
 
 const REPO = process.env.ORCH_E2E_REPO as string
 const PLUGIN = 'hermes-orchestrator'
-/** `ORCH_E2E_INSTALL=hermes`: install the unified package with `hermes plugins install` instead of install.sh. */
+/** How the plugin gets in: `script` (install.sh, default), `hermes` (the working tree's package through
+ *  `hermes plugins install`), `release` (the committed release/ folder, as a person installs it from the repo). */
 const INSTALL = process.env.ORCH_E2E_INSTALL ?? 'script'
 
 test.describe.configure({ mode: 'serial' })
@@ -22,7 +23,7 @@ test.describe.configure({ mode: 'serial' })
 let rig: Awaited<ReturnType<typeof createRig>>
 
 test.beforeAll(async () => {
-  rig = await createRig({ kind: 'mock' }, { configAfterInstall: INSTALL === 'hermes' })
+  rig = await createRig({ kind: 'mock' }, { configAfterInstall: INSTALL !== 'script' })
 })
 
 test.afterAll(async () => {
@@ -31,22 +32,30 @@ test.afterAll(async () => {
 
 test('a user installs the plugin, has an agent plan a project, runs it, pauses, resumes, restarts and completes — in the real app', async () => {
   test.setTimeout(25 * 60_000)  // the native install prepares a runtime for the fresh data root first
-  if (INSTALL === 'hermes') {
+  if (INSTALL === 'hermes' || INSTALL === 'release') {
     await test.step("install the way Hermes installs plugins: `hermes plugins install <git url>`", async () => {
-      // The unified package (tools/build_package.py) in a git repo of its own — what a published release is.
-      const pkgRoot = path.join(rig.sandbox.root, 'pkg')
-      execFileSync('python3', [path.join(REPO, 'tools', 'build_package.py'), '--out', pkgRoot], { encoding: 'utf8' })
-      const pkg = path.join(pkgRoot, PLUGIN)
-      const git = (...args: string[]) => execFileSync('git', ['-c', 'user.email=e2e@local', '-c', 'user.name=e2e', ...args],
-        { cwd: pkg, encoding: 'utf8' })
-      git('init', '-q')
-      git('add', '-A')
-      git('commit', '-qm', 'package')
+      let source: string
+      if (INSTALL === 'release') {
+        // Exactly what a person gets from the repository: the COMMITTED release/ folder of this branch, cloned
+        // by Hermes through the `#subdir` form (`hermes … plugins install Noa3/hermes-orchestrator#release`).
+        source = `file://${REPO}#release`
+      } else {
+        // The working tree's package (tools/build_package.py) in a git repo of its own.
+        const pkgRoot = path.join(rig.sandbox.root, 'pkg')
+        execFileSync('python3', [path.join(REPO, 'tools', 'build_package.py'), '--out', pkgRoot], { encoding: 'utf8' })
+        const pkg = path.join(pkgRoot, PLUGIN)
+        const git = (...args: string[]) => execFileSync('git', ['-c', 'user.email=e2e@local', '-c', 'user.name=e2e', ...args],
+          { cwd: pkg, encoding: 'utf8' })
+        git('init', '-q')
+        git('add', '-A')
+        git('commit', '-qm', 'package')
+        source = `file://${pkg}`
+      }
       // A fresh data root first prepares its own runtime, which takes minutes the first time.
       // Installed by Hermes, enabled through the sandbox config like the install.sh variant: `--enable` (as
       // `hermes plugins enable`) first builds a runtime for this fresh data root, which fails here because the
       // sandbox shares the machine's Hermes checkout ("uv sync exited 2", reproduced outside the test).
-      const installed = rig.hermesPlain(['plugins', 'install', `file://${pkg}`, '--yes-deps', '--no-enable'], 900_000)
+      const installed = rig.hermesPlain(['plugins', 'install', source, '--yes-deps', '--no-enable'], 900_000)
       expect(installed).toContain('Plugin installed')
       rig.writeConfig()
       expect(fs.existsSync(path.join(rig.sandbox.hermesHome, 'plugins', PLUGIN, 'plugin.yaml'))).toBe(true)
@@ -62,7 +71,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     })
   }
 
-  if (INSTALL === 'hermes') {
+  if (INSTALL !== 'script') {
     await test.step("switch the package's desktop half on, as Hermes asks: Capabilities ▸ Plugins ▸ Desktop", async () => {
       // A unified package's desktop half ships opt-in, like its agent half (runtime-loader.ts:685): Hermes Desktop
       // copied it into the app but leaves it off until the person turns it on.
@@ -93,7 +102,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
   }
 
   await test.step('the app starts and the Orchestrator page reaches its backend', async () => {
-    if (INSTALL !== 'hermes') await rig.launch()
+    if (INSTALL === 'script') await rig.launch()
     await openOrchestrator(rig.page())
     await shot(rig.page(), '01-empty')
   })

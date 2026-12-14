@@ -70,8 +70,9 @@ errors instead of an empty state, disabled header buttons gave no reason, the to
 close button, two buttons were both called *Pause*, and — a real I7 breach — a workflow stored without a board
 never recorded the board its first card landed on (`tests/test_board_pin.py`).
 
-`ORCH_E2E_INSTALL=hermes` runs the same path but installs the way Hermes installs plugins: the unified package
-(`tools/build_package.py`) in a git repo of its own, `hermes plugins install file://… --no-enable`, consent
+`ORCH_E2E_INSTALL=release` installs exactly what a person gets from the repository — the **committed**
+`release/` folder, cloned by Hermes from `file://<repo>#release`. `ORCH_E2E_INSTALL=hermes` does the same with
+the working tree's package (`tools/build_package.py`) in a git repo of its own. Both install `hermes plugins install file://… --no-enable`, consent
 through the sandbox config as above, and Hermes Desktop copying the pane out of the package on start. Two
 properties of a sandbox that shares the machine's Hermes checkout with a second data root, both reproduced
 outside the test and neither a property of the package: a config already in place makes the install build its

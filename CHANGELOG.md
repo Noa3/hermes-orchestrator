@@ -5,6 +5,23 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **Install without Node.js.** `release/` holds the prebuilt package (agent half + pane), so
+  `hermes --profile alpha plugins install Noa3/hermes-orchestrator#release --enable` is the whole install —
+  Hermes names the plugin from `plugin.yaml`, puts the agent half into the bot and the pane into the app (where
+  it starts off: Hermes Market ▸ Installed ▸ Orchestrator). `tools/build_package.py --release` writes it,
+  `--check` and a suite test fail when it lags behind the code. The desktop E2E installs from the committed
+  folder (`ORCH_E2E_INSTALL=release`).
+
+### Fixed
+
+* `install.sh` from a fresh clone (no build output) said the pane was "not built" and still sent the person to
+  Settings ▸ Plugins ▸ Orchestrator, a page that would not exist; it now says the tab will not appear and how
+  to build it. "Two steps remain" above three steps is gone.
+
 ## 0.5.6 — every node says what its worker is doing
 
 Backend and pane: reinstall into the orchestrator bot and restart the gateway once.

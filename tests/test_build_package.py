@@ -69,6 +69,14 @@ class UnifiedPackage(unittest.TestCase):
         for name in gen_manifest.declared_tools() + gen_manifest.declared_hooks():
             self.assertIn(f"  - {name}\n", text)
 
+    def test_the_committed_release_is_what_a_build_gives(self) -> None:
+        # release/ is what a person without Node.js installs (`… plugins install Noa3/hermes-orchestrator#release`).
+        # A backend change without `build_package.py --release` would ship last week's plugin to them.
+        if self.made_pane:
+            self.skipTest("desktop/dist/plugin.js is not built here, so release/desktop/plugin.js cannot be compared")
+        self.assertEqual(build_package.stale_files(), [],
+                         "release/ is stale — run `python3 tools/build_package.py --release`")
+
     @unittest.skipUnless(shutil.which("hermes"), "needs the hermes CLI")
     def test_hermes_own_validator_admits_it(self) -> None:
         target = build_package.build(self.out)

@@ -1,0 +1,131 @@
+{
+  "plugin_id": "hermes-orchestrator",
+  "version": "0.5.6",
+  "built_by": "tools/build_package.py",
+  "files": [
+    {
+      "path": "plugin.yaml",
+      "sha256": "d7bd239b55b12931804f0ee3faf20bb5c6dd3a7b53e1d02653d5ffa44ebc1ce4"
+    },
+    {
+      "path": "__init__.py",
+      "sha256": "72b47328c0d95517ee0f261a285194cfab1687588a40cc30583ddd994e64fd11"
+    },
+    {
+      "path": "orchestrator/__init__.py",
+      "sha256": "c5b1a5d61c6631b1a5d9c814b88298d2c49c4c17c1308f7eb2090862970185c5"
+    },
+    {
+      "path": "orchestrator/actions.py",
+      "sha256": "c23bfc23da692eb636faf1192d351ae0130d9aeab00ac1a42ef9059b8a3dff88"
+    },
+    {
+      "path": "orchestrator/advisor.py",
+      "sha256": "cfda4e0de32ca149b3dc7ca70ea90a1e595b7d6bf6296aa4e9260d0f3f2967f6"
+    },
+    {
+      "path": "orchestrator/api.py",
+      "sha256": "889583825fec6ab55df68dc67fb54df08db3751ad09d6087295f9111885538a6"
+    },
+    {
+      "path": "orchestrator/db.py",
+      "sha256": "0c95d5ae36b40c934f95601f1cdb42c216aeb85ff8219e71f68b8e7dc2820003"
+    },
+    {
+      "path": "orchestrator/dryrun.py",
+      "sha256": "ddab909d5e8f4fbec8ede50f6b4dbe60f63e0234f68f188b9dd7df7f002d655b"
+    },
+    {
+      "path": "orchestrator/events.py",
+      "sha256": "385a36af0ee00cf94591491f8b00e7c4d64f3e7a58b300814a407cf64fa1fcd2"
+    },
+    {
+      "path": "orchestrator/hooks.py",
+      "sha256": "5a3aa471b79b3b92df557cdb9b3531b9e264457375d25a57e8c989b30e4d9ef9"
+    },
+    {
+      "path": "orchestrator/idempotency.py",
+      "sha256": "6b144912c6b8884217ddc558c58ae88bf522f509ba871171ffc602d8350bf93a"
+    },
+    {
+      "path": "orchestrator/kanban_view.py",
+      "sha256": "0a65b0c28a1f4ab8f4ba52881fa23f5180ce12c8fe1d72f0888fd843eab77c93"
+    },
+    {
+      "path": "orchestrator/migrations.py",
+      "sha256": "76f48f5e195365372f95a213cccdd90fb3fbf13deebb1ac10babd87b093c0d42"
+    },
+    {
+      "path": "orchestrator/model.py",
+      "sha256": "d9d40ec23c7938e9de4ad927ada60ab4cb5b0f16bb552833cde3017f4b5ed5f9"
+    },
+    {
+      "path": "orchestrator/paths.py",
+      "sha256": "44e4772ef08058fac13a59de28326ab133c0512711f54f059b0e12d5c3c5c4a2"
+    },
+    {
+      "path": "orchestrator/planning.py",
+      "sha256": "561b6063803b0f37550083dc57a4d4f98ed5743c466d54232fc0a580e3357f8e"
+    },
+    {
+      "path": "orchestrator/policy.py",
+      "sha256": "e3d7857800383d9575d5fb11d27388ca042abf6cecf9c53dbc775c1b6235d128"
+    },
+    {
+      "path": "orchestrator/preflight.py",
+      "sha256": "403117ea3560a7483d2dbcc25c678d703e809fa50b2e282a539363e3d6965135"
+    },
+    {
+      "path": "orchestrator/reconcile.py",
+      "sha256": "61d2a09a5773d0894b31f63bd69beef58e990ae7563f5dcc4b6ab57c2ac56bbf"
+    },
+    {
+      "path": "orchestrator/registry.py",
+      "sha256": "23cfe277cd2d72eee4d36dc328fd140464a8f7327a6f2c27bfced62fc377ebd3"
+    },
+    {
+      "path": "orchestrator/rpc.py",
+      "sha256": "5263cd45893eae9d28cae59de24764b8cbd4031d16ec517e95ab0b9645635420"
+    },
+    {
+      "path": "orchestrator/settings.py",
+      "sha256": "af61a96f691a45fd7db7fb20e52d0bfa486de782517f31ee56dcae9f02550108"
+    },
+    {
+      "path": "orchestrator/store.py",
+      "sha256": "7238a737943c76499852874c0d1e1286c00317489f27d43026db040d21094ec1"
+    },
+    {
+      "path": "orchestrator/tools.py",
+      "sha256": "5d9bd27bc4f7624e5349fb51df3d01613bfc8ea76a3cb8a10bbb145212cebc80"
+    },
+    {
+      "path": "orchestrator/validate.py",
+      "sha256": "b600f59336c07949d3863d86dfaf856a70a1fdcc4f7120e87a20a803c217b7bc"
+    },
+    {
+      "path": "orchestrator/version.py",
+      "sha256": "752fc8def4c188ca8bc7f7c14539b056ae004ad2385b358f33515ecfad40bb86"
+    },
+    {
+      "path": "orchestrator/views.py",
+      "sha256": "3cb25cb6d32a44b6ace27953af4b5637f80efdd28bb14aa7bc0c0e3fe56a6b3a"
+    },
+    {
+      "path": "dashboard/manifest.json",
+      "sha256": "46c63a3634d6308f2b053771a8492392adb9107de99effa0be7b969e82d3058b"
+    },
+    {
+      "path": "dashboard/plugin_api.py",
+      "sha256": "3f87f08c208d5f024587307404b76308b341c0ecb50871a10927bbc87b43070e"
+    },
+    {
+      "path": "dashboard/dist/index.js",
+      "sha256": "ad809109e22f3bec86313bd4f36a6ff428d8662440ce0d919da48a1f17f44c9f"
+    },
+    {
+      "path": "desktop/plugin.js",
+      "sha256": "2308bd9e6bfd1efd4b8fab56e4b6bd1af74acd1d886db8aad0bbf32041da01de"
+    }
+  ]
+}

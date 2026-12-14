@@ -89,15 +89,15 @@ Then make it live, and tell the app which bot is the orchestrator:
 hermes --profile alpha plugins enable hermes-orchestrator  # then restart the gateway once
 ```
 
-Or as one Hermes package, installed by Hermes itself (the layout `hermes plugins install` takes; Hermes
-Desktop copies the pane out of it on its next start):
+**Without cloning or Node.js** — Hermes installs the prebuilt package in `release/` itself (agent half
+into the bot, pane into the app):
 
 ```bash
-npm --prefix desktop run build && python3 tools/build_package.py      # → build/package/hermes-orchestrator/
-hermes plugins validate build/package/hermes-orchestrator              # Hermes' own admission checks
-# from a git repo of that folder (a published release, or `git init` it locally):
-hermes --profile alpha plugins install <git url of the package> --enable
+hermes --profile alpha plugins install Noa3/hermes-orchestrator#release --enable   # then restart the gateway once
 ```
+
+`release/` is generated (`python3 tools/build_package.py --release`; the test suite fails when it lags behind
+the code) and passes `hermes plugins validate`.
 
 Then, once, in Hermes Desktop: **Hermes Market ▸ Installed ▸ Orchestrator → on.** Hermes ships a package's
 desktop half switched off until you turn it on (`apps/desktop/src/contrib/runtime-loader.ts:685`, "ships opt-in,

@@ -63,5 +63,23 @@ class InstallIntoABot(unittest.TestCase):
         self.assertIn("Settings ▸ Plugins ▸ Orchestrator", out.stdout)
 
 
+    def test_a_checkout_without_the_built_pane_says_the_tab_will_not_appear(self) -> None:
+        # A git clone has no build output (desktop/dist is ignored): the backend installs, the pane cannot, and
+        # the closing lines must not send the person to a Settings page that will not exist.
+        bare = self.home / "checkout"
+        bare.mkdir()
+        for name in ("install.sh", "plugin-files.json"):
+            shutil.copy2(REPO / name, bare / name)
+        shutil.copytree(REPO / "backend", bare / "backend", ignore=shutil.ignore_patterns("__pycache__"))
+        env = {k: v for k, v in os.environ.items() if not k.startswith("HERMES_")}
+        env.update(HOME=str(self.home))
+        out = subprocess.run(["bash", str(bare / "install.sh"), "--profile", "alpha"], env=env, capture_output=True,
+                             text=True, timeout=60, cwd=bare)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("Desktop half: NOT installed", out.stdout)
+        self.assertIn("will NOT appear yet", out.stdout)
+        self.assertNotIn("pick the orchestrator", out.stdout)
+        self.assertFalse((self.home / ".hermes" / "desktop-plugins").exists())
+
 if __name__ == "__main__":
     unittest.main()

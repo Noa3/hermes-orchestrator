@@ -168,11 +168,13 @@ log "Files:        $count"
 # Standalone works without this: the dashboard tab is declared hidden until the pane exists. The
 # bundle is build output (git-ignored), so its absence is reported as a gap, not as a failure.
 BUNDLE="$REPO/desktop/dist/plugin.js"
+PANE=0
 if [[ -f "$BUNDLE" ]]; then
   install_file "$BUNDLE" "$DESKTOP_DIR/plugin.js"
   desktop_note="installed into $DESKTOP_DIR"
+  PANE=1
 else
-  desktop_note="not built (desktop/dist/plugin.js missing) — run: npm --prefix desktop ci && npm --prefix desktop run build"
+  desktop_note="NOT installed — desktop/dist/plugin.js is not built in this checkout (a git clone has no build output)"
 fi
 log "Desktop half: $desktop_note"
 
@@ -184,7 +186,7 @@ fi
 
 # The files are in place; the plugin is *not* active, and saying otherwise would be a lie.
 log ""
-log "Installed. Two steps remain, and both belong to a human or a session that owns the gateway:"
+log "Installed. What remains belongs to a human or a session that owns the gateway:"
 if [[ -n "$PROFILE" ]]; then
   log "  1. make it enabled:      hermes --profile $PROFILE plugins enable $PLUGIN_ID"
 else
@@ -192,8 +194,13 @@ else
 fi
 log "  2. make it live:         reload plugins (restart the gateway, or use the host's reload action)"
 log ""
-log "  3. pick the orchestrator: Hermes Desktop ▸ Settings ▸ Plugins ▸ Orchestrator — the tab then works"
-log "                          from every bot's chat and always talks to that bot"
+if [[ "$PANE" -eq 1 ]]; then
+  log "  3. pick the orchestrator: Hermes Desktop ▸ Settings ▸ Plugins ▸ Orchestrator — the tab then works"
+  log "                          from every bot's chat and always talks to that bot"
+else
+  log "  3. the Orchestrator tab will NOT appear yet: build the pane, then run this installer again:"
+  log "                          npm --prefix desktop ci && npm --prefix desktop run build   (needs Node.js and npm)"
+fi
 log ""
 log "Verify afterwards:  hermes plugins list | grep $PLUGIN_ID"
 log "Health afterwards:  GET /api/plugins/$PLUGIN_ID/health"
