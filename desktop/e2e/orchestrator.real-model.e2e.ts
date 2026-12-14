@@ -1,0 +1,103 @@
+/**
+ * The same user path with a REAL model: a project is planned by a real agent and its task worked off by a real
+ * worker, inside the real Hermes Desktop — no script decides what the plan says.
+ *
+ * Opt-in, because it needs a model and takes minutes:
+ *   ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:47831/v1 ORCH_E2E_REAL_MODEL=nvfp4-nvfp4 \
+ *     npm --prefix desktop run e2e -- --grep real-model
+ * Use a local or otherwise free endpoint; the sandbox sends no API key (OPENAI_API_KEY is a placeholder).
+ *
+ * What it can prove that the scripted spec cannot: that the brief, the deferred tool catalog and the policy are
+ * enough for a real model to store a VALID plan through this plugin, and that a real worker closes the card the
+ * plan produced. What it does not prove: that the plan is a good plan.
+ */
+import { createRig, confirmAndSend, expect, openOrchestrator, shot, test } from './rig.ts'
+
+const URL = process.env.ORCH_E2E_REAL_MODEL_URL ?? ''
+const MODEL = process.env.ORCH_E2E_REAL_MODEL ?? ''
+const CONTEXT = Number(process.env.ORCH_E2E_REAL_MODEL_CONTEXT ?? '') || undefined
+const REPO = process.env.ORCH_E2E_REPO as string
+
+test.describe.configure({ mode: 'serial' })
+
+let rig: Awaited<ReturnType<typeof createRig>> | null = null
+
+test.beforeAll(async () => {
+  if (URL && MODEL) rig = await createRig({ kind: 'real', baseUrl: URL, model: MODEL, contextLength: CONTEXT })
+})
+
+test.afterAll(async () => {
+  await rig?.teardown()
+})
+
+test('real-model: a real agent plans the project and a real worker closes its task — in the real app', async () => {
+  test.skip(!URL || !MODEL, 'set ORCH_E2E_REAL_MODEL_URL and ORCH_E2E_REAL_MODEL to run this')
+  test.setTimeout(40 * 60_000)
+  const r = rig!
+  const page = () => r.page()
+  const { execFileSync } = await import('node:child_process')
+  const path = await import('node:path')
+
+  await test.step('install, start, choose the orchestrator', async () => {
+    execFileSync('bash', [path.join(REPO, 'install.sh')], { env: r.cliEnv, cwd: REPO, encoding: 'utf8' })
+    await r.launch()
+    await openOrchestrator(page())
+    await page().getByRole('button', { name: 'Choose the orchestrator bot' }).first().click()
+    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^default$/ }) }).last()
+    await expect(row.getByText(/ready · v\d/).first()).toBeVisible({ timeout: 60_000 })
+    await row.getByRole('button', { name: 'Use as orchestrator' }).click()
+    await openOrchestrator(page())
+  })
+
+  await test.step('create a project with a small, checkable goal', async () => {
+    await page().getByRole('tab', { name: 'Projects' }).click()
+    await page().getByRole('button', { name: 'New project' }).click()
+    await page().getByLabel('Name').first().fill('Real-model note')
+    await page().getByLabel(/What should be built/).fill(
+      'Write a file named NOTE.md in your working directory that contains exactly one line: hello from the '
+      + 'orchestrator. This is a single small task; plan exactly one task node and one terminal node.')
+    await confirmAndSend(page(), /Send project_create/)
+    await expect(page().getByText('Real-model note').filter({ visible: true }).first()).toBeVisible()
+  })
+
+  let planTitle = ''
+  await test.step('"Plan & build": a real agent stores a valid plan through the plugin', async () => {
+    await page().getByRole('button', { name: 'Plan & build' }).first().click()
+    await confirmAndSend(page(), /Send project_plan_start/)
+    await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())
+      .toBeVisible({ timeout: 180_000 })
+    await expect.poll(async () => {
+      await page().getByRole('button', { name: 'Reload', exact: true }).click()
+      return page().locator('select option').count()
+    }, { timeout: 15 * 60_000, intervals: [5_000], message: 'the real planner never stored a plan' }).toBeGreaterThan(0)
+    planTitle = (await page().locator('select option').first().textContent())?.trim() ?? ''
+    console.log(`real planner stored: ${planTitle}`)
+    await page().getByRole('tab', { name: 'Workflow' }).click()
+    await shot(page(), 'real-01-planned')
+  })
+
+  await test.step('start the first task of the plan with one confirmed click', async () => {
+    // The first task node the real planner drew, whatever it called it (the graph labels nodes "<title>, type task").
+    await page().getByRole('button', { name: /, type task$/ }).first().click()
+    const assignee = page().getByLabel('Assignee (from the agent list)')
+    await assignee.selectOption('default')
+    await confirmAndSend(page(), /Send create_tasks/)
+    await expect(page().getByText(/created 1 Kanban task/).filter({ visible: true }).first()).toBeVisible()
+    expect(r.boardCards().length).toBeGreaterThanOrEqual(1)
+  })
+
+  await test.step("Hermes' dispatcher hands the card to a real worker, which closes it", async () => {
+    r.hermes(['kanban', 'dispatch', '--max', '1'])
+    await expect.poll(() => r.boardCards()[0]?.status, { timeout: 20 * 60_000, intervals: [10_000],
+      message: 'the real worker did not close the card' }).toMatch(/^(done|review)$/)
+    console.log(`card after the worker: ${r.boardCards().map((c) => `${c.id} ${c.status}`).join(', ')}`)
+    const { execFileSync: run } = await import('node:child_process')
+    const notes = run('find', [r.sandbox.root, '-name', 'NOTE.md', '-not', '-path', '*/node_modules/*'],
+      { encoding: 'utf8' }).trim().split('\n').filter(Boolean)
+    const fs = await import('node:fs')
+    for (const note of notes) console.log(`NOTE.md: ${note}: ${JSON.stringify(fs.readFileSync(note, 'utf8'))}`)
+    expect(notes.length, 'the worker wrote NOTE.md').toBeGreaterThan(0)
+    await page().getByRole('button', { name: 'Reload', exact: true }).click()
+    await shot(page(), 'real-02-worked')
+  })
+})

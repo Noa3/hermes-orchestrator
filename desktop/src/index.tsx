@@ -77,6 +77,7 @@ import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
+import { workerLine, type RunNow } from './worker'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
@@ -262,6 +263,44 @@ const BADGE_VARIANT = { live: 'success', stale: 'warn', error: 'destructive', pl
 
 function Badge({ tone, title, children }: { tone: Tone; title?: string; children: React.ReactNode }): JSX.Element {
   return <HostBadge variant={BADGE_VARIANT[tone]} title={title}>{children}</HostBadge>
+}
+
+/** What the node's worker is doing, from the board's record of the card's current run (`worker.ts`), and the
+ *  way into its session. Opening is a person's click only: it reads nothing until then, and the session lives in
+ *  the profile that runs the card, so that profile is named to the host. */
+function WorkerRunRow({ run }: { run: RunNow | null }): JSX.Element | null {
+  const t = useT()
+  const [openError, setOpenError] = useState<string | null>(null)
+  const line = workerLine(run)
+  if (!line || !run) return null
+  // The host's badge does not wrap, which is right for a state word: so the state is the badge and the
+  // sentence beside it wraps inside the inspector's column instead of running past its edge.
+  const kind = line.key.slice('worker.'.length)
+  return (
+    <div style={{ ...S.row, ...S.rowAlt, alignItems: 'flex-start' }}>
+      <span style={S.label}>{t('row.worker')}</span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', minWidth: 0, flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem', flexWrap: 'wrap', minWidth: 0 }}>
+          <Badge tone={line.tone}>{t(`worker.badge.${kind}`)}</Badge>
+          <span style={{ ...S.mono, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t(line.key, line.vars)}</span>
+        </div>
+        {run.session_id && (
+          <div>
+            <Button variant="outline" size="xs" type="button"
+              title={t('worker.openHint', { profile: run.profile ?? '—' })}
+              onClick={() => {
+                setOpenError(null)
+                host.openSession(run.session_id as string, run.profile ? { profile: run.profile } : {})
+                  .catch((error: unknown) => setOpenError(error instanceof Error ? error.message : String(error)))
+              }}>
+              {t('worker.open')}
+            </Button>
+          </div>
+        )}
+        {openError && <span style={{ ...S.mono, color: C.textMuted, whiteSpace: 'normal' }}>{t('agent.openFailed', { error: openError })}</span>}
+      </div>
+    </div>
+  )
 }
 
 function Row({ label, value, alt }: { label: string; value: string; alt?: boolean }): JSX.Element {
@@ -2343,6 +2382,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
           <Row label={t('row.retries')} value={node.max_automatic_retries === undefined ? t('value.policyDefault') : String(node.max_automatic_retries)} alt />
           <Row label={t('row.prompt')} value={node.prompt ? `${node.prompt.slice(0, 240)}${node.prompt.length > 240 ? '…' : ''}` : '—'} alt />
           <Row label={t('row.boundTask')} value={binding ? `${String(binding.kanban_task_id)}${binding.board ? ` @ ${String(binding.board)}` : ''}` : t('value.noBinding')} alt />
+          {binding && <WorkerRunRow run={d.verification?.items.find((v) => v.node_id === node.id)?.run ?? null} />}
           <Row label={t('row.derivedState')} value={projection?.derived_state ?? t('value.neverObserved')} alt />
           <Row label={t('row.kanbanStatus')} value={projection?.kanban_status ?? '—'} alt />
           <Row label={t('row.lease')} value={projection?.lease_state ?? '—'} alt />

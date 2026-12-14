@@ -94,6 +94,9 @@ def _verification(board: Any, bindings: list[dict[str, Any]],
             "workspace_kind": kind or None,
             "branch_name": branch or None,
             "bound_at": b.get("bound_at"),
+            # The card's CURRENT run as the board records it (kanban_view._current_runs): status, attempt,
+            # heartbeat and the worker's session id — no content, no path, no pid.
+            "run": task.get("run"),
             "where_to_check": where + "; open the card in Hermes to read what the worker wrote — this"
                                       " plugin does not read result, body or workspace_path",
         })
@@ -102,7 +105,7 @@ def _verification(board: Any, bindings: list[dict[str, Any]],
         "board": board,
         "read_at": snapshot.get("read_at"),
         "missing_tasks": sorted(snapshot.get("missing") or []),
-        "gaps": list(snapshot.get("gaps") or []),
+        "gaps": list(snapshot.get("gaps") or []) + list(snapshot.get("run_gaps") or []),
         "columns_read": list(kanban_view.TASK_COLUMNS),
         "columns_never_read": list(kanban_view.EXCLUDED_COLUMNS),
         "basis": "a fresh read of exactly the columns named in columns_read, from the board pinned to"

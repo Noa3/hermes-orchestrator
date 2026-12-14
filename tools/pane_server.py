@@ -26,6 +26,7 @@ import mimetypes
 import os
 import sys
 import tempfile
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
@@ -66,11 +67,18 @@ class Board:
 
     def tasks_snapshot(self, task_ids, *, board=None):
         ids = [str(t) for t in task_ids]
-        found = {t["id"]: self._row(t) for t in self.tasks if t["id"] in ids}
+        found = {t["id"]: {**self._row(t), "run": self._run_now(t)} for t in self.tasks if t["id"] in ids}
         # The real reader always appends this note (kanban_view.tasks_snapshot); the pane must not read it as
         # a failure, so the stand-in says it too.
         return {"tasks": found, "found": sorted(found), "missing": sorted(set(ids) - set(found)),
-                "read_at": "harness", "gaps": ["state is a read, not a subscription; the next render reads again"]}
+                "read_at": "harness", "gaps": ["state is a read, not a subscription; the next render reads again"],
+                "run_gaps": []}
+
+    @staticmethod
+    def _run_now(task: dict[str, Any]) -> dict[str, Any] | None:
+        """The card's current run in ``kanban_view._current_runs``' shape, from what ``move`` recorded."""
+        run = task.get("_run")
+        return dict(run, read_at_epoch=int(time.time())) if run else None
 
     def parents_by_child(self, task_ids, *, board=None):
         return {"parents": {k: v for k, v in self.links.items() if k in {str(t) for t in task_ids}}, "gaps": []}
@@ -124,8 +132,21 @@ class Board:
         return json.dumps({"ok": True, "task_id": args.get("task_id")})
 
     def move(self, task_id: str, status: str) -> bool:
+        """Move a card as Hermes would: ``running`` claims a new attempt whose worker session is admitted at once,
+        and leaving ``running`` ends it with the outcome the host records for that status."""
+        now = int(time.time())
         for t in self.tasks:
             if t["id"] == task_id:
+                run = t.get("_run")
+                if status == "running":
+                    attempt = (run["attempt"] + 1) if run else 1
+                    t["_run"] = {"run_id": attempt, "attempt": attempt, "status": "running",
+                                 "profile": t.get("assignee"), "started_at": now - 95, "last_heartbeat_at": now - 12,
+                                 "ended_at": None, "outcome": None,
+                                 "session_id": f"local-harness-{task_id}-{attempt}"}
+                elif run and run["status"] == "running":
+                    outcome = {"done": "completed", "blocked": "blocked"}.get(status, "reclaimed")
+                    t["_run"] = dict(run, status=status, ended_at=now - 30, outcome=outcome)
                 t["status"] = status
                 return True
         return False

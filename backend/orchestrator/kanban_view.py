@@ -20,6 +20,7 @@ only the derived label plus the expiry timestamp are kept. The lock token itself
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,6 +43,14 @@ TASK_COLUMNS: tuple[str, ...] = (
     "block_kind", "block_recurrences",
 )
 EXCLUDED_COLUMNS: tuple[str, ...] = ("body", "result", "workspace_path", "tenant", "claim_lock")
+
+# The LATEST run of a card (its highest ``task_runs.id``, hermes_cli/kanban_db.py:916-946): what its
+# worker is doing, read from the board alone. ``summary``/``error``/``metadata`` are content and ``worker_pid`` a
+# process — none of them is read. From the run's ``owner_admitted`` receipt (gateway/session_kanban.py:141-144;
+# the host reads it the same way in kanban_owner_recovery.py:8-23) only ``session_id`` is kept: the receipt also
+# names the owner's state.db path, pid and birth, which stay on the board.
+RUN_COLUMNS: tuple[str, ...] = ("id", "task_id", "profile", "status", "started_at", "last_heartbeat_at",
+                                "ended_at", "outcome")
 
 
 class BoardUnavailable(Exception):
@@ -156,9 +165,80 @@ def tasks_snapshot(task_ids: Iterable[str], *, board: str | None = None) -> dict
     finally:
         conn.close()
     found = {row["id"]: _shape(row) for row in rows}
+    runs, run_gaps = _current_runs(board, list(found))
+    for task_id, task in found.items():
+        task["run"] = runs.get(task_id)
     gaps.append("state is a read, not a subscription; the next render reads again")
+    # `run_gaps` stay apart from `gaps`: the cards WERE read, and callers (reconcile) treat a gap in `gaps` as a
+    # board that could not be read. A board without run records is an older board, not an unreadable one.
     return {"tasks": found, "found": sorted(found), "missing": sorted(set(ids) - set(found)),
-            "read_at": _now(), "gaps": gaps}
+            "read_at": _now(), "gaps": gaps, "run_gaps": run_gaps}
+
+
+def _current_runs(board: str | None, task_ids: list[str]) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """``{task_id: run}`` for the cards' LATEST runs, and the gaps of that read. A card never claimed has no
+    entry.
+
+    Latest, not ``tasks.current_run_id``: Hermes points that column at a run only while it runs and clears it
+    when the run ends (``_end_run``, hermes_cli/kanban_db.py:1846), so a finished card — or one back in ``ready``
+    after a crashed attempt — would show no worker at all. The highest ``task_runs.id`` of a card is its latest
+    attempt in every state. Kept apart from the card read: a board without these tables (an older Hermes) still
+    shows its cards, and says why the worker line is missing."""
+    if not task_ids:
+        return {}, []
+    try:
+        conn = open_board_ro(board)
+    except BoardUnavailable as exc:
+        return {}, [f"runs not read: {exc}"]
+    try:
+        run_cols = _readable_columns(conn, "task_runs", RUN_COLUMNS)
+        if not {"id", "task_id", "status"} <= set(run_cols):
+            return {}, ["this board records no runs (task_runs missing): the worker line is not shown"]
+        marks = ", ".join("?" * len(task_ids))
+        picked = ", ".join(f"r.{c}" for c in run_cols)
+        rows = conn.execute(
+            f"SELECT {picked}, (SELECT COUNT(*) FROM task_runs n WHERE n.task_id = r.task_id AND n.id <= r.id)"
+            f" AS attempt FROM task_runs r WHERE r.task_id IN ({marks})"
+            f" AND r.id = (SELECT MAX(m.id) FROM task_runs m WHERE m.task_id = r.task_id)", task_ids).fetchall()
+        latest = {row["task_id"]: row["id"] for row in rows}
+        sessions: dict[str, str] = {}
+        if latest and _readable_columns(conn, "task_events", ("task_id", "run_id", "kind", "payload")):
+            for event in conn.execute(
+                    f"SELECT task_id, run_id, payload FROM task_events WHERE task_id IN ({marks})"
+                    f" AND kind = 'owner_admitted' ORDER BY id", task_ids):
+                if latest.get(event["task_id"]) != event["run_id"]:
+                    continue  # an earlier attempt's worker
+                session = _receipt_session(event["payload"])
+                if session:
+                    sessions[event["task_id"]] = session
+    except sqlite3.Error as exc:
+        return {}, [f"runs not read: {type(exc).__name__}: {exc}"]
+    finally:
+        conn.close()
+    runs: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        keys = set(row.keys())
+        runs[row["task_id"]] = {
+            "run_id": row["id"], "attempt": row["attempt"], "status": row["status"],
+            "profile": row["profile"] if "profile" in keys else None,
+            "started_at": row["started_at"] if "started_at" in keys else None,
+            "last_heartbeat_at": row["last_heartbeat_at"] if "last_heartbeat_at" in keys else None,
+            "ended_at": row["ended_at"] if "ended_at" in keys else None,
+            "outcome": row["outcome"] if "outcome" in keys else None,
+            "session_id": sessions.get(row["task_id"]),
+            "read_at_epoch": _epoch(),
+        }
+    return runs, []
+
+
+def _receipt_session(payload: Any) -> str | None:
+    """The worker session id from an ``owner_admitted`` receipt, and nothing else from it."""
+    try:
+        receipt = json.loads(payload) if isinstance(payload, str) else None
+    except ValueError:
+        return None
+    session = receipt.get("session_id") if isinstance(receipt, dict) else None
+    return session if isinstance(session, str) and session else None
 
 
 def task_list(*, board: str | None = None, status: str | None = None,

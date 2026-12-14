@@ -38,6 +38,7 @@ import {
   type SettingInput,
   type DefineWorkflowInput,
 } from './payloads'
+import type { RunNow } from './worker'
 import { isUnknownMethod, makeChoiceStore, type ChoiceStorage, type ChoiceStore } from './orchestrator'
 import { actingProfile, scopedRequest, scopedSequence, type Acting, type Request, type ScopeHost } from './scope'
 
@@ -330,6 +331,7 @@ export type DetailPayload = {
   /** `events_mod.counts` — totals for this workflow, NOT the rows: the rows are `/events`. Declared as a list
    *  until 0.5.4, which let `d.events.filter(...)` type-check and crash the inspector on a real payload. */
   events: EventCounts
+  verification?: { items: VerificationItem[]; read_at: string | null; gaps: string[] }
 }
 
 export type Finding = {
@@ -388,6 +390,21 @@ export type BoardTask = {
   consecutive_failures: number | null
   claim_expires: number | null
   lease: { state: string; claim_expires: number | null; observed_at: string; basis: string }
+  /** The card's current run (backend 0.5.6+); absent from older backends, null for a card never claimed. */
+  run?: RunNow | null
+}
+
+/** `views._verification` — one bound card, as far as this plugin may read it. */
+export type VerificationItem = {
+  node_id: string
+  kanban_task_id: string | null
+  board_status: string | null
+  derived_state: string | null
+  assignee: string | null
+  completed_at: string | null
+  workspace_kind: string | null
+  branch_name: string | null
+  run?: RunNow | null
 }
 
 export type ImportPreview = {

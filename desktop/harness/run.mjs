@@ -319,6 +319,25 @@ async function scenario(page, base, seeded) {
     if (derived !== 'done') throw new Error(`inspector derived state: ${JSON.stringify(derived)}`)
     return 'inspector: done, like the graph and the plan'
   })
+  await attempt("the inspector shows the node's worker and opens its session in the worker's profile", async () => {
+    // The board recorded attempt 1 of "features": running (session admitted), then done → outcome completed.
+    await page.waitFor(hasText('Versuch 1: completed'))
+    // The sentence wraps inside the inspector instead of running past its edge (seen clipped at 1920 × 1080).
+    const overflow = await page.js(`(() => {
+      const text = [...document.querySelectorAll('span')].find((e) => e.textContent.startsWith('Versuch 1: completed'))
+      const column = text && text.closest('[data-studio-col]') || text && text.parentElement.parentElement.parentElement
+      return text ? text.getBoundingClientRect().right - column.getBoundingClientRect().right : null
+    })()`)
+    if (overflow === null || overflow > 1) throw new Error(`worker line overflows its column by ${overflow}px`)
+    await page.js('window.__harness.calls.length = 0')
+    await page.click(byText('button', 'Sitzung öffnen'))
+    const opened = await page.js(`window.__harness.calls.filter((c) => c.method === 'openSession').map((c) => c.params)`)
+    if (opened.length !== 1 || !String(opened[0].id).startsWith('local-harness-') || !opened[0].profile) {
+      throw new Error(`openSession calls: ${JSON.stringify(opened)}`)
+    }
+    await page.shot('inspector-worker-de.png')
+    return `opened ${opened[0].id} in profile ${opened[0].profile}`
+  })
 
   for (const tab of ['Projekte', 'Board & Import', 'Agenten', 'Sitzungen', 'Needs Attention (0)', 'Einstellungen', 'Workflow']) {
     await attempt(`tab "${tab}" renders without an error`, async () => {

@@ -50,7 +50,8 @@ if (!python) {
 }
 
 const run = spawnSync(join(desktop, 'node_modules', '.bin', 'playwright'),
-  ['test', '--config', join(here, 'playwright.config.mjs')],
+  // Anything after `--` goes to Playwright (e.g. `npm run e2e -- --grep real-model`).
+  ['test', '--config', join(here, 'playwright.config.mjs'), ...process.argv.slice(2)],
   {
     stdio: 'inherit',
     cwd: here,

@@ -93,6 +93,21 @@ Dann aktivieren und der App sagen, welcher Bot der Orchestrator ist:
 hermes --profile alpha plugins enable hermes-orchestrator  # danach das Gateway einmal neu starten
 ```
 
+Oder als ein Hermes-Paket, das Hermes selbst installiert (das Layout, das `hermes plugins install` erwartet;
+Hermes Desktop kopiert die Ansicht beim nächsten Start daraus):
+
+```bash
+npm --prefix desktop run build && python3 tools/build_package.py      # → build/package/hermes-orchestrator/
+hermes plugins validate build/package/hermes-orchestrator              # Hermes' eigene Aufnahmeprüfung
+# aus einem Git-Repo dieses Ordners (einem veröffentlichten Release, oder lokal per `git init`):
+hermes --profile alpha plugins install <Git-URL des Pakets> --enable
+```
+
+Danach einmal in Hermes Desktop: **Hermes Market ▸ Installiert ▸ Orchestrator → an.** Hermes liefert die
+Desktop-Hälfte eines Pakets ausgeschaltet aus, bis man sie einschaltet (`apps/desktop/src/contrib/runtime-loader.ts:685`,
+„ships opt-in, like its agent half“); bis dahin erscheint der Tab nicht. (`install.sh` installiert die Ansicht
+als eigenständiges Desktop-Plugin, das von Anfang an an ist.)
+
 **Hermes Desktop ▸ Einstellungen ▸ Plugins ▸ Orchestrator** listet alle Bots, zeigt, wo der Orchestrator
 eingerichtet ist, und lässt einen wählen: *Als Orchestrator verwenden*. (Die Einstellungen im Tab zeigen
 dieselbe Wahl, und der Kopf des Tabs verlinkt dorthin.)

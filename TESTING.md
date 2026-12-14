@@ -27,9 +27,9 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state on `feat/production-ready`: **431 tests, OK**; import gate **60 files, no forbidden
+Current verified state on `feat/production-ready`: **443 tests, OK**; import gate **60 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**78 pane tests** green; browser harness **28/28**; desktop E2E **green** in the real app.
+**84 pane tests** green; browser harness **29/29**; desktop E2E **green** in the real app.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
 
@@ -59,7 +59,7 @@ One continuous path, each step asserted in the app and, where it matters, outsid
 | no second card | the node's start is disabled, the board still holds one card |
 | pause / resume | header **Pause** → tick → send → the header offers **Resume** → tick → send |
 | restart | app closed, sandbox backend stopped, **backend pid differs after the relaunch**; binding still there, start still disabled, still one card |
-| worker | `hermes kanban dispatch` hands the card to a **worker session**; the scripted model closes it with `kanban_complete`; the card is `done` on the board, the tab shows **100 %** and *board: 1 of 1 done*, and the inspector says *done* too |
+| worker | `hermes kanban dispatch` hands the card to a **worker session**; the scripted model closes it with `kanban_complete`; the card is `done` on the board, the tab shows **100 %** and *board: 1 of 1 done*, the inspector says *done* too, and its worker line reads *attempt 1: completed* with **Open session** — from the run and `owner_admitted` receipt the real Hermes wrote |
 | complete | header **Complete** → tick → send; one card, done |
 
 Last run: green, 54 s (`backend restarted: pid 1034715 → 1037087`, `board after the run: t_3587b80f done default`).
@@ -70,9 +70,40 @@ errors instead of an empty state, disabled header buttons gave no reason, the to
 close button, two buttons were both called *Pause*, and — a real I7 breach — a workflow stored without a board
 never recorded the board its first card landed on (`tests/test_board_pin.py`).
 
-Not covered: a real model in this path (the scripted model proves the wiring, not the planning quality —
-`tools/live_plan.py` covers a real model separately); a chat of a second bot (the sandbox has one bot; routing
-across bots is proven in the browser harness); Windows and macOS.
+`ORCH_E2E_INSTALL=hermes` runs the same path but installs the way Hermes installs plugins: the unified package
+(`tools/build_package.py`) in a git repo of its own, `hermes plugins install file://… --no-enable`, consent
+through the sandbox config as above, and Hermes Desktop copying the pane out of the package on start. Two
+properties of a sandbox that shares the machine's Hermes checkout with a second data root, both reproduced
+outside the test and neither a property of the package: a config already in place makes the install build its
+first runtime from the machine's real plugin selection, and `--enable` (like `hermes plugins enable`) builds a
+runtime for the fresh root — both fail with `uv sync exited 2` on sources the sandbox lacks. So the config is
+written after the install, and consent goes through it. The pane then appears only after the step a person
+takes too: **Hermes Market ▸ Installed ▸ Orchestrator → on** — Hermes ships a package's desktop half switched off
+(`runtime-loader.ts:685`); the run asserts it starts off, clicks it, and only then expects the entry. Green in
+1.1 min, the whole path as above.
+
+Flakiness, counted: of the last seven full runs (both install variants) six were green; the one red run —
+*the planning agent never stored a plan*, its session ended its turn without our tool call — came right after a
+version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
+fixed.
+
+**With a real model** — opt-in, minutes, a local or otherwise free endpoint (no API key is sent):
+
+```bash
+ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:47831/v1 ORCH_E2E_REAL_MODEL=nvfp4-nvfp4 \
+  npm --prefix desktop run e2e -- --grep real-model
+```
+
+`desktop/e2e/orchestrator.real-model.e2e.ts`: a project with a small checkable goal (*write NOTE.md with one
+line*), **Plan & build**, and nothing scripted — the real model has to find `orchestrator_define_workflow` in
+Hermes' deferred tool catalog and store a plan the validator accepts; the first task is started with one
+confirmed click; Hermes' dispatcher hands it to a real worker, which must close the card and leave the file.
+First run (Strata, local): green in 1.4 min — plan *Write NOTE.md with orchestrator greeting* (one task, one
+terminal), card `done`, `NOTE.md` = `"hello from the orchestrator\n"`. It proves the brief and the tools are
+enough for a real model; it does not judge the plan.
+
+Not covered: a chat of a second bot in the real app (the sandbox has one bot; routing across bots is proven in
+the browser harness); Windows and macOS.
 
 Why it does not import `apps/desktop/e2e/fixtures.ts`: that module also loads the `tests-js` workspace, whose
 dependencies (`zod`, its own `@playwright/test`) a normal Hermes install does not have. The spec mirrors its

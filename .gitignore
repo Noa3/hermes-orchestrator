@@ -6,6 +6,7 @@ desktop/dist/
 desktop/harness/dist/
 desktop/harness/out/
 desktop/e2e/out/
+build/
 node_modules/
 plugin-files.local.json
 *.db

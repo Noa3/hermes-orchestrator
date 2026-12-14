@@ -5,7 +5,30 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
-## Unreleased
+## 0.5.6 — every node says what its worker is doing
+
+Backend and pane: reinstall into the orchestrator bot and restart the gateway once.
+
+### Added
+
+* **The worker of every node, live from the board.** The inspector shows a bound node's latest attempt as
+  Hermes records it — *running · attempt 2 on code for 3 min · heartbeat 20 s ago*, *waiting* (claimed, its
+  worker session not started yet), *quiet* (no heartbeat for 5 min — a sign, not a verdict), or *ended:
+  completed / crashed / blocked* — and **Open session** opens the worker's own session in the profile that
+  runs it. Read from `task_runs` and the run's `owner_admitted` receipt with `mode=ro`: no gateway call, no
+  polling of sessions, and from the receipt only the session id (never its state.db path, pid or the run's
+  summary/error). The *latest* run, not `tasks.current_run_id`: Hermes clears that column when a run ends
+  (`kanban_db.py:1846`), which the real-app E2E caught after the unit test — built on a hand-written
+  lifecycle — had passed. The test now models the host's lifecycle, red first.
+* **One Hermes package.** `tools/build_package.py` lays the plugin out the way `hermes plugins install`
+  takes it — the agent half at the root, the pane as `desktop/plugin.js`, which Hermes Desktop copies into
+  the app itself — and **`hermes plugins validate` passes it** (it did not before: the manifest now declares
+  `provides_tools` and `provides_hooks`, derived from the code, which the validator requires; the old
+  reason for leaving them out only applies to deferred platform plugins). `hermes plugins install
+  file://…` installs and enables it in a fresh Hermes home; Hermes' install scan passes.
+* **A real model in the real app** (`desktop/e2e/orchestrator.real-model.e2e.ts`, opt-in): a local model
+  plans the project through the plugin's tool, a real worker does the task, the card ends `done` and the
+  file is there. First run with Strata: green in 1.4 min, `NOTE.md` = `hello from the orchestrator`.
 
 ### Fixed
 
