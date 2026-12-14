@@ -93,6 +93,14 @@ class ActionCase(unittest.TestCase):
     def claim(self, op: str) -> dict | None:
         return idempotency.peek(self.conn, op)
 
+    def node_claim(self, workflow_id: str, node_id: str) -> dict | None:
+        """The ledger claim behind the latest create of one node — found through its intent row, because
+        the key the host sees is node-scoped (`actions.kanban_create_key`) and is not the ledger's op."""
+        row = self.conn.execute(
+            "SELECT op_id FROM node_task_intent WHERE workflow_id = ? AND node_id = ?"
+            " ORDER BY created_at DESC LIMIT 1", (workflow_id, node_id)).fetchone()
+        return idempotency.peek(self.conn, row["op_id"]) if row else None
+
 
 class TestOriginDoor(ActionCase):
     """The one thing that separates the doors: only a person can confirm."""
@@ -143,7 +151,13 @@ class TestCreateTasks(ActionCase):
         rows = {r["node_id"]: r["kanban_task_id"] for r in self.conn.execute(
             "SELECT * FROM node_task_binding WHERE workflow_id = ?", (wid,)).fetchall()}
         self.assertEqual(rows.get("n1"), "t-9")
-        self.assertEqual(self.claim(args["idempotency_key"])["state"], "done")
+        claim = self.node_claim(wid, "n1")
+        self.assertEqual(claim["state"], "done")
+        self.assertNotEqual(args["idempotency_key"], claim["op_id"],
+                            "the host key is per node, not per request, so a retry cannot fork a card")
+        head = self.conn.execute("SELECT content_hash FROM workflow_revision WHERE workflow_id = ?"
+                                 " ORDER BY revision DESC LIMIT 1", (wid,)).fetchone()["content_hash"]
+        self.assertEqual(args["idempotency_key"], actions.kanban_create_key(wid, "n1", head))
         self.assertEqual(self.attention(wid), [])
         created = self.events_of("orchestrator.task.created")
         self.assertEqual(len(created), 1)
@@ -183,8 +197,7 @@ class TestCreateTasks(ActionCase):
         self.assertEqual(items[0]["state"], "open")
         self.assertIn("no profile", items[0]["observed_cause"])
         self.assertEqual(json.loads(items[0]["options"]), json.loads(items[0]["options"]))
-        self.assertEqual(self.claim(self.board.tool_args("kanban_create")[0]["idempotency_key"])
-                         ["state"], "failed")
+        self.assertEqual(self.node_claim(wid, "n1")["state"], "failed")
 
     def test_unparseable_reply_is_a_failure_not_a_success(self) -> None:
         wid = self.make_workflow()

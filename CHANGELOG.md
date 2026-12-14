@@ -22,6 +22,16 @@ Orchestrator tab — the pane says so itself until the backend has caught up.
 
 ### Changed
 
+* **A retry after a crash can no longer create a second Kanban card for the same node.** The key the
+  host dedupes on was the ledger's op id, which carries the assignee and any op id the caller sent; after
+  a crash between "the host created the card" and "we recorded it", a retry with another assignee or a
+  fresh op id reached the host with a new key and got a second card. The key is now per node and plan
+  content (`actions.kanban_create_key`), so every retry lands on the existing card; the dead attempt is
+  closed as `superseded`, and the result says the card may be the earlier attempt's (with its assignee).
+  Proven against a fake board that follows the host's own rule (`kanban_db.create_task`), counting cards
+  rather than calls. One edge stays: a crash left unresolved from *before* this update used the old key,
+  so a retry of that one cannot be matched by the host — it is reported as an unresolved earlier attempt.
+
 * **The pane looks like Hermes Desktop and follows its theme.** Controls are the host's own components
   (`Button`, `Badge`, `Checkbox`, `Input`, `Textarea`, `Tabs`, `SegmentedControl`); every colour, type face
   and radius is a host theme variable (`desktop/src/theme.ts`), so light/dark mode, a theme switch and a

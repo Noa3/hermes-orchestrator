@@ -88,6 +88,28 @@ class FakeBoard:
     def tool_args(self, tool: str) -> list[dict]:
         return [a for t, a in self.calls if t == tool]
 
+    def model_kanban_idempotency(self) -> None:
+        """Answer ``kanban_create`` the way the host does, instead of with a canned reply.
+
+        ``hermes_cli/kanban_db.py`` ``create_task`` (1186-1193): before inserting, it looks for a
+        non-archived task with the same ``idempotency_key`` and returns that id instead of a duplicate.
+        ``self.cards`` is the board's truth — one entry per card that really exists — so a test can count
+        cards, not calls. A retry that reaches the host is allowed; a second *card* is the failure.
+        """
+        self.cards: list[dict] = []
+
+        def create(args: dict) -> dict:
+            key = args.get("idempotency_key")
+            for card in self.cards:
+                if key and card["idempotency_key"] == key and card["status"] != "archived":
+                    return {"ok": True, "task_id": card["id"], "status": card["status"]}
+            card = {"id": f"t-{100 + len(self.cards)}", "idempotency_key": key,
+                    "assignee": args.get("assignee"), "status": "ready"}
+            self.cards.append(card)
+            return {"ok": True, "task_id": card["id"], "status": "ready"}
+
+        self.replies["kanban_create"] = create
+
     # --- kanban_view readers ----------------------------------------------
     def patch(self, case) -> None:
         for name, replacement in (

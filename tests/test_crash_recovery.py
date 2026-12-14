@@ -137,5 +137,112 @@ class CrashRecovery(unittest.TestCase):
         self.assertFalse(other.get("ok"), other)
 
 
+class CrashAfterTheHostCreated(CrashRecovery):
+    """The window the ledger alone cannot close: the card exists, nothing of ours says so.
+
+    The process died after ``kanban_create`` returned and before ``_settle`` committed. Left behind: a
+    ledger claim still ``started``, an intent still ``planned``, no binding — and a real card on the board.
+    A retry may legitimately reach the host again (our ledger cannot know the card exists); what must hold
+    is that the host is asked with the *same* key, so it returns that card instead of making a second
+    one. The host is modelled with its real rule (``FakeBoard.model_kanban_idempotency``) and the tests
+    count cards on the board, not calls.
+
+    The inherited tests run here too, against the modelled host — they must hold there as well.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.board.assignees = ["coder", "reviewer"]
+        self.board.model_kanban_idempotency()
+
+    def _create_as(self, *, assignee: str, op_id: str | None = None) -> dict:
+        return actions.create_tasks(
+            self.workflow_id, origin=actions.Origin.ui(rpc="create_tasks", confirmed=True),
+            node_ids=["n1"], assignees={"n1": assignee}, op_id=op_id)
+
+    def _die_after_the_host_created(self, *, stale: bool) -> None:
+        claimed_at = "2026-01-01T00:00:00+00:00" if stale else model.utc_now()
+
+        def run(conn):
+            conn.execute("DELETE FROM node_task_binding WHERE workflow_id = ? AND node_id = 'n1'",
+                         (self.workflow_id,))
+            conn.execute("UPDATE idempotency_key SET state = 'started', result = NULL, completed_at = NULL,"
+                         " created_at = ? WHERE state = 'done'", (claimed_at,))
+            conn.execute("UPDATE node_task_intent SET status = 'planned', kanban_task_id = NULL"
+                         " WHERE workflow_id = ?", (self.workflow_id,))
+        db.with_write(run)
+
+    def _bound_task(self) -> str | None:
+        row = self.conn.execute("SELECT kanban_task_id FROM node_task_binding WHERE workflow_id = ?"
+                                " AND node_id = 'n1'", (self.workflow_id,)).fetchone()
+        return str(row["kanban_task_id"]) if row else None
+
+    def _keys_sent(self) -> set:
+        return {a.get("idempotency_key") for a in self.board.tool_args("kanban_create")}
+
+    def test_another_assignee_after_a_crash_gets_the_card_that_already_exists(self):
+        first = self._create_as(assignee="coder")
+        card = first["created"][0]["task_id"]
+        self._die_after_the_host_created(stale=False)
+
+        again = self._create_as(assignee="reviewer")
+
+        self.assertEqual(len(self.board.cards), 1, "a second card was created for the same node")
+        self.assertEqual(len(self._keys_sent()), 1, "the retry asked the host with a different key")
+        self.assertEqual(self._bound_task(), card)
+        self.assertTrue(any("earlier attempt" in g for g in again.get("gaps", [])),
+                        "the person must be told this may be the earlier attempt's card")
+
+    def test_a_caller_with_its_own_fresh_op_id_gets_the_same_card(self):
+        first = self._create_as(assignee="coder", op_id="op-a")
+        card = first["created"][0]["task_id"]
+        self._die_after_the_host_created(stale=False)
+
+        self._create_as(assignee="coder", op_id="op-b")
+
+        self.assertEqual(len(self.board.cards), 1)
+        self.assertEqual(self._bound_task(), card)
+
+    def test_after_the_stale_window_the_same_click_reclaims_and_binds_the_existing_card(self):
+        first = self._create_as(assignee="coder")
+        card = first["created"][0]["task_id"]
+        self._die_after_the_host_created(stale=True)
+
+        again = self._create_as(assignee="coder")
+
+        self.assertEqual(len(self.board.tool_args("kanban_create")), 2, "the stale claim was not reclaimed")
+        self.assertEqual(len(self.board.cards), 1)
+        self.assertEqual(self._bound_task(), card)
+        self.assertTrue(again["ok"], again)
+
+    def test_the_earlier_attempt_is_closed_so_the_reconciler_does_not_chase_it(self):
+        self._create_as(assignee="coder")
+        self._die_after_the_host_created(stale=False)
+        self._create_as(assignee="reviewer")
+
+        rows = self.conn.execute("SELECT status FROM node_task_intent WHERE workflow_id = ? AND node_id = 'n1'"
+                                 " ORDER BY created_at", (self.workflow_id,)).fetchall()
+        self.assertEqual(sorted(r["status"] for r in rows), ["bound", "superseded"])
+        open_claims = self.conn.execute("SELECT COUNT(*) AS n FROM idempotency_key WHERE state = 'started'"
+                                        ).fetchone()["n"]
+        self.assertEqual(open_claims, 0, "the dead attempt's claim was left open")
+
+    def test_a_first_create_raises_no_false_alarm(self):
+        out = self._create_as(assignee="coder")
+        self.assertFalse(any("earlier attempt" in g for g in out.get("gaps", [])), out.get("gaps"))
+        self.assertEqual(len(self.board.cards), 1)
+
+    def test_the_key_the_host_sees_names_the_node_and_the_plan_not_the_click(self):
+        self._create_as(assignee="coder", op_id="op-x")
+        key = next(iter(self._keys_sent()))
+        self.assertNotIn("op-x", key)
+        self.assertEqual(key, actions.kanban_create_key(self.workflow_id, "n1", self._content_hash()))
+
+    def _content_hash(self) -> str:
+        row = self.conn.execute("SELECT content_hash FROM workflow_revision WHERE workflow_id = ?"
+                                " ORDER BY revision DESC LIMIT 1", (self.workflow_id,)).fetchone()
+        return str(row["content_hash"])
+
+
 if __name__ == "__main__":
     unittest.main()

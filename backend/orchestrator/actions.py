@@ -18,7 +18,8 @@ The order of operations is the product, not plumbing:
 5. **Claim** an idempotency key, and for creates also write the ``node_task_intent`` row, *before*
    the effect (§ 7: a lost reply must still be findable).
 6. **Dispatch** with an explicit ``task_id`` and an explicit ``board`` slug (I7: never whatever board
-   the process happened to have current), and ``idempotency_key=op_id`` for creates.
+   the process happened to have current), and for creates a node-scoped ``idempotency_key``
+   (:func:`kanban_create_key`) — per node and plan content, not per request.
 7. **Interpret** the reply: ``registry.dispatch`` returns failures as values, so a reply we cannot
    parse counts as a failed mutation, never as a success.
 8. **Settle**: binding row, event, and the ledger's ``done``/``failed`` state. A refusal or a failure
@@ -28,9 +29,10 @@ Why the claim and the effect are *separate* transactions: ``idempotency.begin`` 
 should commit together with the effect, which is right for a local effect. Ours is a tool call that may
 start a worker, so holding ``BEGIN IMMEDIATE`` across it would block the host's own writers for as long
 as that takes. The crash window that opens is closed three times over: Kanban dedupes on the
-``idempotency_key`` we pass (which is our ``op_id``), the intent row plus the marker in the task body
-make an orphan findable, and a claim left ``started`` by a crash is reclaimed rather than wedging the
-button forever (:data:`STALE_CLAIM_S`).
+``idempotency_key`` we pass — scoped to the node and the plan content, so a retry after a crash finds the
+card even when it comes with a new op id or a different assignee — the intent row plus the marker in the
+task body make an orphan findable, and a claim left ``started`` by a crash is reclaimed rather than
+wedging the button forever (:data:`STALE_CLAIM_S`).
 """
 
 from __future__ import annotations
@@ -381,6 +383,37 @@ def _marker(workflow_id: str, node_id: str, content_hash: str) -> str:
     return f"{PLUGIN_ID}:{workflow_id}:{node_id}:{(content_hash or '')[:12]}"
 
 
+def kanban_create_key(workflow_id: str, node_id: str, content_hash: str) -> str:
+    """The ``idempotency_key`` the host sees for creating one node's card.
+
+    Scoped to *what* is created — this node of this plan content — and deliberately not to *who asked*:
+    not the ledger's op id, not the assignee, not the caller's own op id. The host returns an existing
+    non-archived card for a known key instead of creating another (``kanban_db.create_task``), so with a
+    node-scoped key every retry for the same node lands on the same card: after a crash that lost our
+    binding, a person who clicks again — even choosing a different assignee — gets the card that already
+    exists, never a second one. Our own ledger keeps per-request op ids; only the host key is per node.
+    """
+    return f"{PLUGIN_ID}:create:{idempotency.derive_op_id('kanban_create', workflow_id, node_id, content_hash)}"
+
+
+def _earlier_unknown_attempts(workflow_id: str, node_id: str) -> list[dict[str, Any]]:
+    """Earlier creates for this node whose outcome nobody knows.
+
+    An intent marked ``orphaned`` (the host's reply could not be read), or still ``planned`` while its
+    ledger claim is ``started`` — a process that died between the host call and our settle. Either may
+    have left a card on the board. A refused create is ``planned`` with a ``failed`` claim and is *not*
+    unknown: the host said no.
+    """
+    with db_mod.db() as conn:
+        rows = conn.execute(
+            "SELECT i.op_id, i.status, i.created_at, k.state AS claim FROM node_task_intent i"
+            " LEFT JOIN idempotency_key k ON k.op_id = i.op_id"
+            " WHERE i.workflow_id = ? AND i.node_id = ?"
+            " AND (i.status = 'orphaned' OR (i.status = 'planned' AND k.state = 'started'))"
+            " ORDER BY i.created_at", (workflow_id, node_id)).fetchall()
+    return [dict(r) for r in rows]
+
+
 def _body_with_marker(node: model.Node, *, workflow_id: str, content_hash: str) -> str:
     """Task body plus the reconciliation marker (§ 7: a create whose reply we lost is findable)."""
     marker = _marker(workflow_id, node.id, content_hash)
@@ -446,7 +479,12 @@ def _settle(op: str, *, ok: bool, result: Mapping[str, Any] | None = None, error
             binding: Mapping[str, Any] | None = None, event: Mapping[str, Any] | None = None,
             intent_status: str | None = None, intent_task_id: str | None = None,
             attention: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Close the ledger and record what the tool actually did, in one transaction."""
+    """Close the ledger and record what the tool actually did, in one transaction.
+
+    A successful create that binds a node also closes every *other* open attempt for that node in the
+    same transaction: their intents become ``superseded`` (so the reconciler stops looking for their
+    card) and a claim a dead process left ``started`` is failed with the reason, instead of lingering.
+    """
     def run(conn):
         if ok:
             if intent_status:
@@ -459,6 +497,17 @@ def _settle(op: str, *, ok: bool, result: Mapping[str, Any] | None = None, error
                     " board, op_id, bound_at) VALUES (?, ?, ?, ?, ?, ?)",
                     (binding["workflow_id"], binding["node_id"], binding["kanban_task_id"],
                      binding.get("board"), op, model.utc_now()))
+                older = [str(r["op_id"]) for r in conn.execute(
+                    "SELECT op_id FROM node_task_intent WHERE workflow_id = ? AND node_id = ? AND op_id != ?"
+                    " AND status IN ('planned', 'created', 'orphaned')",
+                    (binding["workflow_id"], binding["node_id"], op)).fetchall()]
+                for old in older:
+                    conn.execute("UPDATE node_task_intent SET status = 'superseded', updated_at = ?"
+                                 " WHERE op_id = ?", (model.utc_now(), old))
+                    conn.execute("UPDATE idempotency_key SET state = 'failed', error = ?, completed_at = ?"
+                                 " WHERE op_id = ? AND state = 'started'",
+                                 (f"superseded: op {op} bound node {binding['node_id']} to task"
+                                  f" {binding['kanban_task_id']}", model.utc_now(), old))
             if event:
                 events_mod.append_event(conn, source=event["source"], type=event["type"],
                                         source_ref=event.get("source_ref"),
@@ -1354,6 +1403,9 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
         marker = _marker(workflow_id, node.id, ctx["content_hash"])
         request = {"tool": KANBAN_CREATE, "title": node.title, "assignee": assignee, "board": board,
                    "parents": list(parent_tasks or []), "marker": marker}
+        # Read before the claim: our own claim writes a 'planned' intent for this op, which must not be
+        # mistaken for somebody else's unfinished attempt.
+        earlier = _earlier_unknown_attempts(workflow_id, node.id)
         claim = _claim(op, caller=origin.caller, request=request,
                        intent={"workflow_id": workflow_id, "node_id": node.id,
                                "title": node.title[:200], "marker": marker})
@@ -1373,7 +1425,7 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
         args = {"title": node.title[:200], "assignee": assignee, "board": board,
                 "body": _body_with_marker(node, workflow_id=workflow_id,
                                           content_hash=ctx["content_hash"]),
-                "idempotency_key": op,
+                "idempotency_key": kanban_create_key(workflow_id, node.id, ctx["content_hash"]),
                 "parents": parent_tasks}
         outcome = _call(KANBAN_CREATE, args)
         data = outcome.get("data") or {}
@@ -1397,7 +1449,7 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                                                     f"task",
                                          "observed_cause": error[:500],
                                          "tried": [f"dispatch_tool({KANBAN_CREATE}) with the board "
-                                                   f"pinned to {board!r} and idempotency_key=op_id"],
+                                                   f"pinned to {board!r} and a node-scoped idempotency_key"],
                                          "options": ["fix the cause and press Apply again — the claim "
                                                      "is replayable once it failed",
                                                      "create the task on the board yourself and import "
@@ -1410,13 +1462,22 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
             break  # children of this node would be created without their parent's gating
 
         bindings[node.id] = task_id
+        if earlier:
+            # The host returns the card an unfinished earlier attempt may have created, rather than a
+            # second one — which is the point, but it means this card may not be what this click chose.
+            gaps.append(f"node {node.id}: an earlier attempt to create this task did not finish"
+                        f" ({len(earlier)} unresolved, first claimed {earlier[0].get('created_at')}); Hermes"
+                        f" returns the card such an attempt created instead of making a second one, so"
+                        f" {task_id} may be that card and carry that attempt's assignee rather than"
+                        f" {assignee!r} — check it on the board")
         event.update({"type": "orchestrator.task.created",
                       "reason": f"created {task_id} for node {node.id} on board {board!r}",
                       "payload": {"assignee": assignee, "status": data.get("status"),
                                   "gated": data.get("gated"), "gated_by": data.get("gated_by"),
                                   "board": board, "revision": ctx["head_revision"],
                                   "content_hash": ctx["content_hash"], "op_id": op,
-                                  "marker": marker}})
+                                  "marker": marker, "kanban_key": args["idempotency_key"],
+                                  "earlier_unresolved_attempts": [e["op_id"] for e in earlier]}})
         _settle(op, ok=True, result={"task_id": task_id, "status": data.get("status")},
                 intent_status="bound", intent_task_id=task_id,
                 binding={"workflow_id": workflow_id, "node_id": node.id, "kanban_task_id": task_id,
