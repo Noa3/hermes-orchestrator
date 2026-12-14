@@ -50,6 +50,11 @@
  * (src/contrib/plugin.ts:119-121) — which is why every subscription and timer below is disposed.
  */
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Badge as HostBadge,
   Button,
   Checkbox,
@@ -1126,6 +1131,14 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
   const fileInput = useRef<HTMLInputElement | null>(null)
   /** What the last export of a project did: saved under a name, or why not. */
   const [exported, setExported] = useState<{ id: string; text: string } | null>(null)
+  /** Open one project action's confirmation from a clean slate (the previous answer must not show in its place). */
+  const open = (kind: ProjectAction, p: ProjectRow, nameDraft?: string): void => {
+    setAck(false)
+    mutation.reset()
+    setImporting(null)
+    if (nameDraft !== undefined) setRenameTo(nameDraft)
+    setPending({ kind, id: p.project_id, name: p.name, count: p.workflow_count })
+  }
   const exportProject = async (p: ProjectRow): Promise<void> => {
     try {
       const doc = await api.projectExport(p.project_id)
@@ -1316,80 +1329,34 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
             <Badge tone="plain">{t('project.plans', { count: p.workflow_count })}</Badge>
             <Badge tone={p.status === 'archived' ? 'stale' : 'plain'}>{p.status}</Badge>
             <span style={{ ...S.mono, opacity: 0.6 }}>{p.project_id}</span>
-            <Button variant="outline" size="sm" type="button" title={t('project.exportHint')}
-              onClick={() => { void exportProject(p) }}>{t('project.export')}</Button>
-            <Button variant="outline" size="sm"
-              type="button"
-              onClick={() => {
-                setAck(false)
-                mutation.reset()
-                setImporting(null)
-                setRenameTo(t('project.copyName', { name: p.name }))
-                setPending({ kind: 'duplicate', id: p.project_id, name: p.name, count: p.workflow_count })
-              }}
-            >
-              {t('project.duplicate')}
-            </Button>
-            <Button variant="outline" size="sm"
-              type="button"
-              onClick={() => {
-                setAck(false)
-                mutation.reset()
-                setImporting(null)
-                setRenameTo(p.name)
-                setPending({ kind: 'rename', id: p.project_id, name: p.name, count: p.workflow_count })
-              }}
-            >
-              {t('project.rename')}
-            </Button>
-            <Button variant="outline" size="sm"
-              type="button"
-              onClick={() => {
-                setAck(false)
-                mutation.reset()
-                setImporting(null)
-                setLinkWorkflow(workflows[0]?.workflow_id ?? '')
-                setPending({ kind: 'link', id: p.project_id, name: p.name, count: p.workflow_count })
-              }}
-            >
-              {t('project.link')}
-            </Button>
-            {p.status === 'archived' ? (
-              <Button variant="outline" size="sm"
-                type="button"
-                onClick={() => {
-                  setAck(false)
-                  mutation.reset()
-                  setImporting(null)
-                  setPending({ kind: 'restore', id: p.project_id, name: p.name, count: p.workflow_count })
-                }}
-              >
-                {t('project.restore')}
-              </Button>
-            ) : (
-              <Button variant="outline" size="sm"
-                type="button"
-                onClick={() => {
-                  setAck(false)
-                  mutation.reset()
-                  setImporting(null)
-                  setPending({ kind: 'archive', id: p.project_id, name: p.name, count: p.workflow_count })
-                }}
-              >
-                {t('project.archive')}
-              </Button>
-            )}
-            <Button variant="outline" size="sm"
-              type="button"
-              onClick={() => {
-                setAck(false)
-                mutation.reset()
-                setImporting(null)
-                setPending({ kind: 'delete', id: p.project_id, name: p.name, count: p.workflow_count })
-              }}
-            >
-              {t('project.delete')}
-            </Button>
+            {/* One button for the less frequent actions: the card keeps its name, its state and Plan & build in
+                view, and each action still opens its own confirmation underneath (export is a read). */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" type="button" aria-label={t('project.moreFor', { name: p.name })}>
+                  {t('project.more')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem title={t('project.exportHint')} onSelect={() => { void exportProject(p) }}>
+                  {t('project.export')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => open('duplicate', p, t('project.copyName', { name: p.name }))}>
+                  {t('project.duplicate')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => open('rename', p, p.name)}>{t('project.rename')}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { setLinkWorkflow(workflows[0]?.workflow_id ?? ''); open('link', p) }}>
+                  {t('project.link')}
+                </DropdownMenuItem>
+                {p.status === 'archived' ? (
+                  <DropdownMenuItem onSelect={() => open('restore', p)}>{t('project.restore')}</DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onSelect={() => open('archive', p)}>{t('project.archive')}</DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => open('delete', p)}>{t('project.delete')}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           {exported !== null && exported.id === p.project_id && (
             <div data-exported style={{ color: C.textMuted, fontSize: 12, marginTop: '0.2rem' }}>{exported.text}</div>

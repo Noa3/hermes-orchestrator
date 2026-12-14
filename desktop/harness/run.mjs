@@ -504,7 +504,13 @@ async function scenario(page, base, seeded) {
     const inCard = (projectName, buttonText) => `(() => { const title = [...document.querySelectorAll('strong')].find((e) => e.textContent === ${JSON.stringify(projectName)});
       let n = title; while (n && ![...n.querySelectorAll('button')].some((b) => b.textContent.trim() === ${JSON.stringify(buttonText)})) n = n.parentElement;
       return n && [...n.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(buttonText)}) })()`
-    await page.click(inCard('Release notes 0.5', 'Exportieren'))
+    const pick = async (projectName, item) => {
+      await page.click(inCard(projectName, 'Mehr …'))
+      await page.waitFor(`[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === ${JSON.stringify(item)})`)
+      if (item === 'Exportieren') await page.shot('projects-menu-de.png')
+      await page.click(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === ${JSON.stringify(item)})`)
+    }
+    await pick('Release notes 0.5', 'Exportieren')
     await page.waitFor('window.__downloads.length === 1')
     const download = await page.js('window.__downloads[0]')
     if (!/^release-notes-0-5\.\d{4}-\d\d-\d\d\.orchestrator\.json$/.test(download.name)) throw new Error(`file name: ${download.name}`)
@@ -528,7 +534,7 @@ async function scenario(page, base, seeded) {
     await page.waitFor(`[...document.querySelectorAll('strong')].some((e) => e.textContent === 'Release notes (Import)')`, 10000)
 
     // Duplicate: the same, in one step.
-    await page.click(inCard('Release notes 0.5', 'Duplizieren'))
+    await pick('Release notes 0.5', 'Duplizieren')
     await page.waitFor(sendButton('/project_duplicate/'))
     await page.click(tickFor('/project_duplicate/'))
     await page.click(sendButton('/project_duplicate/'))

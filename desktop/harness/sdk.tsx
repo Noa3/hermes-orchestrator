@@ -11,14 +11,20 @@
  *  Every host call is recorded in `window.__harness.calls`, so a test can say which door a click took.
  */
 import {
+  Children,
+  cloneElement,
   createContext,
   useContext,
   useMemo,
+  useRef,
+  useState,
   useSyncExternalStore,
   type CSSProperties,
   type ComponentProps,
+  type ReactElement,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 import type { JSX } from 'react/jsx-runtime'
 
 type Call = { door: string; method: string; params: Record<string, unknown>; route?: unknown }
@@ -173,6 +179,57 @@ const SIZE: Record<string, CSSProperties> = {
   default: { padding: '5px 12px', fontSize: 13 },
   sm: { padding: '3px 10px', fontSize: 12 },
   xs: { padding: '1px 7px', fontSize: 11 },
+}
+
+/** Stand-ins for the host's dropdown menu: the trigger toggles, the content renders in place while open
+ *  (the host portals it), an item runs `onSelect` and closes — enough for checks to open it and pick. */
+const MenuOpen = createContext<{ open: boolean; set: (open: boolean) => void; anchor: { current: HTMLSpanElement | null } }>(
+  { open: false, set: () => undefined, anchor: { current: null } })
+
+export function DropdownMenu({ children }: { children?: ReactNode }): JSX.Element {
+  const [open, set] = useState(false)
+  const anchor = useRef<HTMLSpanElement | null>(null)
+  return <MenuOpen.Provider value={{ open, set, anchor }}><span ref={anchor} style={{ display: 'inline-block' }}>{children}</span></MenuOpen.Provider>
+}
+
+export function DropdownMenuTrigger({ children }: { children?: ReactNode; asChild?: boolean }): JSX.Element {
+  const menu = useContext(MenuOpen)
+  const child = Children.only(children) as ReactElement<{ onClick?: () => void }>
+  return cloneElement(child, { onClick: () => menu.set(!menu.open), 'aria-haspopup': 'menu', 'aria-expanded': menu.open } as never)
+}
+
+export function DropdownMenuContent({ children }: { children?: ReactNode; align?: string }): JSX.Element | null {
+  const menu = useContext(MenuOpen)
+  if (!menu.open) return null
+  // Portalled to the body like the host's Radix content, so a card's overflow cannot clip it.
+  const box = menu.anchor.current?.getBoundingClientRect()
+  return createPortal(
+    <div role="menu" style={{ position: 'fixed', left: box ? Math.max(8, box.right - 180) : 8, top: box ? box.bottom + 4 : 8,
+      zIndex: 1000, minWidth: 180, padding: 4,
+      background: v('--ui-bg-secondary', '#1f2024'), border: `1px solid ${v('--ui-stroke-secondary', '#444')}`, borderRadius: 6 }}>
+      {children}
+    </div>,
+    document.body,
+  )
+}
+
+export function DropdownMenuItem({ children, onSelect, disabled, variant = 'default', title }: {
+  children?: ReactNode; onSelect?: (event: Event) => void; disabled?: boolean; variant?: string; title?: string
+}): JSX.Element {
+  const menu = useContext(MenuOpen)
+  return (
+    <button type="button" role="menuitem" disabled={disabled} title={title} data-variant={variant}
+      onClick={() => { onSelect?.(new Event('select')); menu.set(false) }}
+      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '4px 8px', font: 'inherit', fontSize: 12,
+        background: 'transparent', border: 0, borderRadius: 4, cursor: 'pointer',
+        color: variant === 'destructive' ? v('--ui-red', '#e75e78') : 'inherit' }}>
+      {children}
+    </button>
+  )
+}
+
+export function DropdownMenuSeparator(): JSX.Element {
+  return <div role="separator" style={{ height: 1, margin: '4px 0', background: v('--ui-stroke-secondary', '#444') }} />
 }
 
 export function Button({ variant = 'default', size = 'default', style, asChild: _asChild, ...rest }:

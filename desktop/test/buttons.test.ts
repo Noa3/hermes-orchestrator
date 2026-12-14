@@ -14,7 +14,9 @@ test('every Button in the pane has an action', () => {
     const text = readFileSync(join(process.cwd(), file), 'utf8')
     for (const match of text.matchAll(/<Button\b([\s\S]*?)>/g)) {
       const attributes = match[1] ?? ''
-      if (!attributes.includes('onClick=') && !attributes.includes('type="submit"')) {
+      // A menu trigger's action is opening its menu (the host's DropdownMenuTrigger supplies the handler).
+      const trigger = /<DropdownMenuTrigger asChild>\s*$/.test(text.slice(Math.max(0, (match.index ?? 0) - 80), match.index))
+      if (!trigger && !attributes.includes('onClick=') && !attributes.includes('type="submit"')) {
         const line = text.slice(0, match.index).split('\n').length
         dead.push(`${file}:${line}`)
       }

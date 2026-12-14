@@ -132,6 +132,14 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await expect(page().getByText('E2E project').filter({ visible: true }).first()).toBeVisible()
   })
 
+  await test.step('rename it through its "More …" menu — the host\'s own dropdown', async () => {
+    await page().getByRole('button', { name: 'More actions for “E2E project”' }).click()
+    await page().getByRole('menuitem', { name: 'Rename' }).click()
+    await page().getByRole('textbox', { name: 'Name', exact: true }).last().fill('E2E project (renamed)')
+    await confirmAndSend(page(), /Send project_rename/)
+    await expect(page().getByText('E2E project (renamed)', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  })
+
   await test.step('"Plan & build": the brief goes to a real agent session, which stores the plan with our tool', async () => {
     // The scripted planner: on the brief, one call of this plugin's tool with the ids the brief names.
     await rig.script([{

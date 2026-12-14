@@ -5,6 +5,15 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Changed
+
+* **A calm project list.** Each project card shows its name, state, id and *Planen & bauen*; the six less
+  frequent actions — export, duplicate, rename, link a plan, archive or restore, and delete (set apart, in red) —
+  sit in one *Mehr …* menu, the host's own dropdown. Each still opens its own confirmation underneath. The real-app
+  E2E renames a project through it; the harness stand-in renders the menu in a portal like the host does.
+
 ## 0.5.10 — emergency stop, a planner bound to its project, a real crash survived
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

@@ -357,6 +357,21 @@ declare module '@hermes/plugin-sdk' {
     props: ComponentProps<'button'> & { variant?: HostButtonVariant; size?: HostButtonSize; asChild?: boolean },
   ): JSX.Element
 
+  /** The host's dropdown menu (Radix underneath). verified: sdk/index.ts:1646-1652;
+   *  components/ui/dropdown-menu.tsx:179 (Root), :187 (Trigger), :465 (Content), :553 (Item: `variant`
+   *  'default' | 'destructive', Radix `onSelect`), :661 (Separator) */
+  export function DropdownMenu(props: { children?: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void }): JSX.Element
+  export function DropdownMenuTrigger(props: { children?: ReactNode; asChild?: boolean }): JSX.Element
+  export function DropdownMenuContent(props: { children?: ReactNode; align?: 'start' | 'center' | 'end'; className?: string }): JSX.Element
+  export function DropdownMenuItem(props: {
+    children?: ReactNode
+    onSelect?: (event: Event) => void
+    disabled?: boolean
+    variant?: 'default' | 'destructive'
+    title?: string
+  }): JSX.Element
+  export function DropdownMenuSeparator(props: Record<string, never>): JSX.Element
+
   /** verified: sdk/index.ts:1608; components/ui/badge.tsx:13-26 (variants), :37 (`export function Badge`) */
   export function Badge(
     props: ComponentProps<'span'> & {

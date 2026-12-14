@@ -1,5 +1,10 @@
 // src/index.tsx
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Badge as HostBadge,
   Button,
   Checkbox,
@@ -807,6 +812,8 @@ var en = {
   "project.title": "Projects",
   "project.none": "No project yet. A project is your filing system: it holds plans, and deleting it deletes none of them.",
   "project.new": "New project",
+  "project.more": "More …",
+  "project.moreFor": "More actions for “{name}”",
   "project.export": "Export",
   "project.exportHint": "Save this project as a file: its plans with every revision and its settings — no Kanban cards, no autonomy",
   "project.exported": "Offered as {file} — the plans with every revision; no Kanban bindings, no autonomy.",
@@ -1399,6 +1406,8 @@ var de = {
   "project.title": "Projekte",
   "project.none": "Noch kein Projekt. Ein Projekt ist deine Ablage: es hält Pläne, und es zu löschen löscht keinen davon.",
   "project.new": "Neues Projekt",
+  "project.more": "Mehr …",
+  "project.moreFor": "Weitere Aktionen für „{name}“",
   "project.export": "Exportieren",
   "project.exportHint": "Dieses Projekt als Datei sichern: seine Pläne mit allen Revisionen und seine Einstellungen — keine Kanban-Karten, keine Autonomie",
   "project.exported": "Als {file} angeboten — die Pläne mit allen Revisionen; keine Kanban-Bindungen, keine Autonomie.",
@@ -3411,6 +3420,13 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
   const [importName, setImportName] = useState2("");
   const fileInput = useRef2(null);
   const [exported, setExported] = useState2(null);
+  const open = (kind, p, nameDraft) => {
+    setAck(false);
+    mutation.reset();
+    setImporting(null);
+    if (nameDraft !== void 0) setRenameTo(nameDraft);
+    setPending({ kind, id: p.project_id, name: p.name, count: p.workflow_count });
+  };
   const exportProject = async (p) => {
     try {
       const doc = await api.projectExport(p.project_id);
@@ -3609,111 +3625,23 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
             /* @__PURE__ */ jsx2(Badge, { tone: "plain", children: t("project.plans", { count: p.workflow_count }) }),
             /* @__PURE__ */ jsx2(Badge, { tone: p.status === "archived" ? "stale" : "plain", children: p.status }),
             /* @__PURE__ */ jsx2("span", { style: { ...S.mono, opacity: 0.6 }, children: p.project_id }),
-            /* @__PURE__ */ jsx2(
-              Button,
-              {
-                variant: "outline",
-                size: "sm",
-                type: "button",
-                title: t("project.exportHint"),
-                onClick: () => {
+            /* @__PURE__ */ jsxs2(DropdownMenu, { children: [
+              /* @__PURE__ */ jsx2(DropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ jsx2(Button, { variant: "outline", size: "sm", type: "button", "aria-label": t("project.moreFor", { name: p.name }), children: t("project.more") }) }),
+              /* @__PURE__ */ jsxs2(DropdownMenuContent, { align: "end", children: [
+                /* @__PURE__ */ jsx2(DropdownMenuItem, { title: t("project.exportHint"), onSelect: () => {
                   void exportProject(p);
-                },
-                children: t("project.export")
-              }
-            ),
-            /* @__PURE__ */ jsx2(
-              Button,
-              {
-                variant: "outline",
-                size: "sm",
-                type: "button",
-                onClick: () => {
-                  setAck(false);
-                  mutation.reset();
-                  setImporting(null);
-                  setRenameTo(t("project.copyName", { name: p.name }));
-                  setPending({ kind: "duplicate", id: p.project_id, name: p.name, count: p.workflow_count });
-                },
-                children: t("project.duplicate")
-              }
-            ),
-            /* @__PURE__ */ jsx2(
-              Button,
-              {
-                variant: "outline",
-                size: "sm",
-                type: "button",
-                onClick: () => {
-                  setAck(false);
-                  mutation.reset();
-                  setImporting(null);
-                  setRenameTo(p.name);
-                  setPending({ kind: "rename", id: p.project_id, name: p.name, count: p.workflow_count });
-                },
-                children: t("project.rename")
-              }
-            ),
-            /* @__PURE__ */ jsx2(
-              Button,
-              {
-                variant: "outline",
-                size: "sm",
-                type: "button",
-                onClick: () => {
-                  setAck(false);
-                  mutation.reset();
-                  setImporting(null);
+                }, children: t("project.export") }),
+                /* @__PURE__ */ jsx2(DropdownMenuItem, { onSelect: () => open("duplicate", p, t("project.copyName", { name: p.name })), children: t("project.duplicate") }),
+                /* @__PURE__ */ jsx2(DropdownMenuItem, { onSelect: () => open("rename", p, p.name), children: t("project.rename") }),
+                /* @__PURE__ */ jsx2(DropdownMenuItem, { onSelect: () => {
                   setLinkWorkflow(workflows[0]?.workflow_id ?? "");
-                  setPending({ kind: "link", id: p.project_id, name: p.name, count: p.workflow_count });
-                },
-                children: t("project.link")
-              }
-            ),
-            p.status === "archived" ? /* @__PURE__ */ jsx2(
-              Button,
-              {
-                variant: "outline",
-                size: "sm",
-                type: "button",
-                onClick: () => {
-                  setAck(false);
-                  mutation.reset();
-                  setImporting(null);
-                  setPending({ kind: "restore", id: p.project_id, name: p.name, count: p.workflow_count });
-                },
-                children: t("project.restore")
-              }
-            ) : /* @__PURE__ */ jsx2(
-              Button,
-              {
-                variant: "outline",
-                size: "sm",
-                type: "button",
-                onClick: () => {
-                  setAck(false);
-                  mutation.reset();
-                  setImporting(null);
-                  setPending({ kind: "archive", id: p.project_id, name: p.name, count: p.workflow_count });
-                },
-                children: t("project.archive")
-              }
-            ),
-            /* @__PURE__ */ jsx2(
-              Button,
-              {
-                variant: "outline",
-                size: "sm",
-                type: "button",
-                onClick: () => {
-                  setAck(false);
-                  mutation.reset();
-                  setImporting(null);
-                  setPending({ kind: "delete", id: p.project_id, name: p.name, count: p.workflow_count });
-                },
-                children: t("project.delete")
-              }
-            )
+                  open("link", p);
+                }, children: t("project.link") }),
+                p.status === "archived" ? /* @__PURE__ */ jsx2(DropdownMenuItem, { onSelect: () => open("restore", p), children: t("project.restore") }) : /* @__PURE__ */ jsx2(DropdownMenuItem, { onSelect: () => open("archive", p), children: t("project.archive") }),
+                /* @__PURE__ */ jsx2(DropdownMenuSeparator, {}),
+                /* @__PURE__ */ jsx2(DropdownMenuItem, { variant: "destructive", onSelect: () => open("delete", p), children: t("project.delete") })
+              ] })
+            ] })
           ] }),
           exported !== null && exported.id === p.project_id && /* @__PURE__ */ jsx2("div", { "data-exported": true, style: { color: C.textMuted, fontSize: 12, marginTop: "0.2rem" }, children: exported.text }),
           p.goal && /* @__PURE__ */ jsx2("div", { style: { opacity: 0.85, marginTop: "0.25rem", whiteSpace: "pre-wrap" }, children: p.goal }),
