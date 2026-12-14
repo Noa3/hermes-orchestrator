@@ -31,8 +31,9 @@ from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_
                       RPC_ATTENTION_REPLY,
                       RPC_CREATE_TASKS, RPC_DEFINE_WORKFLOW, RPC_EVENTS, RPC_HANDOFF,
                       RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_PROJECT_ARCHIVE,
-                      RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_RENAME,
-                      RPC_PROJECT_RESTORE, RPC_RECONCILE, RPC_STATUS, RPC_VALIDATE_REVISION)
+                      RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_LINK, RPC_PROJECT_RENAME,
+                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_RECONCILE, RPC_STATUS,
+                      RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
 
 
 def _str(params: dict[str, Any], key: str) -> str:
@@ -340,6 +341,54 @@ def project_delete_handler(params: dict[str, Any] | None = None, *, session_id: 
         project_id=project_id, intent=intent)
 
 
+def project_link_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                         ) -> dict[str, Any]:
+    """Put a plan into a project. A project you cannot put anything into is a drawer with no shelf."""
+    params = params or {}
+    project_id = _str(params, "project_id")
+    workflow_id = _str(params, "workflow_id")
+    if not project_id:
+        return {"ok": False, "error": "project_id is required"}
+    if not workflow_id:
+        return {"ok": False, "error": "workflow_id is required"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("linking a plan to a project")
+    return actions_mod.project_link(
+        origin=Origin.ui(rpc=RPC_PROJECT_LINK, confirmed=True, session_id=session_id),
+        project_id=project_id, workflow_id=workflow_id)
+
+
+def project_unlink_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                           ) -> dict[str, Any]:
+    """Take a plan out of a project. The plan survives; only the link goes."""
+    params = params or {}
+    project_id = _str(params, "project_id")
+    workflow_id = _str(params, "workflow_id")
+    if not project_id:
+        return {"ok": False, "error": "project_id is required"}
+    if not workflow_id:
+        return {"ok": False, "error": "workflow_id is required"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("unlinking a plan from a project")
+    return actions_mod.project_unlink(
+        origin=Origin.ui(rpc=RPC_PROJECT_UNLINK, confirmed=True, session_id=session_id),
+        project_id=project_id, workflow_id=workflow_id)
+
+
+def complete_workflow_handler(params: dict[str, Any] | None = None, *,
+                              session_id: str | None = None) -> dict[str, Any]:
+    """Mark a workflow finished, reporting the bound cards that still look unfinished."""
+    params = params or {}
+    workflow_id = _str(params, "workflow_id")
+    if not workflow_id:
+        return {"ok": False, "error": "workflow_id is required"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("completing a workflow")
+    return actions_mod.complete_workflow(
+        origin=Origin.ui(rpc=RPC_WORKFLOW_COMPLETE, confirmed=True, session_id=session_id),
+        workflow_id=workflow_id, reason=_str(params, "reason") or None)
+
+
 def reconcile_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
                       **_kw: Any) -> dict[str, Any]:
     """Drift between the head revision and the board, read-only (§ 11)."""
@@ -438,6 +487,12 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
     (RPC_PROJECT_DELETE, project_delete_handler,
      "Delete a project and its links only (needs a confirmed click AND intent=\"delete\"); the"
      " workflows survive and are reported back as kept_workflows"),
+    (RPC_PROJECT_LINK, project_link_handler,
+     "Put a plan into a project; both sides must exist and the link is idempotent"),
+    (RPC_PROJECT_UNLINK, project_unlink_handler,
+     "Take a plan out of a project; the plan itself is untouched and the answer says so"),
+    (RPC_WORKFLOW_COMPLETE, complete_workflow_handler,
+     "Mark a workflow completed and report the bound cards the last board read still shows unfinished"),
     (RPC_RECONCILE, reconcile_handler,
      "Read-only drift report: does the head revision still match the board (nothing is repaired here)"),
     (RPC_ADVISOR, advisor_handler,

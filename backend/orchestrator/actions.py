@@ -2079,3 +2079,105 @@ def delete_project(*, origin: Origin, project_id: str, intent: str) -> dict[str,
                    reason=f"project deleted; {len(done['kept_workflows'])} workflow(s) kept and unlinked",
                    effect={"project_id": project_id, "kept_workflows": done["kept_workflows"]})
 
+
+def project_link(*, origin: Origin, project_id: str, workflow_id: str) -> dict[str, Any]:
+    """Put a plan into a project. Both sides must exist; the link itself is idempotent."""
+    if not origin.confirmed:
+        return _project_deny(origin, "project.link",
+                             "linking needs a ticked acknowledgement (confirmed must be true)",
+                             project_id=project_id)
+
+    def run(conn):
+        if store_mod.get_project(conn, project_id) is None:
+            return {"missing": "project"}
+        if store_mod.get_workflow(conn, workflow_id) is None:
+            return {"missing": "workflow"}
+        store_mod.link_workflow(conn, project_id, workflow_id)
+        events_mod.append_event(conn, source=origin.event_source, type="project.workflow_linked",
+                                source_ref=project_id, actor=origin.actor,
+                                payload={"workflow_id": workflow_id, "door": origin.door})
+        return {"missing": None}
+
+    done: Any = db_mod.with_write(run)
+    if done["missing"] == "project":
+        return _project_deny(origin, "project.link",
+                             f"no project {project_id!r} in this plugin's database",
+                             project_id=project_id)
+    if done["missing"] == "workflow":
+        return _project_deny(origin, "project.link",
+                             f"no workflow {workflow_id!r} in this plugin's database",
+                             project_id=project_id)
+    return _result(origin, "project.link", ok=True,
+                   reason=f"workflow {workflow_id} now belongs to project {project_id}",
+                   effect={"project_id": project_id, "workflow_id": workflow_id})
+
+
+def project_unlink(*, origin: Origin, project_id: str, workflow_id: str) -> dict[str, Any]:
+    """Take a plan out of a project. The plan survives; only the link goes."""
+    if not origin.confirmed:
+        return _project_deny(origin, "project.unlink",
+                             "unlinking needs a ticked acknowledgement (confirmed must be true)",
+                             project_id=project_id)
+
+    def run(conn):
+        if store_mod.get_project(conn, project_id) is None:
+            return {"missing": "project"}
+        removed = store_mod.unlink_workflow(conn, project_id, workflow_id)
+        if not removed:
+            return {"missing": "link"}
+        events_mod.append_event(conn, source=origin.event_source, type="project.workflow_unlinked",
+                                source_ref=project_id, actor=origin.actor,
+                                payload={"workflow_id": workflow_id, "door": origin.door})
+        return {"missing": None}
+
+    done: Any = db_mod.with_write(run)
+    if done["missing"] == "project":
+        return _project_deny(origin, "project.unlink",
+                             f"no project {project_id!r} in this plugin's database",
+                             project_id=project_id)
+    if done["missing"] == "link":
+        return _project_deny(origin, "project.unlink",
+                             f"workflow {workflow_id!r} is not linked to project {project_id!r}, so "
+                             f"there was nothing to unlink", project_id=project_id)
+    return _result(origin, "project.unlink", ok=True,
+                   reason=f"workflow {workflow_id} is no longer linked to {project_id}; the plan itself "
+                          f"is untouched",
+                   effect={"project_id": project_id, "workflow_id": workflow_id})
+
+
+def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = None) -> dict[str, Any]:
+    """Declare a workflow finished — and say out loud which bound cards still look unfinished.
+
+    The status column is ours (I2); Kanban stays the truth about the work. So this verb does not claim
+    the work is done. It writes ``completed``, and reports every bound card whose last board read is not
+    ``done`` as a gap, because a person closing a workflow deserves to see what they are closing over.
+    """
+    if not origin.confirmed:
+        return _project_deny(origin, "workflow.complete",
+                             "completing needs a ticked acknowledgement (confirmed must be true)")
+
+    def run(conn):
+        if store_mod.get_workflow(conn, workflow_id) is None:
+            return {"missing": True}
+        rows = [dict(r) for r in conn.execute(
+            "SELECT node_id, kanban_task_id, kanban_status, derived_state, seen_at FROM projection"
+            " WHERE workflow_id = ? ORDER BY node_id", (workflow_id,)).fetchall()]
+        open_cards = [row for row in rows if str(row.get("derived_state") or "") != model.DONE_STATE]
+        store_mod.set_status(conn, workflow_id, "completed",
+                             reason=reason or "completed by a person after reading the open cards",
+                             actor=origin.actor, source=origin.event_source)
+        return {"missing": False, "open": open_cards, "total": len(rows)}
+
+    done: Any = db_mod.with_write(run)
+    if done["missing"]:
+        return _project_deny(origin, "workflow.complete",
+                             f"no workflow {workflow_id!r} in this plugin's database")
+    gaps = [f"card {row.get('kanban_task_id')} on node {row.get('node_id')} was last read as "
+            f"{row.get('derived_state')!r} (seen {row.get('seen_at')})" for row in done["open"]]
+    reason_text = (f"workflow marked completed; {len(done['open'])} of {done['total']} bound card(s) "
+                   f"still look unfinished on the last board read")
+    return _result(origin, "workflow.complete", ok=True, reason=reason_text,
+                   workflow_id=workflow_id, gaps=gaps,
+                   effect={"status": "completed", "open_cards": done["open"],
+                           "bound_cards": done["total"]})
+

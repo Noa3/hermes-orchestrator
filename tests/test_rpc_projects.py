@@ -104,5 +104,129 @@ class ProjectDoors(unittest.TestCase):
         self.assertFalse(out["ok"])
 
 
+class ProjectHinge(unittest.TestCase):
+    """Attaching a plan to a project — the hinge that makes "create a project and run a workflow" real.
+
+    `store.link_workflow` existed and was only ever called from test setup, which is finding A1's shape
+    once more: a project you cannot put anything into is a drawer with no shelf.
+    """
+
+    def setUp(self) -> None:
+        self._data_dir = tempfile.mkdtemp(prefix="hermes-orchestrator-project-hinge-")
+        self._saved_env = os.environ.get("HERMES_ORCHESTRATOR_DATA")
+        os.environ["HERMES_ORCHESTRATOR_DATA"] = self._data_dir
+        self.conn = db.connect(create=True)
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        if self._saved_env is None:
+            os.environ.pop("HERMES_ORCHESTRATOR_DATA", None)
+        else:
+            os.environ["HERMES_ORCHESTRATOR_DATA"] = self._saved_env
+        shutil.rmtree(self._data_dir, ignore_errors=True)
+
+    def seed(self) -> tuple[str, str]:
+        project_id = db.with_write(lambda conn: store.create_project(conn, name="P"))["project_id"]
+        workflow_id = db.with_write(
+            lambda conn: store.ensure_workflow(conn, key="wf-hinge", title="Plan")["id"])
+        return project_id, workflow_id
+
+    def test_link_refuses_without_literal_true(self):
+        project_id, workflow_id = self.seed()
+        out = rpc.project_link_handler({"project_id": project_id, "workflow_id": workflow_id})
+        self.assertFalse(out["ok"])
+        self.assertIn("confirmed", out["error"])
+        self.assertEqual(store.projects_for_workflow(self.conn, workflow_id), [])
+
+    def test_link_attaches_the_workflow_and_writes_an_event(self):
+        project_id, workflow_id = self.seed()
+        out = rpc.project_link_handler({"project_id": project_id, "workflow_id": workflow_id,
+                                        "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(store.projects_for_workflow(self.conn, workflow_id), [project_id])
+        page = events.read_after(self.conn, after=0, limit=50)
+        self.assertIn("project.workflow_linked", [row["type"] for row in page["events"]])
+
+    def test_link_refuses_a_project_or_workflow_that_does_not_exist(self):
+        project_id, workflow_id = self.seed()
+        missing_project = rpc.project_link_handler(
+            {"project_id": "pr-nope", "workflow_id": workflow_id, "confirmed": True})
+        self.assertFalse(missing_project["ok"])
+        missing_workflow = rpc.project_link_handler(
+            {"project_id": project_id, "workflow_id": "wf-nope", "confirmed": True})
+        self.assertFalse(missing_workflow["ok"])
+
+    def test_unlink_removes_the_link_and_refuses_when_there_is_none(self):
+        project_id, workflow_id = self.seed()
+        rpc.project_link_handler({"project_id": project_id, "workflow_id": workflow_id,
+                                  "confirmed": True})
+        out = rpc.project_unlink_handler({"project_id": project_id, "workflow_id": workflow_id,
+                                          "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(store.projects_for_workflow(self.conn, workflow_id), [])
+        again = rpc.project_unlink_handler({"project_id": project_id, "workflow_id": workflow_id,
+                                           "confirmed": True})
+        self.assertFalse(again["ok"])
+
+
+class WorkflowCompletion(unittest.TestCase):
+    """"Finish this" needs a door, and it must not pretend the board is finished.
+
+    The status is ours (I2): Kanban stays the truth about the work. So completion names the bound cards
+    the last board read still shows as unfinished, as gaps the person can act on — instead of quietly
+    writing `completed` and letting the pane imply the work is done.
+    """
+
+    def setUp(self) -> None:
+        self._data_dir = tempfile.mkdtemp(prefix="hermes-orchestrator-complete-")
+        self._saved_env = os.environ.get("HERMES_ORCHESTRATOR_DATA")
+        os.environ["HERMES_ORCHESTRATOR_DATA"] = self._data_dir
+        self.conn = db.connect(create=True)
+        self.workflow_id = db.with_write(
+            lambda conn: store.ensure_workflow(conn, key="wf-done", title="Finish me")["id"])
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        if self._saved_env is None:
+            os.environ.pop("HERMES_ORCHESTRATOR_DATA", None)
+        else:
+            os.environ["HERMES_ORCHESTRATOR_DATA"] = self._saved_env
+        shutil.rmtree(self._data_dir, ignore_errors=True)
+
+    def _project_a_card(self, derived_state: str, kanban_status: str) -> None:
+        def run(conn):
+            conn.execute(
+                "INSERT OR REPLACE INTO projection (workflow_id, node_id, kanban_task_id,"
+                " kanban_status, lease_state, derived_state, basis, seen_at)"
+                " VALUES (?, 'n1', 't1', ?, 'held', ?, 'read', '2026-12-14T00:00:00+00:00')",
+                (self.workflow_id, kanban_status, derived_state))
+        db.with_write(run)
+
+    def test_complete_refuses_without_literal_true(self):
+        out = rpc.complete_workflow_handler({"workflow_id": self.workflow_id})
+        self.assertFalse(out["ok"])
+        self.assertIn("confirmed", out["error"])
+        self.assertEqual(store.get_workflow(self.conn, self.workflow_id)["status"], "draft")
+
+    def test_complete_sets_the_status_and_names_cards_that_still_look_unfinished(self):
+        self._project_a_card("running", "in_progress")
+        out = rpc.complete_workflow_handler({"workflow_id": self.workflow_id, "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(store.get_workflow(self.conn, self.workflow_id)["status"], "completed")
+        self.assertEqual([c["node_id"] for c in out["effect"]["open_cards"]], ["n1"])
+        self.assertTrue(any("n1" in g for g in out["gaps"]), out["gaps"])
+
+    def test_complete_with_every_card_done_reports_no_open_cards(self):
+        self._project_a_card("done", "done")
+        out = rpc.complete_workflow_handler({"workflow_id": self.workflow_id, "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(out["effect"]["open_cards"], [])
+        self.assertEqual(out["gaps"], [])
+
+    def test_complete_refuses_an_unknown_workflow(self):
+        out = rpc.complete_workflow_handler({"workflow_id": "wf-nope", "confirmed": True})
+        self.assertFalse(out["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

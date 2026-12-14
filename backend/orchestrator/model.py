@@ -24,6 +24,11 @@ WORKFLOW_STATUSES = ("draft", "validated", "running", "paused", "blocked", "comp
 # only ever set when we reconstructed a transition from a read rather than observed it.
 NODE_STATES = ("pending", "ready", "claimed", "running", "blocked", "done", "failed", "stale")
 
+#: The one node state that means finished. Named rather than spelled `"done"` at each call site, because
+#: "is this card finished?" is a question with an auditable answer and a typo in the comparison would
+#: silently turn every completion check into "nothing is done".
+DONE_STATE = "done"
+
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")

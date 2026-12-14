@@ -348,6 +348,18 @@ def link_workflow(conn: sqlite3.Connection, project_id: str, workflow_id: str) -
         " VALUES (?, ?, ?)", (project_id, workflow_id, utc_now()))
 
 
+def unlink_workflow(conn: sqlite3.Connection, project_id: str, workflow_id: str) -> bool:
+    """Detach one workflow from one project. Returns whether a link existed.
+
+    The workflow itself is untouched — this removes a row from the join table and nothing else, which is
+    why the caller can report it honestly instead of pretending something was deleted.
+    """
+    cur = conn.execute(
+        "DELETE FROM project_workflow WHERE project_id = ? AND workflow_id = ?",
+        (project_id, workflow_id))
+    return bool(cur.rowcount)
+
+
 def projects_for_workflow(conn: sqlite3.Connection, workflow_id: str) -> list[str]:
     rows = conn.execute(
         "SELECT project_id FROM project_workflow WHERE workflow_id = ? ORDER BY project_id",
