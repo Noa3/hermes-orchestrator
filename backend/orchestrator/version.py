@@ -92,6 +92,11 @@ RPC_HANDOFF = "handoff"
 RPC_ATTENTION_REPLY = "attention_reply"
 RPC_PAUSE = "pause"
 RPC_POLICY_SET = "policy_set"
+RPC_PROJECT_CREATE = "project_create"
+RPC_PROJECT_RENAME = "project_rename"
+RPC_PROJECT_ARCHIVE = "project_archive"
+RPC_PROJECT_RESTORE = "project_restore"
+RPC_PROJECT_DELETE = "project_delete"
 RPC_RECONCILE = "reconcile"
 RPC_ADVISOR = "advisor"
 RPC_ADVISOR_RUN = "advisor_run"
@@ -109,6 +114,11 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_ATTENTION_REPLY,
     RPC_PAUSE,
     RPC_POLICY_SET,
+    RPC_PROJECT_CREATE,
+    RPC_PROJECT_RENAME,
+    RPC_PROJECT_ARCHIVE,
+    RPC_PROJECT_RESTORE,
+    RPC_PROJECT_DELETE,
     RPC_RECONCILE,
     RPC_ADVISOR,
     RPC_ADVISOR_RUN,

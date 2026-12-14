@@ -1917,3 +1917,165 @@ def set_policy(*, origin: Origin, workflow_id: str, mode: str,
                    effect={"mode": done["after"], "previous_mode": done["before"],
                            "limits": done["limits"], "unattended": done["unattended"]})
 
+
+# --- projects -------------------------------------------------------------------
+# A project is the person's own filing system, not an orchestration step: autonomy governs what the
+# orchestrator may do to *work*, not what a human may do to their own project list. So these verbs do not
+# ask the policy table, and they do not get a policy_decision row — they are decided by the door itself
+# (only `Origin.ui` can carry `confirmed`) and audited as events, which is where a reader will look for
+# "who renamed this, and when".
+
+
+def _project_deny(origin: Origin, action: str, reason: str, *, project_id: str | None = None
+                  ) -> dict[str, Any]:
+    decision = policy_mod.Decision(action=action, mode=policy_mod.MANUAL, allowed=False,
+                                   reason=reason)
+    return _deny(origin, action, decision, workflow_id=None, project_id=project_id)
+
+
+def create_project(*, origin: Origin, name: str, goal: str | None = None,
+                   description: str | None = None, repo_path: str | None = None) -> dict[str, Any]:
+    """Open a project. Writes one row of ours; touches no board, no file, no profile."""
+    if not origin.confirmed:
+        return _project_deny(origin, "project.create",
+                             "creating a project needs a ticked acknowledgement "
+                             "(confirmed must be true)")
+    if not str(name or "").strip():
+        return _project_deny(origin, "project.create", "a project needs a name")
+
+    def run(conn):
+        project = store_mod.create_project(conn, name=name, goal=goal, description=description,
+                                          repo_path=repo_path)
+        events_mod.append_event(conn, source=origin.event_source, type="project.created",
+                                source_ref=project["project_id"], actor=origin.actor,
+                                payload={"name": project["name"], "goal": project["goal"],
+                                         "door": origin.door})
+        return project
+
+    project: Any = db_mod.with_write(run)
+    return _result(origin, "project.create", ok=True,
+                   reason=f"project {project['name']!r} created; it holds no workflow yet",
+                   effect={"project_id": project["project_id"], "name": project["name"],
+                           "status": project["status"]})
+
+
+def rename_project(*, origin: Origin, project_id: str, name: str) -> dict[str, Any]:
+    if not origin.confirmed:
+        return _project_deny(origin, "project.rename",
+                             "renaming needs a ticked acknowledgement (confirmed must be true)",
+                             project_id=project_id)
+    if not str(name or "").strip():
+        return _project_deny(origin, "project.rename", "a project needs a name", project_id=project_id)
+
+    def run(conn):
+        before = store_mod.get_project(conn, project_id)
+        if before is None:
+            return {"missing": True}
+        cur = conn.execute("UPDATE project SET name = ?, last_activity = ? WHERE project_id = ?",
+                           (str(name).strip(), model.utc_now(), project_id))
+        updated = store_mod.get_project(conn, project_id)
+        if updated is None:  # the row vanished between the read and the update
+            return {"missing": True}
+        events_mod.append_event(conn, source=origin.event_source, type="project.renamed",
+                                source_ref=project_id, actor=origin.actor,
+                                payload={"before": before["name"], "after": updated["name"],
+                                         "door": origin.door})
+        return {"missing": False, "before": before["name"], "after": updated["name"],
+                "rows": cur.rowcount}
+
+    done: Any = db_mod.with_write(run)
+    if done["missing"]:
+        return _project_deny(origin, "project.rename",
+                             f"no project {project_id!r} in this plugin's database",
+                             project_id=project_id)
+    return _result(origin, "project.rename", ok=True,
+                   reason=f"renamed {done['before']!r} to {done['after']!r}",
+                   effect={"project_id": project_id, "name": done["after"]})
+
+
+def archive_project(*, origin: Origin, project_id: str, reason: str | None = None) -> dict[str, Any]:
+    """Archive rather than delete: the preferred verb, and the one the pane offers first."""
+    if not origin.confirmed:
+        return _project_deny(origin, "project.archive",
+                             "archiving needs a ticked acknowledgement (confirmed must be true)",
+                             project_id=project_id)
+
+    def run(conn):
+        try:
+            return store_mod.archive_project(conn, project_id, reason=reason)
+        except KeyError:
+            return None
+
+    archived: Any = db_mod.with_write(run)
+    if archived is None:
+        return _project_deny(origin, "project.archive",
+                             f"no project {project_id!r} in this plugin's database",
+                             project_id=project_id)
+    db_mod.with_write(lambda conn: events_mod.append_event(
+        conn, source=origin.event_source, type="project.archived", source_ref=project_id,
+        actor=origin.actor, payload={"reason": reason, "door": origin.door}))
+    return _result(origin, "project.archive", ok=True,
+                   reason=f"project archived{' — ' + reason if reason else ''}; nothing was deleted",
+                   effect={"project_id": project_id, "status": archived["status"],
+                           "archived_at": archived["archived_at"]})
+
+
+def restore_project(*, origin: Origin, project_id: str) -> dict[str, Any]:
+    if not origin.confirmed:
+        return _project_deny(origin, "project.restore",
+                             "restoring needs a ticked acknowledgement (confirmed must be true)",
+                             project_id=project_id)
+
+    def run(conn):
+        try:
+            return store_mod.restore_project(conn, project_id)
+        except KeyError:
+            return None
+
+    restored: Any = db_mod.with_write(run)
+    if restored is None:
+        return _project_deny(origin, "project.restore",
+                             f"no project {project_id!r} in this plugin's database",
+                             project_id=project_id)
+    db_mod.with_write(lambda conn: events_mod.append_event(
+        conn, source=origin.event_source, type="project.restored", source_ref=project_id,
+        actor=origin.actor, payload={"door": origin.door}))
+    return _result(origin, "project.restore", ok=True, reason="project restored",
+                   effect={"project_id": project_id, "status": restored["status"]})
+
+
+def delete_project(*, origin: Origin, project_id: str, intent: str) -> dict[str, Any]:
+    """Remove the project and its links. Requires the word ``delete`` as a second lock.
+
+    A tick says "I meant to press this"; ``intent: "delete"`` says "I meant *this*". For the one verb
+    that removes rows, both are asked for — and the answer names the workflows it kept, so nobody has to
+    wonder whether the plans went with it.
+    """
+    if not origin.confirmed:
+        return _project_deny(origin, "project.delete",
+                             "deleting needs a ticked acknowledgement (confirmed must be true)",
+                             project_id=project_id)
+    if str(intent or "") != "delete":
+        return _project_deny(origin, "project.delete",
+                             "intent must be the literal string \"delete\": this removes rows, so it is "
+                             "not implied by the tick alone", project_id=project_id)
+
+    def run(conn):
+        try:
+            return store_mod.delete_project(conn, project_id)
+        except KeyError:
+            return None
+
+    done: Any = db_mod.with_write(run)
+    if done is None:
+        return _project_deny(origin, "project.delete",
+                             f"no project {project_id!r} in this plugin's database",
+                             project_id=project_id)
+    db_mod.with_write(lambda conn: events_mod.append_event(
+        conn, source=origin.event_source, type="project.deleted", source_ref=project_id,
+        actor=origin.actor,
+        payload={"kept_workflows": done["kept_workflows"], "door": origin.door}))
+    return _result(origin, "project.delete", ok=True,
+                   reason=f"project deleted; {len(done['kept_workflows'])} workflow(s) kept and unlinked",
+                   effect={"project_id": project_id, "kept_workflows": done["kept_workflows"]})
+

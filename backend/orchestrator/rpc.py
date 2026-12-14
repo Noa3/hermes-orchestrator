@@ -30,8 +30,9 @@ from .actions import Origin
 from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_AGENT,
                       RPC_ATTENTION_REPLY,
                       RPC_CREATE_TASKS, RPC_DEFINE_WORKFLOW, RPC_EVENTS, RPC_HANDOFF,
-                      RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_RECONCILE,
-                      RPC_STATUS, RPC_VALIDATE_REVISION)
+                      RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_PROJECT_ARCHIVE,
+                      RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_RENAME,
+                      RPC_PROJECT_RESTORE, RPC_RECONCILE, RPC_STATUS, RPC_VALIDATE_REVISION)
 
 
 def _str(params: dict[str, Any], key: str) -> str:
@@ -255,6 +256,90 @@ def policy_set_handler(params: dict[str, Any] | None = None, *, session_id: str 
         workflow_id=workflow_id, mode=mode, limits=limits)
 
 
+def _project_ack_error(action: str) -> dict[str, Any]:
+    return {"ok": False,
+            "error": f"confirmed must be true: {action} writes this plugin's own rows, so the pane has "
+                     f"to say what it does before it is pressed"}
+
+
+def project_create_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                           ) -> dict[str, Any]:
+    """Open a project. A name is required; nothing else is."""
+    params = params or {}
+    name = _str(params, "name")
+    if not name.strip():
+        return {"ok": False, "error": "name is required"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("creating a project")
+    return actions_mod.create_project(
+        origin=Origin.ui(rpc=RPC_PROJECT_CREATE, confirmed=True, session_id=session_id),
+        name=name, goal=_str(params, "goal") or None,
+        description=_str(params, "description") or None,
+        repo_path=_str(params, "repo_path") or None)
+
+
+def project_rename_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                           ) -> dict[str, Any]:
+    params = params or {}
+    project_id = _str(params, "project_id")
+    if not project_id:
+        return {"ok": False, "error": "project_id is required"}
+    name = _str(params, "name")
+    if not name.strip():
+        return {"ok": False, "error": "name is required"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("renaming a project")
+    return actions_mod.rename_project(
+        origin=Origin.ui(rpc=RPC_PROJECT_RENAME, confirmed=True, session_id=session_id),
+        project_id=project_id, name=name)
+
+
+def project_archive_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                            ) -> dict[str, Any]:
+    """Archive: the preferred verb. It hides the project and deletes nothing."""
+    params = params or {}
+    project_id = _str(params, "project_id")
+    if not project_id:
+        return {"ok": False, "error": "project_id is required"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("archiving a project")
+    return actions_mod.archive_project(
+        origin=Origin.ui(rpc=RPC_PROJECT_ARCHIVE, confirmed=True, session_id=session_id),
+        project_id=project_id, reason=_str(params, "reason") or None)
+
+
+def project_restore_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                            ) -> dict[str, Any]:
+    params = params or {}
+    project_id = _str(params, "project_id")
+    if not project_id:
+        return {"ok": False, "error": "project_id is required"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("restoring a project")
+    return actions_mod.restore_project(
+        origin=Origin.ui(rpc=RPC_PROJECT_RESTORE, confirmed=True, session_id=session_id),
+        project_id=project_id)
+
+
+def project_delete_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                           ) -> dict[str, Any]:
+    """Delete, with two locks: a tick and the literal word ``delete``."""
+    params = params or {}
+    project_id = _str(params, "project_id")
+    if not project_id:
+        return {"ok": False, "error": "project_id is required"}
+    if params.get("confirmed") is not True:
+        return _project_ack_error("deleting a project")
+    intent = _str(params, "intent")
+    if intent != "delete":
+        return {"ok": False,
+                "error": "intent must be the literal string \"delete\": this removes the project's rows, "
+                         "so the tick alone is not enough — the pane has to say which verb it is"}
+    return actions_mod.delete_project(
+        origin=Origin.ui(rpc=RPC_PROJECT_DELETE, confirmed=True, session_id=session_id),
+        project_id=project_id, intent=intent)
+
+
 def reconcile_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
                       **_kw: Any) -> dict[str, Any]:
     """Drift between the head revision and the board, read-only (§ 11)."""
@@ -342,6 +427,17 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
     (RPC_POLICY_SET, policy_set_handler,
      "Change a workflow's autonomy mode and limits (needs a confirmed click; audited with the mode it"
      " came from, and unreachable for an agent or the scheduled advisor)"),
+    (RPC_PROJECT_CREATE, project_create_handler,
+     "Open a project — this plugin's own row; it touches no board, no file and no profile"),
+    (RPC_PROJECT_RENAME, project_rename_handler,
+     "Rename a project (needs a confirmed click; writes our row and an event)"),
+    (RPC_PROJECT_ARCHIVE, project_archive_handler,
+     "Archive a project so it leaves the list without anything being deleted"),
+    (RPC_PROJECT_RESTORE, project_restore_handler,
+     "Bring an archived project back into the list"),
+    (RPC_PROJECT_DELETE, project_delete_handler,
+     "Delete a project and its links only (needs a confirmed click AND intent=\"delete\"); the"
+     " workflows survive and are reported back as kept_workflows"),
     (RPC_RECONCILE, reconcile_handler,
      "Read-only drift report: does the head revision still match the board (nothing is repaired here)"),
     (RPC_ADVISOR, advisor_handler,
