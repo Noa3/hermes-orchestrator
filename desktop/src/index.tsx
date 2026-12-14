@@ -117,6 +117,7 @@ const VERB = {
   importBoard: bare(RPC.importBoard),
   assignAgent: bare(RPC.assignAgent),
   projectCreate: bare(RPC.projectCreate),
+  projectRename: bare(RPC.projectRename),
   projectArchive: bare(RPC.projectArchive),
   projectRestore: bare(RPC.projectRestore),
   projectDelete: bare(RPC.projectDelete),
@@ -841,7 +842,7 @@ function Field({
  *  * the delete sentence says the plans are kept, because that is the fear a person actually has when
  *    pressing it, and the backend's answer names them as `kept_workflows`.
  */
-type ProjectAction = 'archive' | 'restore' | 'delete'
+type ProjectAction = 'archive' | 'restore' | 'delete' | 'rename'
 
 function ProjectBar({ api }: { api: Api }): JSX.Element {
   const t = useT()
@@ -852,6 +853,9 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [pending, setPending] = useState<{ kind: ProjectAction; id: string; name: string; count: number } | null>(null)
+  /** The name typed for a rename. Kept apart from the create form's `name` so switching between them
+   *  cannot silently send one target's text to another. */
+  const [renameTo, setRenameTo] = useState('')
 
   const rows = read.data?.projects ?? []
   const busy = mutation.outcome.phase === 'running'
@@ -918,6 +922,17 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
             <span style={S.badge}>{t('project.plans', { count: p.workflow_count })}</span>
             <span style={{ ...S.badge, ...(p.status === 'archived' ? S.badgeStale : undefined) }}>{p.status}</span>
             <span style={{ ...S.mono, opacity: 0.6 }}>{p.project_id}</span>
+            <button
+              type="button"
+              style={S.button}
+              onClick={() => {
+                setAck(false)
+                setRenameTo(p.name)
+                setPending({ kind: 'rename', id: p.project_id, name: p.name, count: p.workflow_count })
+              }}
+            >
+              {t('project.rename')}
+            </button>
             {p.status === 'archived' ? (
               <button
                 type="button"
@@ -958,35 +973,54 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
               {settled ? (
                 <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); afterWrite() }} />
               ) : (
-                <ConfirmControl
-                  ack={ack}
-                  onAck={setAck}
-                  disabled={null}
-                  busy={busy}
-                  buttonLabel={
-                    pending.kind === 'archive'
-                      ? `Send ${VERB.projectArchive}`
-                      : pending.kind === 'restore'
-                        ? `Send ${VERB.projectRestore}`
-                        : `Send ${VERB.projectDelete}`
-                  }
-                  onClick={() => {
-                    const target = pending
-                    void mutation
-                      .run(
-                        () =>
-                          target.kind === 'archive'
-                            ? api.mutate.projectArchive({ projectId: target.id })
-                            : target.kind === 'restore'
-                              ? api.mutate.projectRestore({ projectId: target.id })
-                              : api.mutate.projectDelete({ projectId: target.id }),
-                        `${target.kind} ${target.id}`,
-                      )
-                      .then(afterWrite)
-                  }}
-                >
-                  {t(`project.ack.${pending.kind}`, { name: pending.name, count: pending.count })}
-                </ConfirmControl>
+                <>
+                  {pending.kind === 'rename' && (
+                    <Field label={t('project.name')} value={renameTo} onChange={setRenameTo} />
+                  )}
+                  <ConfirmControl
+                    ack={ack}
+                    onAck={setAck}
+                    disabled={
+                      pending.kind === 'rename' && renameTo.trim() === ''
+                        ? t('project.nameRequired')
+                        : pending.kind === 'rename' && renameTo.trim() === pending.name
+                          ? t('project.renameSame')
+                          : null
+                    }
+                    busy={busy}
+                    buttonLabel={
+                      pending.kind === 'archive'
+                        ? `Send ${VERB.projectArchive}`
+                        : pending.kind === 'restore'
+                          ? `Send ${VERB.projectRestore}`
+                          : pending.kind === 'rename'
+                            ? `Send ${VERB.projectRename}`
+                            : `Send ${VERB.projectDelete}`
+                    }
+                    onClick={() => {
+                      const target = pending
+                      void mutation
+                        .run(
+                          () =>
+                            target.kind === 'archive'
+                              ? api.mutate.projectArchive({ projectId: target.id })
+                              : target.kind === 'restore'
+                                ? api.mutate.projectRestore({ projectId: target.id })
+                                : target.kind === 'rename'
+                                  ? api.mutate.projectRename({ projectId: target.id, name: renameTo.trim() })
+                                  : api.mutate.projectDelete({ projectId: target.id }),
+                          `${target.kind} ${target.id}`,
+                        )
+                        .then(afterWrite)
+                    }}
+                  >
+                    {t(`project.ack.${pending.kind}`, {
+                      name: pending.name,
+                      count: pending.count,
+                      to: renameTo.trim(),
+                    })}
+                  </ConfirmControl>
+                </>
               )}
             </div>
           )}

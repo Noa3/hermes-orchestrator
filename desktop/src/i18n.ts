@@ -169,6 +169,7 @@ const en: Messages = {
   'project.goal': 'Goal (optional)',
   'project.plans': '{count} plans',
   'project.archive': 'Archive',
+  'project.rename': 'Rename',
   'project.restore': 'Restore',
   'project.delete': 'Delete',
   'project.close': 'Close',
@@ -177,6 +178,8 @@ const en: Messages = {
   'project.ack.archive': 'I understand this only hides “{name}” from the list. Nothing is deleted — its {count} plans stay exactly where they are.',
   'project.ack.restore': 'I understand this puts “{name}” back into the list.',
   'project.ack.delete': 'I understand this removes the project “{name}” from this plugin’s database. Its plans are NOT deleted — they are kept and merely unlinked. No Kanban task, no file and no agent profile is touched.',
+  'project.ack.rename': 'I understand this renames the project “{name}” to “{to}”. Only its name changes; its plans, their revisions and every Kanban task stay exactly as they are.',
+  'project.renameSame': 'that is already the project’s name',
 
   // ── errors ──────────────────────────────────────────────────────────────────
   'error.noSession': 'The host has not opened a session yet, so this read cannot run.',
@@ -299,6 +302,7 @@ const de: Messages = {
   'project.goal': 'Ziel (optional)',
   'project.plans': '{count} Pläne',
   'project.archive': 'Archivieren',
+  'project.rename': 'Umbenennen',
   'project.restore': 'Wiederherstellen',
   'project.delete': 'Löschen',
   'project.close': 'Schließen',
@@ -307,6 +311,8 @@ const de: Messages = {
   'project.ack.archive': 'Ich verstehe, dass dies „{name}" nur aus der Liste nimmt. Nichts wird gelöscht — die {count} Pläne bleiben, wo sie sind.',
   'project.ack.restore': 'Ich verstehe, dass dies „{name}" zurück in die Liste holt.',
   'project.ack.delete': 'Ich verstehe, dass dies das Projekt „{name}" aus der Datenbank dieses Plugins entfernt. Seine Pläne werden NICHT gelöscht — sie bleiben und werden nur entkoppelt. Keine Kanban-Aufgabe, keine Datei und kein Agentenprofil wird berührt.',
+  'project.ack.rename': 'Ich verstehe, dass dies das Projekt „{name}" in „{to}" umbenennt. Es ändert sich nur der Name; seine Pläne, deren Revisionen und jede Kanban-Aufgabe bleiben, wie sie sind.',
+  'project.renameSame': 'das ist bereits der Name des Projekts',
 
   'error.noSession': 'Der Host hat noch keine Sitzung geöffnet, daher kann dieses Lesen nicht laufen.',
   'error.rpcMissing': 'Diese Host-Version bietet den Aufruf für diese Aktion nicht an.',
