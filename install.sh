@@ -37,6 +37,26 @@ detect_home() {
   fi
 }
 
+# --- Desktop root ------------------------------------------------------------
+# A desktop plugin extends the APP, not an agent, so the app loads standalone halves from
+# ``<app root>/desktop-plugins/<id>/plugin.js`` only (apps/desktop/electron/desktop-plugins-root.ts:
+# "Profiles are agents; anything discovered through a profile's folder appeared and disappeared with
+# the active profile"). The app root is ``$HERMES_HOME`` when that IS the root, and the grandparent
+# when the caller is profile-scoped (``<root>/profiles/<name>``).
+#
+# Writing the half into a profile therefore installs it where the running app never looks — which is
+# exactly what made an "installed" plugin invisible in Hermes Desktop.
+detect_desktop_root() {
+  local home
+  home="$(detect_home)"
+  home="${home%/}"
+  if [[ "$(basename -- "$(dirname -- "$home")")" == "profiles" ]]; then
+    dirname -- "$(dirname -- "$home")"
+  else
+    printf '%s\n' "$home"
+  fi
+}
+
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
@@ -54,7 +74,8 @@ MANIFEST="$REPO/plugin-files.json"
 [[ -f "$MANIFEST" ]] || die "missing $MANIFEST — run: python3 tools/gen_manifest.py"
 
 PLUGIN_DIR="$HERMES_HOME_DIR/plugins/$PLUGIN_ID"
-DESKTOP_DIR="$HERMES_HOME_DIR/desktop-plugins/$PLUGIN_ID"
+DESKTOP_ROOT="$(detect_desktop_root)"
+DESKTOP_DIR="$DESKTOP_ROOT/desktop-plugins/$PLUGIN_ID"
 
 # --- file set ----------------------------------------------------------------
 # One source of truth: the installer cannot ship a file the manifest does not know about, nor forget

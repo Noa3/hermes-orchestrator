@@ -54,6 +54,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { JSX } from 'react/jsx-runtime'
 import { GraphCanvas, type GraphDoc as CanvasGraph, type ProjectionRow as CanvasProjection } from './graph'
 import {
+  getLocale,
+  LOCALE_LABELS,
+  LOCALES,
+  setLocale,
+  subscribeLocale,
+  translator,
+  type Locale,
+  type Translate,
+} from './i18n'
+import {
   fetchActiveSessions,
   fetchStoredSessions,
   SESSIONS_CHANGED,
@@ -149,6 +159,10 @@ const S = {
   head: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '0.6rem' } as const,
   title: { fontSize: 17, fontWeight: 600 } as const,
   version: { fontFamily: 'ui-monospace, monospace', fontSize: 12, opacity: 0.7 } as const,
+  select: {
+    font: 'inherit', fontSize: 12, padding: '0.15rem 0.35rem', borderRadius: 6,
+    border: '1px solid rgba(128,128,128,0.45)', background: 'transparent', color: 'inherit',
+  } as const,
   badge: {
     fontFamily: 'ui-monospace, monospace', fontSize: 11, padding: '0.1rem 0.45rem',
     border: '1px solid rgba(128,128,128,0.45)', borderRadius: 999,
@@ -207,6 +221,47 @@ function Row({ label, value, alt }: { label: string; value: string; alt?: boolea
       <span style={S.label}>{label}</span>
       <span style={S.mono}>{value}</span>
     </div>
+  )
+}
+
+/** The translator for the chosen language, and the choice itself, in one hook.
+ *
+ *  Every component that prints a sentence calls this instead of holding its own strings: the pane
+ *  re-renders in the new language the moment the switcher writes, because the atom in `i18n.ts`
+ *  notifies through `useSyncExternalStore`. A component that takes `t` as a prop instead stays in the
+ *  old language until its parent happens to re-render, which is exactly the half-translated UI this
+ *  module exists to prevent. */
+function useLocale(): Locale {
+  return useSyncExternalStore(subscribeLocale, getLocale, getLocale)
+}
+
+function useT(): Translate {
+  const locale = useLocale()
+  return useMemo(() => translator(locale), [locale])
+}
+
+/** The language switcher. Deliberately a plain `<select>`: it is the one control the host's own
+ *  design system does not describe, and a native select is keyboard- and screen-reader-correct
+ *  without any of our styling guessing at focus rings. */
+function LocaleSwitcher(): JSX.Element {
+  const locale = useLocale()
+  const t = useT()
+  return (
+    <label style={{ ...S.version, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+      <span>{t('pane.language')}</span>
+      <select
+        aria-label={t('pane.language')}
+        value={locale}
+        onChange={(e) => setLocale(e.target.value as Locale)}
+        style={S.select}
+      >
+        {LOCALES.map((l) => (
+          <option key={l} value={l}>
+            {LOCALE_LABELS[l]}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 
@@ -2032,6 +2087,7 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
 
 function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
   const api = useMemo(() => makeApi(ctx), [ctx])
+  const t = useT()
   const viewport = useValue(host.state.viewport)
   const [status, reloadStatus] = useResource(() => api.status(), [])
   const [health, reloadHealth] = useResource(() => api.health(), [])
@@ -2067,16 +2123,21 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
   return (
     <div style={S.page}>
       <div style={S.head}>
-        <span style={S.title}>Hermes Visual Orchestrator</span>
+        <span style={S.title}>{t('pane.title')}</span>
         <span style={S.version}>
           {LOCAL_PLUGIN_ID} · pane v{LOCAL_PLUGIN_VERSION} · api v{serving ?? 'unknown'}
         </span>
         <Badge tone={mismatch ? 'stale' : health.error ? 'error' : 'live'}>
-          {health.error ? 'backend unreachable' : mismatch ? 'pane/backend version mismatch' : 'backend reachable'}
+          {health.error
+            ? t('badge.backend.unreachable')
+            : mismatch
+              ? t('badge.backend.mismatch')
+              : t('badge.backend.ok')}
         </Badge>
         <Badge tone={log.tone}>{log.detail}</Badge>
+        <LocaleSwitcher />
         <button type="button" style={S.button} onClick={() => { reloadStatus(); reloadHealth() }}>
-          Reload
+          {t('pane.reload')}
         </button>
       </div>
 
@@ -2098,17 +2159,22 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
       </p>
 
       <div style={S.tabs}>
-        {TABS.map((t) => (
-          <button key={t} type="button" style={{ ...S.tab, ...(t === tab ? S.tabOn : undefined) }} onClick={() => setTab(t)}>
-            {t === 'graph'
-              ? 'Graph & events'
-              : t === 'board'
-                ? 'Board & import'
-                : t === 'agents'
-                  ? 'Agents'
-                  : t === 'attention'
-                    ? `Needs Attention (${status.data?.attention_totals.open ?? 0})`
-                    : 'Sessions'}
+        {TABS.map((t2) => (
+          <button
+            key={t2}
+            type="button"
+            style={{ ...S.tab, ...(t2 === tab ? S.tabOn : undefined) }}
+            onClick={() => setTab(t2)}
+          >
+            {t2 === 'graph'
+              ? t('tab.graph')
+              : t2 === 'board'
+                ? t('tab.board')
+                : t2 === 'agents'
+                  ? t('tab.agents')
+                  : t2 === 'attention'
+                    ? t('tab.attention', { count: status.data?.attention_totals.open ?? 0 })
+                    : t('tab.sessions')}
           </button>
         ))}
       </div>
