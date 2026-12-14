@@ -39,7 +39,7 @@ convincing lie an orchestrator can tell.
 | GET | `/preflight` | — | Capability probe with evidence and fallbacks; nothing claimed that was not run |
 | GET | `/workflows` | — | Same read model as `/status` without the per-workflow detail |
 | GET | `/workflows/{workflow_id}` | — | Head revision, graph, stored policy, projection |
-| GET | `/workflows/{workflow_id}/validate` | `caller` | Re-validate the head revision with live probes. **422** when the graph is invalid, **404** when the workflow or its revision is missing |
+| GET | `/workflows/{workflow_id}/validate` | `caller` | Re-validate the head revision with live probes, answering two questions in one body: `ok` is the **plan** (rules V1–V13), `policy.would_allow_apply` is the **moment** (mode, limits, and what a person still owes). `caller` names whose permission is being *asked about*; it grants nothing. **400** on an unknown `caller` or a missing id, **404** when the workflow or its revision is missing, **422** when the graph is invalid, **503** when our own database cannot be read |
 | GET | `/agents` | — | Host profiles as capability, board assignees as presence (degradable) |
 | GET | `/board` | `board`, `status`, `assignee`, `limit`, `preview` | Read-only Kanban page plus what an import would validate into (degradable) |
 | GET | `/policy` | `mode` | The autonomy table as the engine enforces it, plus stored policies |
@@ -62,6 +62,7 @@ Handlers are called as `handler(params, *, session_id, **kwargs)` and must retur
 | `status` | read | `workflow_id?`, `include_preflight?` | Same builder as `GET /status` |
 | `events` | read | `after`, `limit`, `workflow_id?`, `types?` | Cursor is ours, not the board's |
 | `preflight` | read | `persist?` | Capability probe. Over HTTP it never persists; over RPC the snapshot may be stored (`persist`, default true), because that is the mutation-capable door |
+| `validate_revision` | read | `workflow_id`, `caller?` | The report `GET /workflows/{id}/validate` gives, byte for byte, plus one audit row: asking *"may this be applied now"* through a door an actor chose is worth recording (I5), and a policy question that leaves no trace is how a refusal gets rehearsed and then denied |
 | `define_workflow` | **write (ours only)** | `key`, `graph`, `title?`, `board?`, `base_revision?`, `note?`, `confirmed?` | Creates the workflow on its first call and a new revision after that. Writes our rows and nothing else: no task is created, linked or commented on, so no confirmation is required to *store* a plan — applying it is `create_tasks`. Refusals: a graph the Validator rejects stores nothing and returns the findings; a graph identical to the head stores nothing and says `unchanged`; a `base_revision` that is no longer the head is refused instead of overwriting; moving an existing workflow to another board is refused; Unattended mode refuses outright |
 | `import_board` | **write (ours only)** | `board?`, `title?`, `status?`, `assignee?`, `limit?`, `add_terminal?`, `confirmed` | Commits the import the pane previews: tasks are read with the allow-listed read path and become nodes plus bindings in **our** tables. `confirmed` is required by the handler even though the policy row would allow it — turning someone's board into "the plan" has to have been said out loud. Idempotent per board key: the same board again is a new revision, never a second workflow |
 | `create_tasks` | **write** | `workflow_id`, `confirmed` | Creates the Kanban tasks a validated revision describes, for nodes that have none. Refuses in Manual mode without `confirmed`; refuses to create anything when the validator reports an error; replay-safe per idempotency key |
@@ -97,7 +98,7 @@ asserted by a test rather than trusted.
 | --- | --- | --- |
 | `orchestrator_status` | read | — |
 | `orchestrator_events` | read | — |
-| `orchestrator_validate_revision` | read | Reports the same findings the RPC would act on |
+| `orchestrator_validate_revision` | read | The Validator's report for a stored revision, with the same two verdicts as every other validation door. Records the policy question it answered — one `policy_decision` row and no other write |
 | `orchestrator_define_workflow` | **write (ours only)** | Creates a workflow or a new revision of one from a graph the agent wrote; our rows only, so no confirmation is required and none is faked. Applying it is still `orchestrator_create_tasks`, which the agent cannot confirm |
 | `orchestrator_reconcile` | read | Drift only; states that a repair needs a sweep and creation needs its own verb |
 | `orchestrator_create_tasks` | write | Refuses in Manual mode and names `explicit_user_confirmation` as the unmet requirement, because a model calling a tool is not a person pressing a button |
@@ -146,6 +147,10 @@ list is not proof of health.
 * No endpoint that creates, edits, reassigns, dispatches or deletes a Kanban task beyond the verbs above,
   and there is no general re-assign verb because the host has none — `kanban_request_review(reviewer=…)`
   is the closest thing and we call it only as `review`.
+* No audit row written by a route. The validation question is asked through three doors and answered
+  identically by all three; only the RPC and the agent tool record it, because the pane polls and an audit
+  table that counts polls buries the refusals it exists to keep. `test_phase4_surface.py` asserts both
+  halves instead of leaving the difference to a comment.
 * No HTTP route that writes. The two creation doors above are RPC methods and agent tools only; the router
   stays GET-only by design (`SECURITY.md`), so nothing a browser can reach by navigating can change state.
 * No token, cookie or credential endpoint: authentication and authorisation of `/api/plugins/*` belong to

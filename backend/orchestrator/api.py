@@ -70,9 +70,22 @@ def http_workflow(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any
 
 
 def http_validate(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """The Validator's answer for one stored revision, with live probes.
+
+    A read, and it stays one. Where the RPC door and the agent tool also record the policy question they
+    just answered (`orchestrator.actions.validate_workflow` writes one `policy_decision` row), this handler
+    writes nothing: the pane polls, and a poll that left an audit row every few seconds would bury the
+    attempts the audit table exists to keep. The *answer* is identical across all three doors — a test
+    asserts that, and asserts that the route leaves the table untouched.
+    """
     report = views.validate_head(path.get("workflow_id") or "",
                                  caller=query.get("caller") or "agent")
-    if report.get("not_found") or (report.get("revision") is None and report.get("error")):
+    if report.get("bad_request"):
+        # A wrong caller name or a missing id is the client's mistake, not ours and not the plan's.
+        return 400, report
+    if report.get("unknown_workflow") or report.get("not_found"):
+        return 404, report
+    if report.get("revision") is None and report.get("error"):
         return 404, report
     return (200, report) if report.get("ok") else (422, report)
 

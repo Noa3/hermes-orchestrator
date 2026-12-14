@@ -22,11 +22,9 @@ import json
 from typing import Any, Callable
 
 from . import actions as actions_mod
-from . import db as db_mod
 from . import events as events_mod
 from . import model as model_mod
 from . import policy as policy_mod
-from . import store as store_mod
 from . import views
 from .actions import Origin
 from .version import (TOOL_CREATE_TASKS, TOOL_DEFINE_WORKFLOW, TOOL_HANDOFF, TOOL_READ_EVENTS,
@@ -102,10 +100,13 @@ def events_handler(args: dict[str, Any], **_kw: Any) -> str:
 VALIDATE_SCHEMA = {
     "name": TOOL_VALIDATE_REVISION,
     "description": (
-        "Validate the head revision of a workflow against the graph rules (acyclicity, reachability,"
-        " fan-out, depth, assignee, board) and report whether the current autonomy policy would even"
-        " allow applying a revision like it. Nothing is written and no task is created; a failing report"
-        " is the answer, not an error."
+        "Validate the head revision of a workflow against the graph rules V1-V13 (acyclic, reachable,"
+        " fan-out and depth within limits, assignees that exist in the registry we probed, one bound task"
+        " per node, nothing waiting on finished work, board sanity) and say whether the autonomy mode in"
+        " force would allow applying it right now, for the caller you name. These are two answers and they"
+        " are reported separately: ok is the plan, policy.would_allow_apply is the moment. Nothing is"
+        " stored and no task is created; a failing report is the answer, not an error, and the gaps list"
+        " names every check this install could not run."
     ),
     "parameters": {
         "type": "object",
@@ -124,27 +125,10 @@ VALIDATE_SCHEMA = {
 
 def validate_handler(args: dict[str, Any], **_kw: Any) -> str:
     args = args or {}
-    workflow_id = str(args.get("workflow_id") or "")
-    caller = str(args.get("caller") or policy_mod.AGENT_CALLER)
-    if not workflow_id:
-        return _dumps({"ok": False, "error": "workflow_id is required"})
-    out = views.validate_head(workflow_id, caller=caller)
-    if out.get("revision") is None:
-        return _dumps(out)
-    mode = str(out.get("mode") or "")
-    # The decision to apply a revision like this one is audited even here, where nothing is applied
-    # (I5). A read-only tool must still not look like a silent pass.
-    decision = policy_mod.check(policy_mod.ACTION_APPLY_REVISION, mode=mode or policy_mod.MANUAL,
-                               caller=caller)
-    out["policy"] = {"mode": mode, "would_allow_apply": decision.allowed, "reason": decision.reason,
-                     "requires": list(decision.requires)}
-    try:
-        db_mod.with_write(lambda conn: store_mod.record_decision(
-            conn, decision, workflow_id=workflow_id,
-            context={"via": TOOL_VALIDATE_REVISION, "revision": out.get("revision")}))
-    except Exception:
-        out.setdefault("gaps", []).append("the policy decision could not be audited")
-    return _dumps(out)
+    return _dumps(actions_mod.validate_workflow(
+        origin=Origin.tool(tool=TOOL_VALIDATE_REVISION),
+        workflow_id=str(args.get("workflow_id") or ""),
+        caller=str(args.get("caller") or "") or None))
 
 
 # --- orchestrator_define_workflow ----------------------------------------------

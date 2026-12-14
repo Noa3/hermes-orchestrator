@@ -171,12 +171,34 @@ def workflow_detail(workflow_id: str) -> dict[str, Any]:
 
 
 def validate_head(workflow_id: str, *, caller: str = "agent") -> dict[str, Any]:
-    """Re-run the Validator over the head revision, with live registry and board probes."""
+    """Re-run the Validator over the head revision, with live registry and board probes.
+
+    The report answers two different questions and says which is which. ``ok`` is about the *plan*: can a
+    graph like this be a workflow at all. ``policy.would_allow_apply`` is about the *moment*: whether the
+    autonomy mode right now, for the caller being asked about, would let someone apply it. A valid plan in
+    Manual mode is the ordinary case where the first is true and the second is false, and collapsing those
+    into one boolean is how a control centre starts reporting "blocked" for work that is merely waiting for
+    a person.
+
+    This function reads and writes nothing, which is what makes it safe behind a GET route
+    (`orchestrator/api.py`: handlers are read-only by design). The doors that audit the question being
+    asked — the agent tool and the RPC — wrap it in :func:`orchestrator.actions.validate_workflow`, which
+    adds one ``policy_decision`` row and no more.
+    """
+    if caller not in policy_mod.CALLERS:
+        return {"ok": False, "bad_request": True,
+                "error": f"caller must be one of {list(policy_mod.CALLERS)}, not {caller!r}. It names"
+                         f" whose permission is being asked about, and a name we do not have would be"
+                         f" answered with a table row that does not exist"}
+    if not str(workflow_id or "").strip():
+        return {"ok": False, "bad_request": True,
+                "error": "workflow_id is required — validate one workflow, not all of them"}
     try:
         with db_mod.db() as conn:
             row = store_mod.get_workflow(conn, workflow_id)
             if row is None:
-                return {"ok": False, "error": f"unknown workflow {workflow_id!r}"}
+                return {"ok": False, "unknown_workflow": True,
+                        "error": f"unknown workflow {workflow_id!r}"}
             head = store_mod.head_revision(conn, workflow_id)
             rev = conn.execute(
                 "SELECT graph, content_hash FROM workflow_revision WHERE workflow_id = ? AND revision = ?",
@@ -203,6 +225,25 @@ def validate_head(workflow_id: str, *, caller: str = "agent") -> dict[str, Any]:
     out["unattended"] = bool(pol.get("unattended"))
     out["estimate"] = validate_mod.estimate(graph)
     out["gaps"] = sorted(set(list(report.gaps) + list(board_gaps) + list(probe.get("gaps", []))))
+    out["title"] = row.get("title")
+    out["board"] = row.get("board")
+    # The same pure check the write door runs, computed here so the read surface cannot drift from it,
+    # then read through the door a person would actually use. A validation is a read: nobody has clicked
+    # anything while asking it, so `confirmed` is false by construction and any requirement that needs a
+    # click shows up as still owed. `allowed_by_mode` is the table's answer; `would_allow_apply` is the
+    # answer to the question the reader has, which is "could this start right now".
+    decision = policy_mod.check(policy_mod.ACTION_APPLY_REVISION, mode=pol["mode"], limits=limits,
+                               caller=caller)
+    owed = policy_mod.unmet_requires(decision, door=policy_mod.DOOR_UI,
+                                    facts={"confirmed": False})
+    out["policy"] = {"asked_as": caller, "mode": pol["mode"],
+                     "allowed_by_mode": bool(decision.allowed),
+                     "would_allow_apply": bool(decision.allowed and not owed),
+                     "reason": decision.reason, "requires": list(decision.requires),
+                     "owed_right_now": owed,
+                     "note": "a validation is a read, so no confirmation exists at this moment;"
+                             " owed_right_now lists what still has to happen before create_tasks would"
+                             " run"}
     return out
 
 

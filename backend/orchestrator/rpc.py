@@ -29,7 +29,8 @@ from . import views
 from .actions import Origin
 from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ATTENTION_REPLY,
                       RPC_CREATE_TASKS, RPC_DEFINE_WORKFLOW, RPC_EVENTS, RPC_HANDOFF,
-                      RPC_IMPORT_BOARD, RPC_PAUSE, RPC_PREFLIGHT, RPC_RECONCILE, RPC_STATUS)
+                      RPC_IMPORT_BOARD, RPC_PAUSE, RPC_PREFLIGHT, RPC_RECONCILE, RPC_STATUS,
+                      RPC_VALIDATE_REVISION)
 
 
 def _str(params: dict[str, Any], key: str) -> str:
@@ -56,6 +57,26 @@ def preflight_handler(params: dict[str, Any] | None = None, *, session_id: str |
     params = params or {}
     # The RPC door is the mutation-capable door, so the snapshot may be persisted here (ARCHITECTURE.md § 3).
     return views.preflight_report(persist=bool(params.get("persist", True)), served_by="rpc")
+
+
+# --- the door that asks "is this plan valid?" ----------------------------------
+
+def validate_revision_handler(params: dict[str, Any] | None = None, *,
+                             session_id: str | None = None,
+                             **_kw: Any) -> dict[str, Any]:
+    """Validate a stored head revision. Read-only, so no confirmation is asked or needed.
+
+    Same function behind the page's `GET /validate` and the agent's `orchestrator_validate_revision`; the
+    difference is only that this door records the policy question it just answered, exactly as the preflight
+    RPC persists a snapshot the HTTP route does not. `caller` names whose permission is being *asked about*
+    — it grants nothing, and an agent cannot use it to talk itself into a user's rights, because the answer
+    is a row in the policy table, not a permission we hand out.
+    """
+    params = params or {}
+    return actions_mod.validate_workflow(
+        origin=Origin.ui(rpc="validate_revision", session_id=session_id),
+        workflow_id=str(params.get("workflow_id") or ""),
+        caller=str(params.get("caller") or "") or None)
 
 
 # --- the door that creates a workflow ------------------------------------------
@@ -235,6 +256,9 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
     (RPC_STATUS, status_handler, "Workflows, mode, event totals and a fresh read of bound Kanban tasks"),
     (RPC_EVENTS, events_handler, "One page of the append-only event log from a cursor"),
     (RPC_PREFLIGHT, preflight_handler, "Capability probe: what this build can actually see, with evidence"),
+    (RPC_VALIDATE_REVISION, validate_revision_handler,
+     "Validator report V1-V13 for a stored revision, plus whether the mode in force would let it be"
+     " applied — a read that stores nothing but audits the question it answers"),
     (RPC_DEFINE_WORKFLOW, define_workflow_handler,
      "Store a workflow definition as a new revision (creates the workflow the first time); no Kanban"
      " task is created here"),

@@ -251,7 +251,14 @@ export type PreflightPayload = {
   honesty: Honesty
 }
 
-/** `POST/GET /workflows/{id}/validate` — the engine's own findings for the stored head. */
+/**
+ * `GET /workflows/{id}/validate` (GET only — this plugin mounts no mutating route by design) — the
+ * engine's own findings for the stored head. `ok` is the *plan*: can a graph like this be a workflow.
+ * The same body also carries `policy.would_allow_apply`, which is the *moment*: could it start right now.
+ * They differ in the normal case — a valid plan in Manual mode waits on a person — so a pane must not
+ * render one as the other. Nothing here shows the policy verdict yet: that needs the DOM harness
+ * (`TESTING.md` 12, `REQUIREMENTS.md` A5).
+ */
 export type ValidateReport = { ok: boolean; errors?: Finding[]; warnings?: Finding[] }
 
 export type HealthPayload = {

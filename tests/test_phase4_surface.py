@@ -65,6 +65,11 @@ def write_board(path: Path) -> None:
     conn.close()
 
 
+def _ctx(row: dict) -> dict:
+    """The inner context of a policy_decision row; `record_decision` wraps it with requires/limits."""
+    return json.loads(row["context"]).get("context", {})
+
+
 class SurfaceCase(unittest.TestCase):
     """Real board file, real database, the same fixture ``test_reconcile`` uses.
 
@@ -372,6 +377,171 @@ class SurfaceCase(unittest.TestCase):
             "SELECT kanban_task_id FROM node_task_binding WHERE workflow_id = ?",
             (out["workflow_id"],)).fetchall()))
         self.assertEqual(bound, ["t-broken", "t-done", "t-live"])
+
+    # --- the validation doors: three of them, one answer -----------------------
+
+    #: A plan the Validator likes: two nodes, one terminal, an assignee the board probe can see.
+    def _stored_plan(self, key: str = "brief:alpha", *, assignee: str = "mica",
+                     title: str = "Alpha plan", board: str = "alpha") -> str:
+        out = rpc.define_workflow_handler({
+            "key": key, "title": title, "board": board, "confirmed": True,
+            "graph": {"nodes": [{"id": "draft", "type": "task", "title": "Draft the thing",
+                                 "assignee": assignee},
+                                {"id": "end", "type": "terminal", "title": "Done"}],
+                      "edges": [{"source": "draft", "target": "end"}]}}, session_id="sess-validate")
+        self.assertTrue(out["ok"], out["reason"])
+        return out["workflow_id"]
+
+    def _decisions(self, workflow_id: str) -> list[dict]:
+        """Rows for the *apply* question only.
+
+        Storing a plan records its own `edit_workflow_definition` row — that is covered in
+        `test_actions.py`. Conflating the two here would let a definition audit satisfy an apply assert.
+        """
+        return [dict(r) for r in self.conn.execute(
+            "SELECT * FROM policy_decision WHERE workflow_id = ? AND action = ? ORDER BY id",
+            (workflow_id, policy.ACTION_APPLY_REVISION))]
+
+    def test_a_stored_plan_is_answered_with_two_verdicts_not_one(self) -> None:
+        """The plan and the moment are different questions and have different answers.
+
+        A valid graph in Manual mode is the normal state of a healthy project: nothing is wrong with it,
+        and nobody has said "go" yet. Reporting that as one red *invalid* is how a control centre trains
+        people to ignore it.
+        """
+        wid = self._stored_plan()
+        out = rpc.validate_revision_handler({"workflow_id": wid}, session_id="sess-validate")
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(out["workflow_id"], wid)
+        self.assertEqual(out["revision"], 1)
+        self.assertEqual(out["title"], "Alpha plan")
+        self.assertEqual(out["board"], "alpha")
+        self.assertEqual(out["errors"], [])
+        self.assertTrue(out["policy"]["allowed_by_mode"],
+                        "the mode table itself does not object to a person applying a plan in Manual")
+        self.assertFalse(out["policy"]["would_allow_apply"],
+                         "…but nobody has clicked yet, and that is the answer the reader is asking for")
+        self.assertEqual(out["policy"]["asked_as"], "user",
+                         "the pane asks about a person, and says so")
+        self.assertIn(policy.REQ_USER_CONFIRMATION, out["policy"]["owed_right_now"])
+        self.assertIn("read", out["policy"]["note"])
+
+    def test_a_plan_that_no_longer_fits_its_limits_is_said_so_rather_than_refused_quietly(self) -> None:
+        """V5 through a policy change, which is how a stored plan really becomes invalid.
+
+        Nothing here edits a stored revision to be invalid on purpose: `define_workflow` refuses an
+        invalid graph, so the honest way to get one is for the *limits* to move underneath the plan. That
+        is also the case a reader needs the most explaining, because the graph did not change.
+        """
+        wid = self._stored_plan()
+        db.with_write(lambda conn: store.set_policy(
+            conn, wid, mode=policy.MANUAL, limits={"max_nodes": 1}, actor="tester"))
+        out = rpc.validate_revision_handler({"workflow_id": wid}, session_id="sess-validate")
+        self.assertFalse(out["ok"])
+        self.assertIn("V5", [f["rule"] for f in out["errors"]])
+        self.assertEqual(out["revision"], 1, "the plan itself is untouched; the limit moved")
+
+    def test_the_validate_route_answers_400_404_and_422_where_each_belongs(self) -> None:
+        wid = self._stored_plan()
+        code, body = api.http_validate({"caller": "agent"}, {"workflow_id": wid})
+        self.assertEqual(code, 200, body)
+        code, body = api.http_validate({"caller": "wizard"}, {"workflow_id": wid})
+        self.assertEqual(code, 400, body)
+        self.assertIn("caller", body["error"])
+        code, body = api.http_validate({}, {"workflow_id": "wf-nope"})
+        self.assertEqual(code, 404, body)
+        self.assertTrue(body["unknown_workflow"])
+        db.with_write(lambda conn: store.set_policy(conn, wid, mode=policy.MANUAL,
+                                                   limits={"max_nodes": 1}, actor="tester"))
+        code, body = api.http_validate({}, {"workflow_id": wid})
+        self.assertEqual(code, 422, "an invalid plan is the caller's answer, not our failure")
+        self.assertEqual([f["rule"] for f in body["errors"]], ["V5"])
+
+    def test_all_three_validation_doors_answer_with_the_very_same_body(self) -> None:
+        """Invariant I3, on the read the pane shows a person before they press anything.
+
+        Compared as whole bodies, not as selected fields: the moment one door adds a private extra the
+        others lack, the page and the agent disagree about whether work may start, and the disagreement is
+        invisible from either side.
+        """
+        wid = self._stored_plan()
+        via_route = api.http_validate({"caller": "agent"}, {"workflow_id": wid})[1]
+        via_rpc = rpc.validate_revision_handler({"workflow_id": wid, "caller": "agent"})
+        via_tool = json.loads(tools.validate_handler({"workflow_id": wid, "caller": "agent"}))
+        self.assertEqual(via_route, via_rpc)
+        self.assertEqual(via_rpc, via_tool)
+
+    def test_the_route_writes_no_audit_row_and_the_other_two_write_exactly_one(self) -> None:
+        """The one honest difference between the doors, tested instead of commented.
+
+        Asking a policy question through a door an actor chose is worth recording (I5). The same question
+        arriving from a page that polls every few seconds is worth discarding, or the audit table becomes a
+        poll counter and the refusals it exists to keep get buried in it.
+        """
+        wid = self._stored_plan()
+        self.assertEqual(self._decisions(wid), [], "storing a plan never asks the apply question")
+        api.http_validate({"caller": "agent"}, {"workflow_id": wid})
+        self.assertEqual(self._decisions(wid), [], "a polling route must not write")
+        rpc.validate_revision_handler({"workflow_id": wid, "caller": "agent"})
+        rows = self._decisions(wid)
+        self.assertEqual(len(rows), 1, rows)
+        self.assertEqual(rows[0]["action"], policy.ACTION_APPLY_REVISION)
+        self.assertEqual(_ctx(rows[0])["asked_as"], "agent")
+        self.assertIn("validate", _ctx(rows[0])["via"])
+        tools.validate_handler({"workflow_id": wid, "caller": "agent"})
+        rows = self._decisions(wid)
+        self.assertEqual(len(rows), 2, "the agent door is a different door and is recorded again")
+        self.assertEqual({_ctx(r)["via"].split(":")[0] for r in rows}, {"ui", "tool"},
+                         "the row says which door asked, or two doors look like one question twice")
+
+    def test_validation_creates_no_rows_of_ours_and_leaves_the_board_byte_identical(self) -> None:
+        """Invariants I2 and the read-only claim, on the door that talks about starting work most.
+
+        A validation report is the last thing a person reads before *create tasks*, so it is exactly the
+        place a helpful implementation would be tempted to bind a node or nudge a status. It does neither.
+        """
+        wid = self._stored_plan()
+        before_board, before_events = self.board_bytes(), self.conn.execute(
+            "SELECT COUNT(*) FROM event").fetchone()[0]
+        before = {t: self.conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                  for t in ("workflow", "workflow_revision", "node_task_binding", "attention")}
+        for ask in (lambda: api.http_validate({}, {"workflow_id": wid})[1],
+                    lambda: rpc.validate_revision_handler({"workflow_id": wid}),
+                    lambda: json.loads(tools.validate_handler({"workflow_id": wid}))):
+            self.assertTrue(ask()["ok"], "a valid plan must stay valid across three reads")
+        self.assertEqual(self.board_bytes(), before_board, "a validation is not a Kanban write")
+        after = {t: self.conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                 for t in before}
+        self.assertEqual(after, before, "and not a write to our own tables either")
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM event").fetchone()[0], before_events)
+
+    def test_an_assignee_the_probe_cannot_see_fails_and_a_broken_probe_blames_nothing(self) -> None:
+        """V6 in both directions, because each failure mode is a different lie.
+
+        A quiet pass would let work be assigned to a name that does not exist. A wall of V6 errors when the
+        probe itself is broken would report a healthy plan as broken — and would be indistinguishable from
+        the first lie to anyone who did not open the gaps list.
+        """
+        # Stored while "mica" was on the board — define_workflow would have refused an assignee the
+        # probe cannot see, so the only honest way to reach V6 on a read is for the world to move.
+        wid_v6 = self._stored_plan("brief:left", assignee="mica")
+        with mock.patch.object(kanban_view, "assignee_probe",
+                               return_value={"assignees": ["someone-else"], "capabilities": {},
+                                             "source": "board", "gaps": []}):
+            out = rpc.validate_revision_handler({"workflow_id": wid_v6})
+        v6 = [f for f in out["errors"] if f["rule"] == "V6"]
+        self.assertTrue(v6, out)
+        self.assertIn("mica", v6[0]["message"])
+        self.assertFalse(out["ok"])
+
+        with mock.patch.object(kanban_view, "assignee_probe",
+                               return_value={"assignees": [], "capabilities": {},
+                                             "source": "unavailable",
+                                             "gaps": ["the board could not be opened for a probe"]}):
+            out = rpc.validate_revision_handler({"workflow_id": wid_v6})
+        self.assertEqual([f for f in out["errors"] if f["rule"] == "V6"], [],
+                         "a probe that cannot answer may not condemn every assignee")
+        self.assertTrue(any("probe" in g or "board" in g for g in out["gaps"]), out["gaps"])
 
     def test_declared_names_have_handlers_behind_them(self) -> None:
         self.assertEqual({n for n, _s, _h in tools.TOOLS}, set(version.TOOL_NAMES))

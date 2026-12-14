@@ -596,7 +596,7 @@ def _graph_from_payload(raw: Mapping[str, Any]
 
 def _audit_attempt(decision: policy_mod.Decision, *, wid: str | None,
                    context: Mapping[str, Any]) -> None:
-    """Write one decision row for a call whose transaction was rolled back.
+    """Write one decision row outside the caller's transaction.
 
     A refused write still happened: someone asked, policy answered, and the answer must survive the
     rollback or the log quietly loses the attempts that mattered. An attempt that never reached policy
@@ -781,6 +781,62 @@ def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
                    effect={**_DEFINITION_EFFECT,
                            "our_writes": f"{'workflow row + ' if done['created'] else ''}revision"
                                          f" {done['revision']}, event {done['cursor']}"})
+
+
+# --- 1b. validate the revision a door just stored --------------------------------
+
+#: One sentence, kept here so the read surface and the write door answer with the same words about the
+#: same table row.
+VALIDATION_NOTE = (
+    "validation is a read: it stores nothing, creates no task and touches no board; the only row it may"
+    " write is the policy_decision that records the question being asked"
+)
+
+
+def validate_workflow(*, origin: Origin, workflow_id: str,
+                      caller: str | None = None) -> dict[str, Any]:
+    """Validate a stored head revision, and leave a trail that the question was asked.
+
+    The report comes from :func:`orchestrator.views.validate_head` — the very function the GET route
+    answers from — so a person's page, a model's tool call and an RPC client cannot be shown three
+    different verdicts about one revision (invariant I3). What this wrapper adds is the audit row
+    (invariant I5): *"could a revision like this be applied right now, for this caller"* is a policy
+    question, and a policy question nobody recorded is how a read surface quietly becomes a way to rehearse
+    a refusal and then claim it never happened.
+
+    The HTTP route deliberately does **not** come through here. The pane polls, and a poll that wrote a
+    decision row every few seconds would turn the audit table into a poll counter and bury the attempts the
+    table exists for (`api.py`: handlers are read-only by design, not by phase). The answer is identical
+    either way; only the side effect differs, and `tests/test_phase4_surface.py` asserts both halves.
+    """
+    asked = (caller
+             or (policy_mod.USER_CALLER if origin.door == policy_mod.DOOR_UI
+                 else policy_mod.AGENT_CALLER))
+    out = views_mod.validate_head(workflow_id, caller=asked)
+    if not out.get("ok", True) and (out.get("bad_request") or out.get("unknown_workflow")):
+        # Nothing was decided: we never got as far as a mode or a plan, so there is no answer to audit.
+        return out
+
+    # Recomputed rather than handed back by the view. policy.check is pure over (action, mode, limits,
+    # caller), so this cannot disagree with what the view reported a moment ago; keeping the decision
+    # object here is what lets it be recorded at all.
+    with db_mod.db() as conn:
+        pol = store_mod.get_policy(conn, workflow_id if store_mod.get_workflow(conn, workflow_id)
+                                   else store_mod.GLOBAL_POLICY)
+        limits = policy_mod.Limits.from_json(pol["limits"])
+    decision = policy_mod.check(policy_mod.ACTION_APPLY_REVISION, mode=pol["mode"], limits=limits,
+                               caller=asked)
+    _audit_attempt(decision, wid=workflow_id, context={
+        "via": f"{origin.door}:{origin.source_ref or 'validate'}",
+        "asked_as": asked,
+        "revision": out.get("revision"),
+        "content_hash": out.get("content_hash"),
+        "plan_ok": bool(out.get("ok")),
+        "errors": len(out.get("errors") or []),
+        "warnings": len(out.get("warnings") or []),
+        "note": VALIDATION_NOTE,
+    })
+    return out
 
 
 # --- 2. import a board as a workflow -------------------------------------------

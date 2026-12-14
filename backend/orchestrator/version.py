@@ -83,6 +83,7 @@ TOOL_NAMES: tuple[str, ...] = (
 RPC_STATUS = "status"
 RPC_EVENTS = "events"
 RPC_PREFLIGHT = "preflight"
+RPC_VALIDATE_REVISION = "validate_revision"
 RPC_DEFINE_WORKFLOW = "define_workflow"
 RPC_IMPORT_BOARD = "import_board"
 RPC_CREATE_TASKS = "create_tasks"
@@ -97,6 +98,7 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_STATUS,
     RPC_EVENTS,
     RPC_PREFLIGHT,
+    RPC_VALIDATE_REVISION,
     RPC_DEFINE_WORKFLOW,
     RPC_IMPORT_BOARD,
     RPC_CREATE_TASKS,

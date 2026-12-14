@@ -38,7 +38,35 @@ nothing here is claimed as clickable.
   arrives on screen as a transport error. `REQUIREMENTS.md` finding A1 survived 206 green tests precisely
   because no test asked this question.
 
+* **A validation answer a reader can act on.** `GET /workflows/{id}/validate`, the new
+  `validate_revision` RPC method and `orchestrator_validate_revision` now return the Validator's report
+  *and* whether the workflow could be applied right now, as separate fields: `ok` is the plan,
+  `policy.would_allow_apply` is the moment, and `policy.owed_right_now` names what still has to happen
+  (in Manual that is `explicit_user_confirmation`). Before this, only the agent tool computed the second
+  question, kept it to itself, and derived it from a table lookup that never sees confirmations — so it
+  read as *allowed* for a Manual workflow that would refuse on the spot. The distinction is not
+  decoration: a valid plan waiting on a person is the normal state of a healthy project, and a panel that
+  renders that as invalid teaches people to ignore the panel. All three doors return an identical body,
+  asserted by comparing whole payloads rather than selected fields.
+* **The audit trail kept its meaning.** The RPC and the tool record the policy question they answered as
+  one `policy_decision` row for `apply_revision`; the HTTP route records none, because the pane polls and an
+  audit table that counts polls is how a refusal stops being findable. That asymmetry is tested in both
+  directions instead of being a paragraph someone has to trust. A validation still writes no rows of ours
+  and leaves the board file byte-identical (I2, I3, I5).
+* **Two more reachability guards** (`tests/test_reachability.py`, now 6 tests): every public read view in
+  `views.py` has to be named by a route, an RPC or a tool, and no HTTP handler may be defined twice in
+  `api.py`. The second guard is not hypothetical — while adding this door I wrote a second `http_validate`,
+  Python quietly let the later definition win, and the route table went on looking complete. The guard was
+  falsified against a synthetic copy before being trusted.
+
 ### Fixed
+
+* **A bad `caller` name was reported as a missing workflow.** `GET /workflows/{id}/validate` mapped any
+  error without a revision to **404**, so asking whose permission a caller the plugin does not have holds
+  answered "workflow not found" about a workflow that was there all along. The validator now names which
+  client mistake it made (`bad_request`) and which workflow is missing (`unknown_workflow`), and the route
+  answers **400** and **404** accordingly; **422** still means the plan is the problem, and an assignee the
+  probe cannot see is still a V6 error rather than a quiet pass.
 
 * **`orchestrator_reconcile` showed the model no arguments.** Its schema carried its arguments under
   `input_schema` — the provider's wire shape — instead of `parameters`, which is the key the host reads

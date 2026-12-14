@@ -24,7 +24,7 @@ import re
 import unittest
 from pathlib import Path
 
-from _support import actions, version  # noqa: F401  (actions first: sets HERMES_ORCHESTRATOR_DATA)
+from _support import actions, version, views  # noqa: F401  (actions first: sets HERMES_ORCHESTRATOR_DATA)
 
 #: Where a door may legitimately live. A method here is reachable by a person's page, by an agent, or by
 #: the read-only HTTP surface; anywhere else is internal code that no caller outside the package can name.
@@ -55,6 +55,11 @@ def _verbs() -> list[str]:
     return sorted(out)
 
 
+#: Read functions a door has to expose. A view nobody can call is the same bug as a verb nobody can
+#: call, wearing a different hat: it is finished, tested and unreachable.
+READ_DOOR_FILES: tuple[str, ...] = ("api.py", "rpc.py", "tools.py")
+
+
 class ReachabilityCase(unittest.TestCase):
 
     def setUp(self) -> None:
@@ -66,7 +71,7 @@ class ReachabilityCase(unittest.TestCase):
         self.assertEqual(
             _verbs(),
             ["create_tasks", "define_workflow", "handoff", "import_board", "reply_attention",
-             "set_pause"])
+             "set_pause", "validate_workflow"])
 
     def test_every_verb_is_reached_by_a_door(self) -> None:
         for name in _verbs():
@@ -76,6 +81,37 @@ class ReachabilityCase(unittest.TestCase):
                     reached,
                     f"actions.{name}() is a verb with no door: it is written and tested but nothing in "
                     f"the product can call it (the shape of REQUIREMENTS.md finding A1)")
+
+    def test_every_read_view_is_reachable_by_a_door(self) -> None:
+        """The same question as above, asked of the read half.
+
+        Derived the same way: a public function in `views.py` is a view a caller could want, and `views.py`
+        imports no sibling test helper, so anything listed there is meant to be shown to someone. `GET`
+        routes, RPC methods and agent tools all count as doors; a helper used only by another view is
+        private and spelled with an underscore.
+        """
+        sources = {name: _door_text(name) for name in READ_DOOR_FILES}
+        for name in sorted(n for n, fn in inspect.getmembers(views, inspect.isfunction)
+                           if not n.startswith("_") and fn.__module__ == views.__name__):
+            with self.subTest(view=name):
+                self.assertTrue(
+                    any(f".{name}(" in text for text in sources.values()),
+                    f"views.{name}() computes something nobody can ask for")
+
+    def test_no_http_handler_is_written_twice(self) -> None:
+        """A shadowed handler is dead code that keeps answering under someone else's name.
+
+        Found the near-miss the honest way: while adding a validation door I wrote a second
+        `http_validate`, and the later definition silently won — the first route would have kept a
+        docstring and a status mapping nothing ran. Python does not warn about that and the surface still
+        looked complete, so the build now checks the file for it instead of trusting the reading.
+        """
+        text = _door_text("api.py")
+        defined = re.findall(r"^def (http_[a-z_]+)\(", text, re.M)
+        dupes = sorted({n for n in defined if defined.count(n) > 1})
+        self.assertEqual(dupes, [], f"handlers defined more than once in api.py: {dupes}")
+        routes = re.findall(r"\"path\": \"(/[a-z_{}/-]*)\"", text)
+        self.assertEqual(sorted(set(routes)), sorted(routes), "two routes share one path")
 
     def test_creating_a_workflow_is_reachable_without_a_console_by_an_agent_too(self) -> None:
         """The precise regression guard for A1's second half.
