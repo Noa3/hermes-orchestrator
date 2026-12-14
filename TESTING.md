@@ -106,7 +106,17 @@ Last run (from scratch): Hermes v1.0.4 · `✓ Installed` · `✓ Plugin hermes-
 runtime discovery, manifest parsing, import, and registration passed — 8 tool(s), 8 hook(s)* · agent: *Plugin
 version 0.5.6; 0 workflows exist* · agent: *revision 1 stored with 2 nodes/1 edge … 1 workflow* · database:
 `[('vm-smoke', 'VM smoke', 'draft')]`. Not in the VM: Hermes Desktop (headless guest) — the pane is covered by the
-desktop E2E above. Also proven there: `--enable` works in a real fresh home (it fails only in the E2E sandbox,
+desktop E2E above.
+
+**Updating, in the same guest:** with the plugin installed at `44e98ef` and a stored plan, the served branch
+moved to `63bbf68`; `hermes plugins update hermes-orchestrator` answered *✓ Plugin hermes-orchestrator updated.
+Re-installed from …#release: 44e98efa..63bbf688*, the pane file in the plugin folder then matched the new
+`release/desktop/plugin.js`, and the stored plan was still there. One thing a person will see: `hermes plugins
+check-updates` lists a subdirectory install as *provenance drift — … the dir has no .git; reinstall from the
+recorded source* instead of *update available* — Hermes publishes only the subdirectory, so there is no `.git` to
+compare; `update` does exactly that reinstall. (Hermes installs from the default branch only — even a GitHub
+`tree/<branch>/…` URL drops the branch — so the clean alternative is a separate repository whose root is the
+package.) Also proven there: `--enable` works in a real fresh home (it fails only in the E2E sandbox,
 which shares the machine's checkout).
 
 **With a real model** — opt-in, minutes, a local or otherwise free endpoint (no API key is sent):
