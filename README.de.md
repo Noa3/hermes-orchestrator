@@ -138,6 +138,16 @@ Datenverzeichnis ist `$HERMES_HOME/plugin-data/hermes-orchestrator/` (überschre
 `HERMES_ORCHESTRATOR_DATA`). Deinstallieren heißt: `rm -rf "$HERMES_HOME/plugins/hermes-orchestrator"` und
 `rm -rf "<App-Root>/desktop-plugins/hermes-orchestrator"`, plus dieses Datenverzeichnis.
 
+**Aktualisieren.** `hermes --profile alpha plugins update hermes-orchestrator` installiert die neue Version aus
+der gespeicherten Quelle und lädt das Plugin im laufenden Gateway neu — Hermes sagt das selbst: *Gateway
+reloaded plugins — active in the running gateway now: hooks; deferred: tools (next session)*. In einer frischen
+VM geprüft: Die RPC-Tür des laufenden Gateways meldete danach die neue Version, und der ganze Live-Ablauf lief
+darauf durch, ohne Neustart; Projekte und Pläne blieben erhalten. Nach `./install.sh` dagegen das Gateway
+einmal neu starten; der Versionshinweis im Tab sagt, wenn das erreichte Backend älter ist als die Ansicht.
+`hermes plugins check-updates` führt ein aus `#release` installiertes Paket als *provenance drift* statt
+*update available* (der veröffentlichte Ordner hat kein `.git` zum Vergleichen); `update` ist trotzdem der
+richtige Befehl.
+
 ## Sprachen
 
 Die Oberfläche spricht **die Sprache, die du für Hermes Desktop gewählt hast** — im Orchestrator-Tab gibt

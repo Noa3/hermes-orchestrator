@@ -132,6 +132,15 @@ Agent **tools** appear in the next session; hooks and RPC are live after the rel
 `rm -rf "$HERMES_HOME/plugins/hermes-orchestrator"` and `rm -rf "<app root>/desktop-plugins/hermes-orchestrator"`,
 plus that data directory.
 
+**Updating.** `hermes --profile alpha plugins update hermes-orchestrator` installs the new release from the
+recorded source and reloads the plugin in the running gateway — Hermes says so: *Gateway reloaded plugins —
+active in the running gateway now: hooks; deferred: tools (next session)*. Checked in a clean VM: the running
+gateway's RPC door then reported the new version and the whole live path passed on it, with no restart, and
+the projects and plans stayed. After `./install.sh` restart the gateway once instead; the tab's version notice
+says when the backend it reaches is older than the pane. `hermes plugins check-updates` lists a package
+installed from `#release` as *provenance drift* rather than *update available* (the published folder has no
+`.git` to compare); `update` is still the command.
+
 ## Languages
 
 The pane speaks **whatever language you chose for Hermes Desktop** — there is no language control in the

@@ -28,6 +28,11 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Tests
 
+* **An update while the gateway runs** (clean VM, `hermes serve` running since before the update): `hermes
+  plugins update` replaced 0.5.6 by 0.5.8 and Hermes reloaded the plugin in place (*active in the running
+  gateway now: hooks; deferred: tools (next session)*); `tools/live_smoke.py` against that same running gateway
+  then read `plugin_version=0.5.8` and passed all 18 steps of the live path; the earlier plan was still there.
+  Not checked: the plugin REST door after such a reload (it needs the desktop's authentication).
 * **The orchestrator on a second bot, in the real app** (`orchestrator.second-bot.e2e.ts`, part of
   `npm run e2e`): the backend only in `alpha` (`install.sh --profile alpha`), the app's gateway serving
   `default`. The page says it is not set up in default; Settings ▸ Plugins ▸ Orchestrator shows alpha
@@ -49,8 +54,9 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## 0.5.8 — see what a running worker is doing
 
-Backend and pane: reinstall into the orchestrator bot (or `hermes plugins update hermes-orchestrator`) and
-restart the gateway once — the pane's version notice says when the running backend is older.
+Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the
+next session); after `install.sh`, restart the gateway once — the pane's version notice says when the running
+backend is older.
 
 ### Added
 
