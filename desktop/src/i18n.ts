@@ -340,14 +340,46 @@ const de: Messages = {
 
 const MESSAGES: Record<Locale, Messages> = { en, de }
 
+/** One locale's messages as the nested tree the host walks.
+ *
+ *  The host resolves a key by splitting on '.' and walking objects (`i18n/runtime.ts:18-20`) — it does
+ *  NOT look up a flat object by the literal dotted key. Our register is flat because a flat key is
+ *  greppable and `missingKeys()` stays trivial, so the tree is derived here, once, at registration.
+ */
+export type NestedMessages = { [key: string]: NestedMessages | string }
+
+export function nestMessages(messages: Messages): NestedMessages {
+  const root: NestedMessages = {}
+  for (const [key, value] of Object.entries(messages)) {
+    const parts = key.split('.')
+    let node = root
+    for (const part of parts.slice(0, -1)) {
+      const next = node[part]
+      if (next !== undefined && typeof next === 'object') {
+        node = next
+      } else {
+        const child: NestedMessages = {}
+        node[part] = child
+        node = child
+      }
+    }
+    const leaf = parts[parts.length - 1]
+    if (leaf !== undefined) node[leaf] = value
+  }
+  return root
+}
+
 /** The bundles handed to Hermes Desktop once, from `register(ctx)`.
  *
  *  Registration is not selection: this only makes the strings available for the locales the app can
  *  select, and the host resolves them against whatever language the user chose in Settings. That is the
  *  whole point — one language switch in Hermes, none in this pane.
+ *
+ *  Nested, not flat: the host's lookup splits the key on '.' and walks a tree, so a flat map with literal
+ *  dotted keys resolves to nothing and the pane falls back to printing raw keys.
  */
-export function pluginLocaleBundles(): Record<Locale, Messages> {
-  return { en, de }
+export function pluginLocaleBundles(): Record<Locale, NestedMessages> {
+  return { en: nestMessages(en), de: nestMessages(de) }
 }
 
 /** Fill `{placeholders}` from `vars`.

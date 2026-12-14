@@ -32,13 +32,22 @@ test('the bundle carries both locales and nothing empty', () => {
   const bundles = pluginLocaleBundles()
   assert.deepEqual(Object.keys(bundles).sort(), ['de', 'en'])
   assert.ok(messageKeys().length > 100, 'the register should hold the whole pane, not a sample')
+
+  const leaves = (tree: Record<string, unknown>, prefix = ''): Array<[string, unknown]> =>
+    Object.entries(tree).flatMap(([key, value]) =>
+      value && typeof value === 'object'
+        ? leaves(value as Record<string, unknown>, prefix === '' ? key : `${prefix}.${key}`)
+        : [[prefix === '' ? key : `${prefix}.${key}`, value] as [string, unknown]],
+    )
+
   for (const locale of LOCALES) {
     const table = bundles[locale]
     assert.ok(table, `${locale} bundle missing`)
-    for (const [key, value] of Object.entries(table)) {
+    for (const [key, value] of leaves(table)) {
       assert.equal(typeof value, 'string', `${locale}:${key} must be a string`)
       assert.notEqual(value, '', `${locale}:${key} must not be empty`)
     }
+    assert.equal(leaves(table).length, messageKeys().length, `${locale} leaf count must match the register`)
   }
 })
 
@@ -63,4 +72,28 @@ test('interpolate fills known placeholders and leaves unknown ones visible', () 
 
 test('placeholders are filled through translate as well', () => {
   assert.equal(translate('en', 'tab.attention', { count: 3 }), 'Needs Attention (3)')
+})
+
+/** The host's own lookup (`i18n/runtime.ts:18-20`): it splits the key on '.' and walks the bundle as a
+ *  tree. It does NOT look up a flat object by the literal dotted key. */
+function hostResolve(bundle: unknown, key: string): unknown {
+  return key.split('.').reduce<unknown>(
+    (current, part) =>
+      current && typeof current === 'object'
+        ? (current as Record<string, unknown>)[part]
+        : undefined,
+    bundle,
+  )
+}
+
+test('the registered bundles resolve through the host\'s dotted path walk', () => {
+  const bundles = pluginLocaleBundles()
+  for (const locale of LOCALES) {
+    const tree = bundles[locale]
+    assert.ok(tree, `${locale} bundle missing`)
+    for (const key of messageKeys()) {
+      assert.equal(hostResolve(tree, key), translate(locale, key),
+        `${locale}:${key} is not reachable by the host's resolvePath`)
+    }
+  }
 })
