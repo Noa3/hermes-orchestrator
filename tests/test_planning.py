@@ -224,5 +224,53 @@ class DeletingAProjectTakesItsOwnRows(PlanningCase):
         self.assertIsNotNone(store.get_workflow(self.conn, plan["workflow_id"]))
 
 
+
+class ProjectProgress(PlanningCase):
+    """What the project card shows: how far its plans got, computed from our own rows, never guessed.
+
+    Planned work is the task-type nodes of each linked plan's head revision. A node is counted by its last
+    observed state; a node nobody observed yet is "not started", not done. A project without a plan says
+    so (planned 0, percent None) instead of showing an empty bar that reads like 0 % of something.
+    """
+
+    def project(self, conn_rows=None) -> dict:
+        return next(p for p in views.projects()["projects"] if p["project_id"] == self.project_id)
+
+    def observe(self, workflow_id: str, node_id: str, state: str) -> None:
+        db.with_write(lambda conn: conn.execute(
+            "INSERT OR REPLACE INTO projection (workflow_id, node_id, kanban_task_id, kanban_status,"
+            " lease_state, derived_state, basis, seen_at) VALUES (?, ?, ?, 'x', 'held', ?, 'read',"
+            " '2026-12-14T00:00:00+00:00')", (workflow_id, node_id, f"t-{node_id}", state)))
+
+    def test_a_project_without_a_plan_says_so(self):
+        progress = self.project()["progress"]
+        self.assertEqual(progress["planned"], 0)
+        self.assertIsNone(progress["percent"])
+        self.assertEqual(progress["workflows"], [])
+
+    def test_counts_come_from_task_nodes_and_observed_states(self):
+        graph = {"nodes": [{"id": "a", "type": "task", "title": "A"}, {"id": "b", "type": "task", "title": "B"},
+                           {"id": "c", "type": "review", "title": "C"}, {"id": "end", "type": "terminal", "title": "End"}],
+                 "edges": [{"source": "a", "target": "b"}, {"source": "b", "target": "c"},
+                           {"source": "c", "target": "end"}]}
+        wid = json.loads(tools.define_workflow_handler({"key": "p", "graph": graph,
+                                                        "project_id": self.project_id}))["workflow_id"]
+        self.observe(wid, "a", "done")
+        self.observe(wid, "b", "running")
+        progress = self.project()["progress"]
+        self.assertEqual(progress["planned"], 3, "the terminal node is not work")
+        self.assertEqual(progress["done"], 1)
+        self.assertEqual(progress["active"], 1)
+        self.assertEqual(progress["not_started"], 1, "never observed is not started, not done")
+        self.assertEqual(progress["percent"], 33)
+        self.assertEqual([w["workflow_id"] for w in progress["workflows"]], [wid])
+
+    def test_blocked_and_failed_are_counted_as_needing_attention(self):
+        wid = self.define_by_agent(project_id=self.project_id)["workflow_id"]
+        self.observe(wid, "n1", "failed")
+        progress = self.project()["progress"]
+        self.assertEqual(progress["stuck"], 1)
+        self.assertEqual(progress["done"], 0)
+
 if __name__ == "__main__":
     unittest.main()

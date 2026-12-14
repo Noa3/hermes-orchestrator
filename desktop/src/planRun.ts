@@ -76,3 +76,29 @@ export async function runPlanning(projectId: string, deps: PlanRunDeps): Promise
   }
   return { ok: true, runId, sessionId }
 }
+
+/** What the project card says about the planning agent, from the latest run and the host's live list.
+ *
+ *  Each answer is a fact with a source, not a guess:
+ *  * `none`    — this project was never handed to an agent;
+ *  * `failed`  — the hand-over itself failed (the run row says why);
+ *  * `working` — the session is live and busy (`starting`, `working`, `streaming`, `resuming`);
+ *  * `waiting` — the session is live and waiting, which is where the agent's questions to the person are;
+ *  * `idle`    — the session is live and finished its turn: read what it said;
+ *  * `closed`  — the brief was delivered but the session is not in the live list (closed, or the gateway
+ *                restarted). The conversation is still stored; nothing implies the work is done.
+ */
+export type AgentState = 'none' | 'failed' | 'working' | 'waiting' | 'idle' | 'closed'
+
+export function agentState(
+  run: { state: string; session_id: string | null } | null,
+  live: ReadonlyArray<{ id: string; status: string }> | null,
+): AgentState {
+  if (run === null) return 'none'
+  if (run.state === 'failed' || (run.state !== 'submitted' && !run.session_id)) return 'failed'
+  const row = live?.find((s) => s.id === run.session_id)
+  if (!row) return 'closed'
+  if (row.status === 'waiting') return 'waiting'
+  if (row.status === 'idle') return 'idle'
+  return 'working'
+}

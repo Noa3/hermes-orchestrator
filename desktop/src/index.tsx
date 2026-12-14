@@ -56,7 +56,7 @@ import { GraphCanvas, type GraphDoc as CanvasGraph, type ProjectionRow as Canvas
 import { interpolate, pluginLocaleBundles, translate, type Translate } from './i18n'
 import { VERSION } from './version'
 import { parseGraphText } from './payloads'
-import { runPlanning, type PlanRunResult } from './planRun'
+import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import {
   fetchActiveSessions,
   fetchStoredSessions,
@@ -834,9 +834,17 @@ function Field({
  */
 type ProjectAction = 'archive' | 'restore' | 'delete' | 'rename' | 'link'
 
-function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[] }): JSX.Element {
+function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
+  api: Api
+  workflows: WorkflowSummary[]
+  /** The event-log cursor: a new event (an agent stored a plan, a task moved) re-reads the projects. */
+  refreshKey: number
+  onOpenWorkflow: (workflowId: string) => void
+}): JSX.Element {
   const t = useT()
-  const [read, reload] = useResource(() => api.projects({ includeArchived: true }), [])
+  const [read, reload] = useResource(() => api.projects({ includeArchived: true }), [refreshKey])
+  const pulse = useSyncExternalStore(sessionPulse.subscribe, sessionPulse.snapshot)
+  const [live] = useResource(() => fetchActiveSessions(host), [pulse])
   /** Global settings, read for one decision: does creating a described project also start planning?
    *  The create sentence changes with it, so the click always says what it will set in motion. */
   const [globals] = useResource(() => api.settings(), [])
@@ -1008,6 +1016,7 @@ function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[]
             </button>
           </div>
           {p.goal && <div style={{ opacity: 0.85, marginTop: '0.25rem', whiteSpace: 'pre-wrap' }}>{p.goal}</div>}
+          <ProjectStatus project={p} live={live.data?.ok ? live.data.rows : null} onOpenWorkflow={onOpenWorkflow} />
           <PlanControl api={api} project={p} onChanged={reload} />
 
           {pending !== null && pending.id === p.project_id && (
@@ -1107,6 +1116,84 @@ function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[]
   )
 }
 
+/** The live picture of one project: how far its plans got, what its planning agent is doing, and a way
+ *  to each. Every line is read from somewhere — the projection for progress, the host's live session list
+ *  for the agent — and an unknown is said as unknown (a delivered brief whose session is not live reads
+ *  "not live", never "done"). Re-renders on new events and on the host's `sessions.changed` push, so it
+ *  stays current without a polling timer.
+ */
+function ProjectStatus({ project, live, onOpenWorkflow }: {
+  project: ProjectRow
+  live: ReadonlyArray<{ id: string; status: string }> | null
+  onOpenWorkflow: (workflowId: string) => void
+}): JSX.Element {
+  const t = useT()
+  const [openError, setOpenError] = useState<string | null>(null)
+  const p = project.progress
+  const run = project.latest_run
+  const state = agentState(run, live)
+  const session = run?.session_id ?? '—'
+  const pct = p.percent ?? 0
+
+  return (
+    <div style={{ marginTop: '0.35rem' }}>
+      {p.planned === 0 ? (
+        <div style={{ opacity: 0.75 }}>{t('progress.none')}</div>
+      ) : (
+        <>
+          <div
+            role="progressbar"
+            aria-label={t('progress.aria', { percent: pct })}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            style={{ height: 6, borderRadius: 3, background: 'rgba(128,128,128,0.25)', overflow: 'hidden', maxWidth: 420 }}
+          >
+            <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent, #3fb950)' }} />
+          </div>
+          <div style={{ opacity: 0.85, marginTop: '0.2rem' }}>
+            {t('progress.line', { done: p.done, planned: p.planned, active: p.active, waiting: p.waiting,
+              stuck: p.stuck, notStarted: p.not_started })}
+          </div>
+        </>
+      )}
+      {state !== 'none' && (
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap', marginTop: '0.25rem' }}>
+          <span style={{ ...S.badge, ...(state === 'waiting' || state === 'failed' ? S.badgeStale
+            : state === 'working' ? S.badgeLive : undefined) }}>
+            {state === 'failed'
+              ? t('agent.failed', { detail: run?.detail || '—' })
+              : t(`agent.${state}`, { session })}
+          </span>
+          {run?.session_id && (
+            <button
+              type="button"
+              style={S.button}
+              onClick={() => {
+                setOpenError(null)
+                host.openSession(run.session_id as string).catch((error: unknown) =>
+                  setOpenError(error instanceof Error ? error.message : String(error)))
+              }}
+            >
+              {t('agent.open')}
+            </button>
+          )}
+        </div>
+      )}
+      {openError && <div style={S.empty}>{t('agent.openFailed', { error: openError })}</div>}
+      {p.workflows.length > 0 && (
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
+          {p.workflows.map((w) => (
+            <button key={w.workflow_id} type="button" style={S.button} onClick={() => onOpenWorkflow(w.workflow_id)}>
+              {t('project.showPlan', { title: w.title ?? w.workflow_id, done: w.done, planned: w.planned })}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** "Plan & build" for one project: hand its description to a new Hermes agent session.
  *
  *  The click is the person's authorization to spend: it opens a real agent session on their configured
@@ -1125,20 +1212,10 @@ function PlanControl({ api, project, onChanged }: {
   const [ack, setAck] = useState(false)
   const [phase, setPhase] = useState<'idle' | 'running'>('idle')
   const [result, setResult] = useState<PlanRunResult | null>(null)
-  const last = project.latest_run
   const description = (project.goal || project.description || '').trim()
-
-  const lastLine = last === null
-    ? null
-    : last.state === 'submitted'
-      ? t('plan.last.submitted', { session: last.session_id ?? '—', at: last.updated_at.replace('T', ' ') })
-      : last.state === 'failed'
-        ? t('plan.last.failed', { detail: last.detail || '—', at: last.updated_at.replace('T', ' ') })
-        : t('plan.last.requested', { at: last.created_at.replace('T', ' ') })
 
   return (
     <div style={{ marginTop: '0.35rem' }}>
-      {lastLine && <div style={{ opacity: 0.8 }}>{lastLine}</div>}
       {!armed && project.status === 'active' && (
         <button
           type="button"
@@ -3074,7 +3151,17 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
       {/* The filing system sits above the panes: a project is what the person manages, so it must be
           reachable from every tab rather than from one of them. */}
       <div style={{ margin: '0.75rem 0' }}>
-        <ProjectBar api={api} workflows={workflows} />
+        <ProjectBar
+          api={api}
+          workflows={workflows}
+          refreshKey={log.cursor}
+          onOpenWorkflow={(id) => {
+            // "Show plan" goes to the graph with that plan selected: the same state the workflow list sets.
+            setWorkflowId(id)
+            setNode(null)
+            setTab('graph')
+          }}
+        />
       </div>
 
       <p style={S.note}>

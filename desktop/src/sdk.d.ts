@@ -208,6 +208,11 @@ declare module '@hermes/plugin-sdk' {
      *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1461 (`request: async <T>(method, params = {}, timeoutMs?)`)
      *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:1463-1467 (throw before first socket) */
     request<T = unknown>(method: string, params?: Record<string, unknown>, timeoutMs?: number): Promise<T>
+    /** Open a stored session the way the app's own surfaces do (navigation, not a profile switch by
+     *  default). Used for "Open session" on a project whose planning agent may be waiting for the person.
+     *  verified: /opt/hermes-agent/apps/desktop/src/sdk/index.ts:767 (`openSession: async (storedSessionId,
+     *  options = {})`), :211-226 (interface PluginOpenSessionOptions; all fields optional) */
+    openSession(storedSessionId: string, options?: { awaitHydration?: boolean; forceResume?: boolean }): Promise<void>
     /** Scoped i18n. Register this plugin's locale bundles ONCE in `register()`; the pane then translates
      *  with `usePluginI18n(id)`, which resolves against the language the user chose for Hermes Desktop —
      *  so the pane follows the app and needs no language control of its own. Registration is not

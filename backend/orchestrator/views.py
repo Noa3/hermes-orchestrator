@@ -404,6 +404,62 @@ def agents() -> dict[str, Any]:
     return out
 
 
+_ACTIVE_STATES = ("claimed", "running")
+_WAITING_STATES = ("pending", "ready")
+_STUCK_STATES = ("blocked", "failed", "stale")
+
+
+def _project_progress(conn: Any, workflow_ids: list[str]) -> dict[str, Any]:
+    """How far a project's plans got, for the project card. Deterministic; no model call.
+
+    Planned work is the task-type nodes of each linked plan's *head* revision (a terminal or control node
+    is not work). Each is counted by its last observed state from the projection; a node nobody has
+    observed yet is ``not_started`` — never "done", and never silently dropped from the denominator.
+    ``percent`` is ``None`` when nothing is planned, so an empty project cannot read as "0 % of something".
+    """
+    planned = done = active = waiting = stuck = not_started = 0
+    per_workflow: list[dict[str, Any]] = []
+    for wid in workflow_ids:
+        wf = store_mod.get_workflow(conn, wid)
+        head = conn.execute("SELECT revision, graph FROM workflow_revision WHERE workflow_id = ?"
+                            " ORDER BY revision DESC LIMIT 1", (wid,)).fetchone()
+        task_ids: list[str] = []
+        if head is not None:
+            try:
+                nodes = json.loads(head["graph"]).get("nodes", [])
+            except (TypeError, ValueError):
+                nodes = []
+            task_ids = [str(n.get("id")) for n in nodes
+                        if isinstance(n, dict) and n.get("type") in model.TASK_NODE_TYPES]
+        seen = {str(r["node_id"]): str(r["derived_state"] or "") for r in conn.execute(
+            "SELECT node_id, derived_state FROM projection WHERE workflow_id = ?", (wid,)).fetchall()}
+        wf_done = 0
+        for node_id in task_ids:
+            state = seen.get(node_id)
+            if state is None:
+                not_started += 1
+            elif state == model.DONE_STATE:
+                done += 1
+                wf_done += 1
+            elif state in _ACTIVE_STATES:
+                active += 1
+            elif state in _WAITING_STATES:
+                waiting += 1
+            elif state in _STUCK_STATES:
+                stuck += 1
+            else:
+                not_started += 1
+        planned += len(task_ids)
+        per_workflow.append({"workflow_id": wid, "title": (wf or {}).get("title"),
+                             "status": (wf or {}).get("status"),
+                             "revision": int(head["revision"]) if head is not None else None,
+                             "planned": len(task_ids), "done": wf_done})
+    return {"planned": planned, "done": done, "active": active, "waiting": waiting, "stuck": stuck,
+            "not_started": not_started,
+            "percent": (done * 100 // planned) if planned else None,
+            "workflows": per_workflow}
+
+
 # --- projects (§ 38.2) ---------------------------------------------------------
 
 def projects(*, include_archived: bool = False) -> dict[str, Any]:
@@ -419,6 +475,12 @@ def projects(*, include_archived: bool = False) -> dict[str, Any]:
             "SELECT project_id, COUNT(*) AS n FROM project_workflow GROUP BY project_id").fetchall()}
         from . import planning as planning_mod
         runs = planning_mod.latest_runs(conn)
+        links: dict[str, list[str]] = {}
+        for link in conn.execute("SELECT project_id, workflow_id FROM project_workflow"
+                                 " ORDER BY linked_at, workflow_id").fetchall():
+            links.setdefault(str(link["project_id"]), []).append(str(link["workflow_id"]))
+        progress = {str(r["project_id"]): _project_progress(conn, links.get(str(r["project_id"]), []))
+                    for r in rows}
     finally:
         conn.close()
     items: list[dict[str, Any]] = []
@@ -426,6 +488,7 @@ def projects(*, include_archived: bool = False) -> dict[str, Any]:
         item = dict(row)
         item["workflow_count"] = counts.get(str(item["project_id"]), 0)
         item["latest_run"] = runs.get(str(item["project_id"]))
+        item["progress"] = progress[str(item["project_id"])]
         items.append(item)
     return {
         "ok": True,
