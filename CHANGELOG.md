@@ -5,6 +5,22 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Tests
+
+* **The promise, end to end in the real app** (`desktop/e2e/orchestrator.autonomous.e2e.ts`, runs with every
+  `npm run e2e`): Settings ▸ *Autonomy for new plans* → Autonomous, a project with a name and a description, one
+  *Plan & build* click — and nothing else. The planning agent stores the plan and starts its task through the
+  plugin's tools (policy: *autonomous, allowed, auto within policy limits*), the gateway's own dispatcher hands
+  the card to a worker on its tick (nobody runs `kanban dispatch`; the sandbox ticks every 5 s), the worker
+  closes it, and the tab shows 100 %. 51 s. The model is scripted: this proves the wiring and the policy, not
+  planning quality (that is the opt-in real-model spec).
+* Host observation on the way: in the first ~15 s after start Hermes re-runs plugin discovery several times and
+  rebuilds the tool registry; a planner tool call inside the last run was told *Tool
+  'orchestrator_define_workflow' does not exist.* The spec waits for discovery to settle; a person clicking
+  *Plan & build* seconds after launch could see the same, and the planner then reports the missing tool.
+
 ## 0.5.8 — see what a running worker is doing
 
 Backend and pane: reinstall into the orchestrator bot (or `hermes plugins update hermes-orchestrator`) and

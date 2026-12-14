@@ -88,6 +88,16 @@ Flakiness, counted: of the last seven full runs (both install variants) six were
 version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
 fixed.
 
+### Autonomous, end to end — the promise in one path
+
+`desktop/e2e/orchestrator.autonomous.e2e.ts` (part of `npm run e2e`, ~1 min): Autonomous in Settings, a project
+with a description, one *Plan & build* click, then no further click: the agent stores and starts the plan
+through the plugin's tools, the gateway's own dispatcher (sandbox tick 5 s, `kanban.dispatch_interval_seconds`)
+hands the card to a worker, the worker closes it, the tab shows 100 %. It prints the agent's
+`orchestrator_create_tasks` answer, so a policy refusal names its reason. Before planning it waits for the
+gateway's startup plugin discovery to settle (see CHANGELOG: a tool call inside a re-discovery was told the tool
+does not exist).
+
 ### The clean-machine check — official Hermes in a fresh VM
 
 ```bash
