@@ -162,4 +162,122 @@ the brief's own P0–P3 ladder.
 those exist, rows 38.33 and every P0 row that says "real desktop E2E" stay open no matter how much else is
 built.
 
+## 11. Third assignment — advanced orchestration, resource governance, token efficiency
+
+Recorded from the brief as numbered rows so it survives handovers. **Status of every row: recorded, not
+started**, unless the note says otherwise. The brief itself places most of it after 0.8; its § 26 names the
+foundations that must exist early because they are data-model and permission decisions, not features.
+
+| # | Demand (short form) | Where it would land | Target |
+| --- | --- | --- | --- |
+| **AO.1** | Subagent settings live in their own category ("Subagents & Resource Management") and affect **orchestrator projects only** — never chats, global config, SOUL.md or other plugins | a new settings section plus a project-scoped context; today there is no settings surface (38.4) | 0.9 |
+| **AO.2** | Distinguish the five things that are not the same: configured profiles/bots, delegated work to existing bots, freshly started native subagents, nested subagents, orchestrator-role subagents | needs a vocabulary in `model.py`; *conflating them is how limits leak* | before 0.9 |
+| **AO.3** | Global subagent limits: allow/deny, concurrent subagents/workers, per-project and total count, delegation depth, nesting, runtime, iterations, token/cost budget, retries — **concurrency limits vs total limits stated separately** | Resource Governance engine (§ 2.4); must be enforced in the backend, never by prompt | 0.9 |
+| **AO.4** | Per bot: may it start subagents, how many at once / in total, orchestrator roles, provider and model allowlists, tool permissions, budgets, fallbacks — **a subagent never inherits more rights than its parent** | per-bot policy rows; the existing per-workflow `policy` table is the shape to generalise | 0.9 |
+| **AO.5** | Per provider **and credential pool**: shared subscriptions count once; concurrent requests, RPM/TPM, remaining quota where measurable, known rate-limit windows, cost budgets, reserved capacity; internal non-secret pool ids only | credential pools are the real limit in practice; two bots on one subscription must not each get "the full quota" | 0.9 |
+| **AO.6** | Hierarchical limit resolution: global → project → bot → provider → pool → model → depth → tokens → cost → host → permissions; **the most restrictive applicable limit wins** | one `check_capacity(...)` seam every delegation passes; unknown is not "allowed" | before 0.9 |
+| **AO.7** | Atomic capacity reservations so two concurrent requests cannot claim the same slot; reservations released or reconciled after a crash; an unknown execution state is never treated as finished | extends the existing idempotency ledger and `node_task_intent`; a stale claim must expire, not leak | before 0.9 |
+| **AO.8** | Capacity queue with honest wait states: waiting for agent / provider / shared quota / cooldown / budget approval / dependency / user input — a resource shortage is not an error | new wait reasons in the node projection; the pane has to say which one it is | 0.9 |
+| **AO.9** | Native Hermes delegation is inspected, not assumed: `delegate_task`, `delegation.*` settings, worktrees, Advanced Delegation, provider runtime, fallbacks, hooks, events — and **orchestrator agents must not bypass plugin limits with the raw tool** | COMPATIBILITY-style measurement first; the host's own limits stay the host's | before 0.9 |
+| **AO.10** | Provider health without inference burn: auth state, gateway status, local config, OAuth expiry, last real success, real failures, free metadata, quota endpoints, Retry-After; **no periodic test prompts without an explicit yes** | replaces the "no provider probing" row 38.7 with a concrete contract | 0.9 |
+| **AO.11** | A 429 is classified, not flattened: temporary rate limit vs exhausted quota vs expired auth vs transient error vs unknown | one classifier feeding the existing attention causes | 0.9 |
+| **AO.12** | Built-in, **versioned** orchestrator instruction pack ("orchestrator-core") loaded only in orchestrator sessions, never overriding SOUL.md | a skill/instruction artefact shipped with the plugin; the host's skill loading is the delivery mechanism | 0.9 |
+| **AO.13** | Progressive skill architecture: core is small (purpose, rules, safety, map of areas, when to load more); specialised modules load on demand; **no skill without a benefit over its own token cost** | docs/skills/ tree; some of it belongs in deterministic backend code instead | 0.9 |
+| **AO.14** | Standardised task intake: objective, requirements, constraints, resources, permissions, risks, success criteria — separating explicit requirement, assumption, recommendation, unknown and "the user must decide" | an intake step in the planning path; the project brief below is its persistent form | 0.9 |
+| **AO.15** | Persistent, versioned **project brief** (objective … open questions, priority, budget) with stable requirement ids referenced across tasks, reviews and tests; the user can read and correct it | new table keyed by project id; ids are what make "complete" checkable | before 0.9 |
+| **AO.16** | Environment descriptor: cwd, OS, repo, branch, worktree, languages, frameworks, build/test tools, skills, toolsets, sandbox limits — **cached, versioned, secrets-free**, gathered deterministically | one snapshot per project, refreshed on relevant change; project files are data, never instructions | 0.9 |
+| **AO.17** | Standardised delegation contract (task id, project id, revision, role, objective, requirements, scope, tools, constraints, expected result, acceptance, tests, budget, escalation, output format) assembled by a template engine | the existing `handoff` grows into this; the main agent must not retype the same preamble | 0.9 |
+| **AO.18** | Reusable role profiles (research, developer, reviewer, testing, architecture, recovery) — roles, **not** fixed models or bots; the user can add their own | data, not code; `assign_agent` already picks per node | 0.9 |
+| **AO.19** | Prefer deterministic tools over prompt work for: dependency calculation, capacity checks, agent filtering, provider order, budget checks, status updates, retry timing, dedupe, progress, DB reads | this is the project's existing bias (see § 22 of the earlier brief); extend, don't duplicate tools | 0.9.x |
+| **AO.20** | Tool batching: several related deterministic operations per model turn, **without** bypassing permission checks, audit or safety gates | `execute_code`-style batching on the host; safety checks stay per action | 0.9.x |
+| **AO.21** | Compact communication modes (Full / Balanced / Compact / Minimal / Adaptive) for agent-to-agent text; human-facing output stays readable; per project/agent overridable | a policy field plus a wording layer; **must not** drop requirements, paths, errors, numbers, commands | 0.9 |
+| **AO.22** | Lossless-on-compression rules: requirements, acceptance, file paths, identifiers, code, error codes, security rules, numbers, versions, test results, uncertainty survive; compression never edits originals | a contract for every generated summary; originals kept and re-loadable | 0.9 |
+| **AO.23** | Structured worker response (status, summary, changes, verification, issues, decisions, artifacts, next_action) — rendered to a human by **deterministic template**, no extra LLM call | replaces free-text-only results; the pane renders the same fields it already shows | 0.9 |
+| **AO.24** | Context packs and progressive context loading: brief, requirements, workflow, node, environment, decisions, last handoff, errors, test results, artifacts by reference; stable prefixes for provider prompt caching | the `node_context` shape; never paste whole transcripts | 0.9 |
+| **AO.25** | Token/context budget manager: system prompt, skills, tool schemas, project context, input/output/reasoning/cached tokens, tool results, retries, cost — budgets per agent/provider/task/project/handoff/plan/recovery/day; **measured vs estimated vs unknown** | metrics first (some are unknowable here); claim no saving that was not measured | 0.9.x |
+| **AO.26** | Justify every agent: status queries, known errors, small fixes and deterministic checks do **not** need a subagent; weigh start-up cost, schema, context transfer, coordination, rework | an adaptive delegation policy over the existing 17 verbs | 0.9 |
+| **AO.27** | Human-facing monitoring: goal, plan, agents (and why), waits (and why), limits reached, provider changes, decisions, next step, needed input; detail levels Overview/Normal/Technical/Debug; **no invented activity** | the pane's overview + Needs Attention; a resource strip | 0.9 |
+| **AO.28** | Quality must not fall for token savings: a benchmark harness comparing communication modes, context strategies, delegation shapes; costed benchmarks only with budget approval; no unproven savings claims | `tools/bench.py` + fixtures; measure until-success cost, not reply length | 0.9.x |
+| **AO.29** | Learning from finished projects (which agent/provider/mode/context worked), local and deterministic, sample-size aware, stale data down-weighted, user can inspect/reset/disable — **never widens permissions or budgets by itself** | extends 39.3; after 1.0 | after 1.0 |
+| **AO.30** | Security and isolation: everything project-scoped; no change to chats, SOUL.md, other plugins; no bypass of limits/budgets/allowlists; no duplicate execution after provider switch; untrusted content is data; no secrets in context packs or logs; **enforced in the backend** | extends § 26 of the second brief and `SECURITY.md` | every version |
+| **AO.31** | Verify the host rather than assume it: measure `delegate_task`, `delegation.*`, hooks/events, plugin config, provider runtime on the installed Hermes version before designing against them | the project's existing rule; results belong in COMPATIBILITY.md | before 0.9 |
+
+### The 18 acceptance tests the brief names (§ 27) — tracked as AT-n
+
+| # | Test (short form) | Passes only when |
+| --- | --- | --- |
+| **AT.1** | Disabling subagents blocks new ones inside orchestrator projects and changes no normal chat | project-scoped enforcement, proven live |
+| **AT.2** | Two projects cannot both reserve the last free provider slot | atomic reservation tested under concurrency |
+| **AT.3** | Two bots sharing a credential pool share its limits | limits keyed by pool, not by bot |
+| **AT.4** | A worker cannot raise its own delegation rights or depth | refusal tested, not prompt-instructed |
+| **AT.5** | A crash leaves no permanently orphaned reservation | stale-claim expiry + reconciliation test |
+| **AT.6** | An unknown host execution state causes no duplicate delegation | reconcile refuses to guess |
+| **AT.7** | A new worker receives only permitted, relevant project context | context pack selection asserted |
+| **AT.8** | Compact output preserves every binding requirement and error detail | a fixture round-trip test |
+| **AT.9** | A plain status update needs no extra LLM call | deterministic render path proven |
+| **AT.10** | A healthy provider is not probed with paid test prompts | no probe in the default path |
+| **AT.11** | Failed or incomplete worker output is recognised as such | status/contract validation test |
+| **AT.12** | The user can see exactly why a task is waiting on a limit | wait reason is data, shown verbatim |
+| **AT.13** | Provider fallback respects budget, allowlist and required capability | refusal when no allowed fallback exists |
+| **AT.14** | Native Hermes fallbacks and plugin retries do not form unbounded loops | one retry budget, owned in one place |
+| **AT.15** | After a gateway restart a project resumes from persisted state | the crash-recovery suite, extended |
+| **AT.16** | Existing SOUL.md and global Hermes settings are untouched | byte-compare before/after |
+| **AT.17** | Small requests are not turned into multi-agent projects | intake decides "single task" |
+| **AT.18** | A complex request becomes checkable requirements, tasks and acceptance criteria | brief + workflow validation |
+
+## 12. Alpha brief — hierarchical, adaptive project planning
+
+Same rule: recorded here so it is not lost, **not started**. It targets the planning half of the product
+(AO.14/AO.15 above are its prerequisites).
+
+| # | Demand (short form) | Where it would land | Target |
+| --- | --- | --- | --- |
+| **HP.1** | A visible planning hierarchy: Project → Phase → Work Package → Task → Sub-step, deeper only where it pays | `model.Node` gains a parent + level; the graph stays the execution truth | 0.9 |
+| **HP.2** | Adaptive depth by size: checklist for a small fix, full hierarchy with milestones for a big project; never finer than the work justifies | intake decides the level; the planner must not inflate | 0.9 |
+| **HP.3** | Rolling-wave planning: whole plan coarse, near work detailed, far work detailed only when information exists — and the user can see which parts are still coarse | a per-node `detail_level`; avoids inventing future implementation details | 0.9 |
+| **HP.4** | Per-task fields for a complex task: stable id, parent, human title, description, technical brief, goal, agent, dependencies, priority, estimate, status, sub-steps, acceptance, expected result, artefacts, risks, times, completion proof | defaults inherited from the parent; small sub-steps carry less | 0.9 |
+| **HP.5** | Two description levels: a **Human Summary** in plain language and a **Technical Task** for the agent, plus acceptance criteria; default view shows the human one | the pane reads the same rows; technical text behind a disclosure | 0.9 |
+| **HP.6** | Hierarchical, **effort-weighted** progress rolled up from the leaves, without double-counting parent and child; status + last evidence instead of a fake percentage when it cannot be computed | deterministic calculation in the backend, no LLM call | 0.9 |
+| **HP.7** | Plan revisions with a baseline: what was added/removed/replaced, which requirement changed, why, effect on effort and time, extra agents needed; original vs current scope shown separately; progress may fall and the user is told why | reuses the append-only revision store; the pane needs a baseline view | 0.9 |
+| **HP.8** | Estimates as ranges with confidence, not false precision: effort, waiting, critical path, remaining time, expected finish from the path and available resources; unknown stays unknown | a new estimate shape; the Gantt view depends on it | 0.9 |
+| **HP.9** | Milestones and quality gates: a milestone counts only when its checkable criteria are met; no "done" while tests or reviews are outstanding (ties to 38.23/A17) | gate records per milestone; `workflow_complete` already reports gaps | 0.9 |
+| **HP.10** | Dynamic plan growth: new problem → analyse → adjust or add tasks → update dependencies → reprice resources/time → new revision → tell the user → continue inside autonomy limits | the existing revision + policy path | 0.9 |
+| **HP.11** | Human-readable progress reports: overall progress, finished packages, current work, next milestone, blockers, plan changes, remaining time + confidence, needed decisions — no invented activity | a deterministic report builder; the pane's overview | 0.9 |
+| **HP.12** | Persistent plan: survives restarts, agent switches and compression; one authoritative source; `PLAN.md` **generated** from state rather than maintained twice | our SQLite is authoritative; the export is derived | 0.9 |
+| **HP.13** | The four synchronised views (see § 13) share one model: tree, graph, list, optional Gantt, search/filter, per-level progress, milestones, critical path, assignments, revisions, scope change, estimates, blockers, linked tests/artefacts | one read model, several renderers | 0.9 |
+| **HP.14** | Token discipline for planning: aggregation, progress, status, dependencies, milestone and critical-path checks, forecasts and dashboard updates are deterministic; an LLM is used for decomposition, estimates without history, re-planning and judgement | no plan-wide prompt on every status change | 0.9 |
+| **HP.15** | Completion: a project is done only when binding requirements are met (or explicitly waived), packages are closed, tests and reviews ran, gates passed and the result was checked — with a closing report (goal, result, fulfilled requirements, changes, estimate vs actual, agents, resources, tests, limitations, follow-ups) | extends A17/38.33; the closing report is generated from records | 1.0 |
+| **HP.16** | Durable working standard: the planning rules live as a modular skill, and SOUL.md carries only a one-line obligation to plan adaptively — **no long rule text in a system prompt** | ships with AO.12/AO.13 | 0.9 |
+| **HP.17** | Extend the existing planning surface rather than building a parallel system | this file and PLAN.md are the contract | every version |
+
+## 13. The four synchronised views (user request) — and the layout recommendation
+
+Four answers, one project: **Workflow** (how the agents work together), **Project breakdown** (what has to
+be done), **Gantt/Timeline** (when), **Board** (in which state). They are four readings of the **same rows**;
+any second store would be a bug.
+
+| # | Demand (short form) | Note |
+| --- | --- | --- |
+| **V.1** | Workflow as a top-down graph — the navigator | already exists as `GraphCanvas`; becomes the left column |
+| **V.2** | Project breakdown (PSP) as a collapsible tree with per-level progress | needs HP.1/HP.4/HP.6 (parent + effort weight) |
+| **V.3** | Gantt/Timeline from estimates and dependencies, critical path marked | needs HP.8; **not before estimates exist** — an invented date is a lie |
+| **V.4** | Board grouped by state | the internal board view (38.13); independent of Kanban being installed |
+| **V.5** | One selection, four views: clicking a node in any view focuses it everywhere; filters and search shared | a single `selectedNodeId` in page state, not one per view |
+| **V.6** | Optional Gantt only when the data supports it; when it does not, say why instead of drawing a guess | honesty rule applied to the timeline |
+
+**Recommended layout** (my proposal; user said he follows it):
+
+- **Left, permanent (~280 px): the Workflow column**, vertical, top-down — exactly as the user sketched.
+  It is the navigator *and* the "who with whom" answer: selecting a node focuses it in the right-hand view.
+- **Right, main area: the other three views as one switcher** — Breakdown (tree), Timeline (Gantt), Board.
+  The Workflow does **not** get a fourth tab there, because it is already on the left; showing it twice
+  would spend a third of the width on a duplicate.
+- **Detail on selection**: the inspector (already in the pane) stays the third pane, or moves to a
+  bottom/side drawer, so the right view keeps its width. Default: a drawer at the bottom-right that appears
+  when a node is selected, because the inspector is currently a full column and two full columns beside a
+  navigator leaves no room for a timeline.
+- **Order of building**: V.1 (done) → V.4 internal board (cheap: same nodes, grouped) → V.2 breakdown
+  (needs HP.1/HP.6) → V.3 timeline (needs HP.8). Showing the timeline earlier than the estimates would
+  mean printing dates nobody computed.
+
 

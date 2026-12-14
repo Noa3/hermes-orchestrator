@@ -324,6 +324,38 @@ findings land in the queue the page already lists, and `/advisor`, `advisor_run`
 button, because a control that has never been exercised in a browser is the dead UI § 17 and the working
 rules below both forbid. No visual revision editor, no autonomy-mode toggle, no event retention.
 
+## Roadmap after 0.4.0
+
+The third brief (advanced orchestration / resource governance / token efficiency, recorded as AO.1–AO.31 and
+AT.1–AT.18 in `REQUIREMENTS.md` § 11), the alpha brief (hierarchical adaptive planning, HP.1–HP.17 in § 12)
+and the four synchronised views (V.1–V.6 in § 13) are recorded, **not started**. The order below follows the
+brief's own § 26 and adjusts it to what actually exists:
+
+| Wave | Content | Why here |
+| --- | --- | --- |
+| **0.4.x** | Small fixes only: whatever the live run exposes. No new subsystem. | the release just went live (0.4.0 on the gateway); let it prove itself first |
+| **0.5** | The four hinges the goal names, then per-project link/search/export leftovers (38.2). | closes the gap between "project exists" and "project is a working container" |
+| **0.6** | Execution modes: Standalone / Kanban / Automatic with a real capability probe (38.3, ADR first). | a mode choice that cannot be probed would be a lie; needs the capability read to exist |
+| **0.7** | Settings surface + agent allowlist (38.4/38.5). | AO.1 and AO.4 need a settings home; building limits before the surface would mean two homes |
+| **0.8** | Planning doors: define / validate / assign / import with real buttons; the internal board view (V.4). | the pane can already show a plan; this makes it authorable and readable as a board |
+| **before 0.9** | Foundations the brief calls data-model decisions: AO.2 vocabulary, AO.6 `check_capacity` seam, AO.7 atomic reservations, AO.9 measured host delegation, AO.15 project brief, AO.31 host verification. | retro-fitting these later means touching every mutation; they are cheap now and expensive after |
+| **0.9** | Intelligent orchestration: AO.1/3/4/5 limits, AO.8 wait states, AO.10/11 provider health without burn, AO.12/13 orchestrator-core skill + progressive modules, AO.14/16/17/18 intake, environment, delegation contract, roles, AO.21–24 compact communication + context packs, AO.26/27 adaptive delegation and monitoring, HP.1–HP.13. | the feature wave the brief describes; depends on the 0.9 foundations |
+| **0.9.x** | Optimisation: AO.19/20 deterministic ops + batching, AO.25 token budget manager, AO.28 benchmark harness, HP.14 planning token discipline. | measured only after there is something to measure |
+| **1.0** | Production readiness: AO.30 security review, AT.1–AT.18, real desktop E2E, concurrency and crash tests, resource-limit proof, fallbacks, GUI, docs, installer/update (38.33, HP.15). | the gate; nothing is called production-ready before these pass |
+| **after 1.0** | AO.29 learning from finished projects, advanced adaptive token optimisation, further skills. | needs a body of finished projects before it can learn from them |
+
+**Views (V.1–V.6), my recommendation — the user said he follows it:**
+
+- Left, permanent (~280 px): the **Workflow** column, vertical, top-down — navigator *and* the "who with
+  whom" answer. Selecting a node focuses it in the main area.
+- Right, main area: **one switcher for the other three** — Breakdown (tree), Timeline (Gantt), Board. The
+  Workflow gets no fourth tab there; it is already on the left, and duplicating it would spend a third of
+  the width on the same drawing.
+- The **inspector** moves into a drawer (bottom/side) that opens on selection, so the main view keeps its
+  width. Two full columns beside a navigator leave no room for a timeline.
+- Order: V.1 (exists) → V.4 internal board (same nodes, grouped — cheap) → V.2 breakdown (needs HP.1/HP.6)
+  → V.3 timeline (needs HP.8). A timeline before estimates exist would print dates nobody computed.
+
 ## Working rules
 
 - Code, comments and commit messages in English.
