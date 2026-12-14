@@ -104,6 +104,31 @@ Full `/preflight` was deliberately **not** run there. It opens the plugin's own 
 resolver, which would create a directory in the live Hermes home, and a probe that claims to be read-only
 should stay read-only. That measurement belongs to the first real install.
 
+## Live smoke against the running gateway
+
+`tools/live_smoke.py` drives the goal's user path on the **real** gateway, through the same door the
+pane uses — a ticketed `/api/ws` connection speaking JSON-RPC 2.0 (`hermes gateway attach` mints the
+single-use ticket; the script never prints it):
+
+```bash
+python3 tools/live_smoke.py --home ~/.hermes/profiles/alpha
+```
+
+Steps, each checked: read status → `project_create` refused without a tick → `project_create` →
+`define_workflow` → `validate_revision` (0 errors) → `project_link` → `policy_set assisted` → `pause` →
+status reads `paused` → resume → `workflow_complete` → status reads `completed` → `project_delete` keeps
+the plan (`kept_workflows`) → the event log shows every write. Exit code 0 only when all pass.
+
+Measured 2026-12-14 on Hermes 1.0.3, plugin 0.4.0, profile `alpha`: **14/14 PASS, exit 0**.
+
+Two limits, stated rather than hidden:
+
+* it does **not** call `create_tasks`, because that would put cards on the user's real Kanban board. The
+  no-duplicate-after-restart guarantee for that verb is proven by `tests/test_crash_recovery.py`;
+* each run leaves one completed `live-smoke-<stamp>` workflow in the plugin's own database — there is no
+  workflow-delete door, by design (revisions are append-only). The project it creates is deleted, and
+  that deletion is one of the checked steps.
+
 ## Reading the statuses
 
 *Tested* means the listed file asserts it, on this machine and in CI. *Partial* and *Gap* mean what they
