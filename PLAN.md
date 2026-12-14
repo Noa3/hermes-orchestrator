@@ -119,9 +119,13 @@ including which component writes each row and what no one may write at all, is `
 | 8 | Phase 4+ — autonomy, tests, docs, release | Reconciler + Advisor with bounded recovery on all three doors, the mandated test matrix (`TESTING.md`), `API.md` / `SECURITY.md` / `TESTING.md` / `TROUBLESHOOTING.md` / `CHANGELOG.md`, tagged `v0.1.0` | Tested |
 
 Steps 1–5 are Phase 1 groundwork; 6 is Phase 2; 7 is Phase 3; 8 is Phase 4 plus the test matrix, the docs
-and the `v0.1.0` tag. All eight steps are done, and the plan does not pretend that closes the project:
-what remains is verification and surface, not core machinery —
+and the `v0.1.0` tag. All eight steps are done, and the plan does not pretend that closes the project. It
+did overstate one thing: the audit in [`REQUIREMENTS.md`](REQUIREMENTS.md) found that what remains is **not**
+only verification and surface — one core door is missing.
 
+* **A door that creates a workflow** (finding A1, P0). `actions.import_board` is the only writer of a first
+  revision and no RPC, route, tool or button reaches it, so on a fresh install every workflow-scoped verb has
+  no workflow to act on. This is the next step, not a later one.
 * **Live write proof** (post-release, needs the plugin installed and enabled here): one confirmed
   `create_tasks` against a real board, one `handoff`, one `advisor_run` sweep, one `advisor_job enable` and
   its resulting cron tick. Until then `preflight` is unmeasured on a live host and no write path is proven.
@@ -130,6 +134,8 @@ what remains is verification and surface, not core machinery —
 * **Advisor surface in the pane** once that harness exists, and an autonomy-mode control with its own
   confirmation copy.
 * **Event retention** and a migration-4 upgrade test (`TESTING.md` categories 14–15).
+* **Prepared i18n** — `locales/en.yaml` plus `provides_locales` in `plugin.yaml`, and the page's strings
+  behind one catalog (finding A3).
 
 Prefer one complete vertical slice over many half-built features.
 

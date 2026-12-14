@@ -11,8 +11,9 @@ PLUGIN_ID = "hermes-orchestrator"
 VERSION = "0.1.0"
 LABEL = "Orchestrator"
 DESCRIPTION = (
-    "Visual multi-agent orchestration layer above the Hermes Kanban board: workflow DAGs, "
-    "autonomy policy, Needs Attention and replay. Kanban stays the task engine."
+    "Visual multi-agent orchestration over the Hermes Kanban board: workflow DAGs, autonomy "
+    "policy, Needs Attention, drift reconciliation and a bounded recovery advisor. Kanban "
+    "stays the task engine."
 )
 AUTHOR = "Paul Schindler-Saefkow"
 HOMEPAGE = "https://github.com/Noa3/hermes-orchestrator"

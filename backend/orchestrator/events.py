@@ -11,9 +11,12 @@ Shape and rules are ``ARCHITECTURE.md`` § 6. Three properties this module is re
   ``on_kanban_dispatch_tick`` carry task ids, assignees and workspace paths
   (hermes_cli/plugins.py:177-197). Field names are never persisted verbatim into an export we ship.
 
-Retention compaction is deliberately **not** implemented here: replay is a shipped feature
-(component C15, PLAN step 8) and compacting the log before its snapshot format exists would silently
-break it. The table is append-only until then.
+Retention compaction is deliberately **not** implemented here, and neither is the feature that
+reason defers it: replay (ARCHITECTURE.md § 6, component C15) is designed but **not built** — there
+is no ``GET /replay``, no replay RPC and no replay mode. It stays unbuilt in the log's contract
+because this table is the only substrate a replay will ever have, so trimming it before a snapshot
+format exists would make the future replay silently lossy rather than loudly unavailable. The table
+is append-only until both land together.
 """
 
 from __future__ import annotations

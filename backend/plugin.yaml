@@ -11,7 +11,7 @@ manifest_version: 2
 name: hermes-orchestrator
 version: 0.1.0
 label: Orchestrator
-description: "Visual multi-agent orchestration layer above the Hermes Kanban board: workflow DAGs, autonomy policy, Needs Attention and replay. Kanban stays the task engine."
+description: "Visual multi-agent orchestration over the Hermes Kanban board: workflow DAGs, autonomy policy, Needs Attention, drift reconciliation and a bounded recovery advisor. Kanban stays the task engine."
 author: Paul Schindler-Saefkow
 homepage: "https://github.com/Noa3/hermes-orchestrator"
 license: MIT

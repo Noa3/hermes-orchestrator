@@ -1,7 +1,7 @@
 # Hermes Visual Orchestrator
 
 A plugin for [Hermes Agent](https://hermes-agent.nousresearch.com) that turns multi-agent Kanban work
-into something you can see, steer and replay: workflow graphs, an explicit autonomy policy per
+into something you can see, steer and reconcile: workflow graphs, an explicit autonomy policy per
 workflow, a Needs Attention queue, and an append-only event log that explains *why* the board moved —
 without ever becoming a second scheduler.
 
@@ -33,10 +33,16 @@ The two remaining doors are the confirmed ones: `advisor_run` runs one sweep now
 enables the single named cron job `hermes-orchestrator-advisor` — idempotent by name, the user's decision,
 and never installed by loading the plugin. [`API.md`](API.md) lists all of them with their refusal rules.
 
-What is **not** built, stated so nobody has to discover it: a visual workflow editor (the graph renders,
-it is not edited from the page), an advisor *button* (`/advisor`, `advisor_run` and `advisor_job` exist;
-the pane has no DOM test yet, so nothing was clicked on your behalf), an autonomy-mode toggle, and any
-event retention. Above all: **nothing here has been exercised against a live host board.** `preflight`
+What is **not** built, stated so nobody has to discover it. **First, the one that matters: there is no
+door that creates a workflow.** `actions.import_board` writes the first revision and is reached only by
+tests — no RPC method, no route, no tool and no button calls it — so a fresh install can read a board and
+preview an import, but cannot commit one, and every workflow-scoped verb (`create_tasks`, `handoff`,
+`pause`, `reconcile`, `advisor_run`) has nothing to act on until that door lands
+([`REQUIREMENTS.md`](REQUIREMENTS.md) finding A1). Also missing: a visual workflow editor (the graph
+renders, it is not edited from the page), a replay mode (`/events` pages the log with a cursor; there is no
+`GET /replay` and no scrubber), an advisor *button* (`/advisor`, `advisor_run` and `advisor_job` exist; the
+pane has no DOM test yet, so nothing was clicked on your behalf), an autonomy-mode toggle, prepared i18n
+(no `locales/` ships), and any event retention. Above all: **nothing here has been exercised against a live host board.** `preflight`
 says `ready: false` where Hermes is absent, and this repository claims no live-host behaviour. The full
 list with what closing each gap takes is in [`CHANGELOG.md`](CHANGELOG.md) and
 [`TESTING.md`](TESTING.md); [`PLAN.md`](PLAN.md) holds the step table and
@@ -123,6 +129,7 @@ tests/              stdlib unittest suite; each test asserts against the declare
 
 | Read it when | |
 | --- | --- |
+| You are asking whether this meets what was commissioned | [`REQUIREMENTS.md`](REQUIREMENTS.md) — the assignment as numbered requirements, each with its evidence, its status, and the findings that say what is still missing |
 | You are changing behaviour | [`ARCHITECTURE.md`](ARCHITECTURE.md) — invariants I1–I9 are normative, § 17 lists what is deliberately not built |
 | You need the exact host contract | [`COMPATIBILITY.md`](COMPATIBILITY.md) and [`PLUGIN_MINING.md`](PLUGIN_MINING.md) — every Hermes claim carries a file and line; nothing here is a guess about an API |
 | You are calling the plugin | [`API.md`](API.md) — 13 GET routes (including `/drift` and `/advisor`), 11 RPC methods, 7 tools, the event types, and what each door refuses |

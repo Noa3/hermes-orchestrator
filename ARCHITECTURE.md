@@ -150,7 +150,7 @@ Rules:
 - **Retention.** Raw high-volume events (per-tool progress) compact after a configurable window into per-node
   rollups; state transitions, revisions, attention items and approvals are never compacted. Replay reconstructs
   from rollup + checkpoints.
-- **Replay is pure.** `GET /replay?at=<ts>` folds the log up to *t* and returns the same shape as `/graph`,
+- **Replay is pure** — *designed, not built; see § 17.* `GET /replay?at=<ts>` folds the log up to *t* and returns the same shape as `/graph`,
   plus `{"replay": true, "as_of": ts}`. It never calls a mutating tool; the route is registered read-only and a
   test asserts it holds no `dispatch_tool` reference.
 
@@ -433,7 +433,10 @@ The list a reviewer checks a diff against:
 - No LLM-generated coordinates, no React Flow/elkjs/dagre (not in the host, unimportable): our own deterministic
   layered engine, re-implemented from the description in `PLUGIN_MINING.md` P9, GPL code never read as text.
 - No vendor directory. No copyleft or unlicensed text (`THIRD_PARTY_NOTICES.md`).
-- No feature whose backend is absent, no honesty field that nothing renders (R).
+- No feature whose backend is absent, no honesty field that nothing renders (R). The converse is equally
+  forbidden: a backend with no door is unreachable, and an unreachable feature is still a fake feature.
+- No replay mode and no `GET /replay` (§ 6 designs it): the log holds what a fold-up needs, but the fold-up
+  and its snapshot format do not exist, so nothing here claims a timeline scrubber.
 - No reconstruction of chain-of-thought, no rendering of `thinking.delta`/`reasoning.*` as thoughts.
 - No answer to a Hermes approval on the user's behalf.
 

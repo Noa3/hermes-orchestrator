@@ -54,6 +54,15 @@ whose evidence does not exist says so instead of pointing at a lookalike.
 | 14 | Migration upgrade | A database from an older migration applies forward without losing rows | `migrations.apply_migrations` on a fresh file | Gap — there is only one schema generation to upgrade *from*; the test arrives with migration 4 |
 | 15 | Scale | A board larger than the 500-task listing cap | the cap is asserted as a stated gap in `reconcile.sweep` honesty | Gap — deliberately not simulated; "not in the page we read" is reported as such rather than as "task deleted" |
 
+### One thing the matrix does not cover yet
+
+Category 5 proves what a door is *allowed* to do. It does not prove that a door *exists*: a backend action
+with no door at all passes every test in this file, because nothing in the suite asks whether a user can
+reach it. That is how `REQUIREMENTS.md` finding A1 survived a green suite. A reachability check — every
+public action in `actions.py` referenced by at least one of `rpc.py`, `api.py`, `tools.py` — would be the
+natural sixteenth category, and it is **not implemented**; recording it here is cheaper than letting the
+next green run hide it again.
+
 ## What was measured on the installed host
 
 On 2026-12-14, against this machine's Hermes 1.0.2 install (`/opt/hermes-agent`; `install-stamp.json`
