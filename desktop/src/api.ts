@@ -105,13 +105,8 @@ export function inScopedSequence<T>(run: (request: Request) => Promise<T>): Prom
   return scopedSequence(hostScope, run)
 }
 
-/** Whether a read failed because this profile has no backend of ours: the host's plugin gate answers 404
- *  "Plugin not found" for a plugin that is not installed — or not enabled — in the profile a request acts
- *  for (hermes_cli/web_server.py `_plugin_api_runtime_gate`, web_server_dashboard.py
- *  `_plugin_consent_withheld`). The pane is installed once for the app, so it shows in every profile. */
-export function isNotInstalledHere(error: string | null): boolean {
-  return error !== null && /\b404\b/.test(error) && /plugin not found/i.test(error)
-}
+/** "Not set up here": decided in `orchestrator.ts` (pure, tested), re-exported for the pane. */
+export { isNotInstalledHere } from './orchestrator'
 
 /** Whether `ctx.rest` reaches the acting profile: it always goes to the focused chat's owner, so it does
  *  exactly when no orchestrator is chosen, or the chosen one is that owner. */

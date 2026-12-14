@@ -7,6 +7,17 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Fixed
+
+* **A bot without the backend showed an error instead of the way forward.** In the real app the Orchestrator
+  page on such a bot said *backend unreachable /events: 404: {"detail":"Not Found"}* next to tabs that could not
+  work, instead of *Not set up in profile "default"* with the two install lines and *Choose the orchestrator
+  bot*. The pane only recognised the host gate's *404 Plugin not found* (installed but not enabled); a plugin
+  not installed in that profile at all has no route mounted, and FastAPI answers its own *404 Not Found*. Now
+  `orchestrator.isNotInstalledHere` (pure, tested with all three real answers — gate, missing route, RPC
+  *unknown method* — and with a 503 and a network error that are not it) decides, and the text no longer quotes
+  one particular error.
+
 ### Changed
 
 * **At 100 % the page points at the last step.** When the board reports every bound task done and the workflow
@@ -17,6 +28,13 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Tests
 
+* **The orchestrator on a second bot, in the real app** (`orchestrator.second-bot.e2e.ts`, part of
+  `npm run e2e`): the backend only in `alpha` (`install.sh --profile alpha`), the app's gateway serving
+  `default`. The page says it is not set up in default; Settings ▸ Plugins ▸ Orchestrator shows alpha
+  *ready*; chosen, a project, a planning agent running in alpha's own gateway, a plan, one card on the shared
+  board assigned to alpha. Then the files: alpha's plugin database holds the project, the plan and the
+  binding, and default has no plugin database at all. 51 s. This is the setup where the backend lives in one
+  bot and the app serves another; it found the bug above.
 * **The promise, end to end in the real app** (`desktop/e2e/orchestrator.autonomous.e2e.ts`, runs with every
   `npm run e2e`): Settings ▸ *Autonomy for new plans* → Autonomous, a project with a name and a description, one
   *Plan & build* click — and nothing else. The planning agent stores the plan and starts its task through the

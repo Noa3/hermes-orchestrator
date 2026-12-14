@@ -29,7 +29,7 @@ backend has zero third-party dependencies, and the desktop dev dependencies are 
 
 Current verified state on `feat/production-ready`: **456 tests, OK**; import gate **70 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**99 pane tests** green; browser harness **36/36**; desktop E2E **green** in the real app.
+**100 pane tests** green; browser harness **36/36**; desktop E2E **green** in the real app.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
 
@@ -87,6 +87,15 @@ Flakiness, counted: of the last seven full runs (both install variants) six were
 *the planning agent never stored a plan*, its session ended its turn without our tool call — came right after a
 version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
 fixed.
+
+### A second bot — the backend in one profile, the app in another
+
+`desktop/e2e/orchestrator.second-bot.e2e.ts` (part of `npm run e2e`, ~1 min): `hermes profile create alpha
+--clone`, `install.sh --profile alpha` (default gets no backend), the app launched on default. The page must say
+*Not set up in profile "default"*; Settings ▸ Plugins ▸ Orchestrator must show alpha *ready*; chosen, a project,
+*Plan & build* (the agent runs in alpha's own gateway), one card assigned to alpha on the shared board. The end
+is read from the files, not the screen: alpha's `plugin-data/hermes-orchestrator/data.db` holds project, plan and
+binding; default has no plugin database.
 
 ### Autonomous, end to end — the promise in one path
 

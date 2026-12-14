@@ -110,3 +110,17 @@ test('the profiles to choose from are listed once each, local first', () => {
     { profile: '', mode: 'local', connectionId: 'local' },
   ]), ['default', 'Alpha'])
 })
+
+test('"not set up here" is every way a profile without our backend answers — and nothing else', async () => {
+  const { isNotInstalledHere } = await import('../src/orchestrator')
+  // The host's plugin gate: installed but not enabled in that profile.
+  assert.equal(isNotInstalledHere('404: {"detail":"Plugin not found"}'), true)
+  // Not installed in that profile at all: no plugin route is mounted, FastAPI's own 404 (seen in the real app).
+  assert.equal(isNotInstalledHere('/health: 404: {"detail":"Not Found"}'), true)
+  // The RPC read door on a chosen bot without the plugin (JSON-RPC -32601).
+  assert.equal(isNotInstalledHere('unknown method: plugin.hermes-orchestrator.read'), true)
+  // A backend that is there but degraded, or a network failure, is something else.
+  assert.equal(isNotInstalledHere('503: {"ok":false,"gaps":["board not readable"]}'), false)
+  assert.equal(isNotInstalledHere('Failed to fetch'), false)
+  assert.equal(isNotInstalledHere(null), false)
+})

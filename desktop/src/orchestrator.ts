@@ -70,6 +70,17 @@ export function isUnknownMethod(message: string): boolean {
   return /unknown method/i.test(message) || /-32601/.test(message) || /method not found/i.test(message)
 }
 
+/** Whether a read failed because the profile it went to has no backend of ours. Every way that profile answers:
+ *  the host's plugin gate, `404 "Plugin not found"`, for a plugin installed but not enabled there
+ *  (hermes_cli/web_server.py `_plugin_api_runtime_gate`); FastAPI's own `404 "Not Found"` when the plugin is not
+ *  installed there at all, so no plugin route is mounted (seen in the real app on a bot without the backend); and
+ *  "unknown method" from the RPC read door (`isUnknownMethod`). Our backend itself never answers 404 for
+ *  `/health`, which is the read this is asked about. A degraded backend (503) or a network error is not this. */
+export function isNotInstalledHere(error: string | null): boolean {
+  if (error === null) return false
+  return (/\b404\b/.test(error) && /not found/i.test(error)) || isUnknownMethod(error)
+}
+
 export function probeFromAnswer(answer: unknown): ProfileProbe {
   const body = (answer as { ok?: boolean; status?: number; body?: { plugin_version?: unknown } } | null) ?? null
   if (body && body.ok && typeof body.body?.plugin_version === 'string') {
