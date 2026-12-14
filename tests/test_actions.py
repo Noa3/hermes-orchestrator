@@ -114,7 +114,7 @@ class ActionCase(unittest.TestCase):
 
     # --- helpers -----------------------------------------------------------
     def make_workflow(self, *, graph=None, board="default", mode="manual", status="draft",
-                      bindings=None, revision_kwargs=None) -> str:
+                      bindings=None, revision_kwargs=None, key=None) -> str:
         """Write the fixture through one committed transaction.
 
         It must not stay open in ``self.conn``: every action opens its own connection and takes
@@ -123,7 +123,7 @@ class ActionCase(unittest.TestCase):
         head = graph or two_node_plan()
 
         def run(conn):
-            wid = store.ensure_workflow(conn, key=f"wf-{self.id()}", title="Test workflow",
+            wid = store.ensure_workflow(conn, key=key or f"wf-{self.id()}", title="Test workflow",
                                         board=board, actor="tester")["id"]
             store.put_revision(conn, wid, head, base_revision=0, actor="tester",
                                **(revision_kwargs or {}))
@@ -461,6 +461,40 @@ class TestPauseGate(ActionCase):
         resumed = actions.set_pause(wid, origin=origin, paused=False, reason="carry on")
         self.assertTrue(resumed["ok"], resumed["reason"])
         self.assertEqual(store.get_workflow(self.conn, wid)["status"], "running")
+
+    def test_resuming_a_plan_that_never_created_a_card_does_not_claim_it_is_running(self) -> None:
+        """The old resume said `running` whenever a head revision existed.
+
+        Define a workflow, pause it, resume it: three clicks, and the list announced a workflow with work
+        in progress over zero cards. Resuming now puts back what the pause took away.
+        """
+        wid = self.make_workflow()  # draft, validated, never started
+        origin = Origin.ui(rpc="orchestrator.pause", confirmed=True)
+        actions.set_pause(wid, origin=origin, paused=True)
+        resumed = actions.set_pause(wid, origin=origin, paused=False)
+        self.assertEqual("draft", store.get_workflow(self.conn, wid)["status"],
+                         "a workflow that created nothing is not running")
+        self.assertIn("draft", resumed["reason"])
+
+    def test_resume_restores_the_status_the_pause_recorded(self) -> None:
+        """Pause over a blocked workflow and resume it: it is still blocked, not suddenly running."""
+        wid = self.make_workflow(status="blocked", bindings={"n1": "t-1"})
+        origin = Origin.ui(rpc="orchestrator.pause", confirmed=True)
+        actions.set_pause(wid, origin=origin, paused=True)
+        actions.set_pause(wid, origin=origin, paused=False)
+        self.assertEqual("blocked", store.get_workflow(self.conn, wid)["status"])
+
+    def test_resume_without_a_pause_record_says_how_it_decided(self) -> None:
+        """Workflows paused before this existed have nothing to restore from, so the fallback is shown."""
+        for bindings, expected in (({"n1": "t-1"}, "running"), ({}, "draft")):
+            with self.subTest(cards=bool(bindings)):
+                # A second workflow needs a fresh key, which make_workflow derives from the test id.
+                wid = self.make_workflow(bindings=bindings, key=f"wf-{self.id()}-{expected}")
+                self.pause(wid)  # writes the status directly: no orchestrator.control.paused event
+                out = actions.set_pause(wid, origin=Origin.ui(rpc="orchestrator.pause",
+                                                              confirmed=True), paused=False)
+                self.assertEqual(expected, out["effect"]["status"])
+                self.assertIn("no readable pause record", str(out["effect"]))
 
 
 class TestHandoff(ActionCase):

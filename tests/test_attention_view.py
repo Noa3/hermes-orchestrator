@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _support import actions, db, kanban_view, store, views
+from _support import actions, db, kanban_view, reconcile, store, views
 
 DDL = """
 CREATE TABLE tasks (
@@ -181,6 +181,50 @@ class AttentionView(unittest.TestCase):
         self.assertEqual(1, alpha["attention"]["open"])
         self.assertEqual(0, alpha["attention"]["resolved"])
         self.assertEqual(1, status["attention_totals"]["open"])
+
+    # --- progress: where the work got to, separate from the control state --------
+    def _project(self, workflow, node, state, *, task="t-1", seen_at="2026-12-14T09:00:00+00:00"):
+        """Write the projection row a sweep would have written, using the Reconciler's own writer."""
+        def write(conn):
+            reconcile._upsert_projection(conn, workflow_id=workflow["id"], node_id=node,
+                                        kanban_task_id=task, kanban_status="done" if state == "done" else "ready",
+                                        lease_state=None, derived_state=state, basis="test fixture",
+                                        seen_at=seen_at)
+        db.with_write(write)
+
+    def _progress_of(self, workflow):
+        one = views.status(workflow_id=workflow["id"])
+        return one["workflows"][0]
+
+    def test_progress_says_how_far_the_work_got_without_touching_the_control_state(self) -> None:
+        self._project(self.alpha, "n1", "done")
+        self._project(self.alpha, "n2", "ready")
+        row = self._progress_of(self.alpha)
+        self.assertEqual({"done": 1, "ready": 1}, row["progress"]["states"])
+        self.assertEqual(1, row["progress"]["done"])
+        self.assertFalse(row["progress"]["all_done"], "one card open is not a finished workflow")
+        self.assertIn("last sweep", row["progress"]["basis"])
+        self.assertIn("status", row)
+
+    def test_a_workflow_reads_as_finished_only_when_every_projection_says_done(self) -> None:
+        self._project(self.alpha, "n1", "done", task="t-1", seen_at="2026-12-14T09:00:00+00:00")
+        self._project(self.alpha, "n2", "done", task="t-2", seen_at="2026-12-14T09:05:00+00:00")
+        row = self._progress_of(self.alpha)
+        self.assertEqual(2, row["progress"]["projected_nodes"])
+        self.assertTrue(row["progress"]["all_done"])
+        self.assertEqual("2026-12-14T09:05:00+00:00", row["progress"]["seen_at"],
+                         "the freshest read, so a person can tell how old the claim is")
+        # REQUIREMENTS.md A16: nothing in this product sets `completed`. When a door does, this
+        # assertion is the one that has to change deliberately rather than by accident.
+        self.assertNotEqual("completed", row["status"],
+                            "progress is derived; the status column still has no writer for completion")
+
+    def test_nothing_projected_is_not_the_same_as_finished(self) -> None:
+        """A workflow whose cards have never been read must never greet you as done."""
+        row = self._progress_of(self.alpha)
+        self.assertEqual(0, row["progress"]["projected_nodes"])
+        self.assertFalse(row["progress"]["all_done"])
+        self.assertIsNone(row["progress"]["seen_at"])
 
     def test_missing_table_is_a_gap_not_a_fabricated_empty_list(self) -> None:
         """The suite always migrates; production may not have gotten there yet."""

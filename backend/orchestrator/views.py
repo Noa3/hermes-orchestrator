@@ -46,6 +46,40 @@ def _projection(conn, workflow_id: str) -> list[dict[str, Any]]:
         " FROM projection WHERE workflow_id = ? ORDER BY node_id", (workflow_id,)).fetchall()]
 
 
+def _progress(projection: list[dict[str, Any]]) -> dict[str, Any]:
+    """Where the work actually got to, read from the projection the last sweep wrote.
+
+    This exists because ``workflow.status`` is a **control** state — draft, running, paused — and nothing
+    in this product ever sets it to ``completed`` or ``abandoned`` (REQUIREMENTS.md A16). Without this
+    block a workflow whose every card is finished reads exactly like one that has not started, which is
+    the opposite of what § 8's node machine was built to tell a person.
+
+    Derived, never asserted: ``basis`` says where the numbers came from and ``seen_at`` when, so a
+    projection that predates a board change reads as stale instead of as truth.
+    """
+    counts: dict[str, int] = {}
+    seen_at = ""
+    for row in projection:
+        state = str(row.get("derived_state") or "unknown")
+        counts[state] = counts.get(state, 0) + 1
+        if str(row.get("seen_at") or "") > seen_at:
+            seen_at = str(row.get("seen_at") or "")
+    projected = len(projection)
+    done = counts.get("done", 0)
+    return {
+        "projected_nodes": projected,
+        "states": counts,
+        "done": done,
+        # Both parts have to hold: something was projected, and every projection is `done` — which also
+        # excludes the `unknown` the Reconciler writes when it could not read the task at all.
+        "all_done": bool(projected) and done == projected,
+        "cancelled_or_failed": counts.get("cancelled", 0) + counts.get("failed", 0),
+        "seen_at": seen_at or None,
+        "basis": ("the projection the last sweep wrote; a board change since then is not in these "
+                  "numbers — this is a read, not a subscription"),
+    }
+
+
 def status(workflow_id: str | None = None, *, include_preflight: bool = False,
            ctx: Any = None) -> dict[str, Any]:
     """Workflows, their mode, event totals, and a fresh read of the bound Kanban tasks."""
@@ -62,6 +96,7 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                 head_row = conn.execute(
                     "SELECT revision, content_hash, created_at, created_by FROM workflow_revision"
                     " WHERE workflow_id = ? ORDER BY revision DESC LIMIT 1", (wid,)).fetchone()
+                projection_rows = _projection(conn, wid)
                 payloads.append({
                     "workflow_id": wid,
                     "key": row.get("key"),
@@ -74,8 +109,9 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                                for k in ("mode", "unattended", "source")},
                     "events": events_mod.counts(conn, workflow_id=wid),
                     "bindings": _bindings(conn, wid),
-                    "projection": _projection(conn, wid),
+                    "projection": projection_rows,
                     "attention": _attention_counts(conn, wid),
+                    "progress": _progress(projection_rows),
                 })
             totals = events_mod.counts(conn)
             cursor = events_mod.latest(conn)

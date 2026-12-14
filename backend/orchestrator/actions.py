@@ -1791,11 +1791,31 @@ def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "
         return _deny(origin, "pause_resume", decision, workflow_id=workflow_id, unmet=unmet,
                      gaps=[PAUSE_SCOPE], effect={"status": current, "kanban_writes": "none"})
 
-    to = "paused" if paused else ("running" if ctx["head"] else "validated")
     text = (reason or ("paused from the desktop control" if paused
                        else "resumed from the desktop control"))[:400]
 
     def run(conn):
+        # What to resume *to*, decided from a fact rather than from the shape of the plan. The previous
+        # line read "running if there is a head revision", which announced work in a workflow that has
+        # never created a card: define a plan, pause it, resume it, and the list said `running` over zero
+        # tasks. Whether a card exists is readable, and it is the only part of the old guess that means
+        # anything; we still do not pretend to remember the exact status the pause interrupted.
+        started = conn.execute("SELECT 1 FROM node_task_binding WHERE workflow_id = ? LIMIT 1",
+                               (workflow_id,)).fetchone() is not None
+        remembered = None
+        prior = conn.execute(
+            "SELECT payload FROM event WHERE workflow_id = ? AND type = ? ORDER BY id DESC LIMIT 1",
+            (workflow_id, "orchestrator.control.paused")).fetchone()
+        if prior:
+            try:
+                candidate = str(json.loads(prior["payload"] or "{}").get("from_status") or "")
+            except (TypeError, ValueError):
+                candidate = ""
+            remembered = candidate if candidate in model.WORKFLOW_STATUSES else None
+        to = "paused" if paused else (remembered or ("running" if started else "draft"))
+        basis = (f"the status the pause recorded: {remembered}" if remembered else
+                 f"no readable pause record, so derived from whether this workflow ever created a "
+                 f"card: {started}")
         result = store_mod.set_status(conn, workflow_id, to, reason=text, actor=origin.actor,
                                       source=origin.event_source)
         cursor = events_mod.append_event(
@@ -1803,9 +1823,11 @@ def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "
             type="orchestrator.control.paused" if paused else "orchestrator.control.resumed",
             workflow_id=workflow_id, board=ctx["board"], actor=origin.actor, reason=text,
             payload={"from_status": current, "to_status": to, "scope": PAUSE_SCOPE,
-                     "kanban_writes": "none", "board_still_dispatches": True})
-        return {"status_row": result, "cursor": cursor}
+                     "kanban_writes": "none", "board_still_dispatches": True,
+                     "resume_basis": None if paused else basis})
+        return {"status_row": result, "cursor": cursor, "status": to, "basis_note": basis}
     done = db_mod.with_write(run)
+    to = done["status"]
 
     return _result(origin, "pause_resume", ok=True,
                    reason=f"{'paused' if paused else 'resumed'} our control plane for {workflow_id}"
@@ -1814,6 +1836,8 @@ def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "
                    effect={"status": to, "previous_status": current,
                            "kanban_writes": "none — this writes our workflow row only",
                            "board_still_dispatches": True, "event_id": done["cursor"],
-                           "restore_note": "resuming sets the status to running; we do not guess the "
-                                          "status the workflow had before the pause — Kanban is the "
-                                          "source of truth for the work itself (I7)"})
+                           "restore_note": "resuming returns the status the pause recorded; with no "
+                                          "readable pause record it falls back to `running` when a card "
+                                          "exists and `draft` when none does. Kanban remains the source "
+                                          f"of truth for the work itself (I7); this resume used: "
+                                          f"{done['basis_note']}"})

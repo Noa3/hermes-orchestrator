@@ -129,6 +129,11 @@ only verification and surface — one core door is missing.
   `orchestrator_define_workflow` agent tool — 19 new tests, including a new `tests/test_reachability.py`
   (category 16) that fails whenever a verb exists with no door, which is the class of bug A1 was. The
   remaining half of A1 is **the button**, now tracked with the DOM harness below rather than as a blocker.
+* **Decide what "finished" means in our own status column.** Step 11 continued a real workflow to its last
+  card and the read model now shows it (`progress.all_done`), but `workflow.status` still says `running`:
+  `completed` and `abandoned` have no writer, and `validated`/`blocked` never get set either
+  (`REQUIREMENTS.md` A16). That is a § 8 decision — may a sweep declare a workflow finished, and does a new
+  revision reopen it — so it is written down rather than guessed at.
 * **Build the door that performs a recovery — and spends the budget.** Step 10 proved the asking half end
   to end (a real failure, one proposal per open item, the person's answer landing as a real comment) and
   proved the other half is missing: no verb creates the bounded recovery or writes the `attempt` row the

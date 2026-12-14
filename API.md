@@ -59,7 +59,7 @@ Handlers are called as `handler(params, *, session_id, **kwargs)` and must retur
 
 | Name | Kind | Params | Notes |
 | --- | --- | --- | --- |
-| `status` | read | `workflow_id?`, `include_preflight?` | Same builder as `GET /status` |
+| `status` | read | `workflow_id?`, `include_preflight?` | Same builder as `GET /status`. Each workflow carries a `progress` block derived from the projection the last sweep wrote — `projected_nodes`, `states`, `done`, `all_done`, `cancelled_or_failed`, `seen_at`, `basis` — because `status` is a **control** state and nothing sets it to `completed` (REQUIREMENTS.md A16). Second resolution: two sweeps inside one second share a `seen_at` |
 | `events` | read | `after`, `limit`, `workflow_id?`, `types?` | Cursor is ours, not the board's |
 | `preflight` | read | `persist?` | Capability probe. Over HTTP it never persists; over RPC the snapshot may be stored (`persist`, default true), because that is the mutation-capable door |
 | `validate_revision` | read | `workflow_id`, `caller?` | The report `GET /workflows/{id}/validate` gives, byte for byte, plus one audit row: asking *"may this be applied now"* through a door an actor chose is worth recording (I5), and a policy question that leaves no trace is how a refusal gets rehearsed and then denied |
@@ -69,7 +69,7 @@ Handlers are called as `handler(params, *, session_id, **kwargs)` and must retur
 | `create_tasks` | **write** | `workflow_id`, `confirmed` | Creates the Kanban tasks a validated revision describes, for nodes that have none. Refuses in Manual mode without `confirmed`; refuses to create anything when the validator reports an error — including a workflow board the host does not have, checked against the host's own board list rather than the one this call is about to use; replay-safe per idempotency key |
 | `handoff` | **write** | `workflow_id`, `verb` (`comment`/`link`/`review`/`unblock`), `node_id` or `kanban_task_id`, payload, `confirmed` | Only ever against a task bound to this workflow; the four verbs are the four the host actually offers |
 | `attention_reply` | **write** | `attention_id`, `text`, `resolve?`, `confirmed` | Posts a `kanban_comment` on the exact task that raised the item. Needs a task-bound item and a live host tool |
-| `pause` | **write** | `workflow_id`, `paused`, `reason?`, `confirmed` | Ours only: it stops *this plugin* from taking its next step; ready tasks keep being dispatched by Hermes |
+| `pause` | **write** | `workflow_id`, `paused`, `reason?`, `confirmed` | Ours only: it stops *this plugin* from taking its next step — both Kanban doors, `create_tasks` and `handoff`, refuse with *"the workflow is paused"* before any Kanban call; ready tasks keep being dispatched by Hermes. Resuming restores the status the pause recorded (`orchestrator.control.paused` → `from_status`); with no readable pause record it falls back to `running` if the workflow ever created a card and `draft` if it never did, and says which in `effect.restore_note` |
 | `reconcile` | read | `workflow_id?`, `board?` | Drift report, nothing repaired |
 | `advisor` | read | `workflow_id?`, `limit?` | The advisor's own read model |
 | `advisor_run` | **write (ours only)** | `workflow_id?`, `confirmed` | Runs one sweep now. Writes attention items, attempts, events and decisions — never a Kanban row, never a dispatch. Refusal text: `confirmed is required: a sweep reads the board again and opens Needs Attention items in our own log (it never edits a Kanban task)` |
