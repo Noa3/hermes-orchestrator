@@ -4,11 +4,14 @@ import test from 'node:test'
 import {
   archiveProjectParams,
   assignAgentParams,
+  completeWorkflowParams,
   createProjectParams,
   defineWorkflowParams,
   deleteProjectParams,
   importBoardParams,
   parseGraphText,
+  projectLinkParams,
+  projectUnlinkParams,
   renameProjectParams,
   restoreProjectParams,
   setPolicyParams,
@@ -82,6 +85,20 @@ test('deleteProjectParams carries the second lock the handler demands', () => {
   const params = deleteProjectParams({ projectId: 'pr-1' })
   assert.equal(params.confirmed, true)
   assert.equal(params.intent, 'delete')
+})
+
+test('projectLinkParams and projectUnlinkParams send both ids and a literal true', () => {
+  assert.deepEqual(projectLinkParams({ projectId: 'pr-1', workflowId: 'wf-1' }),
+    { project_id: 'pr-1', workflow_id: 'wf-1', confirmed: true })
+  assert.deepEqual(projectUnlinkParams({ projectId: 'pr-1', workflowId: 'wf-1' }),
+    { project_id: 'pr-1', workflow_id: 'wf-1', confirmed: true })
+})
+
+test('completeWorkflowParams needs no second lock and omits an empty reason', () => {
+  const params = completeWorkflowParams({ workflowId: 'wf-1' })
+  assert.equal(params.confirmed, true)
+  assert.equal('intent' in params, false, 'completing deletes nothing, so it takes only the tick')
+  assert.equal('reason' in params, false)
 })
 
 test('parseGraphText accepts a plan with nodes and optional edges', () => {

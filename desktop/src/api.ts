@@ -20,10 +20,13 @@ import { host, type PluginContext } from '@hermes/plugin-sdk'
 import {
   archiveProjectParams,
   assignAgentParams,
+  completeWorkflowParams,
   createProjectParams,
   defineWorkflowParams,
   deleteProjectParams,
   importBoardParams,
+  projectLinkParams,
+  projectUnlinkParams,
   renameProjectParams,
   restoreProjectParams,
   setPolicyParams,
@@ -519,6 +522,9 @@ export const RPC = {
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
   projectRestore: `plugin.${PLUGIN_ID}.project_restore`,
   projectDelete: `plugin.${PLUGIN_ID}.project_delete`,
+  projectLink: `plugin.${PLUGIN_ID}.project_link`,
+  projectUnlink: `plugin.${PLUGIN_ID}.project_unlink`,
+  workflowComplete: `plugin.${PLUGIN_ID}.workflow_complete`,
 } as const
 
 /** One send for all four verbs: POST semantics over the gateway door, since this plugin has no POST
@@ -623,6 +629,16 @@ export const mutations = {
   /** The one project verb that removes rows: its payload carries `intent: 'delete'` as a second lock. */
   projectDelete: (input: { projectId: string }) =>
     send(RPC.projectDelete, deleteProjectParams(input)),
+
+  /** Put a plan into a project. Both sides must exist; linking twice is not an error. */
+  projectLink: (input: { projectId: string; workflowId: string }) =>
+    send(RPC.projectLink, projectLinkParams(input)),
+  projectUnlink: (input: { projectId: string; workflowId: string }) =>
+    send(RPC.projectUnlink, projectUnlinkParams(input)),
+
+  /** Finish a workflow. The answer names the bound cards that still look unfinished, as gaps. */
+  completeWorkflow: (input: { workflowId: string; reason?: string }) =>
+    send(RPC.workflowComplete, completeWorkflowParams(input)),
 }
 
 /** The one polling rule the pane follows, stated once (ARCHITECTURE.md § 13): the cursor is a

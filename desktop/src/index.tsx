@@ -121,6 +121,9 @@ const VERB = {
   projectArchive: bare(RPC.projectArchive),
   projectRestore: bare(RPC.projectRestore),
   projectDelete: bare(RPC.projectDelete),
+  projectLink: bare(RPC.projectLink),
+  projectUnlink: bare(RPC.projectUnlink),
+  workflowComplete: bare(RPC.workflowComplete),
 } as const
 
 /** The four autonomy modes, in the order `policy.MODES` declares them. Hard-coded here (rather than read
@@ -842,9 +845,9 @@ function Field({
  *  * the delete sentence says the plans are kept, because that is the fear a person actually has when
  *    pressing it, and the backend's answer names them as `kept_workflows`.
  */
-type ProjectAction = 'archive' | 'restore' | 'delete' | 'rename'
+type ProjectAction = 'archive' | 'restore' | 'delete' | 'rename' | 'link'
 
-function ProjectBar({ api }: { api: Api }): JSX.Element {
+function ProjectBar({ api, workflows }: { api: Api; workflows: WorkflowSummary[] }): JSX.Element {
   const t = useT()
   const [read, reload] = useResource(() => api.projects({ includeArchived: true }), [])
   const mutation = useMutation()
@@ -856,6 +859,8 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
   /** The name typed for a rename. Kept apart from the create form's `name` so switching between them
    *  cannot silently send one target's text to another. */
   const [renameTo, setRenameTo] = useState('')
+  /** The plan chosen for a link, from the workflows the page already read — never a typed id. */
+  const [linkWorkflow, setLinkWorkflow] = useState('')
 
   const rows = read.data?.projects ?? []
   const busy = mutation.outcome.phase === 'running'
@@ -933,6 +938,17 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
             >
               {t('project.rename')}
             </button>
+            <button
+              type="button"
+              style={S.button}
+              onClick={() => {
+                setAck(false)
+                setLinkWorkflow(workflows[0]?.workflow_id ?? '')
+                setPending({ kind: 'link', id: p.project_id, name: p.name, count: p.workflow_count })
+              }}
+            >
+              {t('project.link')}
+            </button>
             {p.status === 'archived' ? (
               <button
                 type="button"
@@ -974,6 +990,31 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
                 <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); afterWrite() }} />
               ) : (
                 <>
+                  {pending.kind === 'link' && (
+                    workflows.length === 0 ? (
+                      <div style={S.empty}>{t('project.noWorkflows')}</div>
+                    ) : (
+                      <label style={{ ...S.version, display: 'block', marginBottom: '0.3rem' }}>
+                        {t('project.pickWorkflow')}{' '}
+                        <select
+                          aria-label={t('project.pickWorkflow')}
+                          style={S.select}
+                          value={linkWorkflow}
+                          disabled={busy}
+                          onChange={(e) => {
+                            setLinkWorkflow(e.target.value)
+                            setAck(false)
+                          }}
+                        >
+                          {workflows.map((w) => (
+                            <option key={w.workflow_id} value={w.workflow_id}>
+                              {w.title ?? w.key ?? w.workflow_id}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )
+                  )}
                   {pending.kind === 'rename' && (
                     <Field label={t('project.name')} value={renameTo} onChange={setRenameTo} />
                   )}
@@ -981,11 +1022,15 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
                     ack={ack}
                     onAck={setAck}
                     disabled={
-                      pending.kind === 'rename' && renameTo.trim() === ''
-                        ? t('project.nameRequired')
-                        : pending.kind === 'rename' && renameTo.trim() === pending.name
-                          ? t('project.renameSame')
-                          : null
+                      pending.kind === 'link' && workflows.length === 0
+                        ? t('project.noWorkflows')
+                        : pending.kind === 'link' && linkWorkflow === ''
+                          ? t('project.pickWorkflow')
+                          : pending.kind === 'rename' && renameTo.trim() === ''
+                            ? t('project.nameRequired')
+                            : pending.kind === 'rename' && renameTo.trim() === pending.name
+                              ? t('project.renameSame')
+                              : null
                     }
                     busy={busy}
                     buttonLabel={
@@ -995,7 +1040,9 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
                           ? `Send ${VERB.projectRestore}`
                           : pending.kind === 'rename'
                             ? `Send ${VERB.projectRename}`
-                            : `Send ${VERB.projectDelete}`
+                            : pending.kind === 'link'
+                              ? `Send ${VERB.projectLink}`
+                              : `Send ${VERB.projectDelete}`
                     }
                     onClick={() => {
                       const target = pending
@@ -1008,7 +1055,9 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
                                 ? api.mutate.projectRestore({ projectId: target.id })
                                 : target.kind === 'rename'
                                   ? api.mutate.projectRename({ projectId: target.id, name: renameTo.trim() })
-                                  : api.mutate.projectDelete({ projectId: target.id }),
+                                  : target.kind === 'link'
+                                    ? api.mutate.projectLink({ projectId: target.id, workflowId: linkWorkflow })
+                                    : api.mutate.projectDelete({ projectId: target.id }),
                           `${target.kind} ${target.id}`,
                         )
                         .then(afterWrite)
@@ -1016,8 +1065,10 @@ function ProjectBar({ api }: { api: Api }): JSX.Element {
                   >
                     {t(`project.ack.${pending.kind}`, {
                       name: pending.name,
+                      project: pending.name,
                       count: pending.count,
                       to: renameTo.trim(),
+                      plan: workflows.find((w) => w.workflow_id === linkWorkflow)?.title ?? linkWorkflow,
                     })}
                   </ConfirmControl>
                 </>
@@ -1686,6 +1737,70 @@ function PolicyControl({ api, workflow, reloadStatus }: {
           }}
         >
           {t('policy.ack', { plugin: PLUGIN_ID, from: current ?? 'unknown', to: mode })}
+        </ConfirmControl>
+      )}
+    </span>
+  )
+}
+
+/** Finish a workflow — the verb the goal names ("abschließen") and the pane did not have.
+ *
+ *  Two honesty rules are structural here:
+ *
+ *  * the status shown is the re-read `/status` value, never "completed" because it was clicked: the
+ *    backend can refuse, and then nothing moved;
+ *  * the acknowledgement says Kanban stays the truth. Completing writes our status column and reports
+ *    every bound card the last board read still shows unfinished as a gap — it does not claim the work
+ *    is done, and the pane must not look as if it does.
+ */
+function CompleteControl({ api, workflow, reloadStatus }: {
+  api: Api
+  workflow: WorkflowSummary | null
+  reloadStatus: () => void
+}): JSX.Element {
+  const t = useT()
+  const mutation = useMutation()
+  const [ack, setAck] = useState(false)
+
+  useEffect(() => {
+    setAck(false)
+    mutation.reset()
+  }, [workflow?.workflow_id])
+
+  if (workflow === null) {
+    return <span style={{ ...S.badge, cursor: 'default' }}>{t('complete.noWorkflow')}</span>
+  }
+
+  const busy = mutation.outcome.phase === 'running'
+  const alreadyDone = workflow.status === 'completed'
+
+  return (
+    <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
+      <span style={S.badge}>{t('complete.status', { status: workflow.status ?? 'unknown' })}</span>
+      {mutation.outcome.phase === 'settled' ? (
+        <div style={{ ...S.card, maxWidth: 620, marginBottom: 0 }}>
+          <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
+        </div>
+      ) : (
+        <ConfirmControl
+          ack={ack}
+          onAck={setAck}
+          disabled={alreadyDone ? t('complete.alreadyDone') : null}
+          busy={busy}
+          buttonLabel={t('complete.send')}
+          onClick={() => {
+            void mutation
+              .run(
+                () => api.mutate.completeWorkflow({ workflowId: workflow.workflow_id }),
+                `${VERB.workflowComplete} ${workflow.workflow_id}`,
+              )
+              .then(() => {
+                setAck(false)
+                reloadStatus()
+              })
+          }}
+        >
+          {t('complete.ack', { name: workflow.title ?? workflow.workflow_id })}
         </ConfirmControl>
       )}
     </span>
@@ -2661,12 +2776,13 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
       <div style={{ ...S.head, alignItems: 'flex-start', margin: '0.5rem 0 0' }}>
         <PauseControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} pausedMeans={pausedMeans} />
         <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
+        <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
       </div>
 
       {/* The filing system sits above the panes: a project is what the person manages, so it must be
           reachable from every tab rather than from one of them. */}
       <div style={{ margin: '0.75rem 0' }}>
-        <ProjectBar api={api} />
+        <ProjectBar api={api} workflows={workflows} />
       </div>
 
       <p style={S.note}>

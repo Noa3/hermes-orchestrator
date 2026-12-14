@@ -112,6 +112,22 @@ export function deleteProjectParams(input: { projectId: string }): Record<string
   return { project_id: input.projectId, intent: 'delete', confirmed: true }
 }
 
+export function projectLinkParams(input: { projectId: string; workflowId: string }): Record<string, unknown> {
+  return { project_id: input.projectId, workflow_id: input.workflowId, confirmed: true }
+}
+
+export function projectUnlinkParams(input: { projectId: string; workflowId: string }): Record<string, unknown> {
+  return { project_id: input.projectId, workflow_id: input.workflowId, confirmed: true }
+}
+
+/** Finishing a workflow. No second lock: `intent` was the exception for a verb that deletes rows, and
+ *  completing one deletes nothing — it writes our status and reports what still looks unfinished. */
+export function completeWorkflowParams(input: { workflowId: string; reason?: string }): Record<string, unknown> {
+  const params: Record<string, unknown> = { workflow_id: input.workflowId, confirmed: true }
+  if (input.reason) params.reason = input.reason
+  return params
+}
+
 /** Parse the graph the person typed into the create form. Returns the payload or the reason it cannot be
  *  sent — never throws, because a half-typed JSON document is a normal state of a form, not a crash. */
 export function parseGraphText(text: string):

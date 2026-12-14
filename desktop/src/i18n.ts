@@ -180,6 +180,19 @@ const en: Messages = {
   'project.ack.delete': 'I understand this removes the project “{name}” from this plugin’s database. Its plans are NOT deleted — they are kept and merely unlinked. No Kanban task, no file and no agent profile is touched.',
   'project.ack.rename': 'I understand this renames the project “{name}” to “{to}”. Only its name changes; its plans, their revisions and every Kanban task stay exactly as they are.',
   'project.renameSame': 'that is already the project’s name',
+  'project.link': 'Link plan',
+  'project.unlink': 'Unlink',
+  'project.pickWorkflow': 'plan to link',
+  'project.noWorkflows': 'no plan exists yet — create one in the Graph tab first, then file it here',
+  'project.ack.link': 'I understand this files “{plan}” under “{project}”. It changes one link row; the plan and every Kanban task stay exactly as they are.',
+  'project.ack.unlink': 'I understand this takes “{plan}” out of “{project}”. The plan itself is untouched — only the link goes.',
+
+  // ── completing a workflow ───────────────────────────────────────────────────
+  'complete.noWorkflow': 'no workflow selected — completing is per workflow',
+  'complete.status': 'status (re-read): {status}',
+  'complete.alreadyDone': 'this workflow already reads completed',
+  'complete.send': 'Send workflow_complete',
+  'complete.ack': 'I understand this marks “{name}” completed in this plugin’s own status column. Kanban stays the truth about the work: every bound card the last board read still shows unfinished is reported back as a gap, not hidden.',
 
   // ── errors ──────────────────────────────────────────────────────────────────
   'error.noSession': 'The host has not opened a session yet, so this read cannot run.',
@@ -313,6 +326,18 @@ const de: Messages = {
   'project.ack.delete': 'Ich verstehe, dass dies das Projekt „{name}" aus der Datenbank dieses Plugins entfernt. Seine Pläne werden NICHT gelöscht — sie bleiben und werden nur entkoppelt. Keine Kanban-Aufgabe, keine Datei und kein Agentenprofil wird berührt.',
   'project.ack.rename': 'Ich verstehe, dass dies das Projekt „{name}" in „{to}" umbenennt. Es ändert sich nur der Name; seine Pläne, deren Revisionen und jede Kanban-Aufgabe bleiben, wie sie sind.',
   'project.renameSame': 'das ist bereits der Name des Projekts',
+  'project.link': 'Plan zuordnen',
+  'project.unlink': 'Zuordnung lösen',
+  'project.pickWorkflow': 'zuzuordnender Plan',
+  'project.noWorkflows': 'es existiert noch kein Plan — lege zuerst einen im Graph-Tab an und ordne ihn dann hier zu',
+  'project.ack.link': 'Ich verstehe, dass dies „{plan}" unter „{project}" ablegt. Es ändert eine Verknüpfungszeile; der Plan und jede Kanban-Aufgabe bleiben, wie sie sind.',
+  'project.ack.unlink': 'Ich verstehe, dass dies „{plan}" aus „{project}" herausnimmt. Der Plan selbst bleibt unberührt — nur die Verknüpfung geht.',
+
+  'complete.noWorkflow': 'kein Workflow gewählt — Abschließen gilt pro Workflow',
+  'complete.status': 'Status (neu gelesen): {status}',
+  'complete.alreadyDone': 'dieser Workflow liest bereits „completed"',
+  'complete.send': 'workflow_complete senden',
+  'complete.ack': 'Ich verstehe, dass dies „{name}" in der Statusspalte dieses Plugins als abgeschlossen markiert. Kanban bleibt die Wahrheit über die Arbeit: jede gebundene Karte, die der letzte Board-Lesestand als unfertig zeigt, wird als Lücke gemeldet und nicht versteckt.',
 
   'error.noSession': 'Der Host hat noch keine Sitzung geöffnet, daher kann dieses Lesen nicht laufen.',
   'error.rpcMissing': 'Diese Host-Version bietet den Aufruf für diese Aktion nicht an.',
