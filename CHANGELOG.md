@@ -9,6 +9,9 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Fixed
 
+* **`/projects` read the Kanban board once per project** — the slowest read in the pane (60 ms at 40 projects,
+  growing with each one). One board listing now serves every project of a read (25 ms; a test holds it to one
+  listing for five started projects).
 * **A bot without the backend showed an error instead of the way forward.** In the real app the Orchestrator
   page on such a bot said *backend unreachable /events: 404: {"detail":"Not Found"}* next to tabs that could not
   work, instead of *Not set up in profile "default"* with the two install lines and *Choose the orchestrator
@@ -28,6 +31,11 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Tests
 
+* **Performance, measured against written budgets** (REQUIREMENTS 38.25 was *not met*: nothing was measured).
+  `tools/perf_check.py` builds a large install on a real Kanban database and times every read the pane makes —
+  all p95 ≤ 30 ms against budgets of 30–600 ms; the harness checks that the largest plan the Validator admits is
+  drawn in 70 ms (budget 1.5 s) with a 24 MB page heap, and that the pane reads 15 times a minute when nothing
+  runs. Numbers and method in TESTING.md § Performance.
 * **An update while the gateway runs** (clean VM, `hermes serve` running since before the update): `hermes
   plugins update` replaced 0.5.6 by 0.5.8 and Hermes reloaded the plugin in place (*active in the running
   gateway now: hooks; deferred: tools (next session)*); `tools/live_smoke.py` against that same running gateway

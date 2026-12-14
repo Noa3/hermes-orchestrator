@@ -420,7 +420,8 @@ _WAITING_STATES = ("pending", "ready")
 _STUCK_STATES = ("blocked", "failed", "stale")
 
 
-def _project_progress(conn: Any, workflow_ids: list[str]) -> dict[str, Any]:
+def _project_progress(conn: Any, workflow_ids: list[str], board_cache: dict[Any, Any] | None = None
+                      ) -> dict[str, Any]:
     """How far a project's plans got, for the project card. Deterministic; no model call.
 
     Planned work is the task-type nodes of each linked plan's *head* revision (a terminal or control node
@@ -430,7 +431,9 @@ def _project_progress(conn: Any, workflow_ids: list[str]) -> dict[str, Any]:
     """
     planned = done = active = waiting = stuck = not_started = 0
     per_workflow: list[dict[str, Any]] = []
-    board_cache: dict[Any, Any] = {}  # one board listing for all of a project's plans
+    # One board listing per board for everything this read covers: the caller passes one cache for all its
+    # projects (40 projects once meant 40 listings — tools/perf_check.py).
+    board_cache = {} if board_cache is None else board_cache
     for wid in workflow_ids:
         wf = store_mod.get_workflow(conn, wid)
         head = conn.execute("SELECT revision, graph FROM workflow_revision WHERE workflow_id = ?"
@@ -491,7 +494,8 @@ def projects(*, include_archived: bool = False) -> dict[str, Any]:
         for link in conn.execute("SELECT project_id, workflow_id FROM project_workflow"
                                  " ORDER BY linked_at, workflow_id").fetchall():
             links.setdefault(str(link["project_id"]), []).append(str(link["workflow_id"]))
-        progress = {str(r["project_id"]): _project_progress(conn, links.get(str(r["project_id"]), []))
+        shared: dict[Any, Any] = {}
+        progress = {str(r["project_id"]): _project_progress(conn, links.get(str(r["project_id"]), []), shared)
                     for r in rows}
     finally:
         conn.close()

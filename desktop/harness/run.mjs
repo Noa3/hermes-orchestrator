@@ -466,6 +466,74 @@ async function scenario(page, base, seeded) {
     if (issues.length) throw new Error(issues.join(' | '))
     return seen.join(', ')
   })
+  // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------
+  await attempt('a plan at the size limit (57 nodes) is drawn within 1.5 s and stays readable', async () => {
+    // The largest plan the Validator admits (V5: 60 nodes, depth 24, fan-out 4), stored through the RPC door.
+    const nodes = [{ id: 's', type: 'task', title: 'Start' }]
+    const edges = [0, 1, 2, 3].map((i) => ({ source: 's', target: `b0_${i}` }))
+    for (let wave = 0; wave < 11; wave += 1) {
+      for (let i = 0; i < 4; i += 1) nodes.push({ id: `b${wave}_${i}`, type: 'task', title: `Schritt ${wave}.${i}` })
+      nodes.push({ id: `c${wave}`, type: 'task', title: `Abschluss ${wave}` })
+      for (let i = 0; i < 4; i += 1) edges.push({ source: `b${wave}_${i}`, target: `c${wave}` })
+      if (wave < 10) for (let i = 0; i < 4; i += 1) edges.push({ source: `c${wave}`, target: `b${wave + 1}_${i}` })
+      else edges.push({ source: 'c10', target: 'end' })
+    }
+    nodes.push({ id: 'end', type: 'terminal', title: 'Fertig' })
+    const stored = await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
+      method: 'plugin.hermes-orchestrator.define_workflow',
+      params: { key: 'grenzplan', title: 'Grenzplan', graph: { nodes, edges }, confirmed: true } }) })).json()
+    if (!stored.result?.ok) throw new Error(`not stored: ${JSON.stringify(stored.result).slice(0, 300)}`)
+    const id = stored.result.workflow_id
+    await page.goto(studio)
+    await page.waitFor(`document.querySelector('select[aria-label="Workflow"] option[value="${id}"]')`, 10000)
+    const started = Date.now()
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 57`, 10000)
+    const drawnMs = Date.now() - started
+    const scale = await page.js(`(document.querySelector('[aria-pressed]') || {}).textContent || ''`)
+    await page.shot('studio-limit-plan-de.png')
+    await page.call('Performance.enable')
+    const metrics = (await page.call('Performance.getMetrics')).metrics
+    const heapMb = Math.round((metrics.find((m) => m.name === 'JSHeapUsedSize')?.value ?? 0) / 1e6)
+    if (drawnMs > 1500) throw new Error(`57 nodes took ${drawnMs} ms to draw (budget 1500)`)
+    if (!/(8\d|9\d|1\d\d) %/.test(scale)) throw new Error(`fit dropped below the readable floor: ${scale}`)
+    if (heapMb > 150) throw new Error(`${heapMb} MB JS heap with the limit plan drawn (budget 150)`)
+    return `57 nodes drawn ${drawnMs} ms after choosing the plan · ${scale.trim()} · JS heap ${heapMb} MB (whole page)`
+  })
+
+  await attempt('idle: what the pane reads per minute — on a tab with nothing running, and beside a running card', async () => {
+    const count = () => page.js('window.__harness.calls.length')
+    const perMinute = async (seconds) => {
+      const before = await count()
+      await new Promise((r) => setTimeout(r, seconds * 1000))
+      return Math.round(((await count()) - before) * (60 / seconds))
+    }
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"], button')].find((b) => b.textContent.trim().startsWith('Projekte'))`)
+    const quiet = await perMinute(20)
+    // A card running again (an earlier check finished it): a second attempt, as Hermes' dispatcher would start it.
+    const restarted = await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: seeded.cards[1], status: 'running' }) })
+    if (!restarted.ok) throw new Error('the card could not be started again')
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim() === 'Workflow')`)
+    // The seeded plan with its running card (the limit plan above is the newest, so it is the default now).
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      const option = [...sel.options].find((o) => o.textContent.startsWith('Release notes 0.5'));
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, option.value);
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`[...document.querySelectorAll('svg g[role="button"]')].some((g) => (g.getAttribute('aria-label') || '').startsWith('Write the feature section'))`, 10000)
+    await page.click(`[...document.querySelectorAll('svg g[role="button"]')].find((g) => (g.getAttribute('aria-label') || '').startsWith('Write the feature section'))`)
+    await page.waitFor(`document.querySelector('[data-worker-trail]') !== null`, 15000)
+    const busy = await perMinute(20)
+    // Leave the board as the later checks expect it.
+    await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: seeded.cards[1], status: 'done' }) })
+    if (quiet > 30) throw new Error(`${quiet} reads/min with nothing running (budget 30)`)
+    if (busy > 120) throw new Error(`${busy} reads/min beside a running card (budget 120)`)
+    return `nothing running: ${quiet} reads/min · a running card selected in the studio: ${busy} reads/min`
+  })
+
   await attempt('the side columns resize by drag, keep their width across a reload, and reset on double-click', async () => {
     const width = (side) => page.js(`document.querySelector('[data-splitter="${side}"]').parentElement.getBoundingClientRect().width`)
     const before = await width('left')

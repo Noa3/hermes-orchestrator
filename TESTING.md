@@ -27,9 +27,9 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state on `feat/production-ready`: **456 tests, OK**; import gate **70 files, no forbidden
+Current verified state on `feat/production-ready`: **457 tests, OK**; import gate **70 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**100 pane tests** green; browser harness **36/36**; desktop E2E **green** in the real app.
+**100 pane tests** green; browser harness **38/38**; desktop E2E **green** in the real app.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
 
@@ -87,6 +87,35 @@ Flakiness, counted: of the last seven full runs (both install variants) six were
 *the planning agent never stored a plan*, its session ended its turn without our tool call — came right after a
 version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
 fixed.
+
+### Performance — targets, measured
+
+`tools/perf_check.py` (host interpreter, ~2 min, scratch only) builds a large install — 40 projects, 100 plans of
+7 nodes with 3 revisions each, the largest plan the Validator admits (57 of 60 nodes, depth 23 of 24), 236
+cards on a **real** Hermes Kanban database, 2 639 events — and times every read the pane makes through
+`api.resolve_get` (the resolver both doors use): 30 runs after 2 warm-ups, p95 held against a UX budget.
+
+| read | p50 ms | p95 ms | budget |
+|---|---:|---:|---:|
+| load: every module `register()` wires (cold) | 22 | 26 | 600 |
+| `/status` (100 workflows, board read) | 27 | 30 | 300 |
+| `/workflows/{big}` (57 nodes, 56 cards) | 4 | 5 | 300 |
+| `/workflows/{big}/validate` | 4 | 5 | 300 |
+| `/events` first page (200) | 2 | 2 | 100 |
+| `/events` poll (nothing new) | 0.3 | 0.3 | 30 |
+| `/attention` (open) | 0.3 | 0.4 | 100 |
+| `/projects` (40 projects) | 25 | 26 | 100 |
+| `/board` (preview, 236 cards) | 12 | 13 | 500 |
+| `/worker-trail` (20 cards) | 0.2 | 0.2 | 100 |
+
+Plugin database 2.8 MB for that install; the measuring process peaked at 50 MB RSS with Hermes' Kanban code
+loaded. In the real gateway `register()` took ~72 ms (E2E sandbox log: capability check → *loaded*). The pane,
+in the harness: the limit plan is drawn 70 ms after it is chosen, at the 80 % readability floor, with a 24 MB JS
+heap for the whole page; it reads **15 times a minute** with nothing running (event log every 5 s, the
+notification watcher once a minute — each read ~0.3 ms in the backend) and **48** with a running card selected
+(its trail in the inspector and on the card, every 3 s). No model is ever started by the plugin: idle costs no
+tokens. The first run found `/projects` listing the board once per project (60 ms at 40 projects, growing
+with every project); one listing per read now (`tests/test_projects.py`).
 
 ### A second bot — the backend in one profile, the app in another
 

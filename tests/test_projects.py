@@ -14,8 +14,9 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
-from _support import db, migrations, store, views
+from _support import actions, db, kanban_view, migrations, store, views
 
 
 class ProjectSchema(unittest.TestCase):
@@ -131,6 +132,28 @@ class ProjectView(unittest.TestCase):
         self.assertEqual(by_id[a["project_id"]]["workflow_count"], 1)
         self.assertEqual(by_id[b["project_id"]]["workflow_count"], 0)
         self.assertEqual(body["honesty"]["confidence"], "observed")
+
+    def test_the_board_is_read_once_however_many_projects_there_are(self):
+        # Measured by tools/perf_check.py: /projects listed the board once PER project (40 projects, 40
+        # reads, the slowest read in the pane). One listing serves every project of one read.
+        ui = actions.Origin.ui(rpc="test", confirmed=True)
+        graph = {"nodes": [{"id": "n1", "type": "task", "title": "Do"},
+                           {"id": "end", "type": "terminal", "title": "Done"}],
+                 "edges": [{"source": "n1", "target": "end"}]}
+        for i in range(5):
+            project = db.with_write(lambda conn, i=i: store.create_project(conn, name=f"P{i}"))
+            out = actions.define_workflow(origin=ui, key=f"wf-{i}", graph=graph, project_id=project["project_id"])
+            self.assertTrue(out["ok"], out.get("reason"))
+            # Started: its task node is bound to a card on the default board, as create_tasks leaves it.
+            db.with_write(lambda conn, wid=out["workflow_id"], i=i: conn.execute(
+                "INSERT INTO node_task_binding (workflow_id, node_id, kanban_task_id, board, op_id, bound_at)"
+                " VALUES (?, 'n1', ?, NULL, 'seed', 'now')", (wid, f"t_{i}")))
+        with mock.patch.object(kanban_view, "task_list",
+                               return_value={"tasks": [], "total": 0, "gaps": []}) as listing:
+            body = views.projects()
+        self.assertTrue(body["ok"], body)
+        self.assertEqual(len(body["projects"]), 5)
+        self.assertEqual(listing.call_count, 1)
 
     def test_hides_archived_projects_unless_they_are_asked_for(self):
         project = db.with_write(lambda conn: store.create_project(conn, name="Old"))
