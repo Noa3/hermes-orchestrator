@@ -202,6 +202,24 @@ CREATE TABLE IF NOT EXISTS preflight (
 );
 """)))
 
+MIGRATIONS.append((4, "agent assignment choices", _migration("""
+CREATE TABLE IF NOT EXISTS assignment_choice (
+    id          INTEGER PRIMARY KEY,
+    workflow_id TEXT NOT NULL,
+    node_id     TEXT NOT NULL,
+    assignee    TEXT NOT NULL,
+    revision    INTEGER NOT NULL,          -- the head the choice was made against
+    chosen_by   TEXT NOT NULL,             -- who said it, read from the Origin
+    door        TEXT NOT NULL,             -- ui|tool: the door is the evidence for user_choice
+    source_ref  TEXT NOT NULL DEFAULT '',  -- rpc:assign_agent / tool:... where it was said
+    state       TEXT NOT NULL DEFAULT 'active',  -- active|superseded: history is not overwritten
+    chosen_at   TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS assignment_active
+    ON assignment_choice (workflow_id, node_id) WHERE state = 'active';
+CREATE INDEX IF NOT EXISTS assignment_workflow ON assignment_choice (workflow_id, node_id, id);
+""")))
+
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 
@@ -234,7 +252,11 @@ def apply_migrations(conn: sqlite3.Connection) -> int:
         )
         have = current_version(tx)
         for version, name, runner in MIGRATIONS:
-            if version <= have:
+            if version <= have or version > LATEST_VERSION:
+                # The cap is what makes the declared number mean something: a process must never leave a
+                # database on a schema it does not claim to understand, even if the list and the constant
+                # ever drift apart. In practice they cannot (LATEST_VERSION is the last entry), and the
+                # upgrade test patches both to prove the older schema really is what gets applied.
                 continue
             runner(tx)
             tx.execute(

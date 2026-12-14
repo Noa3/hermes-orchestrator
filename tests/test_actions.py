@@ -15,7 +15,7 @@ import tempfile
 import unittest
 
 import _support  # noqa: F401  (must be imported first: sets HERMES_ORCHESTRATOR_DATA)
-from _support import two_node_plan
+from _support import graph as make_graph, two_node_plan
 
 from orchestrator import actions, db, events, idempotency, kanban_view, store, views
 from orchestrator.actions import Origin
@@ -739,3 +739,149 @@ class TestStaleClaim(ActionCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAssignAgent(ActionCase):
+    """Who works which node, chosen by a person, and what that choice is allowed to do.
+
+    The distinction the whole class rests on: a *choice* is not a *graph edit*. Storing it as its own row
+    is what lets `create_tasks` honour it as evidence of a human decision (invariant I5), what keeps the
+    plan's content hash about the plan, and what makes "this choice was about revision 3" a question the
+    database can answer. And because Hermes fixes an assignee at task creation with no re-assign tool, the
+    choice must never pretend to reach a task that already exists (invariant I2).
+    """
+
+    def choose(self, wid: str, node_id: str = "n1", who: str = "coder", *,
+               origin=None):
+        return actions.assign_agent(origin=origin or Origin.ui(rpc="orchestrator.assign_agent",
+                                                              confirmed=True),
+                                    workflow_id=wid, node_id=node_id, assignee=who)
+
+    def active(self, wid: str, node_id: str = "n1") -> dict | None:
+        row = self.conn.execute(
+            "SELECT * FROM assignment_choice WHERE workflow_id = ? AND node_id = ? AND state = 'active'",
+            (wid, node_id)).fetchone()
+        return dict(row) if row else None
+
+    def test_a_persons_choice_is_recorded_and_nothing_else_moves(self) -> None:
+        wid = self.make_workflow()
+        out = self.choose(wid)
+        self.assertTrue(out["ok"], out["reason"])
+        self.assertEqual(out["assignment"]["assignee"], "coder")
+        self.assertEqual(out["assignment"]["revision"], 1)
+        self.assertEqual(out["effect"]["kanban_writes"], "none — a choice is our row")
+        self.assertEqual(self.board.calls, [], "choosing an agent is not a Kanban write")
+        row = self.active(wid)
+        self.assertEqual((row["assignee"], row["door"], row["state"]), ("coder", "ui", "active"))
+        self.assertEqual(self.events_of("orchestrator.agent.assigned")[0]["workflow_id"], wid)
+        deciding = [d for d in self.decisions(wid) if d["action"] == "assign_agent"]
+        self.assertEqual([(d["allowed"]) for d in deciding], [1])
+
+    def test_an_agent_door_cannot_choose_the_agent(self) -> None:
+        """Manual's requirement is `user_choice`, and a model typing a name is not a person being asked."""
+        wid = self.make_workflow()
+        out = self.choose(wid, origin=Origin.tool(tool="orchestrator_assign_agent"))
+        self.assertFalse(out["ok"])
+        self.assertIn("user_choice", out["reason"])
+        self.assertIsNone(self.active(wid), "a refused choice must not be stored as a decision")
+        deciding = [d for d in self.decisions(wid) if d["action"] == "assign_agent"]
+        # The row is the policy table's answer, and the table genuinely allows this in Manual — a person
+        # picking is fine. What refused the call is the requirement `user_choice` met only by the page's
+        # door, which is recorded next to it together with `door: tool`, so the row reads as a refusal
+        # without inventing a second, contradicting "allowed = 0" row for the same question.
+        self.assertEqual(deciding[0]["allowed"], 1)
+        self.assertIn("user_choice", deciding[0]["context"])
+        self.assertIn('"door":"tool"', deciding[0]["context"])
+
+    def test_unattended_may_only_pick_whom_the_probe_confirms(self) -> None:
+        """Not a rule I invented: these are the two branches of the § 10 row for `assign_agent`."""
+        wid = self.make_workflow(mode="unattended")
+        self.assertTrue(self.choose(wid)["ok"], "the probe says coder exists on this board")
+        refused = self.choose(wid, who="someone-never-seen")
+        self.assertFalse(refused["ok"])
+        self.assertIn("capabilit", refused["reason"])
+        self.assertEqual(self.active(wid)["assignee"], "coder", "the refusal changed nothing")
+
+    def test_a_node_that_already_has_a_task_cannot_be_reassigned(self) -> None:
+        """The refusal a reviewer looks for. The host has no re-assign tool, so a plan-only change here
+        would manufacture the drift the Reconciler exists to report."""
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        out = self.choose(wid)
+        self.assertFalse(out["ok"])
+        self.assertIn("t-1", out["error"])
+        self.assertIn("re-assign", out["error"])
+        self.assertIsNone(self.active(wid))
+        self.assertEqual(self.board.calls, [], "we do not go and edit the task either")
+
+    def test_a_control_node_has_nobody_to_assign(self) -> None:
+        wid = self.make_workflow()
+        out = self.choose(wid, node_id="end")
+        self.assertFalse(out["ok"])
+        self.assertIn("terminal", out["error"])
+        self.assertIn("V4", actions.assign_agent.__doc__ or "")
+
+    def test_an_unknown_node_answers_with_the_nodes_that_exist(self) -> None:
+        wid = self.make_workflow()
+        out = self.choose(wid, node_id="nope")
+        self.assertFalse(out["ok"])
+        for known in ("n1", "end"):
+            self.assertIn(known, out["error"])
+
+    def test_a_second_choice_supersedes_the_first_and_both_stay_readable(self) -> None:
+        wid = self.make_workflow()
+        self.board.assignees = ["coder", "reviewer"]
+        self.assertTrue(self.choose(wid)["ok"])
+        again = self.choose(wid, who="reviewer")
+        self.assertTrue(again["ok"], again["reason"])
+        self.assertEqual(again["assignment"]["replaces"], "coder")
+        self.assertEqual(self.active(wid)["assignee"], "reviewer")
+        past = self.conn.execute(
+            "SELECT assignee, state FROM assignment_choice WHERE workflow_id = ? AND state = 'superseded'",
+            (wid,)).fetchall()
+        self.assertEqual([dict(r)["assignee"] for r in past], ["coder"])
+
+    def test_the_next_create_tasks_treats_the_choice_as_the_persons_pick(self) -> None:
+        """The point of storing it: the human chooses once instead of being asked again at creation.
+
+        `create_tasks` normally needs the assignee named in its own arguments to satisfy `user_choice`;
+        a live choice from the assignment door is the same evidence, and the audit row says which one it
+        used.
+        """
+        wid = self.make_workflow()
+        self.assertTrue(self.choose(wid)["ok"])
+        out = actions.create_tasks(wid, origin=Origin.ui(rpc="orchestrator.create_tasks",
+                                                         confirmed=True))
+        self.assertTrue(out["ok"], out)
+        created = self.board.tool_args("kanban_create")
+        self.assertEqual([c["assignee"] for c in created], ["coder"])
+        rows = [d for d in self.decisions(wid) if d["action"] == "assign_agent"]
+        self.assertIn("chosen earlier", str(rows[-1]["context"]))
+
+    def test_a_choice_about_an_older_revision_is_said_out_loud_not_secretly_used(self) -> None:
+        """A pick made against revision 1 does not speak for revision 2."""
+        wid = self.make_workflow()
+        self.assertTrue(self.choose(wid)["ok"])
+        db.with_write(lambda conn: store.put_revision(
+            conn, wid, make_graph((("n1", "task", "Do something else"), ("end", "terminal", "Done")),
+                             (("n1", "end"),)), base_revision=1, actor="tester"))
+        out = actions.create_tasks(wid, origin=Origin.ui(rpc="orchestrator.create_tasks",
+                                                         confirmed=True))
+        self.assertTrue(any("earlier revision" in g for g in out["gaps"]), out["gaps"])
+        skipped = {s["node_id"]: s["reason"] for s in out["effect"]["skipped"]}
+        self.assertIn("n1", skipped)
+        self.assertIn("no assignee", skipped["n1"])
+        self.assertEqual(self.board.tool_args("kanban_create"), [],
+                         "an honoured stale choice would have created a task for coder")
+
+    def test_the_detail_view_keeps_a_live_choice_apart_from_an_expired_one(self) -> None:
+        wid = self.make_workflow()
+        self.assertTrue(self.choose(wid)["ok"])
+        detail = views.workflow_detail(wid)
+        self.assertEqual([a["assignee"] for a in detail["assignments"]["active"]], ["coder"])
+        self.assertTrue(detail["assignments"]["active"][0]["current"])
+        db.with_write(lambda conn: store.put_revision(
+            conn, wid, make_graph((("n1", "task", "Round two"), ("end", "terminal", "Done")),
+                             (("n1", "end"),)), base_revision=1, actor="tester"))
+        detail = views.workflow_detail(wid)
+        self.assertFalse(detail["assignments"]["active"][0]["current"])
+        self.assertIn("revision", detail["assignments"]["note"])

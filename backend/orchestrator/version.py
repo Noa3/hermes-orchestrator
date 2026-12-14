@@ -85,6 +85,7 @@ RPC_EVENTS = "events"
 RPC_PREFLIGHT = "preflight"
 RPC_VALIDATE_REVISION = "validate_revision"
 RPC_DEFINE_WORKFLOW = "define_workflow"
+RPC_ASSIGN_AGENT = "assign_agent"
 RPC_IMPORT_BOARD = "import_board"
 RPC_CREATE_TASKS = "create_tasks"
 RPC_HANDOFF = "handoff"
@@ -100,6 +101,7 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_PREFLIGHT,
     RPC_VALIDATE_REVISION,
     RPC_DEFINE_WORKFLOW,
+    RPC_ASSIGN_AGENT,
     RPC_IMPORT_BOARD,
     RPC_CREATE_TASKS,
     RPC_HANDOFF,

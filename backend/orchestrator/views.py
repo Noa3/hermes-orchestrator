@@ -163,6 +163,21 @@ def workflow_detail(workflow_id: str) -> dict[str, Any]:
                 "policy": store_mod.get_policy(conn, workflow_id),
                 "bindings": _bindings(conn, workflow_id),
                 "projection": _projection(conn, workflow_id),
+                # Who a person chose per node, and the history behind it. Kept apart on purpose: the
+                # graph says what the plan is, this says whom we picked and whether that pick still
+                # speaks for the head revision. `stale` is what the pane must not present as a live
+                # choice, because create_tasks will not honour it.
+                "assignments": {
+                    "active": [
+                        {**a, "current": int(a["revision"]) == int(head or 0)}
+                        for a in store_mod.list_assignments(conn, workflow_id,
+                                                            state=store_mod.CHOICE_ACTIVE)],
+                    "superseded": store_mod.list_assignments(
+                        conn, workflow_id, state=store_mod.CHOICE_SUPERSEDED)[:20],
+                    "note": "an assignment is a choice about a revision, not an edit of the graph; one"
+                            " made against an earlier revision is listed but not honoured by"
+                            " create_tasks, and no assignment ever rewrites a Kanban task",
+                },
                 "recent_decisions": store_mod.recent_decisions(conn, workflow_id),
                 "events": events_mod.counts(conn, workflow_id=workflow_id),
             }

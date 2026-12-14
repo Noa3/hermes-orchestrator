@@ -70,8 +70,8 @@ class ReachabilityCase(unittest.TestCase):
         # below off. Six verbs today: create a plan, adopt a board, create tasks, hand off, reply, pause.
         self.assertEqual(
             _verbs(),
-            ["create_tasks", "define_workflow", "handoff", "import_board", "reply_attention",
-             "set_pause", "validate_workflow"])
+            ["assign_agent", "create_tasks", "define_workflow", "handoff", "import_board",
+             "reply_attention", "set_pause", "validate_workflow"])
 
     def test_every_verb_is_reached_by_a_door(self) -> None:
         for name in _verbs():

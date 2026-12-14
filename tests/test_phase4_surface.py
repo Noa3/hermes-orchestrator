@@ -543,6 +543,67 @@ class SurfaceCase(unittest.TestCase):
                          "a probe that cannot answer may not condemn every assignee")
         self.assertTrue(any("probe" in g or "board" in g for g in out["gaps"]), out["gaps"])
 
+    # --- the door that picks who works a node --------------------------------
+
+    def _plan_for_assignment(self, key: str = "brief:assign") -> str:
+        out = rpc.define_workflow_handler({
+            "key": key, "title": "Assignment plan", "board": "alpha", "confirmed": True,
+            "graph": {"nodes": [{"id": "draft", "type": "task", "title": "Draft it"},
+                                {"id": "check", "type": "review", "title": "Check it"},
+                                {"id": "end", "type": "terminal", "title": "Done"}],
+                      "edges": [{"source": "draft", "target": "check"},
+                                {"source": "check", "target": "end"}]}}, session_id="sess-assign")
+        self.assertTrue(out["ok"], out["reason"])
+        return out["workflow_id"]
+
+    def test_rpc_assign_agent_writes_our_row_and_leaves_the_board_byte_identical(self) -> None:
+        """Step 4 of the walkthrough, at the door: a person names an agent and nothing else moves.
+
+        The board file is the thing to watch. Hermes has no re-assign tool, so an assignment that reached
+        the board would be a write this plugin is not allowed to make — and a node that already *has* a
+        task is refused outright, which is covered in `test_actions.py`.
+        """
+        wid = self._plan_for_assignment()
+        before = self.board_bytes()
+        out = rpc.assign_agent_handler({"workflow_id": wid, "node_id": "draft", "assignee": "mica"},
+                                       session_id="sess-assign")
+        self.assertTrue(out["ok"], out.get("error") or out.get("reason"))
+        self.assertEqual(self.board_bytes(), before, "choosing an agent is not a Kanban write")
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM node_task_binding").fetchone()[0], 0)
+        self.assertEqual(out["assignment"]["assignee"], "mica")
+        self.assertEqual(out["assignment"]["revision"], 1)
+        self.assertIn("assignment_choice", out["effect"]["our_writes"])
+        decisions = self.conn.execute(
+            "SELECT action, allowed FROM policy_decision WHERE workflow_id = ? AND action = ?",
+            (wid, policy.ACTION_ASSIGN_AGENT)).fetchall()
+        self.assertEqual([dict(d) for d in decisions], [{"action": "assign_agent", "allowed": 1}])
+
+    def test_rpc_assign_agent_refuses_an_unseen_agent_once_the_workflow_runs_itself(self) -> None:
+        """Manual trusts the person and says the probe cannot see them; Unattended does not trust it."""
+        wid = self._plan_for_assignment("brief:assign-unattended")
+        db.with_write(lambda conn: store.set_policy(conn, wid, mode=policy.UNATTENDED, actor="tester"))
+        out = rpc.assign_agent_handler({"workflow_id": wid, "node_id": "draft", "assignee": "someone-else"})
+        self.assertFalse(out["ok"])
+        self.assertEqual(self.conn.execute(
+            "SELECT COUNT(*) FROM assignment_choice WHERE workflow_id = ?", (wid,)).fetchone()[0], 0,
+            "a refused choice is not a decision")
+
+    def test_the_assignment_shows_up_where_the_page_reads_the_workflow(self) -> None:
+        """A choice nobody can read back is a choice the control centre does not have.
+
+        Read through the route the pane already polls, so this costs no new surface: the active pick is
+        listed with `current: true` while it speaks for the head revision.
+        """
+        wid = self._plan_for_assignment("brief:assign-view")
+        self.assertTrue(rpc.assign_agent_handler({"workflow_id": wid, "node_id": "check",
+                                                 "assignee": "mica"})["ok"])
+        code, body = api.http_workflow({}, {"workflow_id": wid})
+        self.assertEqual(code, 200)
+        active = body["assignments"]["active"]
+        self.assertEqual([(a["node_id"], a["assignee"], a["current"]) for a in active],
+                         [("check", "mica", True)])
+        self.assertIn("create_tasks", body["assignments"]["note"])
+
     def test_declared_names_have_handlers_behind_them(self) -> None:
         self.assertEqual({n for n, _s, _h in tools.TOOLS}, set(version.TOOL_NAMES))
         self.assertEqual({n for n, _h, _d in rpc.RPC_METHODS}, set(version.RPC_NAMES))

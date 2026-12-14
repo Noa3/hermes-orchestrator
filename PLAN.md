@@ -129,6 +129,12 @@ only verification and surface — one core door is missing.
   `orchestrator_define_workflow` agent tool — 19 new tests, including a new `tests/test_reachability.py`
   (category 16) that fails whenever a verb exists with no door, which is the class of bug A1 was. The
   remaining half of A1 is **the button**, now tracked with the DOM harness below rather than as a blocker.
+* **Let a person pick the agent from the page.** `assign_agent` (RPC) stores the choice as its own row,
+  `create_tasks` honours it as their pick, and `GET /workflows/{id}` shows the live and superseded choices —
+  13 new tests (`test_actions.TestAssignAgent`, `test_phase4_surface`, `test_migrations_upgrade`), plus
+  migration 4, which turned `TESTING.md` category 14 from a gap into a test. What is missing is the picker:
+  the page lists the Registry but offers no way to choose, and it gets no control until the DOM harness
+  exists (A5).
 * **Show the validation verdict, not only the findings.** The read the pane already polls
   (`GET /workflows/{id}/validate`) answers both questions now — is the plan sound, and could it start — and
   three doors answer them identically (`validate_revision` RPC, `orchestrator_validate_revision`;

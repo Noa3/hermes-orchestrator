@@ -8,7 +8,7 @@ without ever becoming a second scheduler.
 **Version 0.1.0 — released.** The backend package, its SQLite core (migrations, idempotency, policy,
 validation, event log), the read-only HTTP surface, the **Desktop page**, and the Phase-4 loop — a
 Reconciler that reports drift between a plan and the board, and an Advisor that detects seven kinds of
-stuck and proposes bounded recovery — exist and are covered by 234 tests. Build the bundle
+stuck and proposes bounded recovery — exist and are covered by 251 tests. Build the bundle
 (`npm --prefix desktop ci && npm --prefix desktop run build`), run `install.sh`, enable the plugin, and
 Hermes Desktop gains an **Orchestrator** entry in the sidebar: the workflow graph with live node states,
 the event log behind it, the Kanban board with an import preview, the agent registry, the session tables,
@@ -26,7 +26,7 @@ before it touches anything, needs a ticked acknowledgement on the page, and is r
 dispatching tasks that are already ready — taking that engine over would make us a second scheduler
 ([`ARCHITECTURE.md`](ARCHITECTURE.md) § 9).
 
-In total the plugin registers **fourteen** RPC methods and **eight** agent tools. Everything else is a
+In total the plugin registers **fifteen** RPC methods and **eight** agent tools. Everything else is a
 read: `status`, `events`, `preflight`, `reconcile` (does the head revision still match the board?) and
 `advisor` (what is stuck, what it cost, how much recovery budget is left), plus the
 `orchestrator_reconcile` tool. Two doors create a workflow: `define_workflow` stores a plan you or an
@@ -43,7 +43,7 @@ tool, so an agent, a script or the REST-calling console can create the first wor
 workflow-scoped verb (`create_tasks`, `handoff`, `pause`, `reconcile`, `advisor_run`) then has something to
 act on. What is still missing is the **button**: the pane previews an import and offers no way to commit
 it, so a person without a console cannot start a workflow at all
-([`REQUIREMENTS.md`](REQUIREMENTS.md) findings A1, closed at the door, and A5, still open). Also missing:
+([`REQUIREMENTS.md`](REQUIREMENTS.md) findings A1 and A11, both closed at the door, and A5, still open). The same is true of choosing who works a node: `assign_agent` stores the pick and `create_tasks` honours it, but the page has no picker yet. Also missing:
 a visual workflow editor (the graph renders, it is not edited from the page), a replay mode (`/events` pages the log with a cursor; there is no
 `GET /replay` and no scrubber), an advisor *button* (`/advisor`, `advisor_run` and `advisor_job` exist; the
 pane has no DOM test yet, so nothing was clicked on your behalf), an autonomy-mode toggle, prepared i18n
@@ -108,7 +108,7 @@ No pytest, no network, no Hermes install:
 ```bash
 python3 -m compileall -q backend tools tests
 python3 tools/check_imports.py                      # no sockets/threads/subprocesses; imports allow-listed
-cd tests && python3 -m unittest discover -s . -t .  # 234 tests
+cd tests && python3 -m unittest discover -s . -t .  # 251 tests
 ```
 
 `.github/workflows/ci.yml` runs exactly those commands, plus `npm run typecheck && npm run build` for
@@ -137,7 +137,7 @@ tests/              stdlib unittest suite; each test asserts against the declare
 | You are asking whether this meets what was commissioned | [`REQUIREMENTS.md`](REQUIREMENTS.md) — the assignment as numbered requirements, each with its evidence, its status, and the findings that say what is still missing |
 | You are changing behaviour | [`ARCHITECTURE.md`](ARCHITECTURE.md) — invariants I1–I9 are normative, § 17 lists what is deliberately not built |
 | You need the exact host contract | [`COMPATIBILITY.md`](COMPATIBILITY.md) and [`PLUGIN_MINING.md`](PLUGIN_MINING.md) — every Hermes claim carries a file and line; nothing here is a guess about an API |
-| You are calling the plugin | [`API.md`](API.md) — 13 GET routes (including `/drift` and `/advisor`), 14 RPC methods, 8 tools, the event types, and what each door refuses |
+| You are calling the plugin | [`API.md`](API.md) — 13 GET routes (including `/drift` and `/advisor`), 15 RPC methods, 8 tools, the event types, and what each door refuses |
 | You are reviewing it for production | [`SECURITY.md`](SECURITY.md) — reach, trust boundaries, the audit trail, and the security gaps we did not fix |
 | You are adding a test, or asking what is untested | [`TESTING.md`](TESTING.md) — the mandated matrix with a status per category, gaps included |
 | Something failed | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) — organised by the message you actually saw |

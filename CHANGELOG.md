@@ -7,11 +7,13 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
-Work on the first gap the requirements audit found: a fresh install had no way to create a workflow, so
-every workflow-scoped verb — `create_tasks`, `handoff`, `pause`, `reconcile`, `advisor_run` — had nothing
-to act on (`REQUIREMENTS.md` finding A1). This closes the door half of it: an agent, a script or the RPC
-surface can now author a plan. The pane button stays open behind the missing DOM harness (finding A5), and
-nothing here is claimed as clickable.
+The first four steps of the brief's walkthrough, from a complex brief to work that may start: a fresh
+install can now **create** a workflow, **validate** it, and **select the agents** who work its nodes. Each
+of those had the same shape of gap — a backend that worked, tested and unreachable, or a door that answered
+a different question than the one being asked. Every one of them writes only this plugin's rows: no Kanban
+task is created, edited or reassigned anywhere in here. None of it has a pane control yet, because nothing
+untested gets a button (`TESTING.md` category 12, `REQUIREMENTS.md` finding A5), so nothing below is claimed
+as clickable.
 
 ### Added
 
@@ -59,9 +61,42 @@ nothing here is claimed as clickable.
   Python quietly let the later definition win, and the route table went on looking complete. The guard was
   falsified against a synthetic copy before being trusted.
 
+* **A door that selects an agent.** `assign_agent` (RPC) records that the person on the page chose a
+  given agent for a given node, against the current head revision. Until then an agent could be named in
+  exactly two places — inside the graph payload while authoring, or as an argument at the moment tasks were
+  created — and nothing in the product could say "this node belongs to mica" and have it survive as a
+  decision, even though § 10's policy table already carried an `assign_agent` row with no verb able to
+  reach it (`REQUIREMENTS.md` finding A11). It writes one `assignment_choice` row and one event, so it asks
+  no confirmation and fakes none. It refuses, with the reason in the answer: a node already bound to a
+  Kanban task (Hermes fixes the assignee at creation and has no re-assign tool, so a plan-only change would
+  manufacture the very drift the Reconciler reports), a control node, a completed or abandoned workflow, an
+  agent the Registry probe cannot see once the workflow runs Unattended (P8), and any tool door in Manual
+  (`user_choice`). There is deliberately **no** `orchestrator_assign_agent` tool: a registered tool that can
+  only ever answer *denied* is a door painted on a wall.
+* **A choice is a row, not a graph edit** — which is what makes it usable. `create_tasks` honours a live
+  choice as the person's pick instead of making them choose twice, and the audit row names the source it
+  used (`chosen in this call` / `chosen earlier by <who> on revision <n>` / `the definition, nobody chose
+  it`). A choice made against an older revision is not honoured and is *named in the gaps*, because silently
+  ignoring someone's decision is worse than refusing it. `GET /workflows/{id}` now returns
+  `assignments.active` (each marked `current`) and `assignments.superseded`: a choice nobody can read back
+  is not a choice the control centre has.
+* **Migration 4** (`assignment_choice`, keeping history — a new pick supersedes the old row rather than
+  overwriting it) brought the **first real migration-upgrade test**: `test_migrations_upgrade.py` builds a
+  v3 database with an older migration list, fills it with a workflow, a revision, a policy, a decision and
+  an event, upgrades it, and asserts every row survives and still reads through the public store API.
+  `TESTING.md` category 14 was a gap only because there was one schema generation to upgrade *from*; it is
+  now `Tested`.
+
 ### Fixed
 
-* **A bad `caller` name was reported as a missing workflow.** `GET /workflows/{id}/validate` mapped any
+* **A bad `caller` name was reported as a missing workflow.*** **The declared schema version is a cap now.** `apply_migrations` looped over the entire migration list
+  and merely *reported* `LATEST_VERSION`, so a database could be taken past the version the running process
+  claims to understand whenever the list and the constant disagreed. Nothing shipped could hit it
+  (`LATEST_VERSION` is the last entry by construction); the upgrade test found it by trying to simulate an
+  older build, which is exactly the situation a cap exists for. Migrations above the declared version are
+  skipped rather than applied.
+
+ `GET /workflows/{id}/validate` mapped any
   error without a revision to **404**, so asking whose permission a caller the plugin does not have holds
   answered "workflow not found" about a workflow that was there all along. The validator now names which
   client mistake it made (`bad_request`) and which workflow is missing (`unknown_workflow`), and the route

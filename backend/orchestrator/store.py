@@ -195,6 +195,74 @@ def record_decision(conn: sqlite3.Connection, decision: policy_mod.Decision, *, 
     return int(cur.lastrowid or 0)
 
 
+# --- who works on which node ----------------------------------------------------
+
+CHOICE_ACTIVE = "active"
+CHOICE_SUPERSEDED = "superseded"
+
+
+def record_assignment(conn: sqlite3.Connection, *, workflow_id: str, node_id: str, assignee: str,
+                      revision: int, chosen_by: str, door: str,
+                      source_ref: str = "") -> dict[str, Any]:
+    """Record that *this* person named *that* agent for *this* node, against *this* revision.
+
+    A choice is not a graph edit. The node's own `assignee` field stays what the plan says; this row is
+    the separate fact that a human picked somebody just now, which is the only honest evidence for the
+    `user_choice` requirement (§ 10) — and it is why the choice carries the revision it was made against.
+    A choice about revision 3 does not speak for revision 7, and a caller that treats it as if it did
+    would be inventing a decision nobody made.
+
+    One active choice per `(workflow, node)`, enforced by a partial unique index: the previous one is
+    marked superseded rather than deleted, so "who did we think should do this, and when did we change our
+    minds" stays answerable from the database.
+    """
+    previous = conn.execute(
+        "SELECT id, assignee FROM assignment_choice WHERE workflow_id = ? AND node_id = ?"
+        " AND state = ?", (workflow_id, node_id, CHOICE_ACTIVE)).fetchone()
+    if previous:
+        conn.execute("UPDATE assignment_choice SET state = ? WHERE id = ?",
+                     (CHOICE_SUPERSEDED, int(previous["id"])))
+    cur = conn.execute(
+        "INSERT INTO assignment_choice (workflow_id, node_id, assignee, revision, chosen_by, door,"
+        " source_ref, state, chosen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (workflow_id, node_id, assignee, int(revision), chosen_by or "user", door, source_ref,
+         CHOICE_ACTIVE, utc_now()))
+    return {"id": int(cur.lastrowid or 0), "node_id": node_id, "assignee": assignee,
+            "revision": int(revision), "replaced": dict(previous) if previous else None}
+
+
+def active_assignment(conn: sqlite3.Connection, workflow_id: str,
+                      node_id: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        "SELECT * FROM assignment_choice WHERE workflow_id = ? AND node_id = ? AND state = ?",
+        (workflow_id, node_id, CHOICE_ACTIVE)).fetchone()
+    return dict(row) if row else None
+
+
+def supersede_assignment(conn: sqlite3.Connection, workflow_id: str, node_id: str,
+                         *, reason: str = "") -> dict[str, Any] | None:
+    """Withdraw the current choice. The row stays; only its state changes."""
+    current = active_assignment(conn, workflow_id, node_id)
+    if current:
+        conn.execute("UPDATE assignment_choice SET state = ? WHERE id = ?",
+                     (CHOICE_SUPERSEDED, int(current["id"])))
+        current["superseded_reason"] = reason
+    return current
+
+
+def list_assignments(conn: sqlite3.Connection, workflow_id: str, *,
+                     state: str | None = None) -> list[dict[str, Any]]:
+    if state:
+        rows = conn.execute(
+            "SELECT * FROM assignment_choice WHERE workflow_id = ? AND state = ?"
+            " ORDER BY node_id, id DESC", (workflow_id, state)).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM assignment_choice WHERE workflow_id = ? ORDER BY node_id, id DESC",
+            (workflow_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
 def recent_decisions(conn: sqlite3.Connection, workflow_id: str, *, limit: int = 20) -> list[dict[str, Any]]:
     rows = conn.execute(
         "SELECT * FROM policy_decision WHERE workflow_id = ? ORDER BY id DESC LIMIT ?",

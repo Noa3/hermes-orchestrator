@@ -27,7 +27,8 @@ from . import policy as policy_mod
 from . import store as store_mod
 from . import views
 from .actions import Origin
-from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ATTENTION_REPLY,
+from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_AGENT,
+                      RPC_ATTENTION_REPLY,
                       RPC_CREATE_TASKS, RPC_DEFINE_WORKFLOW, RPC_EVENTS, RPC_HANDOFF,
                       RPC_IMPORT_BOARD, RPC_PAUSE, RPC_PREFLIGHT, RPC_RECONCILE, RPC_STATUS,
                       RPC_VALIDATE_REVISION)
@@ -57,6 +58,29 @@ def preflight_handler(params: dict[str, Any] | None = None, *, session_id: str |
     params = params or {}
     # The RPC door is the mutation-capable door, so the snapshot may be persisted here (ARCHITECTURE.md § 3).
     return views.preflight_report(persist=bool(params.get("persist", True)), served_by="rpc")
+
+
+# --- the door that picks who works a node --------------------------------------
+
+def assign_agent_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                         **_kw: Any) -> dict[str, Any]:
+    """Choose which agent works one node, from the page that shows the Registry.
+
+    This is the only door for it, and deliberately not an agent tool. In Manual mode the requirement is
+    `user_choice`, which no tool door can satisfy; in Unattended the plugin refuses to let a schedule edit
+    a definition at all. A registered tool that can only ever answer "denied" would be a fake door, and
+    the pane has no button yet either — the harness for that is finding A5 — so today this is reached by
+    the page's own code path, a script, or the console.
+
+    No `confirmed` flag: naming an agent writes one row in our own database and touches no Kanban task,
+    so the choice *is* the confirmation. What a task actually gets is decided again by `create_tasks`.
+    """
+    params = params or {}
+    return actions_mod.assign_agent(
+        origin=Origin.ui(rpc="assign_agent", actor=_str(params, "actor") or "user",
+                         confirmed=True, session_id=session_id),
+        workflow_id=_str(params, "workflow_id"), node_id=_str(params, "node_id"),
+        assignee=_str(params, "assignee"), reason=_str(params, "reason") or None)
 
 
 # --- the door that asks "is this plan valid?" ----------------------------------
@@ -262,6 +286,9 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
     (RPC_DEFINE_WORKFLOW, define_workflow_handler,
      "Store a workflow definition as a new revision (creates the workflow the first time); no Kanban"
      " task is created here"),
+    (RPC_ASSIGN_AGENT, assign_agent_handler,
+     "Choose the agent for one node: our row only, refused for a node already bound to a task because"
+     " Hermes has no re-assign tool, and honoured by create_tasks as this person's pick"),
     (RPC_IMPORT_BOARD, import_board_handler,
      "Import the board you are looking at as a workflow (needs a confirmed click; reads tasks with"
      " mode=ro and writes only our own rows)"),

@@ -332,9 +332,12 @@ def _read_context(workflow_id: str) -> dict[str, Any]:
         limits = pol.get("limits")
         board = row.get("board")
         status = row.get("status")
+        choices = {a["node_id"]: a for a in store_mod.list_assignments(
+            conn, workflow_id, state=store_mod.CHOICE_ACTIVE)}
     return {"row": row, "head": head, "head_revision": int(head["revision"]) if head else 0,
             "content_hash": str(head["content_hash"]) if head else "", "graph": graph,
-            "bindings": bindings, "mode": mode, "limits": limits, "board": board, "status": status}
+            "bindings": bindings, "mode": mode, "limits": limits, "board": board, "status": status,
+            "choices": choices}
 
 
 def _pin_board(workflow_id: str, ctx: dict[str, Any]) -> tuple[str | None, list[str]]:
@@ -839,6 +842,156 @@ def validate_workflow(*, origin: Origin, workflow_id: str,
     return out
 
 
+# --- 1c. choose who works on one node ------------------------------------------
+
+#: The sentence every assignment answer carries, because the host has no re-assign API and a plan that
+#: names somebody new while the board still shows somebody else is the drift we report, never cause.
+ASSIGN_LIMIT = ("an assignment chooses who works the node when its task is created; it never edits a"
+                " Kanban task that already exists, because Hermes has no re-assign tool")
+
+
+def assign_agent(*, origin: Origin, workflow_id: str, node_id: str, assignee: str,
+                 reason: str | None = None) -> dict[str, Any]:
+    """Record that *this* caller named *that* agent for *this* node.
+
+    Before this verb existed, an agent could only be named twice: inside the graph payload when the plan
+    was authored, or as an argument at the moment tasks were created. Nothing in the product could say
+    "this node belongs to mica" and have that survive as a decision — which is why the walkthrough step
+    *"agents are selected"* had no door at all (finding A11), even though § 10 already had a policy row
+    for it.
+
+    What it refuses, and why each refusal is the honest one:
+
+    * **a node that is already bound to a Kanban task.** Hermes fixes the assignee at creation and has no
+      re-assign tool (`COMPATIBILITY.md`, "What does not exist"), and we never write `tasks.*`. Changing
+      the plan while the board keeps the old name would manufacture the exact drift the Reconciler exists
+      to report, so the person changes it where the work lives.
+    * **a control node.** `split`/`merge`/`branch`/`parallel`/`barrier`/`terminal`/`dependency` are graph
+      geometry, not work; V4 refuses an assignee on them, and a choice nobody could carry out is not a
+      choice.
+    * **an agent the Registry probe cannot see, in Unattended mode.** The policy table denies it outright
+      (P8); in Manual it is allowed with the gap named out loud, because a profile that has never touched
+      this board may still be the right person, and pretending otherwise would give the probe more
+      authority than it has.
+    * **a tool door in Manual mode.** `user_choice` is satisfied only by the UI door: a model that types a
+      colleague's name into its arguments has not asked a person anything. There is deliberately no agent
+      tool for this verb, so nobody is offered a door that can only ever be refused.
+
+    The choice is stored as its own row, not as a graph edit: the plan's content hash stays what the plan
+    *is*, and who the human picked stays a dated decision about a specific revision — which is also what
+    lets :func:`create_tasks` honour it as evidence instead of asking the person to choose twice.
+    """
+    action = "assign_agent"
+    wid = str(workflow_id or "").strip()
+    who = str(assignee or "").strip()
+    node_id = str(node_id or "").strip()
+    if not wid or not node_id or not who:
+        return {"ok": False, "action": action, "workflow_id": wid or None,
+                "error": "workflow_id, node_id and assignee are all required: an assignment with no"
+                         " subject or no name is not a decision anyone can check afterwards"}
+
+    with db_mod.db() as conn:
+        row = store_mod.get_workflow(conn, wid)
+        if row is None:
+            return {"ok": False, "action": action, "workflow_id": None,
+                    "error": f"unknown workflow {wid!r}: nothing was chosen and nothing was recorded"}
+        bound = conn.execute(
+            "SELECT kanban_task_id FROM node_task_binding WHERE workflow_id = ? AND node_id = ?",
+            (wid, node_id)).fetchone()
+        current = store_mod.active_assignment(conn, wid, node_id)
+        head = row.get("head_revision") or {}
+        graph = model.Graph.from_dict(row["head_graph"]) if row.get("head_graph") else model.Graph((), ())
+        board = row.get("board")
+        status = row.get("status")
+
+    node = next((n for n in graph.nodes if n.id == node_id), None)
+    if node is None:
+        return {"ok": False, "action": action, "workflow_id": wid,
+                "error": f"node {node_id!r} is not in revision {head.get('revision')} of {wid}. This"
+                         f" revision has: {', '.join(n.id for n in graph.nodes) or '(no nodes)'}"}
+    if node.type not in model.TASK_NODE_TYPES:
+        return {"ok": False, "action": action, "workflow_id": wid,
+                "error": f"node {node_id} is a {node.type} node: it is graph geometry, not work, so there"
+                         f" is nobody to assign (V4 says the same about the definition)"}
+    if str(status or "") in ("completed", "abandoned"):
+        return {"ok": False, "action": action, "workflow_id": wid,
+                "error": f"this workflow is {status}: choosing who would have worked it now rewrites"
+                         f" history rather than deciding anything"}
+    if bound:
+        return {"ok": False, "action": action, "workflow_id": wid,
+                "error": f"node {node_id} is already Kanban task {bound['kanban_task_id']}, and Hermes"
+                         f" has no re-assign tool — {ASSIGN_LIMIT}. Change it where the work lives, on"
+                         f" the board; this plugin never writes tasks.*"}
+
+    probe = kanban_view.assignee_probe(board=board)
+    known = validate_mod.probe_assignees(probe) or set()
+    confirmed = who in known
+    gaps = list(probe.get("gaps") or [])
+    if not known:
+        gaps.append("the assignee probe could not name anyone on this board, so the choice was recorded"
+                    " without confirming that this agent exists (P8); the V6 check runs when the plan is"
+                    " validated")
+
+    decision, unmet, blocked = _blocked(
+        origin, action, workflow_id=wid,
+        usage={"registry_confirmed": confirmed, "assignee": who},
+        # `assignee_chosen` is true here because this call *is* the choice — the requirement is met by
+        # the door it arrives through, and unmet_requires denies it to every door but the page's.
+        facts={"confirmed": origin.confirmed, "assignee_chosen": True,
+               "advisor_reason": origin.advisor_reason, "registry_confirmed": confirmed},
+        context={"node_id": node_id, "board": board, "assignee": who,
+                 "replaces": (current or {}).get("assignee"), "revision": head.get("revision")})
+    if blocked is not None:
+        return _deny(origin, action, decision, workflow_id=wid, unmet=unmet, gaps=gaps)
+    if not confirmed:
+        gaps.append(f"{who} is not in the current Registry probe for board {board or 'unknown'}")
+
+    with db_mod.db() as conn:
+        head_now = store_mod.head_revision(conn, wid)
+    recorded = db_mod.with_write(lambda conn: _record_assignment(
+        conn, origin=origin, workflow_id=wid, node_id=node_id, who=who, head_now=head_now,
+        current=current, reason=reason, node_type=node.type, confirmed=confirmed))
+
+    return _result(origin, action, ok=True,
+                   reason=f"{who} now works node {node_id} of {wid} from revision {head_now} onwards"
+                          f"; the next create_tasks for that node may use this choice",
+                   workflow_id=wid, decision=decision, gaps=gaps,
+                   assignment={"node_id": node_id, "node_type": node.type, "assignee": who,
+                               "replaces": (current or {}).get("assignee") if current else None,
+                               "revision": head_now, "chosen_by": origin.actor,
+                               "registry_confirmed": confirmed,
+                               "choice_id": recorded["id"],
+                               "candidates": sorted(known)[:12] if not confirmed else [],
+                               "candidates_are": "the assignees this board's task rows revealed"
+                                                 if not confirmed else None},
+                   effect={"created": [], "skipped": [],
+                           "kanban_writes": "none — a choice is our row",
+                           "limit": ASSIGN_LIMIT,
+                           "our_writes": (
+                               f"assignment_choice {recorded['id']}"
+                               + (f", superseded {recorded['replaced']['id']}"
+                                  if recorded["replaced"] else "")
+                               + ", event orchestrator.agent.assigned")})
+
+
+def _record_assignment(conn, *, origin: Origin, workflow_id: str, node_id: str, who: str,
+                       head_now: int, current: dict[str, Any] | None, reason: str | None,
+                       node_type: str, confirmed: bool) -> dict[str, Any]:
+    """One transaction: supersede the old choice, record the new one, log it (I5's trail is the row *and* the event)."""
+    recorded = store_mod.record_assignment(
+        conn, workflow_id=workflow_id, node_id=node_id, assignee=who, revision=head_now,
+        chosen_by=origin.actor, door=origin.door, source_ref=origin.source_ref or "")
+    events_mod.append_event(
+        conn, source=origin.event_source, source_ref=origin.source_ref,
+        type="orchestrator.agent.assigned", workflow_id=workflow_id, board=None, actor=origin.actor,
+        reason=(reason or f"{origin.actor} chose {who} for node {node_id}"),
+        payload={"node_id": node_id, "node_type": node_type, "assignee": who,
+                 "replaces": (current or {}).get("assignee") if current else None,
+                 "revision": head_now, "choice_id": recorded["id"],
+                 "registry_confirmed": bool(confirmed)})
+    return recorded
+
+
 # --- 2. import a board as a workflow -------------------------------------------
 
 def import_board(*, origin: Origin, board: str | None = None, title: str | None = None,
@@ -1037,6 +1190,16 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                     f"cannot be justified and V6 is a warning only")
     known = validate_mod.probe_assignees(probe) or set()
 
+    # A choice a person made through the assignment door counts as their pick — but only while it is
+    # about the revision we are applying. Silence here would be a lie, so the stale ones are said out loud.
+    choices = ctx.get("choices") or {}
+    head_rev = ctx["head_revision"]
+    stale_choices = sorted(n for n, a in choices.items()
+                           if int(a.get("revision") or 0) != head_rev)
+    if stale_choices:
+        gaps.append(f"the stored agent choice for {', '.join(stale_choices)} was made against an"
+                    f" earlier revision than {head_rev}, so it is not treated as a choice about this one")
+
     planned = [n.id for n in selected]
     decision = _decide(origin, policy_mod.ACTION_APPLY_REVISION, workflow_id=workflow_id,
                        usage={"width": len(selected)},
@@ -1084,7 +1247,16 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                                                           f"created ungated"})
             continue
 
-        assignee = str((assignees or {}).get(node.id) or node.assignee or "").strip()
+        # Three sources of an assignee, in the order a person's authority outruns a file's: named in
+        # this call, chosen on this revision through the assignment door, or whatever the definition
+        # happens to say. Only the first two are a choice someone made, which is what `user_choice` asks
+        # for (§ 10) — and a stored choice counts only while it is about *this* revision, because a pick
+        # made against revision 3 says nothing about revision 7.
+        picked_now = str((assignees or {}).get(node.id) or "").strip()
+        stored = (choices or {}).get(node.id)
+        picked_here = stored if stored and int(stored.get("revision") or 0) == head_rev else None
+        assignee = (picked_now or (picked_here or {}).get("assignee")
+                    or str(node.assignee or "")).strip()
         if not assignee:
             skipped.append({"node_id": node.id,
                             "reason": "no assignee was chosen and the node has none; Kanban never "
@@ -1093,10 +1265,15 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
 
         node_decision = _decide(origin, policy_mod.ACTION_ASSIGN_AGENT, workflow_id=workflow_id,
                                usage={"registry_confirmed": assignee in known, "assignee": assignee},
-                               context={"node_id": node.id, "board": board})
+                               context={"node_id": node.id, "board": board,
+                                        "assignee_source": (
+                                            "chosen in this call" if picked_now else
+                                            f"chosen earlier by {(picked_here or {}).get('chosen_by')}"
+                                            f" on revision {(picked_here or {}).get('revision')}"
+                                            if picked_here else "the definition, nobody chose it")})
         node_unmet = policy_mod.unmet_requires(node_decision, door=origin.door, facts={
             "confirmed": origin.confirmed,
-            "assignee_chosen": bool((assignees or {}).get(node.id)),
+            "assignee_chosen": bool(picked_now or picked_here),
             "advisor_reason": origin.advisor_reason,
             "registry_confirmed": assignee in known})
         if not node_decision.allowed or node_unmet:
