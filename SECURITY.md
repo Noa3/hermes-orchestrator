@@ -46,6 +46,15 @@ door, so Manual mode answers with the unmet requirement instead of accepting a m
 and any agent caller are refused the scheduling action in every mode. Pausing is RPC-only for the same
 reason: there is no `orchestrator_set_pause`.
 
+**A planning agent works in its own project only.** The pane records the session that received a project's
+brief (`project_run.session_id`), and Hermes hands every plugin tool the calling agent's session
+(`agent/tool_executor.py`: `session_id=agent.session_id`; the two were seen equal in the real-app E2E). A call
+from such a session that names another project, uses the key of another project's plan, or starts, hands off or
+answers for a plan outside its project is refused before anything is written (`actions._outside_own_project`,
+`tests/test_isolation.py`, mutation-checked); a plan it stores without a project lands in its own. Sessions this
+plugin did not start — an ordinary chat, a Kanban worker — and the pane's own door are not narrowed by this;
+that is the remaining gap (no agent allowlist).
+
 **The one cron job is the user's clock.** Nothing is scheduled at plugin load, when the dashboard half
 imports, or when a workflow is created. `advisor_job` with `action=describe` installs nothing; `enable`
 requires a confirmed click, asks the host for the job idempotently by the exact name
@@ -71,7 +80,9 @@ conversation content.
 
 ## Known security gaps (not fixed in 0.1.0)
 
-1. **No live write path has ever been exercised.** No write has ever run against a real board, and
+1. **The cron registration has never run live.** The write paths that touch a board have: the desktop E2E
+   runs `create_tasks` (Hermes' own `kanban_create` on a real Kanban database in a sandbox), a worker's
+   `kanban_complete`, a real crash between the card and our binding, and the planning agent's tool calls.
    `ensure_named_job` has never been called, so no cron job has been created from this plugin. One
    *read-only* live measurement exists: the cron-door probe inside the installed Hermes 1.0.2 tree reported
    the door open (`available: true`, `ensure_named_job` present, `agent_scheduling_allowed: false` — a flag

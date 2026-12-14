@@ -182,9 +182,11 @@ class Origin:
                    bool(confirmed), advisor_reason, str(session_id) if session_id else None)
 
     @classmethod
-    def tool(cls, *, tool: str, actor: str = "agent") -> "Origin":
+    def tool(cls, *, tool: str, actor: str = "agent", session_id: str | None = None) -> "Origin":
+        # ``session_id`` is the calling agent's session as Hermes hands it to a plugin tool (tool_executor.py:
+        # ``session_id=agent.session_id``): what ties a planning agent's calls to the project it was started for.
         return cls(policy_mod.DOOR_TOOL, policy_mod.AGENT_CALLER, actor or "agent", f"tool:{tool}",
-                   False, None)
+                   False, None, str(session_id) if session_id else None)
 
     @property
     def event_source(self) -> str:
@@ -775,6 +777,47 @@ def _file_under_project(conn: Any, origin: Origin, *, project_id: str, workflow_
                                      "previous_mode": before.get("mode")})
 
 
+#: Said with every refusal of the project binding below.
+PROJECT_BINDING_NOTE = ("a planning agent the orchestrator started is bound to the project it was started for: "
+                        "the pane records the session that received the brief (project_run), and Hermes hands that "
+                        "session to every tool the agent calls")
+
+
+def _planner_project(origin: Origin) -> str | None:
+    """The project a planning agent was started for, when this call comes from one of our planning sessions;
+    ``None`` for the pane, for an ordinary chat and for a Kanban worker (they are not narrowed by this)."""
+    if origin.door != policy_mod.DOOR_TOOL or not origin.session_id:
+        return None
+    with db_mod.db() as conn:
+        row = conn.execute("SELECT project_id FROM project_run WHERE session_id = ? ORDER BY created_at DESC LIMIT 1",
+                           (origin.session_id,)).fetchone()
+    return str(row["project_id"]) if row else None
+
+
+def _outside_own_project(origin: Origin, action: str, *, workflow_id: str | None = None,
+                         project_id: str | None = None) -> dict[str, Any] | None:
+    """A refusal when a planning agent reaches past its own project; ``None`` when it may go on."""
+    own = _planner_project(origin)
+    if own is None:
+        return None
+    if project_id and project_id != own:
+        target = f"project {project_id!r}"
+    elif workflow_id:
+        with db_mod.db() as conn:
+            linked = [str(r[0]) for r in conn.execute(
+                "SELECT project_id FROM project_workflow WHERE workflow_id = ?", (workflow_id,)).fetchall()]
+        if own in linked:
+            return None
+        target = (f"workflow {workflow_id!r}, which belongs to "
+                  f"{'project ' + ', '.join(repr(p) for p in linked) if linked else 'no project'}")
+    else:
+        return None
+    return _result(origin, action, ok=False, workflow_id=workflow_id,
+                   reason=f"this planning agent was started for project {own!r} and works only there, so it may "
+                          f"not touch {target}; nothing was changed",
+                   gaps=[PROJECT_BINDING_NOTE])
+
+
 def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
                     title: str | None = None, board: str | None = None,
                     base_revision: int | None = None, note: str | None = None,
@@ -818,6 +861,20 @@ def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
                               " nothing was stored",
                        gaps=gaps, effect=dict(_DEFINITION_EFFECT))
     slug = str(board or "").strip() or None
+    # A planning agent we started stores plans in its own project only: a plan without a project lands there, a
+    # different project is refused, and a key that already names another project's plan gets no revision from it.
+    own = _planner_project(origin)
+    if own is not None:
+        refused = _outside_own_project(origin, action, project_id=project_id)
+        if refused:
+            return refused
+        with db_mod.db() as conn:
+            existing = conn.execute("SELECT id FROM workflow WHERE key = ?", (key,)).fetchone()
+        if existing is not None:
+            refused = _outside_own_project(origin, action, workflow_id=str(existing["id"]))
+            if refused:
+                return refused
+        project_id = project_id or own
 
     def lookup(conn):
         row = conn.execute("SELECT id, board, status FROM workflow WHERE key = ?", (key,)).fetchone()
@@ -1286,6 +1343,9 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
     ``user_choice`` in Manual mode — an assignee that merely happens to sit in the definition is not a
     pick the user made just now, so we say so rather than pretending.
     """
+    refused = _outside_own_project(origin, "create_tasks", workflow_id=workflow_id)
+    if refused:
+        return refused
     ctx = _read_context(workflow_id)
     if not ctx:
         return _result(origin, "create_tasks", ok=False,
@@ -1625,6 +1685,9 @@ def handoff(workflow_id: str, *, origin: Origin, kind: str, node_id: str | None 
         return _result(origin, "handoff", ok=False,
                        reason=f"unknown handoff kind {kind!r}; this product offers "
                               f"{', '.join(HANDOFF_KINDS)}", workflow_id=workflow_id)
+    refused = _outside_own_project(origin, "handoff", workflow_id=workflow_id)
+    if refused:
+        return refused
     ctx = _read_context(workflow_id)
     if not ctx:
         return _result(origin, "handoff", ok=False, reason=f"workflow {workflow_id!r} does not exist",
@@ -1792,6 +1855,9 @@ def reply_attention(attention_id: int, *, origin: Origin, text: str, resolve: bo
         return _result(origin, "reply_attention", ok=False,
                        reason=f"attention item {attention_id} does not exist",
                        workflow_id=None)
+    refused = _outside_own_project(origin, "reply_attention", workflow_id=str(workflow_id))
+    if refused:
+        return refused
     ctx = _read_context(str(workflow_id))
     gaps: list[str] = []
     if not ctx:

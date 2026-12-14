@@ -126,7 +126,7 @@ VALIDATE_SCHEMA = {
 def validate_handler(args: dict[str, Any], **_kw: Any) -> str:
     args = args or {}
     return _dumps(actions_mod.validate_workflow(
-        origin=Origin.tool(tool=TOOL_VALIDATE_REVISION),
+        origin=Origin.tool(tool=TOOL_VALIDATE_REVISION, session_id=_kw.get("session_id")),
         workflow_id=str(args.get("workflow_id") or ""),
         caller=str(args.get("caller") or "") or None))
 
@@ -195,7 +195,7 @@ def define_workflow_handler(args: dict[str, Any] | None = None, **_kw: Any) -> s
         return _dumps({"ok": False, "error": "graph must be an object with a \"nodes\" list"})
     base = args.get("base_revision")
     return _dumps(actions_mod.define_workflow(
-        origin=Origin.tool(tool=TOOL_DEFINE_WORKFLOW), key=key, graph=graph,
+        origin=Origin.tool(tool=TOOL_DEFINE_WORKFLOW, session_id=_kw.get("session_id")), key=key, graph=graph,
         title=str(args.get("title") or "") or None, board=str(args.get("board") or "") or None,
         base_revision=int(base) if base is not None and str(base) != "" else None,
         note=str(args.get("note") or "") or None,
@@ -245,7 +245,7 @@ def create_tasks_handler(args: dict[str, Any], **_kw: Any) -> str:
     node_ids = args.get("node_ids")
     assignees = args.get("assignees") if isinstance(args.get("assignees"), dict) else None
     return _dumps(actions_mod.create_tasks(
-        workflow_id, origin=Origin.tool(tool=TOOL_CREATE_TASKS),
+        workflow_id, origin=Origin.tool(tool=TOOL_CREATE_TASKS, session_id=_kw.get("session_id")),
         node_ids=[str(n) for n in node_ids] if isinstance(node_ids, list) else None,
         assignees={str(k): str(v) for k, v in (assignees or {}).items()}))
 
@@ -298,7 +298,7 @@ def handoff_handler(args: dict[str, Any], **_kw: Any) -> str:
     text = {k: (str(args[k]) if args.get(k) is not None else None)
             for k in ("node_id", "task_id", "parent_node_id", "parent_task_id", "child_node_id",
                       "child_task_id", "body", "summary", "reviewer")}
-    return _dumps(actions_mod.handoff(workflow_id, origin=Origin.tool(tool=TOOL_HANDOFF),
+    return _dumps(actions_mod.handoff(workflow_id, origin=Origin.tool(tool=TOOL_HANDOFF, session_id=_kw.get("session_id")),
                                       kind=str(args.get("kind") or ""), **text))
 
 
@@ -335,7 +335,7 @@ def reply_attention_handler(args: dict[str, Any], **_kw: Any) -> str:
     except (TypeError, ValueError):
         return _dumps({"ok": False, "error": "attention_id must be an integer"})
     return _dumps(actions_mod.reply_attention(
-        attention_id, origin=Origin.tool(tool=TOOL_REPLY_ATTENTION), text=str(args.get("text") or ""),
+        attention_id, origin=Origin.tool(tool=TOOL_REPLY_ATTENTION, session_id=_kw.get("session_id")), text=str(args.get("text") or ""),
         resolve=bool(args.get("resolve", True))))
 
 

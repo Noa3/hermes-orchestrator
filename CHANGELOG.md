@@ -7,6 +7,17 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Security
+
+* **A planning agent works in its own project only.** The pane records the session that received a project's
+  brief; Hermes hands every plugin tool the calling agent's session (seen identical in the real app). A call from
+  such a session that names another project, reuses the key of another project's plan, or starts, hands off or
+  answers for a plan outside its project is refused before anything is written; a plan it stores without a
+  project lands in its own. Ordinary chats, Kanban workers and the pane are not narrowed. 6 tests
+  (`test_isolation.py`; with the binding disabled, 4 fail); the planning paths of all E2Es stay green.
+* SECURITY.md's first known gap said no live write had ever run; the E2Es write to a real Hermes board now (only
+  the cron registration has never run), and it says so.
+
 ### Tests
 
 * **A real crash in the critical window, in the real app** (`orchestrator.crash.e2e.ts`, part of `npm run e2e`):
