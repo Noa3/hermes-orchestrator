@@ -583,6 +583,16 @@ export type AttentionItem = {
   routing_note: string
 }
 
+/** `GET /worker-trail`: a running card's recent tool calls by name (backend/orchestrator/worker_trail.py). */
+export type WorkerTrailPayload = {
+  ok: boolean
+  task_id: string | null
+  running: boolean
+  steps: Array<{ name: string; running: boolean }>
+  basis?: string
+  gaps: string[]
+}
+
 export type AttentionPayload = {
   ok: boolean
   plugin_version: string
@@ -735,6 +745,7 @@ export type Api = {
   }): Promise<BoardPayload>
   preflight(): Promise<PreflightPayload>
   attention(input?: { workflowId?: string; state?: string; limit?: number }): Promise<AttentionPayload>
+  workerTrail(input: { taskId: string; board?: string | null }): Promise<WorkerTrailPayload>
   policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>
 }
 
@@ -771,6 +782,7 @@ export function makeApi(ctx: PluginContext): Api {
         state: input.state,
         limit: input.limit,
       }),
+    workerTrail: (input) => call<WorkerTrailPayload>(ctx, '/worker-trail', { task_id: input.taskId, board: input.board ?? undefined }),
     mutate: mutations,
   }
 }

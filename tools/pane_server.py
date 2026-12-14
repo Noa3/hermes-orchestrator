@@ -25,6 +25,7 @@ import json
 import mimetypes
 import os
 import sys
+import sqlite3
 import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -36,7 +37,7 @@ REPO = Path(__file__).resolve().parent.parent
 os.environ.setdefault("HERMES_ORCHESTRATOR_DATA", tempfile.mkdtemp(prefix="hermes-orchestrator-pane-"))
 sys.path.insert(0, str(REPO / "backend"))
 
-from orchestrator import actions, api, db, kanban_view, registry, rpc  # noqa: E402
+from orchestrator import actions, api, db, kanban_view, registry, rpc, worker_trail  # noqa: E402
 from orchestrator.version import PLUGIN_ID  # noqa: E402
 
 API_PREFIX = f"/api/plugins/{PLUGIN_ID}"
@@ -79,6 +80,11 @@ class Board:
         """The card's current run in ``kanban_view._current_runs``' shape, from what ``move`` recorded."""
         run = task.get("_run")
         return dict(run, read_at_epoch=int(time.time())) if run else None
+
+    def _current_runs(self, board, task_ids):
+        """``kanban_view._current_runs``' shape for the worker trail: the cards' latest runs."""
+        wanted = {str(t) for t in task_ids}
+        return {t["id"]: self._run_now(t) for t in self.tasks if t["id"] in wanted and t.get("_run")}, []
 
     def parents_by_child(self, task_ids, *, board=None):
         return {"parents": {k: v for k, v in self.links.items() if k in {str(t) for t in task_ids}}, "gaps": []}
@@ -154,12 +160,37 @@ class Board:
 
 BOARD = Board()
 HOST_CALLS: list[dict[str, Any]] = []
+WORKER_HOMES = Path(tempfile.mkdtemp(prefix="hermes-orchestrator-workers-"))
+
+
+def seed_worker_sessions(profile: str, session_ids: list[str]) -> None:
+    """A worker profile's session store with the columns the trail reads, holding what a real worker's would:
+    tool calls WITH arguments and results — so a check can see that only the names reach the screen."""
+    home = WORKER_HOMES / profile
+    home.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(home / "state.db")
+    conn.execute("CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL,"
+                 " role TEXT NOT NULL, content TEXT, tool_call_id TEXT, tool_calls TEXT, tool_name TEXT,"
+                 " timestamp REAL NOT NULL)")
+    for session in session_ids:
+        call = lambda i, n, a: {"id": i, "type": "function", "function": {"name": n, "arguments": a}}  # noqa: E731
+        rows = [
+            ("assistant", None, None, json.dumps([call("c1", "read_file", '{"path": "/home/someone/secret-plan.md"}')]), None),
+            ("tool", "SECRET FILE BODY", "c1", None, "read_file"),
+            ("assistant", None, None, json.dumps([call("c2", "terminal", '{"command": "make secret-target"}')]), None),
+        ]
+        conn.executemany("INSERT INTO messages (session_id, role, content, tool_call_id, tool_calls, tool_name,"
+                         " timestamp) VALUES (?, ?, ?, ?, ?, ?, 1.0)", [(session, *row) for row in rows])
+    conn.commit()
+    conn.close()
 
 
 def install_fakes() -> None:
     for name in ("task_list", "tasks_snapshot", "parents_by_child", "list_boards", "current_board",
-                 "assignee_probe", "availability", "status_counts", "comment_present"):
+                 "assignee_probe", "availability", "status_counts", "comment_present", "_current_runs"):
         setattr(kanban_view, name, getattr(BOARD, name))
+    # Worker profiles live in a scratch root; the trail reads their state.db for real (seed_worker_sessions).
+    worker_trail._profile_home = lambda profile: WORKER_HOMES / str(profile)
     registry.profile_agents = lambda: {
         "agents": [{"name": p, "gateway_running": p == "alpha", "model": "harness-model"} for p in PROFILES],
         "source": "harness profile list", "gaps": []}
@@ -293,6 +324,10 @@ def main() -> int:
     install_fakes()
     Handler.static = Path(args.static)
     Handler.seeded = SEEDS[args.seed]()
+    # Every card's first attempts get a worker session store under their assignee (session ids as `move` names them).
+    for task in BOARD.tasks:
+        if task.get("assignee"):
+            seed_worker_sessions(str(task["assignee"]), [f"local-harness-{task['id']}-{n}" for n in (1, 2, 3)])
     server = HTTPServer(("127.0.0.1", args.port), Handler)
     print(json.dumps({"ready": True, "port": args.port, "data": os.environ["HERMES_ORCHESTRATOR_DATA"],
                       "seeded": Handler.seeded}), flush=True)

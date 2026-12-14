@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from . import views
+from . import views, worker_trail
 from .version import PLUGIN_ID, VERSION
 
 #: Mount prefix used by the host. We declare paths relative to it and never hardcode a port or host.
@@ -132,6 +132,16 @@ def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return (200, body) if body.get("ok") else (503, body)
 
 
+def http_worker_trail(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """A running card's recent tool calls by name; which worker session is the board's own record."""
+    task_id = str(query.get("task_id") or "").strip()
+    if not task_id:
+        # No card named: nothing to read, and the answer says so (every route answers an empty call).
+        return 200, {"ok": True, "task_id": None, "steps": [], "running": False,
+                     "gaps": ["name a card (task_id) to read its worker's tool calls"]}
+    return 200, worker_trail.worker_trail(task_id, board=query.get("board") or None)
+
+
 def http_policy(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return 200, views.policy_view(query.get("mode") or None)
 
@@ -188,6 +198,9 @@ ROUTES: tuple[dict[str, Any], ...] = (
     {"method": "GET", "path": "/board", "handler": http_board, "degradable": True,
      "params": ("board", "status", "assignee", "limit", "preview"),
      "summary": "Read-only Kanban page plus what an import would validate into."},
+    {"method": "GET", "path": "/worker-trail", "handler": http_worker_trail, "params": ("task_id", "board"),
+     "degradable": True,
+     "summary": "A running card's recent tool calls, by name only, read-only from its worker's session store."},
     {"method": "GET", "path": "/policy", "handler": http_policy, "params": ("mode",),
      "summary": "The autonomy table as the engine enforces it, plus stored policies."},
     {"method": "GET", "path": "/attention", "handler": http_attention,

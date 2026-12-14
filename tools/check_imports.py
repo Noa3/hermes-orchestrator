@@ -31,7 +31,7 @@ PACKAGES = ("backend", "tools", "tests")
 # `live_smoke`, `live_plan`: dev tools whose RPC client the other live tools reuse; none ships.
 OWN = {"orchestrator", "gen_manifest", "check_imports", "_support", "live_smoke", "live_plan", "build_package"}
 HOST = {
-    "hermes_cli",       # version, plugin_storage, sqlite_util, kanban_db (read paths), plugins
+    "hermes_cli",       # version, plugin_storage, sqlite_util, kanban_db (read paths), plugins, profiles.get_profile_dir
     "hermes_constants", # get_hermes_home() — the only supported way to locate the data root
     "storage_errors",   # is_sqlite_lock_error(), the transient-lock classifier
     "plugins",          # plugin package internals we only read about, never import in practice
@@ -39,6 +39,7 @@ HOST = {
     "tools",            # the tool registry singleton, for the capability probe
     "cron",             # the advisor job, through cron.plugin_api
     "fastapi",          # HTTP door only, and only inside build_router()
+    "persistence",      # tests only: the session store's own DDL (persistence.sqlite._schema_ddl) for fixtures
 }
 STDLIB = set(sys.stdlib_module_names) | {"__future__"}
 

@@ -77,7 +77,7 @@ import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
-import { workerLine, type RunNow } from './worker'
+import { workerLine, type RunNow, type TrailStep } from './worker'
 import { zoomStep, type CanvasZoom } from './zoom'
 import { decide, markKey, nextDelaySeconds } from './notify'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
@@ -274,9 +274,52 @@ function Badge({ tone, title, children }: { tone: Tone; title?: string; children
 /** What the node's worker is doing, from the board's record of the card's current run (`worker.ts`), and the
  *  way into its session. Opening is a person's click only: it reads nothing until then, and the session lives in
  *  the profile that runs the card, so that profile is named to the host. */
-function WorkerRunRow({ run }: { run: RunNow | null }): JSX.Element | null {
+/** How often a selected node's running worker is asked for its recent tool calls. */
+const TRAIL_POLL_MS = 3000
+
+/** The recent tool calls of a running worker, by name: read from OUR backend (`GET /worker-trail`, which reads the
+ *  worker profile's session store read-only), every few seconds while this hook is mounted — it is mounted only in
+ *  the inspector, for the selected node — and only while the attempt runs. No host session is touched. */
+function useWorkerTrail(api: Api, run: RunNow | null, taskId: string | null, board: string | null):
+  { steps: TrailStep[]; error: string | null; live: boolean } {
+  const live = !!run && run.status === 'running' && !!taskId
+  const key = live ? `${board ?? ''}\u0000${taskId}\u0000${run?.run_id ?? ''}` : null
+  const [steps, setSteps] = useState<TrailStep[]>([])
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    setSteps([])
+    setError(null)
+    if (!key || !taskId) return undefined
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const tick = async (): Promise<void> => {
+      try {
+        const answer = await api.workerTrail({ taskId, board })
+        if (stopped) return
+        setSteps(answer.steps)
+        setError(answer.steps.length === 0 && answer.gaps.length > 0 ? answer.gaps[0]! : null)
+        if (!answer.running) return
+      } catch (failure) {
+        if (!stopped) setError(failure instanceof Error ? failure.message : String(failure))
+        return
+      }
+      if (!stopped) timer = setTimeout(() => { void tick() }, TRAIL_POLL_MS)
+    }
+    void tick()
+    return () => {
+      stopped = true
+      if (timer !== null) clearTimeout(timer)
+    }
+  }, [key])
+  return { steps, error, live }
+}
+
+function WorkerRunRow({ api, run, taskId, board }: {
+  api: Api; run: RunNow | null; taskId: string | null; board: string | null
+}): JSX.Element | null {
   const t = useT()
   const [openError, setOpenError] = useState<string | null>(null)
+  const { steps, error: trailError, live } = useWorkerTrail(api, run, taskId, board)
   const line = workerLine(run)
   if (!line || !run) return null
   // The host's badge does not wrap, which is right for a state word: so the state is the badge and the
@@ -301,6 +344,28 @@ function WorkerRunRow({ run }: { run: RunNow | null }): JSX.Element | null {
               }}>
               {t('worker.open')}
             </Button>
+          </div>
+        )}
+        {live && (
+          <div data-worker-trail style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', fontSize: 12 }}
+            title={t('worker.trail.basis')}>
+            {steps.length > 0 ? (
+              <>
+                {steps.filter((s) => s.running).slice(-1).map((s, i) => (
+                  <span key={`now-${i}`} style={S.mono}>{t('worker.trail.now', { name: s.name })}</span>
+                ))}
+                {steps.some((s) => !s.running) && (
+                  <span style={{ ...S.mono, color: C.textMuted, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                    {t('worker.trail.recent', { list: steps.filter((s) => !s.running).slice(-3).reverse()
+                      .map((s) => `${s.name} ✓`).join(' · ') })}
+                  </span>
+                )}
+              </>
+            ) : trailError !== null ? (
+              <span style={{ color: C.textMuted, whiteSpace: 'normal' }}>{t('worker.trail.unreadable', { error: trailError })}</span>
+            ) : (
+              <span style={{ color: C.textMuted }}>{t('worker.trail.none')}</span>
+            )}
           </div>
         )}
         {openError && <span style={{ ...S.mono, color: C.textMuted, whiteSpace: 'normal' }}>{t('agent.openFailed', { error: openError })}</span>}
@@ -2451,10 +2516,12 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
           <Row label={t('row.id')} value={node.id} alt />
           <Row label={t('row.type')} value={node.type} alt />
           <Row label={t('row.assignee')} value={node.assignee ?? '—'} alt />
+          {/* What the worker is doing now sits right under who it is, above the static plan rows. */}
+          {binding && <WorkerRunRow api={api} run={d.verification?.items.find((v) => v.node_id === node.id)?.run ?? null}
+            taskId={String(binding.kanban_task_id)} board={binding.board ? String(binding.board) : null} />}
           <Row label={t('row.retries')} value={node.max_automatic_retries === undefined ? t('value.policyDefault') : String(node.max_automatic_retries)} alt />
           <Row label={t('row.prompt')} value={node.prompt ? `${node.prompt.slice(0, 240)}${node.prompt.length > 240 ? '…' : ''}` : '—'} alt />
           <Row label={t('row.boundTask')} value={binding ? `${String(binding.kanban_task_id)}${binding.board ? ` @ ${String(binding.board)}` : ''}` : t('value.noBinding')} alt />
-          {binding && <WorkerRunRow run={d.verification?.items.find((v) => v.node_id === node.id)?.run ?? null} />}
           <Row label={t('row.derivedState')} value={projection?.derived_state ?? t('value.neverObserved')} alt />
           <Row label={t('row.kanbanStatus')} value={projection?.kanban_status ?? '—'} alt />
           <Row label={t('row.lease')} value={projection?.lease_state ?? '—'} alt />

@@ -1183,6 +1183,11 @@ var en = {
   "activity.all": "All",
   "activity.selected": "Selected node",
   "row.worker": "worker",
+  "worker.trail.now": "now: {name}",
+  "worker.trail.recent": "recent: {list}",
+  "worker.trail.none": "no tool call yet",
+  "worker.trail.unreadable": "live trail not readable: {error}",
+  "worker.trail.basis": "Tool names only — read every 3 s, read-only, from the worker profile’s own session store while this node is selected and its attempt runs; never arguments, results or text",
   "worker.badge.running": "running",
   "worker.badge.claimed": "waiting",
   "worker.badge.quiet": "quiet",
@@ -1740,6 +1745,11 @@ var de = {
   "activity.all": "Alle",
   "activity.selected": "Gewählter Knoten",
   "row.worker": "Worker",
+  "worker.trail.now": "jetzt: {name}",
+  "worker.trail.recent": "zuletzt: {list}",
+  "worker.trail.none": "noch kein Werkzeugaufruf",
+  "worker.trail.unreadable": "Live-Verlauf nicht lesbar: {error}",
+  "worker.trail.basis": "Nur Werkzeugnamen — alle 3 s nur lesend aus dem Sitzungsspeicher des Worker-Profils, solange dieser Knoten gewählt ist und sein Versuch läuft; nie Argumente, Ergebnisse oder Text",
   "worker.badge.running": "läuft",
   "worker.badge.claimed": "wartet",
   "worker.badge.quiet": "still",
@@ -2508,6 +2518,7 @@ function makeApi(ctx) {
       state: input.state,
       limit: input.limit
     }),
+    workerTrail: (input) => call(ctx, "/worker-trail", { task_id: input.taskId, board: input.board ?? void 0 }),
     mutate: mutations
   };
 }
@@ -2728,9 +2739,45 @@ var BADGE_VARIANT = { live: "success", stale: "warn", error: "destructive", plai
 function Badge({ tone, title, children }) {
   return /* @__PURE__ */ jsx2(HostBadge, { variant: BADGE_VARIANT[tone], title, children });
 }
-function WorkerRunRow({ run }) {
+var TRAIL_POLL_MS = 3e3;
+function useWorkerTrail(api, run, taskId, board) {
+  const live = !!run && run.status === "running" && !!taskId;
+  const key2 = live ? `${board ?? ""}\0${taskId}\0${run?.run_id ?? ""}` : null;
+  const [steps, setSteps] = useState2([]);
+  const [error, setError] = useState2(null);
+  useEffect2(() => {
+    setSteps([]);
+    setError(null);
+    if (!key2 || !taskId) return void 0;
+    let stopped = false;
+    let timer = null;
+    const tick = async () => {
+      try {
+        const answer = await api.workerTrail({ taskId, board });
+        if (stopped) return;
+        setSteps(answer.steps);
+        setError(answer.steps.length === 0 && answer.gaps.length > 0 ? answer.gaps[0] : null);
+        if (!answer.running) return;
+      } catch (failure) {
+        if (!stopped) setError(failure instanceof Error ? failure.message : String(failure));
+        return;
+      }
+      if (!stopped) timer = setTimeout(() => {
+        void tick();
+      }, TRAIL_POLL_MS);
+    };
+    void tick();
+    return () => {
+      stopped = true;
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [key2]);
+  return { steps, error, live };
+}
+function WorkerRunRow({ api, run, taskId, board }) {
   const t = useT();
   const [openError, setOpenError] = useState2(null);
+  const { steps, error: trailError, live } = useWorkerTrail(api, run, taskId, board);
   const line = workerLine(run);
   if (!line || !run) return null;
   const kind = line.key.slice("worker.".length);
@@ -2755,6 +2802,18 @@ function WorkerRunRow({ run }) {
           children: t("worker.open")
         }
       ) }),
+      live && /* @__PURE__ */ jsx2(
+        "div",
+        {
+          "data-worker-trail": true,
+          style: { display: "flex", flexDirection: "column", gap: "0.15rem", fontSize: 12 },
+          title: t("worker.trail.basis"),
+          children: steps.length > 0 ? /* @__PURE__ */ jsxs2(Fragment, { children: [
+            steps.filter((s) => s.running).slice(-1).map((s, i) => /* @__PURE__ */ jsx2("span", { style: S.mono, children: t("worker.trail.now", { name: s.name }) }, `now-${i}`)),
+            steps.some((s) => !s.running) && /* @__PURE__ */ jsx2("span", { style: { ...S.mono, color: C.textMuted, whiteSpace: "normal", overflowWrap: "anywhere" }, children: t("worker.trail.recent", { list: steps.filter((s) => !s.running).slice(-3).reverse().map((s) => `${s.name} ✓`).join(" · ") }) })
+          ] }) : trailError !== null ? /* @__PURE__ */ jsx2("span", { style: { color: C.textMuted, whiteSpace: "normal" }, children: t("worker.trail.unreadable", { error: trailError }) }) : /* @__PURE__ */ jsx2("span", { style: { color: C.textMuted }, children: t("worker.trail.none") })
+        }
+      ),
       openError && /* @__PURE__ */ jsx2("span", { style: { ...S.mono, color: C.textMuted, whiteSpace: "normal" }, children: t("agent.openFailed", { error: openError }) })
     ] })
   ] });
@@ -4341,10 +4400,18 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
           /* @__PURE__ */ jsx2(Row, { label: t("row.id"), value: node.id, alt: true }),
           /* @__PURE__ */ jsx2(Row, { label: t("row.type"), value: node.type, alt: true }),
           /* @__PURE__ */ jsx2(Row, { label: t("row.assignee"), value: node.assignee ?? "—", alt: true }),
+          binding && /* @__PURE__ */ jsx2(
+            WorkerRunRow,
+            {
+              api,
+              run: d.verification?.items.find((v2) => v2.node_id === node.id)?.run ?? null,
+              taskId: String(binding.kanban_task_id),
+              board: binding.board ? String(binding.board) : null
+            }
+          ),
           /* @__PURE__ */ jsx2(Row, { label: t("row.retries"), value: node.max_automatic_retries === void 0 ? t("value.policyDefault") : String(node.max_automatic_retries), alt: true }),
           /* @__PURE__ */ jsx2(Row, { label: t("row.prompt"), value: node.prompt ? `${node.prompt.slice(0, 240)}${node.prompt.length > 240 ? "…" : ""}` : "—", alt: true }),
           /* @__PURE__ */ jsx2(Row, { label: t("row.boundTask"), value: binding ? `${String(binding.kanban_task_id)}${binding.board ? ` @ ${String(binding.board)}` : ""}` : t("value.noBinding"), alt: true }),
-          binding && /* @__PURE__ */ jsx2(WorkerRunRow, { run: d.verification?.items.find((v2) => v2.node_id === node.id)?.run ?? null }),
           /* @__PURE__ */ jsx2(Row, { label: t("row.derivedState"), value: projection?.derived_state ?? t("value.neverObserved"), alt: true }),
           /* @__PURE__ */ jsx2(Row, { label: t("row.kanbanStatus"), value: projection?.kanban_status ?? "—", alt: true }),
           /* @__PURE__ */ jsx2(Row, { label: t("row.lease"), value: projection?.lease_state ?? "—", alt: true }),

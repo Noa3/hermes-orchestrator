@@ -368,6 +368,24 @@ async function scenario(page, base, seeded) {
     if ((await scaleOf()) !== fit) throw new Error('Einpassen did not return to fit')
     return `fit ${fit} (canvas scrolls: ${wraps}) · + → ${bigger}`
   })
+  await attempt("the inspector shows a running worker's tool calls by name — never their arguments or results", async () => {
+    await page.click(`[...document.querySelectorAll('svg g[role="button"]')].find((g) => (g.getAttribute('aria-label') || '').startsWith('Write the feature section'))`)
+    await page.waitFor(`document.querySelector('[data-worker-trail]') && document.querySelector('[data-worker-trail]').textContent.includes('jetzt: terminal')`, 10000)
+    const text = await page.js(`document.querySelector('[data-worker-trail]').textContent`)
+    if (!text.includes('zuletzt: read_file ✓')) throw new Error(`trail: ${text}`)
+    const pageText = await page.js('document.body.innerText')
+    for (const secret of ['secret-plan', 'SECRET FILE BODY', 'make secret-target']) {
+      if (pageText.includes(secret)) throw new Error(`leaked: ${secret}`)
+    }
+    // Read from our backend through the ordinary read door; no host session method is called for it.
+    const reads = await page.js(`window.__harness.calls.filter((c) => JSON.stringify(c.params || {}).includes('/worker-trail')).length`)
+    const hostSession = await page.js(`window.__harness.calls.filter((c) => /^session\\.(events|resume)/.test(c.method)).length`)
+    if (reads < 1) throw new Error('the trail was not read through /worker-trail')
+    if (hostSession !== 0) throw new Error(`${hostSession} host session call(s) for the trail`)
+    await page.shot('inspector-trail-de.png')
+    return `${text} · ${reads} read(s) of /worker-trail, 0 host session calls`
+  })
+
   await attempt('a worker finishing a card shows up on reload', async () => {
     const res = await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: seeded.cards[1], status: 'done' }) })
     if (!res.ok) throw new Error('board move refused')
@@ -389,6 +407,14 @@ async function scenario(page, base, seeded) {
   await attempt("the inspector shows the node's worker and opens its session in the worker's profile", async () => {
     // The board recorded attempt 1 of "features": running (session admitted), then done → outcome completed.
     await page.waitFor(hasText('Versuch 1: completed'))
+    // The attempt ended: its trail is gone and its session is no longer read.
+    await new Promise((r) => setTimeout(r, 3500))
+    const trailAfter = await page.js(`document.querySelector('[data-worker-trail]') === null`)
+    if (!trailAfter) throw new Error('the trail of a finished attempt is still shown')
+    const readsBefore = await page.js(`window.__harness.calls.filter((c) => JSON.stringify(c.params || {}).includes('/worker-trail')).length`)
+    await new Promise((r) => setTimeout(r, 3500))
+    const readsAfter = await page.js(`window.__harness.calls.filter((c) => JSON.stringify(c.params || {}).includes('/worker-trail')).length`)
+    if (readsAfter !== readsBefore) throw new Error(`a finished session is still read (${readsBefore} → ${readsAfter})`)
     const stillPulsing = await page.js(`document.querySelectorAll('.hermes-graph-live').length`)
     if (stillPulsing !== 0) throw new Error(`${stillPulsing} node(s) still pulse after the card finished`)
     // The sentence wraps inside the inspector instead of running past its edge (seen clipped at 1920 × 1080).

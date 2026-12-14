@@ -112,6 +112,10 @@
       "dest": "orchestrator/views.py"
     },
     {
+      "source": "backend/orchestrator/worker_trail.py",
+      "dest": "orchestrator/worker_trail.py"
+    },
+    {
       "source": "backend/dashboard/manifest.json",
       "dest": "dashboard/manifest.json"
     },

@@ -67,3 +67,8 @@ export function workerLine(run: RunNow | null | undefined): WorkerLine | null {
   return { tone: failed ? 'error' : outcome === 'blocked' ? 'stale' : 'plain', key: 'worker.ended',
     vars: { attempt, outcome, ago } }
 }
+
+
+/** One recent tool call of a running worker, by name: what `GET /worker-trail` returns (backend/orchestrator/
+ *  worker_trail.py reads it read-only from the worker profile's session store; never arguments or results). */
+export type TrailStep = { name: string; running: boolean }

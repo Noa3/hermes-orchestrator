@@ -5,6 +5,25 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **What a running worker is doing, in the inspector.** Under the worker line of a selected node whose attempt
+  runs: *jetzt: terminal* and *zuletzt: search_files ✓ · read_file ✓* — tool NAMES only. The backend reads them
+  (`GET /worker-trail`, `worker_trail.py`) strictly read-only (`mode=ro`) from the worker profile's own session
+  store, where Hermes writes each tool call before any UI sees it; which session and which profile come from the
+  board's run record for the card, never from the caller. No gateway call, no session attach: the host's
+  `session.events.since` was tried first and dropped, because a read from a connection that never held the
+  session is booked as a reconnect and would steer the next *Open session* on that connection. Arguments,
+  results, message text and reasoning are never selected. Polled every 3 s only while the node is selected and
+  the attempt runs. Tests: 8 against Hermes' own schema (names in order, the unanswered call is running, another
+  session's calls never appear, the file is unchanged and writes are refused, finished attempts are not read,
+  a refused profile name is a gap); harness: the trail shows, the seeded secrets in arguments and results do not,
+  and no host session method is called; against real Hermes (E2E sandbox): the board's `owner_admitted` session
+  is the store's `messages.session_id`, and the trail reads the worker's `kanban_complete`.
+* The worker line sits right under *zuständig* in the inspector, so it is visible without scrolling.
+
 ## 0.5.7 — the import preview tells the truth; calmer tabs
 
 Backend and pane: reinstall into the orchestrator bot (or `hermes plugins update hermes-orchestrator`) and
