@@ -179,11 +179,21 @@ def why(result: dict[str, Any]) -> str:
     return str(result.get("reason") or result.get("error") or result.get("rpc_error") or "")
 
 
+def version_at_least(reported: str, floor: tuple[int, ...]) -> bool:
+    """Compare the gateway's reported plugin version; a gateway that has not restarted still runs the old
+    module, and steps for doors it does not have yet are skipped and said so, not counted as failures."""
+    try:
+        return tuple(int(part) for part in reported.split(".")[:3]) >= floor
+    except ValueError:
+        return False
+
+
 async def run(home: str) -> int:
     endpoint = attach(home)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     report = Report()
     project_id: str | None = None
+    expect_removed: tuple[int, int] | None = None
 
     ws = await MiniWebSocket.connect(endpoint["url"], endpoint["protocols"])
     try:
@@ -245,13 +255,42 @@ async def run(home: str) -> int:
             row = next((w for w in after.get("workflows", []) if w.get("workflow_id") == workflow_id), {})
             report.check("status reads completed", row.get("status") == "completed",
                          f"status={row.get('status')} mode={(row.get('policy') or {}).get('mode')}")
+
+            # --- 0.5: settings and planning, without opening an agent session -------------------
+            # A planning run is recorded and its brief checked, then marked failed on purpose: handing it
+            # to a session would start an agent on the user's (possibly paid) model, which a smoke test
+            # must never do on its own.
+            if version_at_least(str(base.get("plugin_version") or ""), (0, 5, 0)):
+                scoped = await rpc.call("settings_set", {"key": "default_autonomy", "value": "assisted",
+                                                         "project_id": project_id, "confirmed": True})
+                report.check("settings_set project override", scoped.get("ok") is True, why(scoped))
+                start = await rpc.call("project_plan_start", {"project_id": project_id, "confirmed": True})
+                brief = str((start.get("effect") or {}).get("brief") or "")
+                run_id = (start.get("effect") or {}).get("run_id")
+                report.check("project_plan_start (brief only)", start.get("ok") is True and bool(project_id)
+                             and str(project_id) in brief and "\"assisted\"" in brief,
+                             f"run={run_id} brief_chars={len(brief)}")
+                if run_id:
+                    noted = await rpc.call("project_plan_record", {
+                        "run_id": run_id, "state": "failed", "confirmed": True,
+                        "detail": "live smoke: brief deliberately not handed to a session"})
+                    report.check("project_plan_record failed", noted.get("ok") is True, why(noted))
+                expect_removed = (1, 1)
+            else:
+                print(f"SKIP  0.5 steps                        gateway reports {base.get('plugin_version')}")
+                expect_removed = None
         finally:
             if project_id:
                 gone = await rpc.call("project_delete", {"project_id": project_id, "intent": "delete",
                                                          "confirmed": True})
-                kept = (gone.get("effect") or {}).get("kept_workflows")
+                effect = gone.get("effect") or {}
+                kept = effect.get("kept_workflows")
                 report.check("project_delete keeps the plan", gone.get("ok") is True and bool(kept),
                              f"kept_workflows={kept}")
+                if expect_removed is not None:
+                    removed = (effect.get("removed_settings"), effect.get("removed_runs"))
+                    report.check("project_delete clears its own rows", removed == expect_removed,
+                                 f"removed_settings={removed[0]} removed_runs={removed[1]}")
 
         log = await rpc.call("events", {"after": base.get("event_cursor", 0), "limit": 100})
         types = [e.get("type") for e in log.get("events", [])]

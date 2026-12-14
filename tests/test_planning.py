@@ -196,5 +196,33 @@ class PlanningRuns(PlanningCase):
         self.assertEqual(row["latest_run"]["state"], "submitted")
 
 
+class DeletingAProjectTakesItsOwnRows(PlanningCase):
+    """Deleting a project removes OUR rows for it — all of them, including the two tables 0.5 added.
+
+    A setting override scoped to a deleted project would be unreadable (no project to show it under) and
+    would come back to life if an id were ever reused; a planning run would point at nothing. Neither is
+    the person's data outside this plugin, so both go with the project — and the plans still survive.
+    """
+
+    def test_delete_removes_overrides_and_runs_but_keeps_plans_and_global_settings(self):
+        rpc.settings_set_handler({"key": "default_autonomy", "value": "assisted", "confirmed": True})
+        rpc.settings_set_handler({"key": "default_autonomy", "value": "autonomous",
+                                  "project_id": self.project_id, "confirmed": True})
+        run_id = rpc.project_plan_start_handler({"project_id": self.project_id, "confirmed": True})["effect"]["run_id"]
+        plan = self.define_by_agent(project_id=self.project_id)
+
+        out = rpc.project_delete_handler({"project_id": self.project_id, "intent": "delete", "confirmed": True})
+
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(out["effect"]["kept_workflows"], [plan["workflow_id"]])
+        self.assertEqual(out["effect"]["removed_settings"], 1)
+        self.assertEqual(out["effect"]["removed_runs"], 1)
+        self.assertIsNone(self.conn.execute("SELECT 1 FROM setting WHERE scope = ?", (self.project_id,)).fetchone())
+        self.assertIsNone(self.conn.execute("SELECT 1 FROM project_run WHERE run_id = ?", (run_id,)).fetchone())
+        self.assertEqual(settings.value(self.conn, "default_autonomy"), "assisted",
+                         "the global value is not the project's to delete")
+        self.assertIsNotNone(store.get_workflow(self.conn, plan["workflow_id"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -380,5 +380,11 @@ def delete_project(conn: sqlite3.Connection, project_id: str) -> dict[str, Any]:
         "SELECT workflow_id FROM project_workflow WHERE project_id = ? ORDER BY workflow_id",
         (project_id,)).fetchall()]
     conn.execute("DELETE FROM project_workflow WHERE project_id = ?", (project_id,))
+    # Every other row of ours that is scoped to this project goes with it: its setting overrides (they
+    # would be unreadable without the project, and revive if an id were ever reused) and its planning
+    # runs (they would point at nothing). Global settings and the plans themselves are not the project's.
+    removed_settings = conn.execute("DELETE FROM setting WHERE scope = ?", (project_id,)).rowcount
+    removed_runs = conn.execute("DELETE FROM project_run WHERE project_id = ?", (project_id,)).rowcount
     conn.execute("DELETE FROM project WHERE project_id = ?", (project_id,))
-    return {"project_id": project_id, "kept_workflows": kept}
+    return {"project_id": project_id, "kept_workflows": kept,
+            "removed_settings": int(removed_settings), "removed_runs": int(removed_runs)}

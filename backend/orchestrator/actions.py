@@ -2114,10 +2114,14 @@ def delete_project(*, origin: Origin, project_id: str, intent: str) -> dict[str,
     db_mod.with_write(lambda conn: events_mod.append_event(
         conn, source=origin.event_source, type="project.deleted", source_ref=project_id,
         actor=origin.actor,
-        payload={"kept_workflows": done["kept_workflows"], "door": origin.door}))
+        payload={"kept_workflows": done["kept_workflows"], "removed_settings": done["removed_settings"],
+                 "removed_runs": done["removed_runs"], "door": origin.door}))
     return _result(origin, "project.delete", ok=True,
-                   reason=f"project deleted; {len(done['kept_workflows'])} workflow(s) kept and unlinked",
-                   effect={"project_id": project_id, "kept_workflows": done["kept_workflows"]})
+                   reason=f"project deleted; {len(done['kept_workflows'])} workflow(s) kept and unlinked,"
+                          f" {done['removed_settings']} project setting(s) and {done['removed_runs']}"
+                          f" planning run record(s) removed with it",
+                   effect={"project_id": project_id, "kept_workflows": done["kept_workflows"],
+                           "removed_settings": done["removed_settings"], "removed_runs": done["removed_runs"]})
 
 
 def project_link(*, origin: Origin, project_id: str, workflow_id: str) -> dict[str, Any]:
