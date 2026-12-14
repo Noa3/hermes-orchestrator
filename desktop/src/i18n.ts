@@ -133,6 +133,19 @@ const en: Messages = {
   'policy.mode.autonomous': 'Autonomous — act within the limits above',
   'policy.mode.unattended': 'Unattended — only the scheduled advisor, no edits',
 
+  // ── create a workflow ───────────────────────────────────────────────────────
+  'create.new': 'New workflow',
+  'create.cancel': 'Cancel',
+  'create.key': 'Key (unique, used to find the workflow again)',
+  'create.title': 'Title (optional)',
+  'create.graph': 'Plan as JSON — nodes and edges',
+  'create.noKey': 'a key is required: it is how this workflow is found again',
+  'create.send': 'Send define_workflow',
+  'create.ack': 'I understand this stores a plan in this plugin’s own database. It creates no Kanban task, starts no agent and touches no repository — creating the tasks is a separate, separately confirmed step.',
+  'create.invalid': 'The plan was not sent: {error}',
+  'create.none': 'No workflow exists in this plugin’s own database yet. Nothing here is faked: the graph, the inspector and the validation report stay empty until a revision is stored.',
+  'create.close': 'Close',
+
   // ── errors ──────────────────────────────────────────────────────────────────
   'error.noSession': 'The host has not opened a session yet, so this read cannot run.',
   'error.rpcMissing': 'This host version does not expose the call this action needs.',
@@ -221,6 +234,18 @@ const de: Messages = {
   'policy.mode.assisted': 'Assisted — handeln und melden, damit ich vetoen kann',
   'policy.mode.autonomous': 'Autonomous — innerhalb der obigen Grenzen handeln',
   'policy.mode.unattended': 'Unattended — nur der geplante Advisor, keine Änderungen',
+
+  'create.new': 'Neuer Workflow',
+  'create.cancel': 'Abbrechen',
+  'create.key': 'Schlüssel (eindeutig, um den Workflow wiederzufinden)',
+  'create.title': 'Titel (optional)',
+  'create.graph': 'Plan als JSON — Knoten und Kanten',
+  'create.noKey': 'ein Schlüssel ist nötig: über ihn wird der Workflow wiedergefunden',
+  'create.send': 'define_workflow senden',
+  'create.ack': 'Ich verstehe, dass dies einen Plan in der Datenbank dieses Plugins ablegt. Es entsteht keine Kanban-Aufgabe, kein Agent startet und kein Repository wird berührt — Aufgaben anzulegen ist ein eigener, separat bestätigter Schritt.',
+  'create.invalid': 'Der Plan wurde nicht gesendet: {error}',
+  'create.none': 'In der Datenbank dieses Plugins existiert noch kein Workflow. Nichts hier ist vorgetäuscht: Graph, Inspektor und Validierungsbericht bleiben leer, bis eine Revision gespeichert ist.',
+  'create.close': 'Schließen',
 
   'error.noSession': 'Der Host hat noch keine Sitzung geöffnet, daher kann dieses Lesen nicht laufen.',
   'error.rpcMissing': 'Diese Host-Version bietet den Aufruf für diese Aktion nicht an.',

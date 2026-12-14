@@ -64,6 +64,7 @@ import {
   type Translate,
 } from './i18n'
 import { VERSION } from './version'
+import { parseGraphText } from './payloads'
 import {
   fetchActiveSessions,
   fetchStoredSessions,
@@ -112,6 +113,7 @@ const VERB = {
   attentionReply: bare(RPC.attentionReply),
   pause: bare(RPC.pause),
   setPolicy: bare(RPC.setPolicy),
+  defineWorkflow: bare(RPC.defineWorkflow),
 } as const
 
 /** The four autonomy modes, in the order `policy.MODES` declares them. Hard-coded here (rather than read
@@ -820,6 +822,97 @@ function Field({
 // Panes
 // ----------------------------------------------------------------------------------------------
 
+/** The plan template the form starts with: the smallest graph `validate.py` accepts — one task and one
+ *  terminal — so the first press cannot fail on a schema detail the person could not have known. It is a
+ *  starting point, not a limit: the field is free text and any valid plan can be pasted over it. */
+const GRAPH_TEMPLATE = `{
+  "nodes": [
+    {"id": "n1", "type": "task", "title": "Do the thing"},
+    {"id": "end", "type": "terminal", "title": "Done"}
+  ],
+  "edges": [{"source": "n1", "target": "end"}]
+}`
+
+/** Store a plan — the first of the four doors, and the one that makes the others reachable.
+ *
+ *  What this control does and does not do, because a person reading the button has to know:
+ *
+ *  * it writes **our** rows (a workflow and a content-hashed revision). No Kanban task is created, no
+ *    agent starts, no repository is touched — `create_tasks` is a separate door with its own tick;
+ *  * the JSON is parsed here, before anything is sent, so a half-typed document produces a sentence in
+ *    the form instead of a refusal round-trip. `parseGraphText` never throws: invalid JSON is a normal
+ *    state of a form being filled in, not a crash;
+ *  * afterwards the outcome is rendered from the backend's own answer — a refusal keeps its reason
+ *    verbatim, and on any settled answer the caller re-reads `/status` so the list above shows what the
+ *    database now says rather than what we hoped.
+ */
+function CreateWorkflowForm({ api, onReload, onClose }: {
+  api: Api
+  onReload: () => void
+  onClose: () => void
+}): JSX.Element {
+  const t = useT()
+  const mutation = useMutation()
+  const [ack, setAck] = useState(false)
+  const [key, setKey] = useState('')
+  const [title, setTitle] = useState('')
+  const [text, setText] = useState(GRAPH_TEMPLATE)
+  const [error, setError] = useState<string | null>(null)
+
+  const busy = mutation.outcome.phase === 'running'
+  const settled = mutation.outcome.phase === 'settled'
+  const trimmedKey = key.trim()
+
+  return (
+    <div style={S.cardBody}>
+      <Field label={t('create.key')} value={key} onChange={setKey} placeholder="release-notes-bot" />
+      <Field label={t('create.title')} value={title} onChange={setTitle} placeholder="Release notes bot" />
+      <Field label={t('create.graph')} value={text} onChange={setText} multiline />
+      {error !== null && <div style={S.empty}>{t('create.invalid', { error })}</div>}
+      {settled ? (
+        <>
+          <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
+          <button type="button" style={S.button} onClick={onClose}>{t('create.close')}</button>
+        </>
+      ) : (
+        <ConfirmControl
+          ack={ack}
+          onAck={setAck}
+          disabled={trimmedKey === '' ? t('create.noKey') : null}
+          busy={busy}
+          buttonLabel={t('create.send')}
+          onClick={() => {
+            const parsed = parseGraphText(text)
+            if (!parsed.ok) {
+              setError(parsed.error)
+              setAck(false)
+              return
+            }
+            setError(null)
+            void mutation
+              .run(
+                () => api.mutate.defineWorkflow({
+                  key: trimmedKey,
+                  title: title.trim() || undefined,
+                  graph: parsed.graph,
+                }),
+                `${VERB.defineWorkflow} ${trimmedKey}`,
+              )
+              .then(() => {
+                setAck(false)
+                // A re-read is harmless after a refusal and necessary after a success, so it always runs:
+                // the list above must show the database, never the click.
+                onReload()
+              })
+          }}
+        >
+          {t('create.ack')}
+        </ConfirmControl>
+      )}
+    </div>
+  )
+}
+
 function GraphPane({
   api,
   status,
@@ -828,6 +921,7 @@ function GraphPane({
   nodeId,
   onSelectNode,
   log,
+  reloadStatus,
 }: {
   api: Api
   status: Load<StatusPayload>
@@ -836,7 +930,11 @@ function GraphPane({
   nodeId: string | null
   onSelectNode: (id: string) => void
   log: ReturnType<typeof useEventLog>
+  /** Re-read `/status` after a write, so the workflow list shows the database rather than the click. */
+  reloadStatus: () => void
 }): JSX.Element {
+  const t = useT()
+  const [creating, setCreating] = useState(false)
   const [detail, reloadDetail] = useResource(
     () => (workflowId ? api.detail(workflowId) : Promise.reject(new Error('no workflow selected'))),
     [workflowId],
@@ -862,10 +960,14 @@ function GraphPane({
         title="Workflows"
         right={<Badge tone={status.error ? 'error' : 'plain'}>{status.at ? `read ${status.at}` : 'no read yet'}</Badge>}
       >
-        {workflows.length === 0 && (
-          <div style={S.empty}>
-            No workflow exists in this plugin’s own database yet. Nothing here is faked: the graph,
-            the inspector and the validation report all stay empty until a revision is stored.
+        {workflows.length === 0 && !creating && <div style={S.empty}>{t('create.none')}</div>}
+        {creating ? (
+          <CreateWorkflowForm api={api} onReload={reloadStatus} onClose={() => setCreating(false)} />
+        ) : (
+          <div style={S.cardBody}>
+            <button type="button" style={S.button} onClick={() => setCreating(true)}>
+              {t('create.new')}
+            </button>
           </div>
         )}
         {workflows.map((w) => (
@@ -2308,6 +2410,7 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
               nodeId={effectiveNode}
               onSelectNode={selectNode}
               log={log}
+              reloadStatus={reloadStatus}
             />
           )}
           {tab === 'board' && <BoardPane api={api} />}
