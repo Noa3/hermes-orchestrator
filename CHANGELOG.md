@@ -7,6 +7,14 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Changed
+
+* **At 100 % the page points at the last step.** When the board reports every bound task done and the workflow
+  is still open, *Complete* becomes the primary button (Pause steps back) and one line says why: *Every task is
+  done, as the board reports it. Complete closes the workflow — nothing closes it on its own.* Completing stays
+  the person's act, in every autonomy mode. The autonomous E2E now ends with it: the line shows at 100 %, one
+  confirmed *Complete*, the workflow reads *completed*, the line is gone.
+
 ### Tests
 
 * **The promise, end to end in the real app** (`desktop/e2e/orchestrator.autonomous.e2e.ts`, runs with every

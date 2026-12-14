@@ -4067,6 +4067,12 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
 
   const toggle = (action: HeaderAction): void => setOpenAction((now) => (now === action ? null : action))
   const paused = selectedWorkflow?.status === 'paused'
+  // Every bound task done as the board reports it, and the workflow still open: completing is the one step left,
+  // and it is the person's — nothing closes a workflow on its own — so the page points at it instead of leaving
+  // "running" beside 100 %.
+  const readyToComplete = !!selectedWorkflow && (selectedWorkflow.bindings.length ?? 0) > 0
+    && selectedWorkflow.progress?.all_done === true
+    && !['completed', 'abandoned', 'draft'].includes(String(selectedWorkflow.status ?? ''))
   // Pause and resume are separate actions: after a pause the button reads "resume" and opens a fresh resume
   // panel, instead of closing the pause panel that still shows its outcome.
   const pauseAction: HeaderAction = paused ? 'resume' : 'pause'
@@ -4153,10 +4159,13 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
           <Button type="button" size="sm" variant={openAction === 'policy' ? 'secondary' : 'outline'}
             disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
             onClick={() => toggle('policy')}>{t('action.policy')}</Button>
-          <Button type="button" size="sm" variant={openAction === 'complete' ? 'secondary' : 'outline'}
+          <Button type="button" size="sm"
+            variant={openAction === 'complete' ? 'secondary' : readyToComplete ? 'default' : 'outline'}
             disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
+            data-ready-to-complete={readyToComplete ? 'yes' : undefined}
             onClick={() => toggle('complete')}>{t('action.complete')}</Button>
-          <Button type="button" size="sm" variant={openAction === pauseAction ? 'secondary' : 'default'}
+          <Button type="button" size="sm"
+            variant={openAction === pauseAction ? 'secondary' : readyToComplete ? 'outline' : 'default'}
             disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
             onClick={() => toggle(pauseAction)}>
             {paused ? t('action.resume') : t('action.pause')}
@@ -4164,6 +4173,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
         </div>
       </div>
 
+      {readyToComplete && openAction !== 'complete' && (
+        <div data-ready-note style={{ marginTop: '0.6rem', fontSize: 13, color: C.textMuted }}>{t('studio.readyToComplete')}</div>
+      )}
       {openAction === 'dry' && <div style={{ marginTop: '0.75rem' }}><DryRunCard api={api} workflowId={effectiveId} /></div>}
       {openAction === 'new' && (
         <div style={{ ...S.card, marginTop: '0.75rem' }}>

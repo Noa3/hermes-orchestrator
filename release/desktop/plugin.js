@@ -990,6 +990,7 @@ var en = {
   "graphCanvas.type": "type {type}",
   "graphCanvas.state": "state {state}",
   "graphCanvas.selected": "selected",
+  "studio.readyToComplete": "Every task is done, as the board reports it. Complete closes the workflow — nothing closes it on its own.",
   "studio.resizeLeft": "Resize the inspector column — drag or ← →; double-click or Enter resets",
   "studio.resizeRight": "Resize the plan column — drag or ← →; double-click or Enter resets",
   "notify.one": "The orchestrator needs you",
@@ -1556,6 +1557,7 @@ var de = {
   "graphCanvas.type": "Typ {type}",
   "graphCanvas.state": "Zustand {state}",
   "graphCanvas.selected": "ausgewählt",
+  "studio.readyToComplete": "Alle Aufgaben sind laut Board erledigt. „Abschließen“ schließt den Workflow — das passiert nicht von selbst.",
   "studio.resizeLeft": "Breite der Inspektor-Spalte — ziehen oder ← →; Doppelklick oder Enter setzt zurück",
   "studio.resizeRight": "Breite der Plan-Spalte — ziehen oder ← →; Doppelklick oder Enter setzt zurück",
   "notify.one": "Der Orchestrator braucht dich",
@@ -5480,6 +5482,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const title = selectedWorkflow ? selectedWorkflow.title ?? selectedWorkflow.key ?? selectedWorkflow.workflow_id : t("pane.title");
   const toggle = (action) => setOpenAction((now) => now === action ? null : action);
   const paused = selectedWorkflow?.status === "paused";
+  const readyToComplete = !!selectedWorkflow && (selectedWorkflow.bindings.length ?? 0) > 0 && selectedWorkflow.progress?.all_done === true && !["completed", "abandoned", "draft"].includes(String(selectedWorkflow.status ?? ""));
   const pauseAction = paused ? "resume" : "pause";
   const noWorkflow = selectedWorkflow === null;
   return /* @__PURE__ */ jsxs2("div", { ref: pageRef, style: S.page, children: [
@@ -5593,9 +5596,10 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           {
             type: "button",
             size: "sm",
-            variant: openAction === "complete" ? "secondary" : "outline",
+            variant: openAction === "complete" ? "secondary" : readyToComplete ? "default" : "outline",
             disabled: noWorkflow,
             title: noWorkflow ? t("action.needsWorkflow") : void 0,
+            "data-ready-to-complete": readyToComplete ? "yes" : void 0,
             onClick: () => toggle("complete"),
             children: t("action.complete")
           }
@@ -5605,7 +5609,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           {
             type: "button",
             size: "sm",
-            variant: openAction === pauseAction ? "secondary" : "default",
+            variant: openAction === pauseAction ? "secondary" : readyToComplete ? "outline" : "default",
             disabled: noWorkflow,
             title: noWorkflow ? t("action.needsWorkflow") : void 0,
             onClick: () => toggle(pauseAction),
@@ -5614,6 +5618,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         )
       ] })
     ] }),
+    readyToComplete && openAction !== "complete" && /* @__PURE__ */ jsx2("div", { "data-ready-note": true, style: { marginTop: "0.6rem", fontSize: 13, color: C.textMuted }, children: t("studio.readyToComplete") }),
     openAction === "dry" && /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx2(DryRunCard, { api, workflowId: effectiveId }) }),
     openAction === "new" && /* @__PURE__ */ jsx2("div", { style: { ...S.card, marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx2(CreateWorkflowForm, { api, onReload: reloadStatus, onClose: () => setOpenAction(null) }) }),
     (openAction === "pause" || openAction === "resume" || openAction === "policy" || openAction === "complete") && /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx2(

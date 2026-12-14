@@ -129,6 +129,19 @@ test('autonomous: one "Plan & build" click, and the project plans, starts, runs 
       return page().getByText('100 %').filter({ visible: true }).count()
     }, { timeout: 60_000, intervals: [2_000], message: 'the tab never showed the finished card' }).toBeGreaterThan(0)
     await expect(page().getByText(/board: 1 of 1 done/i).filter({ visible: true }).first()).toBeVisible()
+    // The one step left is the person's, and the page says so: Complete is the primary button now.
+    await expect(page().locator('[data-ready-note]').first()).toBeVisible()
+    await expect(page().locator('[data-ready-to-complete="yes"]').first()).toBeVisible()
     await shot(page(), 'auto-02-finished')
+  })
+
+  await test.step('complete: the workflow closes, and the page stops pointing at it', async () => {
+    await page().getByRole('button', { name: 'Complete', exact: true }).click()
+    await confirmAndSend(page(), /Send workflow_complete/)
+    await expect(page().getByText(/completed/).filter({ visible: true }).first()).toBeVisible()
+    await page().getByRole('button', { name: 'Reload', exact: true }).click()
+    await expect(page().locator('[data-ready-note]')).toHaveCount(0)
+    await shot(page(), 'auto-03-completed')
+    expect(rig.boardCards().map((c) => c.status)).toEqual(['done'])
   })
 })
