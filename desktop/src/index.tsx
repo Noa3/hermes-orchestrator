@@ -115,6 +115,7 @@ const VERB = {
   setPolicy: bare(RPC.setPolicy),
   defineWorkflow: bare(RPC.defineWorkflow),
   importBoard: bare(RPC.importBoard),
+  assignAgent: bare(RPC.assignAgent),
 } as const
 
 /** The four autonomy modes, in the order `policy.MODES` declares them. Hard-coded here (rather than read
@@ -1636,10 +1637,13 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
   reloadDetail: () => void
   reloadStatus: () => void
 }): JSX.Element {
+  const t = useT()
   const create = useMutation()
   const handoff = useMutation()
+  const assign = useMutation()
   const [assignee, setAssignee] = useState('')
   const [createAck, setCreateAck] = useState(false)
+  const [assignAck, setAssignAck] = useState(false)
   const [kind, setKind] = useState<HandoffKind>('comment')
   const [body, setBody] = useState('')
   const [summary, setSummary] = useState('')
@@ -1685,7 +1689,9 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
   useEffect(() => {
     setAssignee('')
     setCreateAck(false)
+    setAssignAck(false)
     create.reset()
+    assign.reset()
   }, [node.id])
 
   useEffect(() => {
@@ -1790,6 +1796,53 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
           Hermes’ dispatcher, not this plugin, decides when it runs.
         </ConfirmControl>
       )}
+
+      {/* --- verb: assign_agent ------------------------------------------------------------------
+          `assign_agent` was a door with no button: the RPC existed, `create_tasks` honoured a pick,
+          and the pane offered nothing to make one (finding A11). The select above is shared with
+          `create_tasks` on purpose — both must send a name this pane actually read, never a typed one.
+          The control disables itself for the three cases the backend would refuse, and says which:
+          a bound node (Hermes has no re-assign), no options read, or no change. */}
+      <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.15)' }}>
+        <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
+          {t('assign.title')}
+        </div>
+        {assign.outcome.phase === 'settled' ? (
+          <MutationOutcomeView outcome={assign.outcome} onDismiss={assign.reset} />
+        ) : (
+          <ConfirmControl
+            ack={assignAck}
+            onAck={setAssignAck}
+            busy={assign.outcome.phase === 'running'}
+            disabled={
+              taskId !== null
+                ? t('assign.bound')
+                : options.length === 0
+                  ? t('assign.noOptions')
+                  : assignee === ''
+                    ? t('assign.pick')
+                    : assignee === (node.assignee ?? '')
+                      ? t('assign.same')
+                      : null
+            }
+            buttonLabel={t('assign.send')}
+            onClick={() => {
+              void assign
+                .run(
+                  () => api.mutate.assignAgent({ workflowId, nodeId: node.id, assignee }),
+                  `${VERB.assignAgent} for ${node.id}`,
+                )
+                .then(() => {
+                  setAssignAck(false)
+                  reloadDetail()
+                  reloadStatus()
+                })
+            }}
+          >
+            {t('assign.ack', { agent: assignee, node: node.title ?? node.id })}
+          </ConfirmControl>
+        )}
+      </div>
 
       {/* --- verb 2: handoff -------------------------------------------------------------------- */}
       <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.15)' }}>

@@ -151,6 +151,15 @@ const en: Messages = {
   'import.ack': 'I understand this adopts the board I am looking at as a workflow of this plugin. It reads that board read-only and writes only our own rows — it creates, edits and reassigns no Kanban task, and it starts nothing.',
   'import.blocked': 'the preview has validator errors, so importing would store a plan that cannot start: fix the board or pick another one',
 
+  // ── assign an agent ─────────────────────────────────────────────────────────
+  'assign.title': 'Write · assign_agent',
+  'assign.send': 'Send assign_agent',
+  'assign.ack': 'I understand this records “{agent}” as the agent for node “{node}”. It writes our own row only — no Kanban task is created, nothing is started, and no permission is granted.',
+  'assign.pick': 'pick a profile from the list above: the backend counts that pick as the user choice, and without it there is no evidence of a choice',
+  'assign.bound': 'this node is already bound to a Kanban task; Hermes has no re-assign tool, so the assignee was fixed at creation',
+  'assign.same': 'that is already this node’s assignee',
+  'assign.noOptions': 'no assignee option has been read: /agents has not answered yet, or this host has no profiles',
+
   // ── errors ──────────────────────────────────────────────────────────────────
   'error.noSession': 'The host has not opened a session yet, so this read cannot run.',
   'error.rpcMissing': 'This host version does not expose the call this action needs.',
@@ -255,6 +264,14 @@ const de: Messages = {
   'import.send': 'import_board senden',
   'import.ack': 'Ich verstehe, dass dies das Board, das ich gerade sehe, als Workflow dieses Plugins übernimmt. Es liest dieses Board nur lesend und schreibt ausschließlich eigene Zeilen — es legt keine Kanban-Aufgabe an, ändert keine und weist keine zu, und es startet nichts.',
   'import.blocked': 'die Vorschau hat Validierungsfehler; ein Import würde einen Plan speichern, der nicht starten kann: Board korrigieren oder ein anderes wählen',
+
+  'assign.title': 'Schreiben · assign_agent',
+  'assign.send': 'assign_agent senden',
+  'assign.ack': 'Ich verstehe, dass dies „{agent}" als Agenten für Knoten „{node}" festhält. Es schreibt nur eine eigene Zeile — keine Kanban-Aufgabe entsteht, nichts startet und keine Berechtigung wird erteilt.',
+  'assign.pick': 'wähle oben ein Profil: der Backend zählt diese Auswahl als Nutzerentscheidung, ohne sie gibt es keinen Beleg für eine Wahl',
+  'assign.bound': 'dieser Knoten ist bereits an eine Kanban-Aufgabe gebunden; Hermes hat kein Re-Assign, die Zuweisung wurde beim Anlegen festgelegt',
+  'assign.same': 'das ist bereits der Assignee dieses Knotens',
+  'assign.noOptions': 'es wurde keine Assignee-Option gelesen: /agents hat noch nicht geantwortet oder dieser Host hat keine Profile',
 
   'error.noSession': 'Der Host hat noch keine Sitzung geöffnet, daher kann dieses Lesen nicht laufen.',
   'error.rpcMissing': 'Diese Host-Version bietet den Aufruf für diese Aktion nicht an.',
