@@ -5,8 +5,11 @@ namespace forced by the host (``hermes_cli/plugin_rpc.py:18``), and the handler 
 ``handler(params, *, session_id, **kwargs)``. The return value must be JSON-encodable; every handler
 here returns exactly what ``views`` or ``actions`` produced, with nothing extra attached.
 
-The three read methods are followed by the four verbs the desktop can actually press: create the plan's
-tasks, hand work over, answer a Needs Attention item, and pause or resume. They are separate handlers
+The three read methods are followed by the verbs the desktop can actually press today — create the
+plan's tasks, hand work over, answer a Needs Attention item, and pause or resume — and by the two that
+**create a workflow** (`define_workflow`, `import_board`), which exist as doors now and get their pane
+buttons with the pane's DOM tests (`TESTING.md` category 12). A method with no button is a door waiting
+for a handle; a button with no method would be the lie. They are separate handlers
 rather than one generic "exec" so the audit path — idempotency key, policy decision, effect read-back —
 is visible in the code and each verb's parameters stay honest about what they mean. This door is the
 only one where ``confirmed`` can be true, because a click here followed a button that stated its effect
@@ -25,8 +28,8 @@ from . import store as store_mod
 from . import views
 from .actions import Origin
 from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ATTENTION_REPLY,
-                      RPC_CREATE_TASKS, RPC_EVENTS, RPC_HANDOFF, RPC_PAUSE, RPC_PREFLIGHT,
-                      RPC_RECONCILE, RPC_STATUS)
+                      RPC_CREATE_TASKS, RPC_DEFINE_WORKFLOW, RPC_EVENTS, RPC_HANDOFF,
+                      RPC_IMPORT_BOARD, RPC_PAUSE, RPC_PREFLIGHT, RPC_RECONCILE, RPC_STATUS)
 
 
 def _str(params: dict[str, Any], key: str) -> str:
@@ -53,6 +56,55 @@ def preflight_handler(params: dict[str, Any] | None = None, *, session_id: str |
     params = params or {}
     # The RPC door is the mutation-capable door, so the snapshot may be persisted here (ARCHITECTURE.md § 3).
     return views.preflight_report(persist=bool(params.get("persist", True)), served_by="rpc")
+
+
+# --- the door that creates a workflow ------------------------------------------
+
+def define_workflow_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                            **_kw: Any) -> dict[str, Any]:
+    """Store an authored definition as a revision of a workflow we own.
+
+    The policy row for this verb is ``edit_workflow_definition``: it writes our own rows and no Kanban
+    task, so it needs no confirmation to be *stored*, and applying it (``create_tasks``) is the separate
+    confirmed step. ``confirmed`` is still carried into the audit, because a click that said what it
+    does is worth recording even where it is not required.
+    """
+    params = params or {}
+    key = _str(params, "key")
+    if not key:
+        return {"ok": False,
+                "error": "key is required — it is what makes the next call update the same workflow"}
+    graph = params.get("graph")
+    if not isinstance(graph, dict):
+        return {"ok": False, "error": "graph must be an object with a \"nodes\" list"}
+    base = params.get("base_revision")
+    return actions_mod.define_workflow(
+        origin=Origin.ui(rpc=RPC_DEFINE_WORKFLOW, confirmed=bool(params.get("confirmed")),
+                         session_id=session_id),
+        key=key, graph=graph, title=_str(params, "title") or None,
+        board=_str(params, "board") or None,
+        base_revision=int(base) if base is not None and str(base) != "" else None,
+        note=_str(params, "note") or None)
+
+
+def import_board_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                         **_kw: Any) -> dict[str, Any]:
+    """Commit the import the pane previews: our rows only, over a ``mode=ro`` read of the board.
+
+    This one *does* require the confirmed click, though policy would allow it without: the first import
+    turns someone's existing board into "the plan", and that sentence has to have been on screen.
+    """
+    params = params or {}
+    if not params.get("confirmed"):
+        return {"ok": False,
+                "error": "confirmed must be true: this turns the board you are looking at into a"
+                         " workflow of our own, so the pane has to say so before it is pressed"}
+    return actions_mod.import_board(
+        origin=Origin.ui(rpc=RPC_IMPORT_BOARD, confirmed=True, session_id=session_id),
+        board=_str(params, "board") or None, title=_str(params, "title") or None,
+        status=_str(params, "status") or None, assignee=_str(params, "assignee") or None,
+        limit=int(params.get("limit") or 200),
+        add_terminal=bool(params.get("add_terminal", True)))
 
 
 # --- the four verbs the desktop can press --------------------------------------
@@ -183,6 +235,12 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
     (RPC_STATUS, status_handler, "Workflows, mode, event totals and a fresh read of bound Kanban tasks"),
     (RPC_EVENTS, events_handler, "One page of the append-only event log from a cursor"),
     (RPC_PREFLIGHT, preflight_handler, "Capability probe: what this build can actually see, with evidence"),
+    (RPC_DEFINE_WORKFLOW, define_workflow_handler,
+     "Store a workflow definition as a new revision (creates the workflow the first time); no Kanban"
+     " task is created here"),
+    (RPC_IMPORT_BOARD, import_board_handler,
+     "Import the board you are looking at as a workflow (needs a confirmed click; reads tasks with"
+     " mode=ro and writes only our own rows)"),
     (RPC_CREATE_TASKS, create_tasks_handler,
      "Create this plan's unbound task nodes on the board as their own tasks (needs a confirmed click)"),
     (RPC_HANDOFF, handoff_handler,

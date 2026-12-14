@@ -62,6 +62,8 @@ Handlers are called as `handler(params, *, session_id, **kwargs)` and must retur
 | `status` | read | `workflow_id?`, `include_preflight?` | Same builder as `GET /status` |
 | `events` | read | `after`, `limit`, `workflow_id?`, `types?` | Cursor is ours, not the board's |
 | `preflight` | read | `persist?` | Capability probe. Over HTTP it never persists; over RPC the snapshot may be stored (`persist`, default true), because that is the mutation-capable door |
+| `define_workflow` | **write (ours only)** | `key`, `graph`, `title?`, `board?`, `base_revision?`, `note?`, `confirmed?` | Creates the workflow on its first call and a new revision after that. Writes our rows and nothing else: no task is created, linked or commented on, so no confirmation is required to *store* a plan — applying it is `create_tasks`. Refusals: a graph the Validator rejects stores nothing and returns the findings; a graph identical to the head stores nothing and says `unchanged`; a `base_revision` that is no longer the head is refused instead of overwriting; moving an existing workflow to another board is refused; Unattended mode refuses outright |
+| `import_board` | **write (ours only)** | `board?`, `title?`, `status?`, `assignee?`, `limit?`, `add_terminal?`, `confirmed` | Commits the import the pane previews: tasks are read with the allow-listed read path and become nodes plus bindings in **our** tables. `confirmed` is required by the handler even though the policy row would allow it — turning someone's board into "the plan" has to have been said out loud. Idempotent per board key: the same board again is a new revision, never a second workflow |
 | `create_tasks` | **write** | `workflow_id`, `confirmed` | Creates the Kanban tasks a validated revision describes, for nodes that have none. Refuses in Manual mode without `confirmed`; refuses to create anything when the validator reports an error; replay-safe per idempotency key |
 | `handoff` | **write** | `workflow_id`, `verb` (`comment`/`link`/`review`/`unblock`), `node_id` or `kanban_task_id`, payload, `confirmed` | Only ever against a task bound to this workflow; the four verbs are the four the host actually offers |
 | `attention_reply` | **write** | `attention_id`, `text`, `resolve?`, `confirmed` | Posts a `kanban_comment` on the exact task that raised the item. Needs a task-bound item and a live host tool |
@@ -74,18 +76,29 @@ Handlers are called as `handler(params, *, session_id, **kwargs)` and must retur
 `advisor_job` has no `disable` verb. Removing a job is the user's act in the host's own cron surface; we
 do not delete rows another component owns.
 
+`define_workflow` and `import_board` are the answer to a question this file used to be unable to answer:
+how a workflow gets created at all. They are deliberately *not* the same door as `create_tasks` — "we
+agreed on a plan" and "the board now has work" are two claims, and only the second one touches anyone
+else's data. Neither has a pane button yet, so today they are reached by an agent tool, a script, or the
+console; the button is finding A5 in [`REQUIREMENTS.md`](REQUIREMENTS.md).
+
 `confirmed` is only meaningful behind a button that stated its effect. An agent tool cannot produce it
 (see below), and the mode check happens server-side regardless of what the caller claims.
 
 ## Agent tools — `orchestrator_*`
 
-The host's tool registry has no namespace mechanism, so isolation is by name prefix. Seven tools:
+The host's tool registry has no namespace mechanism, so isolation is by name prefix. Eight tools. Every
+schema carries its arguments under `parameters`, which is the key the host reads
+(`tools/registry.py:793-800`, `agent/anthropic_message_convert.py:161`); a schema written under the
+provider's own `input_schema` registers happily and shows the model no arguments at all, so the shape is
+asserted by a test rather than trusted.
 
 | Tool | Effect | Door note |
 | --- | --- | --- |
 | `orchestrator_status` | read | — |
 | `orchestrator_events` | read | — |
 | `orchestrator_validate_revision` | read | Reports the same findings the RPC would act on |
+| `orchestrator_define_workflow` | **write (ours only)** | Creates a workflow or a new revision of one from a graph the agent wrote; our rows only, so no confirmation is required and none is faked. Applying it is still `orchestrator_create_tasks`, which the agent cannot confirm |
 | `orchestrator_reconcile` | read | Drift only; states that a repair needs a sweep and creation needs its own verb |
 | `orchestrator_create_tasks` | write | Refuses in Manual mode and names `explicit_user_confirmation` as the unmet requirement, because a model calling a tool is not a person pressing a button |
 | `orchestrator_handoff` | write | Same refusal rule; only the four host verbs, only bound tasks |
@@ -133,5 +146,7 @@ list is not proof of health.
 * No endpoint that creates, edits, reassigns, dispatches or deletes a Kanban task beyond the verbs above,
   and there is no general re-assign verb because the host has none — `kanban_request_review(reviewer=…)`
   is the closest thing and we call it only as `review`.
+* No HTTP route that writes. The two creation doors above are RPC methods and agent tools only; the router
+  stays GET-only by design (`SECURITY.md`), so nothing a browser can reach by navigating can change state.
 * No token, cookie or credential endpoint: authentication and authorisation of `/api/plugins/*` belong to
   the host web server, which sits in front of us.

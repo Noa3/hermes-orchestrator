@@ -27,7 +27,7 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state on `main`: **206 tests, OK**; import gate **39 files, no forbidden or unlisted
+Current verified state on `main`: **225 tests, OK**; import gate **40 files, no forbidden or unlisted
 imports**; manifest check silent (matching); `install.sh --dry-run` reports **27 files** and writes
 nothing; desktop `tsc --noEmit`, `build` and `check` green.
 
@@ -39,9 +39,9 @@ whose evidence does not exist says so instead of pointing at a lookalike.
 | # | Category | What it has to prove | Where | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Unit — pure logic | Autonomy table (mode × caller × action), limits arithmetic, graph validation rules, node-state derivation from the nine real Kanban statuses, redaction, idempotency keys, revision hashing, timestamp/age math, recovery allowance | `test_policy.py` (10), `test_validate.py` (18), `test_events.py` (6), `test_idempotency.py` (6), `test_store.py` (9), `test_advisor.py` (`PureMath`) | Tested |
-| 2 | Integration — our database and a real board file | Workflows, revisions, bindings, intents, attention items and projections written and read back through the public API only, against a SQLite board with the host's column names | `test_actions.py` (38), `test_reconcile.py` (23), `test_advisor.py` (`Sweeps`), `test_attention_view.py` (11), `test_views_phase2.py` (10) | Tested |
+| 2 | Integration — our database and a real board file | Workflows, revisions, bindings, intents, attention items and projections written and read back through the public API only, against a SQLite board with the host's column names | `test_actions.py` (47), `test_reconcile.py` (23), `test_advisor.py` (`Sweeps`), `test_attention_view.py` (11), `test_views_phase2.py` (10) | Tested |
 | 3 | Invariant I2 — Kanban is never written by us | Byte-identical board file after a reconcile, after an advisor sweep, and after a refused write; no `UPDATE`/`INSERT` against a board connection anywhere | `test_reconcile.py`, `test_advisor.py`, `test_phase4_surface.py::test_rpc_sweep_runs_on_a_confirmed_click_and_leaves_the_board_byte_identical` | Tested |
-| 4 | Invariant I3 — one state, not three | The REST route, the RPC handler and the agent tool return the same body for the same question; declared names have handlers and handlers have names | `test_phase4_surface.py` (20) | Tested |
+| 4 | Invariant I3 — one state, not three | The REST route, the RPC handler and the agent tool return the same body for the same question; declared names have handlers and handlers have names | `test_phase4_surface.py` (26) | Tested |
 | 5 | Autonomy and door honesty | An agent tool can never produce `explicit_user_confirmation`; denials are recorded with the unmet requirement; the advisor's caller is denied scheduling in every mode; recovery beyond the budget is refused | `test_policy.py`, `test_actions.py`, `test_advisor.py` (caller matrix, budget exhaustion) | Tested |
 | 6 | Bounded recovery (§ 11) | At most one automatic recovery per `(node, cause class)`, a per-node cap from `max_automatic_retries`, a global per-workflow budget, hard stop into Needs Attention, and `max_automatic_retries=0` by default meaning "never" | `test_advisor.py` (`PureMath` + budget tests) | Tested — as *proposals*: the executed half is category 11 |
 | 7 | Blocker detection (§ 11) | All seven cause classes fire on their own evidence and stay silent without it: `stalled_run`, `blocked_too_long`, `failed_attempt`, `unbound_node`, `contract_unmet`, `policy_breach`, `silent_degradation`; dedupe on `(node, cause class)`; an open item quiets the detector that caused it | `test_advisor.py` | Tested |
@@ -53,15 +53,25 @@ whose evidence does not exist says so instead of pointing at a lookalike.
 | 13 | Concurrency and reload (§ 15) | WAL busy-retry path, idempotent replay of the same key, no state lost across a plugin reload | `test_idempotency.py`, `db.is_lock_error` branches | Partial — replay and lock classification are unit-tested; two processes contending one database is not |
 | 14 | Migration upgrade | A database from an older migration applies forward without losing rows | `migrations.apply_migrations` on a fresh file | Gap — there is only one schema generation to upgrade *from*; the test arrives with migration 4 |
 | 15 | Scale | A board larger than the 500-task listing cap | the cap is asserted as a stated gap in `reconcile.sweep` honesty | Gap — deliberately not simulated; "not in the page we read" is reported as such rather than as "task deleted" |
+| 16 | Reachability — does a door exist at all? | Every public action in `actions.py` that takes an `origin` (the derived definition of a verb) is named by a door in `rpc.py` / `tools.py` / `api.py` / `views.py` / `advisor.py` / `hooks.py`; and no method name the pane spells out in `desktop/src/api.ts` is missing from `version.RPC_NAMES` — the button-with-no-backend, which surfaces on screen as a transport error | `test_reachability.py` (4) | Tested — added after finding A1 survived 206 green tests. It proves a **method** exists, not that a person can press it; that half stays category 12 |
 
-### One thing the matrix does not cover yet
+### Why there is a sixteenth category
 
 Category 5 proves what a door is *allowed* to do. It does not prove that a door *exists*: a backend action
-with no door at all passes every test in this file, because nothing in the suite asks whether a user can
-reach it. That is how `REQUIREMENTS.md` finding A1 survived a green suite. A reachability check — every
-public action in `actions.py` referenced by at least one of `rpc.py`, `api.py`, `tools.py` — would be the
-natural sixteenth category, and it is **not implemented**; recording it here is cheaper than letting the
-next green run hide it again.
+with no door at all passes every test in this file, because nothing in the suite asks whether anyone can
+reach it. That is how `REQUIREMENTS.md` finding A1 — a creation path nothing could call — survived 206
+green tests, and a note in a markdown file would only have postponed the same failure.
+
+So the check now runs: `tests/test_reachability.py` enumerates the verbs *from the code* rather than from a
+list (a public function in `actions.py` whose signature demands an `origin` is a verb, because an
+`Origin` is what records who asked), and fails if any of them is named by no door. It reads the other end
+of the wire too: every `plugin.${PLUGIN_ID}.<name>` the pane spells out in `desktop/src/api.ts` has to be
+in `version.RPC_NAMES`, because a button wired to a method that does not exist arrives as a transport
+error on someone's screen.
+
+What it still cannot see, in its own words in that file: a reachable method is not a pressed button. The
+two creation doors — `define_workflow`, `import_board` — have no pane control, so category 12 stays the
+gap it is, and finding A5 stays open.
 
 ## What was measured on the installed host
 

@@ -494,7 +494,296 @@ def _settle(op: str, *, ok: bool, result: Mapping[str, Any] | None = None, error
     return db_mod.with_write(run)
 
 
-# --- 1. import a board as a workflow -------------------------------------------
+# --- 1. author a workflow ------------------------------------------------------
+
+#: What a caller may set on a node, verbatim from :class:`orchestrator.model.Node`. A field outside
+#: this list is *dropped and named* rather than passed through: a dataclass would raise a TypeError
+#: that looks like our bug, and silently keeping an invented field ("priority": "high") would show
+#: the user a node that looks configured and is ignored by every engine read.
+_NODE_FIELDS: tuple[str, ...] = ("id", "type", "title", "assignee", "board", "prompt",
+                                 "max_automatic_retries", "limits", "metadata")
+_EDGE_FIELDS: tuple[str, ...] = ("source", "target", "kind", "condition")
+
+#: The sentence every definition-write carries. It is the whole point of this door: nothing here
+#: touches Kanban, so the honest description of the effect is "our rows only".
+_DEFINITION_EFFECT: dict[str, str] = {
+    "kanban_writes": "none — a definition is our own row; no task is created, linked or commented on",
+}
+
+
+def _graph_from_payload(raw: Mapping[str, Any]
+                        ) -> tuple[model.Graph | None, list[str], list[str]]:
+    """Parse an authored graph into typed nodes and edges, or say precisely why it cannot be parsed.
+
+    Two failure shapes are kept apart on purpose. *errors* are structural ("node 3 has no id"), so
+    nothing can be stored and the caller is told what to fix. *gaps* are losses we accepted: an
+    unknown field was ignored, a retry count was not a number and became 0. Both are reported,
+    because a plan is a contract and a silently rewritten plan is a lie about the contract.
+    """
+    gaps: list[str] = []
+    errors: list[str] = []
+    if not isinstance(raw, Mapping):
+        return None, [], ["graph must be an object with a \"nodes\" list"]
+    raw_nodes = raw.get("nodes")
+    if not isinstance(raw_nodes, list):
+        return None, [], ["graph.nodes is required and must be a list of node objects"]
+    nodes: list[model.Node] = []
+    for index, entry in enumerate(raw_nodes):
+        if not isinstance(entry, Mapping):
+            errors.append(f"node {index} is not an object")
+            continue
+        extra = sorted(str(k) for k in entry if k not in _NODE_FIELDS)
+        if extra:
+            gaps.append(f"node {entry.get('id') or index} carried {extra}, which the engine does not"
+                        f" read; ignored rather than stored")
+        node_id = str(entry.get("id") or "").strip()
+        node_type = str(entry.get("type") or "").strip()
+        if not node_id or not node_type:
+            errors.append(f"node {index} needs both an id and a type")
+            continue
+        retries = entry.get("max_automatic_retries", 0)
+        try:
+            retries_int = int(retries) if retries is not None else 0
+        except (TypeError, ValueError):
+            retries_int = 0
+            gaps.append(f"node {node_id} had max_automatic_retries {retries!r}; stored as 0")
+        if retries_int < 0:
+            gaps.append(f"node {node_id} had a negative max_automatic_retries; stored as 0")
+            retries_int = 0
+        containers: dict[str, dict[str, Any]] = {}
+        for key in ("limits", "metadata"):
+            value = entry.get(key)
+            if value is None:
+                containers[key] = {}
+            elif isinstance(value, Mapping):
+                containers[key] = dict(value)
+            else:
+                containers[key] = {}
+                gaps.append(f"node {node_id} had {key} {value!r}, which must be an object; stored"
+                            f" empty")
+        nodes.append(model.Node(
+            id=node_id, type=node_type, title=str(entry.get("title") or "").strip(),
+            assignee=(str(entry["assignee"]).strip() or None) if entry.get("assignee") else None,
+            board=(str(entry["board"]).strip() or None) if entry.get("board") else None,
+            prompt=(str(entry["prompt"]) or None) if entry.get("prompt") else None,
+            max_automatic_retries=retries_int, limits=containers["limits"],
+            metadata=containers["metadata"]))
+    edges: list[model.Edge] = []
+    raw_edges = raw.get("edges") or []
+    if not isinstance(raw_edges, list):
+        errors.append("graph.edges, when given, must be a list of edge objects")
+        raw_edges = []
+    for index, entry in enumerate(raw_edges):
+        if not isinstance(entry, Mapping):
+            errors.append(f"edge {index} is not an object")
+            continue
+        extra = sorted(str(k) for k in entry if k not in _EDGE_FIELDS)
+        if extra:
+            gaps.append(f"edge {index} carried {extra}, which the engine does not read; ignored")
+        source = str(entry.get("source") or "").strip()
+        target = str(entry.get("target") or "").strip()
+        if not source or not target:
+            errors.append(f"edge {index} needs both source and target")
+            continue
+        edges.append(model.Edge(source=source, target=target,
+                                kind=str(entry.get("kind") or "finish_to_start"),
+                                condition=(str(entry["condition"]) if entry.get("condition")
+                                           else None)))
+    if errors:
+        return None, gaps, errors
+    return model.Graph(nodes=tuple(nodes), edges=tuple(edges)), gaps, errors
+
+
+def _audit_attempt(decision: policy_mod.Decision, *, wid: str | None,
+                   context: Mapping[str, Any]) -> None:
+    """Write one decision row for a call whose transaction was rolled back.
+
+    A refused write still happened: someone asked, policy answered, and the answer must survive the
+    rollback or the log quietly loses the attempts that mattered. An attempt that never reached policy
+    (a malformed payload) has nothing to audit, and this is not called for it.
+    """
+    try:
+        db_mod.with_write(lambda conn: store_mod.record_decision(
+            conn, decision, workflow_id=wid or store_mod.GLOBAL_POLICY, context=dict(context)))
+    except Exception:  # noqa: BLE001 - a broken trail must not turn into a false refusal
+        pass
+
+
+def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
+                    title: str | None = None, board: str | None = None,
+                    base_revision: int | None = None, note: str | None = None) -> dict[str, Any]:
+    """Store a workflow definition as a revision of a workflow *we* own. Creating is just the case
+    where the workflow does not exist yet, so one door serves both and neither can invent a Kanban
+    task.
+
+    Why this exists: `import_board` and `create_tasks` both need a workflow with a revision, and until
+    now nothing in the product could produce one outside the test suite. A definition is the cheap
+    half of orchestration — it is our own row, reviewed by the same Validator that guards
+    :func:`orchestrator.store.put_revision`, decided by the § 10 row ``edit_workflow_definition``, and
+    audited either way (I5). Turning it into tasks is a *separate* door
+    (:func:`create_tasks`, action ``apply_revision``) with its own confirmation, because "we agreed on
+    a plan" and "the board now has work" are two different claims.
+
+    What it deliberately refuses rather than improvises:
+
+    * a graph the Validator rejects — nothing is stored, and the findings come back verbatim;
+    * a board change under an existing workflow — its bound tasks would stay on the old board (I7);
+    * a second revision when the content hash already is the head — an identical revision would be
+      revision noise in the very log the product is built on (§ 6);
+    * a stale ``base_revision`` — :class:`orchestrator.store.StaleRevisionError`, because two editors
+      must not both win (I1).
+    """
+    action = "define_workflow"
+    key = str(key or "").strip()
+    if not key:
+        return _result(origin, action, ok=False,
+                       reason="a workflow key is required: it is what makes the next call update the"
+                              " same workflow instead of creating a second one",
+                       effect=dict(_DEFINITION_EFFECT))
+    parsed, gaps, errors = _graph_from_payload(graph)
+    if parsed is None or errors:
+        return _result(origin, action, ok=False,
+                       reason="the definition was not stored: " + "; ".join(errors[:5]),
+                       gaps=gaps, effect=dict(_DEFINITION_EFFECT))
+    if not parsed.nodes:
+        return _result(origin, action, ok=False,
+                       reason="a workflow with no nodes has nothing to run and nothing to report, so"
+                              " nothing was stored",
+                       gaps=gaps, effect=dict(_DEFINITION_EFFECT))
+    slug = str(board or "").strip() or None
+
+    def lookup(conn):
+        row = conn.execute("SELECT id, board, status FROM workflow WHERE key = ?", (key,)).fetchone()
+        wid = str(row["id"]) if row else None
+        pol = store_mod.get_policy(conn, wid or store_mod.GLOBAL_POLICY)
+        return {"wid": wid, "board": str(row["board"]) if row and row["board"] else None,
+                "status": str(row["status"]) if row else None, "policy": pol}
+
+    with db_mod.db() as conn:
+        before = lookup(conn)
+    wid = before["wid"]
+    pol = before["policy"]
+    limits = policy_mod.Limits.from_json(pol.get("limits"))
+    decision = policy_mod.check(policy_mod.ACTION_EDIT_DEFINITION, mode=pol["mode"], limits=limits,
+                                caller=origin.caller)
+    unmet = policy_mod.unmet_requires(decision, door=origin.door, facts={"confirmed": origin.confirmed})
+    audit_context = {"door": origin.door, "source_ref": origin.source_ref, "key": key,
+                     "mode_source": pol["source"],
+                     **({"session": origin.session_id} if origin.session_id else {})}
+
+    def audit_only(conn):
+        return store_mod.record_decision(conn, decision, workflow_id=wid or store_mod.GLOBAL_POLICY,
+                                         context=audit_context)
+
+    if not decision.allowed or unmet:
+        db_mod.with_write(audit_only)
+        return _deny(origin, action, decision, workflow_id=wid, unmet=unmet,
+                     gaps=gaps, effect=dict(_DEFINITION_EFFECT))
+
+    effective_board = slug or before["board"]
+    if slug and before["board"] and slug != before["board"]:
+        db_mod.with_write(audit_only)
+        return _result(origin, action, ok=False,
+                       reason=f"workflow {wid} is pinned to board {before['board']!r}; a definition"
+                              f" will not move it to {slug!r} while its bound tasks stay where they"
+                              f" are — create a separate workflow for the other board",
+                       workflow_id=wid, decision=decision, gaps=gaps,
+                       effect=dict(_DEFINITION_EFFECT))
+    if before["status"] in ("completed", "abandoned"):
+        gaps.append(f"this workflow is marked {before['status']}: a new revision is stored, but"
+                    f" nothing here reopens it")
+
+    probe = registry_mod.registry()
+    if not probe.get("ok"):
+        gaps.append(f"Registry probe incomplete: {probe.get('gaps')} — assignee existence (V6) is a"
+                    f" warning here, not a check")
+    boards, board_gaps = kanban_view.list_boards()
+    gaps += board_gaps
+    report = validate_mod.validate_graph(parsed, registry=probe, boards=boards or None,
+                                         workflow_board=effective_board, caller=origin.caller,
+                                         mode=pol["mode"], limits=limits)
+    if not report.ok:
+        db_mod.with_write(audit_only)
+        return _result(origin, action, ok=False,
+                       reason="the Validator refused this definition, so nothing was stored: "
+                              + "; ".join(f"{f.rule}: {f.message}" for f in report.errors[:5]),
+                       workflow_id=wid, decision=decision,
+                       gaps=list(report.gaps) + gaps, validation=report.to_dict(),
+                       effect=dict(_DEFINITION_EFFECT))
+
+    try:
+        def run(conn):
+            wf = store_mod.ensure_workflow(conn, key=key, title=(title or key)[:140], board=slug,
+                                           actor=origin.actor)
+            new_id = str(wf["id"])
+            created = before["wid"] is None
+            if slug and not before["board"] and not created:
+                conn.execute("UPDATE workflow SET board = ?, updated_at = ? WHERE id = ?",
+                             (slug, model.utc_now(), new_id))
+            store_mod.record_decision(conn, decision, workflow_id=new_id,
+                                      context={**audit_context, "created_workflow": created})
+            head_row = conn.execute(
+                "SELECT revision, content_hash FROM workflow_revision WHERE workflow_id = ?"
+                " ORDER BY revision DESC LIMIT 1", (new_id,)).fetchone()
+            head = int(head_row["revision"]) if head_row else 0
+            base = head if base_revision is None else int(base_revision)
+            if head_row and str(head_row["content_hash"]) == parsed.content_hash():
+                return {"unchanged": True, "workflow_id": new_id, "created": created,
+                        "revision": head, "content_hash": str(head_row["content_hash"]),
+                        "board": slug or before["board"]}
+            rev = store_mod.put_revision(conn, new_id, parsed, base_revision=base,
+                                         actor=origin.actor, validation=report)
+            cursor = events_mod.append_event(
+                conn, source=origin.event_source, source_ref=origin.source_ref,
+                type="orchestrator.workflow.defined", workflow_id=new_id,
+                board=slug or before["board"], actor=origin.actor,
+                reason=(note or f"stored revision {rev['revision']} of {key}: {len(parsed.nodes)}"
+                                f" node(s), {len(parsed.edges)} edge(s)"),
+                payload={"key": key, "revision": rev["revision"], "base_revision": base,
+                         "content_hash": rev["content_hash"], "nodes": len(parsed.nodes),
+                         "edges": len(parsed.edges), "created_workflow": created,
+                         "title": (title or key)[:140]})
+            return {"workflow_id": new_id, "created": created, "revision": rev["revision"],
+                    "content_hash": rev["content_hash"], "cursor": cursor,
+                    "board": slug or before["board"]}
+        done = db_mod.with_write(run)
+    except store_mod.StaleRevisionError as exc:
+        # The transaction rolled back, and with it the decision row it held. A lost race is exactly the
+        # moment a trail exists for, so it is audited on its own terms (I5).
+        _audit_attempt(decision, wid=wid, context={**audit_context, "outcome": "stale_revision"})
+        return _result(origin, action, ok=False,
+                       reason=f"this workflow changed while the definition was being written: {exc}",
+                       workflow_id=wid, decision=decision, gaps=gaps,
+                       validation=report.to_dict(), effect=dict(_DEFINITION_EFFECT))
+    except store_mod.InvalidGraphError as exc:
+        _audit_attempt(decision, wid=wid, context={**audit_context, "outcome": "invalid_graph"})
+        return _result(origin, action, ok=False, reason=str(exc), workflow_id=wid,
+                       decision=decision, gaps=gaps, validation=report.to_dict(),
+                       effect=dict(_DEFINITION_EFFECT))
+
+    if done.get("unchanged"):
+        return _result(origin, action, ok=True,
+                       reason=f"revision {done['revision']} of {done['workflow_id']} already has"
+                              f" exactly this content, so no new revision was written",
+                       workflow_id=done["workflow_id"], decision=decision, gaps=gaps,
+                       revision=done["revision"], content_hash=done["content_hash"],
+                       nodes=len(parsed.nodes), edges=len(parsed.edges), unchanged=True,
+                       created_workflow=done["created"], validation=report.to_dict(),
+                       effect={**_DEFINITION_EFFECT, "our_writes": "none — identical to the head"})
+    return _result(origin, action, ok=True,
+                   reason=f"stored revision {done['revision']} of {done['workflow_id']}"
+                          f" ({'new workflow' if done['created'] else 'new revision'}):"
+                          f" {len(parsed.nodes)} node(s), {len(parsed.edges)} edge(s)",
+                   workflow_id=done["workflow_id"], decision=decision, gaps=gaps,
+                   revision=done["revision"], content_hash=done["content_hash"],
+                   nodes=len(parsed.nodes), edges=len(parsed.edges), board=done["board"],
+                   created_workflow=done["created"], validation=report.to_dict(),
+                   effect={**_DEFINITION_EFFECT,
+                           "our_writes": f"{'workflow row + ' if done['created'] else ''}revision"
+                                         f" {done['revision']}, event {done['cursor']}"})
+
+
+# --- 2. import a board as a workflow -------------------------------------------
 
 def import_board(*, origin: Origin, board: str | None = None, title: str | None = None,
                  status: str | None = None, assignee: str | None = None, limit: int = 200,
@@ -628,7 +917,7 @@ def import_board(*, origin: Origin, board: str | None = None, title: str | None 
                    validation=report.to_dict())
 
 
-# --- 2. create the tasks a revision describes ----------------------------------
+# --- 3. create the tasks a revision describes ----------------------------------
 
 def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None = None,
                  assignees: Mapping[str, str] | None = None, op_id: str | None = None
@@ -862,7 +1151,7 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                    created=created, skipped=skipped)
 
 
-# --- 3. handoffs ----------------------------------------------------------------
+# --- 4. handoffs ----------------------------------------------------------------
 
 def _paused(origin: Origin, action: str, *, ctx: dict[str, Any], workflow_id: str,
             usage: dict[str, Any], context: dict[str, Any]) -> dict[str, Any] | None:
@@ -1056,7 +1345,7 @@ def handoff(workflow_id: str, *, origin: Origin, kind: str, node_id: str | None 
                            "kanban_writes": effect_note, "reply": data})
 
 
-# --- 4. Needs Attention replies -------------------------------------------------
+# --- 5. Needs Attention replies -------------------------------------------------
 
 def reply_attention(attention_id: int, *, origin: Origin, text: str, resolve: bool = True
                     ) -> dict[str, Any]:
@@ -1205,7 +1494,7 @@ def reply_attention(attention_id: int, *, origin: Origin, text: str, resolve: bo
                                            "we do not wake sessions or push into them"})
 
 
-# --- 5. pause / resume the control plane ---------------------------------------
+# --- 6. pause / resume the control plane ---------------------------------------
 
 def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "") -> dict[str, Any]:
     """Pause or resume *our* next step, and say out loud what that does not stop.

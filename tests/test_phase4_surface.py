@@ -290,7 +290,88 @@ class SurfaceCase(unittest.TestCase):
         self.assertIn(reconcile.CAUSE_UNBOUND_NODE,
                       {f["cause_class"] for f in payload["findings"]})
         self.assertIn("advisor sweep", tools.RECONCILE_SCHEMA["description"])
-        self.assertFalse(tools.RECONCILE_SCHEMA["input_schema"]["additionalProperties"])
+        # Asserted under "parameters" — the key the host reads. It previously read
+        # "input_schema", which is the provider wire shape, and so locked in a schema the model
+        # never saw (see test_every_tool_schema_arrives_under_the_key_the_host_reads).
+        self.assertFalse(tools.RECONCILE_SCHEMA["parameters"]["additionalProperties"])
+
+    # --- the door that creates a workflow (finding A1) -----------------------
+    def test_define_tool_is_the_agent_door_to_the_same_action(self) -> None:
+        """The agent-facing tool and the RPC reach one action, so one answer (I3).
+
+        The tool door cannot confirm — that is the point of it — and a Manual workflow still accepts a
+        *definition* through it, because storing a plan is not running one.
+        """
+        payload = json.loads(tools.define_workflow_handler({
+            "key": "brief:tool", "board": "alpha", "title": "From the tool",
+            "graph": {"nodes": [{"id": "n1", "type": "task", "title": "Do it", "assignee": "mica"},
+                                {"id": "end", "type": "terminal", "title": "Done"}],
+                      "edges": [{"source": "n1", "target": "end"}]}}))
+        self.assertTrue(payload["ok"], payload["reason"])
+        self.assertEqual(payload["revision"], 1)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM node_task_binding").fetchone()[0], 0)
+        refused = json.loads(tools.define_workflow_handler({"graph": {"nodes": []}}))
+        self.assertFalse(refused["ok"])
+        self.assertIn("key", refused["error"])
+
+    def test_every_tool_schema_arrives_under_the_key_the_host_reads(self) -> None:
+        """The host builds the model's tool list from ``schema["parameters"]``.
+
+        A schema written under another key registers happily and shows the model no arguments at all —
+        a tool that silently stops being usable, which no test of the handler itself would notice. One
+        of ours did exactly that, so the shape is asserted here for every tool (§ ``TESTING.md``).
+        """
+        for name, schema, _handler in tools.TOOLS:
+            with self.subTest(tool=name):
+                self.assertIsInstance(schema.get("parameters"), dict,
+                                      f"{name} has no parameters object the model can see")
+                self.assertNotIn("input_schema", schema,
+                                 f"{name} was written in the provider's wire shape, not ours")
+                self.assertEqual(schema.get("name"), name)
+
+    def test_rpc_define_workflow_refuses_an_answer_without_a_key_or_a_graph(self) -> None:
+        missing_key = rpc.define_workflow_handler({"graph": {"nodes": []}})
+        self.assertFalse(missing_key["ok"])
+        self.assertIn("key", missing_key["error"])
+        missing_graph = rpc.define_workflow_handler({"key": "brief-a"})
+        self.assertFalse(missing_graph["ok"])
+        self.assertIn("graph", missing_graph["error"])
+
+    def test_rpc_define_workflow_stores_our_rows_and_leaves_the_board_byte_identical(self) -> None:
+        payload = {"key": "brief:alpha", "title": "Alpha plan", "board": "alpha",
+                   "graph": {"nodes": [{"id": "draft", "type": "task", "title": "Draft",
+                                        "assignee": "mica"},
+                                       {"id": "end", "type": "terminal", "title": "Done"}],
+                             "edges": [{"source": "draft", "target": "end"}]},
+                   "confirmed": True}
+        before = self.board_bytes()
+        out = rpc.define_workflow_handler(payload, session_id="sess-surface")
+        self.assertTrue(out["ok"], out["reason"])
+        self.assertEqual(self.board_bytes(), before, "a definition must not touch the board file")
+        self.assertEqual(self.conn.execute(
+            "SELECT COUNT(*) FROM node_task_binding").fetchone()[0], 0,
+            "storing a plan creates no tasks and therefore no bindings")
+        again = rpc.define_workflow_handler(payload, session_id="sess-surface")
+        self.assertTrue(again.get("unchanged"), again["reason"])
+
+    def test_rpc_import_board_refuses_an_unconfirmed_click(self) -> None:
+        out = rpc.import_board_handler({"board": "alpha"})
+        self.assertFalse(out["ok"])
+        self.assertIn("confirmed", out["error"])
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM workflow").fetchone()[0], 0)
+
+    def test_rpc_import_board_binds_the_board_it_showed_on_a_confirmed_click(self) -> None:
+        before = self.board_bytes()
+        out = rpc.import_board_handler({"board": "alpha", "title": "Alpha as a plan",
+                                        "confirmed": True}, session_id="sess-surface")
+        self.assertTrue(out["ok"], out["reason"])
+        self.assertEqual(self.board_bytes(), before, "an import is mode=ro: nothing is written back")
+        detail = views.workflow_detail(out["workflow_id"])
+        self.assertEqual(detail["board"], "alpha")
+        bound = sorted((dict(r)["kanban_task_id"] for r in self.conn.execute(
+            "SELECT kanban_task_id FROM node_task_binding WHERE workflow_id = ?",
+            (out["workflow_id"],)).fetchall()))
+        self.assertEqual(bound, ["t-broken", "t-done", "t-live"])
 
     def test_declared_names_have_handlers_behind_them(self) -> None:
         self.assertEqual({n for n, _s, _h in tools.TOOLS}, set(version.TOOL_NAMES))

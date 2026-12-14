@@ -123,9 +123,12 @@ and the `v0.1.0` tag. All eight steps are done, and the plan does not pretend th
 did overstate one thing: the audit in [`REQUIREMENTS.md`](REQUIREMENTS.md) found that what remains is **not**
 only verification and surface — one core door is missing.
 
-* **A door that creates a workflow** (finding A1, P0). `actions.import_board` is the only writer of a first
-  revision and no RPC, route, tool or button reaches it, so on a fresh install every workflow-scoped verb has
-  no workflow to act on. This is the next step, not a later one.
+* ~~**A door that creates a workflow**~~ (finding A1). **Done for the door side** in the commit after
+  `b5f66d8`: `actions.define_workflow` stores an authored graph or commits an imported board behind the
+  policy engine and the Validator, reached by the `define_workflow` / `import_board` RPC methods and the
+  `orchestrator_define_workflow` agent tool — 19 new tests, including a new `tests/test_reachability.py`
+  (category 16) that fails whenever a verb exists with no door, which is the class of bug A1 was. The
+  remaining half of A1 is **the button**, now tracked with the DOM harness below rather than as a blocker.
 * **Live write proof** (post-release, needs the plugin installed and enabled here): one confirmed
   `create_tasks` against a real board, one `handoff`, one `advisor_run` sweep, one `advisor_job enable` and
   its resulting cron tick. Until then `preflight` is unmeasured on a live host and no write path is proven.

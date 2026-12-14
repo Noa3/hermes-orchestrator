@@ -5,6 +5,50 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+Work on the first gap the requirements audit found: a fresh install had no way to create a workflow, so
+every workflow-scoped verb — `create_tasks`, `handoff`, `pause`, `reconcile`, `advisor_run` — had nothing
+to act on (`REQUIREMENTS.md` finding A1). This closes the door half of it: an agent, a script or the RPC
+surface can now author a plan. The pane button stays open behind the missing DOM harness (finding A5), and
+nothing here is claimed as clickable.
+
+### Added
+
+* **A door that creates a workflow** (`actions.define_workflow`) — takes a graph as data, validates it, and
+  stores it as a content-hashed revision, creating the workflow on the first call and appending revisions
+  after that. It refuses instead of improvising: a graph the Validator rejects stores nothing and returns
+  the findings; a graph identical to the head reports `unchanged` rather than padding the history; a
+  superseded `base_revision` loses the race out loud instead of overwriting someone's newer plan; moving an
+  existing workflow to another board is refused; and Unattended mode is denied, audited like every other
+  denial (invariant I5). Unknown node and edge fields are dropped and *named* in the response rather than
+  guessed at or silently ignored. Writes our tables only — no task is created, linked or commented on, so
+  the board file stays byte-identical (invariant I2) and no confirmation is required to store a plan.
+  Applying a plan remains `create_tasks`, which this does not touch.
+* **Two ways to open it**: the RPC methods `define_workflow` and `import_board` (`rpc.py`), the latter
+  requiring an explicit `confirmed: true` because it turns the board someone is looking at into "the plan";
+  and the agent tool `orchestrator_define_workflow` (`tools.py`), which shares the one action so the RPC,
+  the tool and any future button cannot drift apart (invariant I3). The agent path can never satisfy
+  `explicit_user_confirmation`, so it still cannot create tasks, hand work off or pause a workflow.
+* **Reachability as a test category** (`tests/test_reachability.py`, `TESTING.md` category 16). The verbs
+  are enumerated from `actions.py` — a public function whose signature demands an `origin` is a verb,
+  because an `Origin` records who asked — and the test fails if any of them is named by no door in `rpc.py`,
+  `tools.py`, `api.py`, `views.py`, `advisor.py` or `hooks.py`. It also reads `desktop/src/api.ts` and fails
+  if the pane spells out a method name this plugin does not register, the button-with-no-backend that
+  arrives on screen as a transport error. `REQUIREMENTS.md` finding A1 survived 206 green tests precisely
+  because no test asked this question.
+
+### Fixed
+
+* **`orchestrator_reconcile` showed the model no arguments.** Its schema carried its arguments under
+  `input_schema` — the provider's wire shape — instead of `parameters`, which is the key the host reads
+  when it builds the model's tool list (`tools/registry.py:793-800`,
+  `agent/anthropic_message_convert.py:161`). The tool registered, and answered correctly when called by
+  name, so nothing failed; a model simply never saw `workflow_id` or `board` and could not call it usefully.
+  `test_phase4_surface.py` had asserted the wrong key, which is why the suite could not see it: the test is
+  now written against the host contract rather than our own spelling, and one test asserts the shape of
+  every tool schema we ship.
+
 ## 0.1.0 — 2026-12-14
 
 First public release. The plugin works with **zero extra infrastructure**: no Redis, no queue, no second

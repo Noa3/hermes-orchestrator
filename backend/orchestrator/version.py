@@ -57,6 +57,7 @@ HOOK_KANBAN: tuple[str, ...] = (
 TOOL_READ_STATUS = "orchestrator_status"
 TOOL_READ_EVENTS = "orchestrator_events"
 TOOL_VALIDATE_REVISION = "orchestrator_validate_revision"
+TOOL_DEFINE_WORKFLOW = "orchestrator_define_workflow"
 TOOL_CREATE_TASKS = "orchestrator_create_tasks"
 TOOL_HANDOFF = "orchestrator_handoff"
 TOOL_REPLY_ATTENTION = "orchestrator_reply_attention"
@@ -65,6 +66,7 @@ TOOL_NAMES: tuple[str, ...] = (
     TOOL_READ_STATUS,
     TOOL_READ_EVENTS,
     TOOL_VALIDATE_REVISION,
+    TOOL_DEFINE_WORKFLOW,
     TOOL_CREATE_TASKS,
     TOOL_HANDOFF,
     TOOL_REPLY_ATTENTION,
@@ -81,6 +83,8 @@ TOOL_NAMES: tuple[str, ...] = (
 RPC_STATUS = "status"
 RPC_EVENTS = "events"
 RPC_PREFLIGHT = "preflight"
+RPC_DEFINE_WORKFLOW = "define_workflow"
+RPC_IMPORT_BOARD = "import_board"
 RPC_CREATE_TASKS = "create_tasks"
 RPC_HANDOFF = "handoff"
 RPC_ATTENTION_REPLY = "attention_reply"
@@ -93,6 +97,8 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_STATUS,
     RPC_EVENTS,
     RPC_PREFLIGHT,
+    RPC_DEFINE_WORKFLOW,
+    RPC_IMPORT_BOARD,
     RPC_CREATE_TASKS,
     RPC_HANDOFF,
     RPC_ATTENTION_REPLY,

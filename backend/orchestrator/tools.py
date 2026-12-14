@@ -1,11 +1,12 @@
-"""Seven agent-facing tools under our own prefix: four read-only, three of them a write door.
+"""Eight agent-facing tools under our own prefix: four read-only, four of them a write door.
 
 The tool registry has no namespace mechanism (``tools/registry.py:600-630``, verified), so isolation is
 by name: everything we contribute starts with ``orchestrator_``. ``override`` stays False — we replace
 no built-in, and the host would demand ``allow_tool_override`` if we tried.
 
 Each handler takes ``(args, **kw)`` and returns a JSON string, matching the shape bundled plugins use
-(``plugins/web/xai/x_search.py:335``). The three write handlers do write, through
+(``plugins/web/xai/x_search.py:335``), and every schema carries its arguments under ``parameters`` — the
+key the host reads (``tools/registry.py:793-800``). The write handlers do write, through
 :mod:`orchestrator.actions`, which is the single place a Kanban mutation is decided: it reads the facts,
 asks the policy engine, audits the answer either way, and only then dispatches the tool.
 
@@ -23,12 +24,14 @@ from typing import Any, Callable
 from . import actions as actions_mod
 from . import db as db_mod
 from . import events as events_mod
+from . import model as model_mod
 from . import policy as policy_mod
 from . import store as store_mod
 from . import views
 from .actions import Origin
-from .version import (TOOL_CREATE_TASKS, TOOL_HANDOFF, TOOL_READ_EVENTS, TOOL_READ_STATUS,
-                      TOOL_RECONCILE, TOOL_REPLY_ATTENTION, TOOL_VALIDATE_REVISION)
+from .version import (TOOL_CREATE_TASKS, TOOL_DEFINE_WORKFLOW, TOOL_HANDOFF, TOOL_READ_EVENTS,
+                      TOOL_READ_STATUS, TOOL_RECONCILE, TOOL_REPLY_ATTENTION,
+                      TOOL_VALIDATE_REVISION)
 
 TOOLSET = "orchestrator"
 
@@ -142,6 +145,72 @@ def validate_handler(args: dict[str, Any], **_kw: Any) -> str:
     except Exception:
         out.setdefault("gaps", []).append("the policy decision could not be audited")
     return _dumps(out)
+
+
+# --- orchestrator_define_workflow ----------------------------------------------
+
+DEFINE_SCHEMA = {
+    "name": TOOL_DEFINE_WORKFLOW,
+    "description": (
+        "Create a workflow, or a new revision of one, from a graph you wrote: nodes with an id, a type"
+        " (" + " | ".join(model_mod.NODE_TYPES) + "), a title and optionally an assignee and board, plus"
+        " edges of source and target. Storing a definition writes THIS PLUGIN'S rows only — no Kanban"
+        " task is created, linked, commented on or dispatched, and nothing runs. Applying the plan is"
+        " orchestrator_create_tasks, a separate verb that refuses an agent call in Manual mode because a"
+        " person has to confirm it first. Reusing the same key updates the same workflow instead of"
+        " creating a second one; a graph identical to the current head stores nothing new; and a graph"
+        " the Validator rejects stores nothing and returns its findings verbatim, which makes this also"
+        " the way to check a draft. Unattended mode refuses outright: a scheduled sweep may advise, never"
+        " rewrite the plan."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "key": {
+                "type": "string",
+                "description": "Stable identity for the workflow, e.g. \"brief:quarterly-report\". The"
+                               " same key on the next call means \"change this plan\", not \"make another"
+                               " plan\".",
+            },
+            "graph": {
+                "type": "object",
+                "description": "{\"nodes\": [...], \"edges\": [...]}. Node ids match"
+                               " ^[a-z0-9][a-z0-9._-]{0,63}$; the graph needs at least one terminal node"
+                               " and is refused when it cycles or leaves a node unreachable. Unknown node"
+                               " fields are dropped and reported, not stored.",
+            },
+            "title": {"type": "string", "description": "Human title for a new workflow."},
+            "board": {"type": "string",
+                      "description": "Kanban board this plan's tasks would live on. Pinning it here makes"
+                                     " every later verb check the board instead of guessing (I7); an"
+                                     " existing workflow cannot be moved to another board."},
+            "base_revision": {"type": "integer",
+                              "description": "The head revision you built this on. Omit it to build on"
+                                             " the current head; pass it when you read the head first and"
+                                             " want a concurrent edit to fail instead of overwrite (I1)."},
+            "note": {"type": "string",
+                     "description": "Why this revision exists. Goes into the event log a person reads."},
+        },
+        "required": ["key", "graph"],
+    },
+}
+
+
+def define_workflow_handler(args: dict[str, Any] | None = None, **_kw: Any) -> str:
+    args = args or {}
+    key = str(args.get("key") or "")
+    graph = args.get("graph")
+    if not key:
+        return _dumps({"ok": False, "error": "key is required — it is what makes the next call update"
+                                             " the same workflow instead of creating a second one"})
+    if not isinstance(graph, dict):
+        return _dumps({"ok": False, "error": "graph must be an object with a \"nodes\" list"})
+    base = args.get("base_revision")
+    return _dumps(actions_mod.define_workflow(
+        origin=Origin.tool(tool=TOOL_DEFINE_WORKFLOW), key=key, graph=graph,
+        title=str(args.get("title") or "") or None, board=str(args.get("board") or "") or None,
+        base_revision=int(base) if base is not None and str(base) != "" else None,
+        note=str(args.get("note") or "") or None))
 
 
 # --- orchestrator_create_tasks -------------------------------------------------
@@ -293,7 +362,7 @@ RECONCILE_SCHEMA = {
         " columns the Kanban read allow-list permits, so a task's body and marker text are never"
         " inspected, and a board that cannot be opened yields one finding, not one per node."
     ),
-    "input_schema": {
+    "parameters": {
         "type": "object",
         "properties": {
             "workflow_id": {"type": "string",
@@ -315,6 +384,7 @@ TOOLS: tuple[tuple[str, dict, Callable[..., str]], ...] = (
     (TOOL_READ_STATUS, STATUS_SCHEMA, status_handler),
     (TOOL_READ_EVENTS, EVENTS_SCHEMA, events_handler),
     (TOOL_VALIDATE_REVISION, VALIDATE_SCHEMA, validate_handler),
+    (TOOL_DEFINE_WORKFLOW, DEFINE_SCHEMA, define_workflow_handler),
     (TOOL_CREATE_TASKS, CREATE_TASKS_SCHEMA, create_tasks_handler),
     (TOOL_HANDOFF, HANDOFF_SCHEMA, handoff_handler),
     (TOOL_REPLY_ATTENTION, REPLY_ATTENTION_SCHEMA, reply_attention_handler),

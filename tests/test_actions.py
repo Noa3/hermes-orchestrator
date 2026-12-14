@@ -526,6 +526,141 @@ class TestAttentionReply(ActionCase):
                          "an agent inside the bound workflow may answer the question it can see")
 
 
+class TestDefineWorkflow(ActionCase):
+    """The door that *creates* a workflow: our rows only, decided by policy, refused by the Validator.
+
+    These cases exist because the shipped build could read a plan and mutate tasks but had no way at all
+    to produce a workflow outside its own test suite (``REQUIREMENTS.md`` finding A1). The point of these
+    tests is not that a row appears; it is the four things that make that row trustworthy: no Kanban
+    write, one identity per key, a refusal that stores nothing, and an audit row on every path.
+    """
+
+    def plan(self, **overrides) -> dict:
+        """An authored graph, in the loose shape a caller sends before it becomes typed nodes."""
+        base = {"nodes": [{"id": "draft", "type": "task", "title": "Draft the outline",
+                           "assignee": "coder"},
+                          {"id": "end", "type": "terminal", "title": "Published"}],
+                "edges": [{"source": "draft", "target": "end"}]}
+        base.update(overrides)
+        return base
+
+    def grown_plan(self) -> dict:
+        nodes = self.plan()["nodes"] + [{"id": "polish", "type": "task", "title": "Polish it",
+                                        "assignee": "coder"}]
+        edges = [{"source": "draft", "target": "polish"}, {"source": "polish", "target": "end"}]
+        return self.plan(nodes=nodes, edges=edges)
+
+    def test_a_definition_from_the_agent_door_writes_our_rows_and_no_kanban_task(self) -> None:
+        result = actions.define_workflow(origin=Origin.tool(tool="orchestrator_define_workflow"),
+                                         key="brief-a", graph=self.plan(), title="Brief A",
+                                         board="default")
+        self.assertTrue(result["ok"], result["reason"])
+        self.assertEqual(self.board.calls, [], "storing a definition must not touch Kanban")
+        self.assertEqual(result["revision"], 1)
+        self.assertTrue(result["created_workflow"])
+        detail = views.workflow_detail(result["workflow_id"])
+        self.assertEqual(detail["board"], "default")
+        self.assertEqual([n["id"] for n in detail["head_graph"]["nodes"]], ["draft", "end"])
+        self.assertEqual(len(self.events_of("orchestrator.workflow.defined")), 1)
+        row = self.decisions(result["workflow_id"])[0]
+        self.assertEqual(row["action"], "edit_workflow_definition")
+        self.assertEqual(row["allowed"], 1)
+
+    def test_the_same_key_updates_that_workflow_and_a_new_key_makes_a_second_one(self) -> None:
+        origin = Origin.ui(rpc="orchestrator.define_workflow", confirmed=True)
+        first = actions.define_workflow(origin=origin, key="brief-a", graph=self.plan())
+        second = actions.define_workflow(origin=origin, key="brief-a", graph=self.grown_plan())
+        self.assertEqual(second["workflow_id"], first["workflow_id"],
+                         "the key is the workflow's identity; a second call must not fork it")
+        self.assertEqual(second["revision"], 2)
+        other = actions.define_workflow(origin=origin, key="brief-b", graph=self.plan())
+        self.assertNotEqual(other["workflow_id"], first["workflow_id"])
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM workflow").fetchone()[0], 2)
+
+    def test_an_identical_graph_stores_no_second_revision(self) -> None:
+        origin = Origin.tool(tool="orchestrator_define_workflow")
+        first = actions.define_workflow(origin=origin, key="brief-a", graph=self.plan())
+        again = actions.define_workflow(origin=origin, key="brief-a", graph=self.plan())
+        self.assertTrue(again["ok"], again["reason"])
+        self.assertTrue(again["unchanged"])
+        self.assertEqual(again["revision"], first["revision"])
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM workflow_revision").fetchone()[0], 1)
+        self.assertEqual(len(self.events_of("orchestrator.workflow.defined")), 1,
+                         "an unchanged call must not add revision noise to the log we report from")
+
+    def test_a_graph_the_validator_refuses_stores_nothing_and_says_which_rule(self) -> None:
+        result = actions.define_workflow(origin=Origin.tool(tool="orchestrator_define_workflow"),
+                                         key="brief-sink",
+                                         graph={"nodes": [{"id": "a", "type": "task",
+                                                           "title": "Nowhere to end"}],
+                                                "edges": []})
+        self.assertFalse(result["ok"])
+        self.assertIn("V4", result["reason"])
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(*) FROM workflow WHERE key = ?",
+                              ("brief-sink",)).fetchone()[0], 0,
+            "a refused first draft must not leave an empty workflow the UI then shows")
+        self.assertEqual(len(self.decisions(store.GLOBAL_POLICY)), 1,
+                         "the attempt is audited even though nothing was stored (I5)")
+
+    def test_a_malformed_graph_is_answered_before_policy_is_asked(self) -> None:
+        result = actions.define_workflow(origin=Origin.tool(tool="orchestrator_define_workflow"),
+                                         key="brief-x", graph={"nodes": [{"type": "task"}]})
+        self.assertFalse(result["ok"])
+        self.assertIn("id", result["reason"])
+        self.assertEqual(self.decisions(store.GLOBAL_POLICY), [],
+                         "no policy decision was reached, so there is nothing to audit")
+
+    def test_unattended_refuses_a_definition_even_from_a_confirmed_click(self) -> None:
+        db.with_write(lambda conn: store.set_policy(conn, store.GLOBAL_POLICY, mode="unattended",
+                                                   actor="tester"))
+        result = actions.define_workflow(
+            origin=Origin.ui(rpc="orchestrator.define_workflow", confirmed=True),
+            key="brief-a", graph=self.plan())
+        self.assertFalse(result["ok"])
+        self.assertIn("Unattended", result["reason"])
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM workflow").fetchone()[0], 0)
+        self.assertEqual(self.decisions(store.GLOBAL_POLICY)[0]["allowed"], 0)
+        self.assertEqual(self.board.calls, [])
+
+    def test_a_definition_written_on_a_superseded_head_is_refused_and_audited(self) -> None:
+        origin = Origin.ui(rpc="orchestrator.define_workflow", confirmed=True)
+        actions.define_workflow(origin=origin, key="brief-a", graph=self.plan())
+        second = actions.define_workflow(origin=origin, key="brief-a", graph=self.grown_plan())
+        wid = second["workflow_id"]
+        stale = actions.define_workflow(origin=origin, key="brief-a", graph=self.plan(),
+                                        base_revision=1)
+        self.assertFalse(stale["ok"])
+        self.assertIn("changed", stale["reason"])
+        self.assertEqual(store.get_workflow(self.conn, wid)["head_revision"]["revision"], 2,
+                         "the loser of a concurrent edit must not overwrite (I1)")
+        self.assertIn("stale_revision", str(self.decisions(wid)[-1]["context"]))
+
+    def test_a_workflow_cannot_be_moved_to_another_board_by_redefining_it(self) -> None:
+        origin = Origin.ui(rpc="orchestrator.define_workflow", confirmed=True)
+        first = actions.define_workflow(origin=origin, key="brief-a", graph=self.plan(),
+                                        board="default")
+        moved = actions.define_workflow(origin=origin, key="brief-a", graph=self.plan(),
+                                        board="other-board")
+        self.assertFalse(moved["ok"])
+        self.assertIn("pinned", moved["reason"])
+        self.assertEqual(views.workflow_detail(first["workflow_id"])["board"], "default")
+
+    def test_an_unknown_node_field_is_dropped_and_named_instead_of_stored(self) -> None:
+        nodes = [{"id": "draft", "type": "task", "title": "Draft", "assignee": "coder",
+                  "priority": "high", "sla_hours": 4},
+                 {"id": "end", "type": "terminal", "title": "Published"}]
+        result = actions.define_workflow(origin=Origin.tool(tool="orchestrator_define_workflow"),
+                                         key="brief-a", graph=self.plan(nodes=nodes))
+        self.assertTrue(result["ok"], result["reason"])
+        joined = " ".join(result["gaps"])
+        self.assertIn("priority", joined)
+        self.assertIn("sla_hours", joined)
+        stored = views.workflow_detail(result["workflow_id"])["head_graph"]["nodes"][0]
+        self.assertNotIn("priority", stored, "a field the engine ignores must not look configured")
+        self.assertNotIn("sla_hours", stored)
+
+
 class TestImportBoard(ActionCase):
 
     def test_import_creates_no_kanban_write_and_binds_existing_tasks(self) -> None:

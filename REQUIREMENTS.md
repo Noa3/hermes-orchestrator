@@ -37,7 +37,7 @@ behind it is a claim, and claims are what the working rules in [PLAN.md](PLAN.md
 | N1 | Not a decorative visualisation, not a second Kanban | Category 3 asserts the board file is byte-identical after a reconcile and after a sweep |
 | N2 | Not a competing scheduler | Kanban owns tasks, dependencies and claims; one named cron job, user-enabled, never installed at load (`ARCHITECTURE.md` § 9, `advisor.py:763-802`) |
 | N3 | No invented Hermes APIs | `COMPATIBILITY.md` pins every call to file and line; `preflight.py` reports a door as missing instead of assuming it |
-| N4 | No core patches | `plugin.yaml`: `pip_dependencies: []`, `python_dependencies: []`; `tools/check_imports.py` fails the build on forbidden or unlisted imports (39 files clean) |
+| N4 | No core patches | `plugin.yaml`: `pip_dependencies: []`, `python_dependencies: []`; `tools/check_imports.py` fails the build on forbidden or unlisted imports (40 files clean) |
 | N5 | Not tied to personal hardware, host, OS, account or provider | Grep over `backend/ desktop/src tools install.sh plugin-files.json` for personal home paths, `localhost:<port>`, Windows paths and account names: **no matches**. All paths resolve through `paths.py`, every port and host comes from the host at runtime |
 
 All five: **Met**.
@@ -93,7 +93,7 @@ Ordered by what blocks the brief's core scenario.
 
 | # | Finding | Severity | Smallest honest fix |
 | --- | --- | --- | --- |
-| **A1** | **No door can create a workflow.** `actions.import_board` (`actions.py:499`) is the only caller of `store.put_revision` (`actions.py:580`), and it is reached only from `tests/test_actions.py:533-556`. The RPC list (`version.py:80-90`), the HTTP surface (GET-only, `api.py:121-152`) and the agent tools (`version.py:56-62`) contain no import or define verb; the Desktop page calls exactly four mutations (`api.ts:459-462`) and its board pane is a *"what an import WOULD validate to"* preview (`index.tsx:8`). Consequence: `create_tasks`, `handoff`, `pause`, `reconcile`, `advisor_run` all take a `workflow_id` that no user can cause to exist | **P0** | One confirmed write door for import (and a second for storing an authored revision), each behind the policy engine like the others, plus the button that calls it. Until then the page is an empty control centre, and `ARCHITECTURE.md` § 17's rule — a backend with no door is still a fake feature — is violated in the inverse direction |
+| **A1** | **No door can create a workflow.** *(status: closed at the door, open at the button — see the fix cell)* `actions.import_board` (`actions.py:499`) is the only caller of `store.put_revision` (`actions.py:580`), and it is reached only from `tests/test_actions.py:533-556`. The RPC list (`version.py:80-90`), the HTTP surface (GET-only, `api.py:121-152`) and the agent tools (`version.py:56-62`) contain no import or define verb; the Desktop page calls exactly four mutations (`api.ts:459-462`) and its board pane is a *"what an import WOULD validate to"* preview (`index.tsx:8`). Consequence: `create_tasks`, `handoff`, `pause`, `reconcile`, `advisor_run` all take a `workflow_id` that no user can cause to exist | **P0 → P2** | **Fixed for the door side, this commit.** `actions.define_workflow` (new section 1 of `actions.py`) stores an authored graph as a content-hashed revision behind the `edit_workflow_definition` policy row and the Validator, refusing rather than improvising: a graph the Validator rejects stores nothing, an identical graph adds no revision, a superseded `base_revision` loses the race out loud, a board change is refused, and Unattended is denied — each audited (I5). Two RPC doors reach it, `define_workflow` and `import_board` (`rpc.py`), plus the `orchestrator_define_workflow` agent tool (`tools.py`). Evidence: 15 new tests — `TestDefineWorkflow` (9) in `test_actions.py` and six cases in `test_phase4_surface.py` — asserting no Kanban write, one identity per key, a refused draft that leaves no empty workflow behind, an audited denial, and an audit row that survives its own rolled-back transaction. **Remaining half: the button.** The board pane still previews an import with nothing to commit it and there is no "new workflow" affordance, so a person without a console cannot start a plan; that lands with the DOM harness (A5), per `ARCHITECTURE.md` § 17 — nothing untested gets a button
 | **A2** | **Replay was promised and is not built.** It appeared in the shipped plugin description, the README headline and an `events.py` docstring that called it "a shipped feature". Corrected in this commit: the description now names reconciliation and the advisor, and `ARCHITECTURE.md` § 17 records replay as not built | **P1** | Keep it out of every user-facing string until the fold-up and its snapshot format exist; the log already carries the substrate |
 | **A3** | **i18n is not prepared.** `plugin.yaml` has no `provides_locales` and no `locales/` ships, although the host auto-registers `locales/<lang>.yaml` before plugin code runs (`COMPATIBILITY.md:647`) | **P1** | Ship `locales/en.yaml` + declare the field, and move the page's strings behind one catalog so a second locale is a file, not a refactor |
 | **A4** | **Three limit dimensions cannot be enforced.** Tokens, cost and wall-clock are outside the read allow-list (`advisor.py:656`), so a per-node token ceiling is a declaration the plugin cannot police | **P2** | Either find a real read path for usage or say in the UI that these limits are declared-and-validated, not metered |
@@ -102,11 +102,20 @@ Ordered by what blocks the brief's core scenario.
 | **A7** | **Graph vocabulary outruns the verbs.** `branch`, `merge`, `barrier` validate today but have no runtime consequence, and `allow_skip_cancel` has no verb behind it | **P3** | Either give them a door or say in `API.md` that they are planning-time structure only |
 | **A8** | **Retention and migration-4 upgrade test are open** (`TESTING.md` 14, category 15 deliberately un-simulated) | **P3** | Land compaction together with the replay snapshot format, and add the upgrade test when migration 4 exists |
 
+One host-contract bug was found while wiring the new door and is fixed in the same commit:
+`orchestrator_reconcile`'s schema carried its arguments under `input_schema` — the provider's wire shape —
+instead of `parameters`, the key the host reads when it builds the model's tool list
+(`tools/registry.py:793-800`, `agent/anthropic_message_convert.py:161`). It registered fine, answered fine
+when called directly, and showed the model no arguments at all; `test_phase4_surface.py` had asserted the
+wrong key, which is precisely why the old suite could not see it. One test now asserts the shape of every
+tool schema we ship.
+
 ## 8. Suggested order for the remaining steps
 
 Not a plan of record — `PLAN.md` stays that — but the shortest route from A1 to the walkthrough in § 4:
 
-1. A1 (create/import door + button), because everything else is unreachable without it.
+1. A1 — done for the door (`define_workflow`, `import_board`, `orchestrator_define_workflow`); its button
+   now rides with the A5 harness work instead of blocking everything else.
 2. A6 on the same install, in one sitting: the door and the live write proof are the same experiment.
 3. A5, which unlocks the advisor surface and promotes the page from `Implemented`.
 4. A3 (locales), then A2/A4/A7/A8 as documentation-and-scope decisions rather than features.
