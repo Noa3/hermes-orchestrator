@@ -68,7 +68,7 @@ import {
   type PluginContext,
   type ReadableAtom,
 } from '@hermes/plugin-sdk'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import { GraphCanvas, type GraphDoc as CanvasGraph, type ProjectionRow as CanvasProjection } from './graph'
 import { interpolate, pluginLocaleBundles, translate, type Translate } from './i18n'
@@ -208,9 +208,11 @@ const S = {
   head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem' } as const,
   title: { fontSize: 17, fontWeight: 600, color: C.text } as const,
   version: { fontFamily: FONT.mono, fontSize: 12, color: C.textMuted } as const,
+  // Background and border colour come from the host's own `desktop-input-chrome` class (the class its Input and
+  // Select use), which follows the theme; `--ui-bg-input` alone stays light in dark mode.
   select: {
-    font: 'inherit', fontSize: 12, padding: '0.2rem 0.4rem', borderRadius: RADIUS.sm, maxWidth: '100%',
-    border: `1px solid ${C.stroke}`, background: C.input, color: C.text,
+    font: 'inherit', fontSize: 12, padding: '0.25rem 0.5rem', borderRadius: RADIUS.sm, maxWidth: '100%',
+    borderWidth: 1, borderStyle: 'solid', color: C.text,
   } as const,
   note: { margin: '0.6rem 0 1rem', color: C.textSecondary, maxWidth: '78ch' } as const,
   cols: { display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) minmax(260px, 340px)', gap: '1rem', alignItems: 'start' } as const,
@@ -293,14 +295,41 @@ function useT(): Translate {
   )
 }
 
+/** Set by a studio slot: the first card inside fills the slot and scrolls its own body, so its header stays
+ *  in view. Cards nested inside that card are ordinary again. */
+const FillSlot = createContext(false)
+
 function Card({ title, right, children }: { title: string; right?: JSX.Element; children: React.ReactNode }): JSX.Element {
+  const fill = useContext(FillSlot)
+  if (!fill) {
+    return (
+      <div style={S.card}>
+        <div style={S.cardHead}>
+          <span>{title}</span>
+          {right}
+        </div>
+        {children}
+      </div>
+    )
+  }
   return (
-    <div style={S.card}>
+    <div style={{ ...S.card, marginBottom: 0, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div style={S.cardHead}>
         <span>{title}</span>
         {right}
       </div>
-      {children}
+      <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+        <FillSlot.Provider value={false}>{children}</FillSlot.Provider>
+      </div>
+    </div>
+  )
+}
+
+/** One studio panel slot: takes `grow` shares of its column's height and hands it to the card inside. */
+function Slot({ grow, children }: { grow: number; children: React.ReactNode }): JSX.Element {
+  return (
+    <div style={{ flex: `${grow} 1 0`, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <FillSlot.Provider value>{children}</FillSlot.Provider>
     </div>
   )
 }
@@ -1045,7 +1074,7 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
                     ) : (
                       <label style={{ ...S.version, display: 'block', marginBottom: '0.3rem' }}>
                         {t('project.pickWorkflow')}{' '}
-                        <select
+                        <select className="desktop-input-chrome"
                           aria-label={t('project.pickWorkflow')}
                           style={S.select}
                           value={linkWorkflow}
@@ -1337,7 +1366,7 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
       <div style={S.cardBody}>
         <label style={S.version}>
           {t('settings.scope.label')}{' '}
-          <select
+          <select className="desktop-input-chrome"
             aria-label={t('settings.scope.label')}
             style={S.select}
             value={scope ?? ''}
@@ -1399,13 +1428,13 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
                 ) : (
                   <>
                     {!editing.reset && row.kind === 'choice' && (
-                      <select aria-label={label} style={S.select} value={String(draft)} disabled={busy}
+                      <select className="desktop-input-chrome" aria-label={label} style={S.select} value={String(draft)} disabled={busy}
                         onChange={(e) => { setDraft(e.target.value); setAck(false) }}>
                         {row.choices.map((c) => <option key={c} value={c}>{t(`settings.choice.${c}`)}</option>)}
                       </select>
                     )}
                     {!editing.reset && row.kind === 'bool' && (
-                      <select aria-label={label} style={S.select} value={draft ? 'on' : 'off'} disabled={busy}
+                      <select className="desktop-input-chrome" aria-label={label} style={S.select} value={draft ? 'on' : 'off'} disabled={busy}
                         onChange={(e) => { setDraft(e.target.value === 'on'); setAck(false) }}>
                         <option value="on">{t('settings.on')}</option>
                         <option value="off">{t('settings.off')}</option>
@@ -1747,53 +1776,6 @@ function DryRunCard({ api, workflowId }: { api: Api; workflowId: string | null }
   )
 }
 
-/** The workflows of this profile, and the door to a new one. */
-function WorkflowsCard({ api, status, workflowId, onSelectWorkflow, reloadStatus }: {
-  api: Api
-  status: Load<StatusPayload>
-  workflowId: string | null
-  onSelectWorkflow: (id: string) => void
-  /** Re-read `/status` after a write, so the workflow list shows the database rather than the click. */
-  reloadStatus: () => void
-}): JSX.Element {
-  const t = useT()
-  const [creating, setCreating] = useState(false)
-  const workflows = status.data?.workflows ?? []
-  return (
-    <Card
-      title={t('graph.workflows')}
-      right={<Badge tone={status.error ? 'error' : 'plain'}>{status.at ? t('badge.readAt', { at: status.at }) : t('badge.pending')}</Badge>}
-    >
-      {workflows.length === 0 && !creating && <div style={S.empty}>{t('create.none')}</div>}
-      {creating ? (
-        <CreateWorkflowForm api={api} onReload={reloadStatus} onClose={() => setCreating(false)} />
-      ) : (
-        <div style={S.cardBody}>
-          <Button variant="outline" size="sm" type="button" onClick={() => setCreating(true)}>
-            {t('create.new')}
-          </Button>
-        </div>
-      )}
-      <div style={{ maxHeight: 220, overflowY: 'auto' }}>
-        {workflows.map((w) => (
-          <button
-            key={w.workflow_id}
-            type="button"
-            onClick={() => onSelectWorkflow(w.workflow_id)}
-            style={{ ...S.pick, ...(w.workflow_id === workflowId ? S.pickOn : undefined) }}
-          >
-            <span style={{ marginRight: '0.5rem' }}>{w.title ?? w.key ?? w.workflow_id}</span>
-            <span style={{ color: C.textMuted }}>
-              rev {w.head?.revision ?? 0} · {w.policy.mode}
-              {w.policy.unattended === true ? ' · unattended' : ''} · {w.events.total} events
-            </span>
-          </button>
-        ))}
-      </div>
-    </Card>
-  )
-}
-
 /** The plan drawn: the head revision with each node's state as the board reports it, plus its validation. */
 function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }: {
   status: Load<StatusPayload>
@@ -1825,7 +1807,7 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
         </span>
       }
     >
-      <div style={{ ...S.cardBody, overflowX: 'auto' }}>
+      <div style={{ ...S.cardBody, overflowX: 'auto', padding: '1rem' }}>
         <GraphCanvas
           graph={toCanvasGraph(detail.data?.head_graph ?? null)}
           projection={toCanvasProjection(detail.data?.projection ?? [])}
@@ -1842,11 +1824,12 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
         />
       </div>
       {detail.data && (
-        <div style={S.rows}>
-          <Row label={t('row.contentHash')} value={detail.data.head_content_hash ?? '—'} alt />
-          <Row label={t('row.board')} value={detail.data.board ?? t('value.notBound')} alt />
-          <Row label={t('row.bindings')} value={String(detail.data.bindings.length)} alt />
-          <Row label={t('row.projectionRows')} value={String(detail.data.projection.length)} alt />
+        <div style={{ ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }}>
+          {t('canvas.meta', {
+            board: detail.data.board ?? t('value.notBound'),
+            bindings: detail.data.bindings.length,
+            hash: (detail.data.head_content_hash ?? '—').slice(0, 12),
+          })}
         </div>
       )}
       {report.data && (report.data.errors?.length ?? 0) + (report.data.warnings?.length ?? 0) > 0 && (
@@ -2165,7 +2148,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
             {data.boards.length > 0 && (
               <label style={{ marginRight: '0.75rem' }}>
                 {t('row.board')}{' '}
-                <select
+                <select className="desktop-input-chrome"
                   value={board ?? ''}
                   onChange={(e) => setBoard(e.target.value === '' ? null : e.target.value)}
                   style={S.select}
@@ -2325,7 +2308,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
       <div style={S.cardBody}>
         <label>
           node{' '}
-          <select
+          <select className="desktop-input-chrome"
             value={nodeId ?? ''}
             onChange={(e) => select(e.target.value === '' ? null : e.target.value)}
             style={S.select}
@@ -2441,7 +2424,7 @@ function PolicyControl({ api, workflow, reloadStatus }: {
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
       <Badge tone="plain">{t('policy.current', { mode: current ?? 'unknown' })}</Badge>
       <span style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
-        <select
+        <select className="desktop-input-chrome"
           aria-label={t('policy.title')}
           style={S.select}
           value={mode}
@@ -2795,7 +2778,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
         </div>
         <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
           <span style={S.label}>{agents ? t('task.assigneeFromList') : t('task.assigneeLoading')}</span>
-          <select
+          <select className="desktop-input-chrome"
             value={assignee}
             disabled={options.length === 0}
             onChange={(e) => {
@@ -2927,7 +2910,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
             <Field label={t('handoff.summaryLabel')} value={summary} onChange={setSummary} multiline />
             <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
               <span style={S.label}>{t('handoff.reviewerLabel')}</span>
-              <select
+              <select className="desktop-input-chrome"
                 value={reviewer}
                 disabled={options.length === 0}
                 onChange={(e) => setReviewer(e.target.value)}
@@ -2950,7 +2933,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
         {kind === 'link' && (
           <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
             <span style={S.label}>{t('handoff.parentLabel', { revision })}</span>
-            <select
+            <select className="desktop-input-chrome"
               value={parentId}
               disabled={linkableParents.length === 0}
               onChange={(e) => setParentId(e.target.value)}
@@ -3493,6 +3476,32 @@ function NotSetUpHere({ profile }: { profile: string }): JSX.Element {
   )
 }
 
+/** The height from an element's top edge to the bottom of the window — the room the studio may fill, so the
+ *  page itself does not scroll and every panel scrolls on its own (handoff V2 § 7). Re-measured on resize. */
+function useRoomBelow(minimum: number): [(el: HTMLDivElement | null) => void, number] {
+  const [room, setRoom] = useState(0)
+  const node = useRef<HTMLDivElement | null>(null)
+  const measure = useCallback(() => {
+    const el = node.current
+    if (!el) return
+    setRoom(Math.max(minimum, Math.floor(window.innerHeight - el.getBoundingClientRect().top - 20)))
+  }, [minimum])
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    node.current = el
+    measure()
+  }, [measure])
+  useEffect(() => {
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure])
+  // Anything above can change height without a resize (an opened confirmation, the version notice): measure after
+  // every render. Setting the same number again does not re-render, so this settles at once.
+  useEffect(() => { measure() })
+  return [ref, room]
+}
+
+type HeaderAction = 'dry' | 'new' | 'pause' | 'policy' | 'complete'
+
 /** Grid areas per layout: the canvas gets the room, the side columns stay readable (handoff V2 § 7). */
 const STUDIO_GRID: Record<StudioColumns, React.CSSProperties> = {
   three: {
@@ -3523,6 +3532,8 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
   const [tab, setTab] = useState<Tab>('graph')
   const [beat, setBeat] = useState(0)
   const [pageRef, pageWidth] = useElementWidth()
+  const [roomRef, room] = useRoomBelow(560)
+  const [openAction, setOpenAction] = useState<HeaderAction | null>(null)
   const log = useEventLog(api, workflowId)
 
   const workflows = status.data?.workflows ?? []
@@ -3602,12 +3613,37 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
   const title = selectedWorkflow ? (selectedWorkflow.title ?? selectedWorkflow.key ?? selectedWorkflow.workflow_id)
     : t('pane.title')
 
+  const toggle = (action: HeaderAction): void => setOpenAction((now) => (now === action ? null : action))
+  const paused = selectedWorkflow?.status === 'paused'
+  const noWorkflow = selectedWorkflow === null
+
   return (
     <div ref={pageRef} style={S.page}>
-      {/* Where we are, and the technical state of the plugin itself — small, out of the way. */}
+      {/* Where we are — the workflow is picked here — and the plugin's own technical state, small. */}
       <div style={{ ...S.head, justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 12, color: C.textMuted }}>
-          {t('studio.root')} <span aria-hidden>›</span> <span style={{ color: C.textSecondary }}>{title}</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: 12, color: C.textMuted }}>
+          {t('studio.root')} <span aria-hidden>›</span>
+          {workflows.length === 0 ? (
+            <span>{t('studio.noWorkflows')}</span>
+          ) : (
+            <select
+              className="desktop-input-chrome"
+              aria-label={t('studio.pickWorkflow')}
+              value={effectiveId ?? ''}
+              onChange={(e) => {
+                setWorkflowId(e.target.value)
+                setNode(null)
+                setOpenAction(null)
+              }}
+              style={{ ...S.select, maxWidth: 360 }}
+            >
+              {workflows.map((w) => (
+                <option key={w.workflow_id} value={w.workflow_id}>
+                  {w.title ?? w.key ?? w.workflow_id} · {w.status ?? '—'}
+                </option>
+              ))}
+            </select>
+          )}
         </span>
         <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
           <span style={S.version}>
@@ -3628,11 +3664,12 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
         </span>
       </div>
 
-      {/* The project head: what this is, where it stands, and the controls that act on all of it. */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem',
-        flexWrap: 'wrap', marginTop: '0.6rem' }}>
+      {/* The project head: what this is and where it stands on the left; what can be done to it on the right.
+          Every action opens its own confirmation underneath — nothing here acts on a single click. */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '1rem',
+        flexWrap: 'wrap', marginTop: '0.75rem' }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', marginBottom: '0.25rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', marginBottom: '0.3rem' }}>
             <Badge tone="plain">v{LOCAL_PLUGIN_VERSION}</Badge>
             {selectedWorkflow && (
               <>
@@ -3641,6 +3678,7 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
                 <Badge tone="plain">
                   {selectedWorkflow.board ? t('studio.board', { board: selectedWorkflow.board }) : t('studio.noBoard')}
                 </Badge>
+                <Badge tone="plain">{t('action.autonomy', { mode: selectedWorkflow.policy.mode })}</Badge>
               </>
             )}
           </div>
@@ -3649,12 +3687,45 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
             {selectedWorkflow ? (selectedWorkflow.key ?? selectedWorkflow.workflow_id) : t('studio.none')}
           </div>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '0.5rem' }}>
-          <PauseControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} pausedMeans={pausedMeans} />
-          <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
-          <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
+          <Button type="button" size="sm" variant={openAction === 'dry' ? 'secondary' : 'outline'}
+            disabled={noWorkflow} onClick={() => toggle('dry')}>{t('action.dryRun')}</Button>
+          <Button type="button" size="sm" variant={openAction === 'new' ? 'secondary' : 'outline'}
+            onClick={() => toggle('new')}>{t('action.newWorkflow')}</Button>
+          <Button type="button" size="sm" variant={openAction === 'policy' ? 'secondary' : 'outline'}
+            disabled={noWorkflow} onClick={() => toggle('policy')}>{t('action.policy')}</Button>
+          <Button type="button" size="sm" variant={openAction === 'complete' ? 'secondary' : 'outline'}
+            disabled={noWorkflow} onClick={() => toggle('complete')}>{t('action.complete')}</Button>
+          <Button type="button" size="sm" variant={openAction === 'pause' ? 'secondary' : 'default'}
+            disabled={noWorkflow} onClick={() => toggle('pause')}>
+            {paused ? t('action.resume') : t('action.pause')}
+          </Button>
         </div>
       </div>
+
+      {openAction === 'dry' && <div style={{ marginTop: '0.75rem' }}><DryRunCard api={api} workflowId={effectiveId} /></div>}
+      {openAction === 'new' && (
+        <div style={{ ...S.card, marginTop: '0.75rem' }}>
+          <CreateWorkflowForm api={api} onReload={reloadStatus} onClose={() => setOpenAction(null)} />
+        </div>
+      )}
+      {(openAction === 'pause' || openAction === 'policy' || openAction === 'complete') && (
+        <div style={{ marginTop: '0.75rem' }}>
+          <Card
+            title={openAction === 'pause' ? (paused ? t('action.resume') : t('action.pause'))
+              : openAction === 'policy' ? t('action.policy') : t('action.complete')}
+            right={<Button type="button" variant="ghost" size="xs" onClick={() => setOpenAction(null)}>{t('project.close')}</Button>}
+          >
+            <div style={S.cardBody}>
+              {openAction === 'pause' && (
+                <PauseControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} pausedMeans={pausedMeans} />
+              )}
+              {openAction === 'policy' && <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />}
+              {openAction === 'complete' && <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />}
+            </div>
+          </Card>
+        </div>
+      )}
 
       {skew !== null && (
         <div role="status" style={{ ...S.card, marginTop: '0.6rem' }}>
@@ -3697,45 +3768,47 @@ function OrchestratorForProfile({ ctx, profile }: { ctx: PluginContext; profile:
         </div>
       )}
 
-      {tab === 'graph' && (
-        // The Workflow Studio: inspector and activity | the plan drawn | plan list and order. Every panel is
-        // fed by the same selection, so picking a node anywhere moves all of them to it.
+      {tab === 'graph' && columns === 'three' && (
+        // The Workflow Studio on a wide page: three columns that fill the window, each panel scrolling on its own.
+        // Every panel is fed by the same selection, so picking a node anywhere moves all of them to it.
+        <div ref={roomRef} style={{ display: 'grid', gap: '0.9rem', height: room || undefined, ...STUDIO_GRID.three }}>
+          <div style={{ gridArea: 'left', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <Slot grow={3}>
+              <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode}
+                reloadStatus={reloadStatus} events={log.events} />
+            </Slot>
+            <Slot grow={2}><ActivityCard log={log} nodeId={effectiveNode} /></Slot>
+          </div>
+          <div style={{ gridArea: 'canvas', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <Slot grow={1}>
+              <CanvasCard status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
+                report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />
+            </Slot>
+          </div>
+          <div style={{ gridArea: 'right', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <Slot grow={3}>
+              <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
+            </Slot>
+            <Slot grow={2}>
+              <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
+            </Slot>
+          </div>
+        </div>
+      )}
+
+      {tab === 'graph' && columns !== 'three' && (
+        // Narrower: the canvas first, the side panels under it, every panel at its natural height.
         <div style={{ display: 'grid', gap: '0.9rem', alignItems: 'start', ...STUDIO_GRID[columns] }}>
+          <div style={{ gridArea: 'canvas', minWidth: 0 }}>
+            <CanvasCard status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
+              report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />
+          </div>
           <div style={{ gridArea: 'left', minWidth: 0 }}>
-            <Inspector
-              api={api}
-              workflowId={effectiveId}
-              nodeId={effectiveNode}
-              onSelectNode={selectNode}
-              reloadStatus={reloadStatus}
-              events={log.events}
-            />
+            <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode}
+              reloadStatus={reloadStatus} events={log.events} />
             <ActivityCard log={log} nodeId={effectiveNode} />
           </div>
-          <div style={{ gridArea: 'canvas', minWidth: 0 }}>
-            <CanvasCard
-              status={status}
-              workflowId={effectiveId}
-              detail={detail}
-              reloadDetail={reloadDetail}
-              report={report}
-              reloadReport={reloadReport}
-              nodeId={effectiveNode}
-              onSelectNode={selectNode}
-            />
-            <DryRunCard api={api} workflowId={effectiveId} />
-          </div>
           <div style={{ gridArea: 'right', minWidth: 0 }}>
-            <WorkflowsCard
-              api={api}
-              status={status}
-              workflowId={effectiveId}
-              onSelectWorkflow={(id) => {
-                setWorkflowId(id)
-                setNode(null)
-              }}
-              reloadStatus={reloadStatus}
-            />
             <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
             <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
           </div>

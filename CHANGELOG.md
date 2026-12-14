@@ -51,6 +51,15 @@ Backend and pane: after installing, restart the gateway once and reload the Orch
   empty plan has no percentage, waves follow the dependencies and survive a cycle). Built only from Hermes'
   own components and theme variables. Not yet done from the design: top-down node cards with live agent
   feedback, zoom/fit/focus, resizable columns (stage 2).
+* **Studio arrangement, after the first look in the running app.** The pause, autonomy and complete forms no
+  longer sit open across the head: the title line carries compact buttons — dry run, new workflow, autonomy,
+  complete, and pause/resume as the one primary action — and each opens its confirmation underneath, nothing
+  acts on one click. The workflow is picked in the breadcrumb, so the right column holds the project plan and
+  the order, as in the design. On a wide page the studio fills the window and every panel scrolls on its own
+  with its header in view (inspector and activity | the plan drawn | plan and order); narrower pages keep the
+  stacked layout. The drawing scales with its panel but never past 1.5× (a two-node plan filled the screen
+  with 30 px type), and its metadata table became one quiet line. Native selects wear the host's own
+  `desktop-input-chrome` class: `--ui-bg-input` alone is light in dark mode, which made them white boxes.
 
 ### Added
 

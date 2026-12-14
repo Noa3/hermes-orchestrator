@@ -59,6 +59,9 @@ export type GraphLayout = {
 // Geometry. Fixed box size keeps the collision maths and the layer pitch trivial; text is clipped
 // rather than the box grown, so a column never pushes the canvas wider than one node per layer.
 const NODE_W = 180
+/** The drawing scales with its panel, but never past this: a two-node plan must not fill a wide screen with
+ *  30 px type. */
+const MAX_SCALE = 1.5
 const NODE_H = 66
 const COL_GAP = 56
 const ROW_GAP = 18
@@ -569,7 +572,7 @@ export function GraphCanvas(props: {
         preserveAspectRatio="xMidYMin meet"
         role="group"
         aria-label={t('graphCanvas.aria', { count: result.nodes.length })}
-        style={{ display: 'block', width: '100%', height: 'auto', maxWidth: '100%' }}
+        style={{ display: 'block', width: '100%', height: 'auto', maxWidth: result.width * MAX_SCALE, margin: '0 auto' }}
       >
         <defs>
           <marker
