@@ -18,6 +18,7 @@ import _support  # noqa: F401  (must be imported first: sets HERMES_ORCHESTRATOR
 from _support import graph as make_graph, two_node_plan
 
 from orchestrator import actions, db, events, idempotency, kanban_view, store, views
+from orchestrator import policy as policy_mod
 from orchestrator.actions import Origin
 
 
@@ -113,7 +114,7 @@ class ActionCase(unittest.TestCase):
 
     # --- helpers -----------------------------------------------------------
     def make_workflow(self, *, graph=None, board="default", mode="manual", status="draft",
-                      bindings=None) -> str:
+                      bindings=None, revision_kwargs=None) -> str:
         """Write the fixture through one committed transaction.
 
         It must not stay open in ``self.conn``: every action opens its own connection and takes
@@ -124,7 +125,8 @@ class ActionCase(unittest.TestCase):
         def run(conn):
             wid = store.ensure_workflow(conn, key=f"wf-{self.id()}", title="Test workflow",
                                         board=board, actor="tester")["id"]
-            store.put_revision(conn, wid, head, base_revision=0, actor="tester")
+            store.put_revision(conn, wid, head, base_revision=0, actor="tester",
+                               **(revision_kwargs or {}))
             if mode != "manual":
                 store.set_policy(conn, wid, mode=mode, actor="tester")
             if status != "draft":
@@ -330,6 +332,79 @@ class TestCreateTasks(ActionCase):
         self.assertTrue(result["ok"], result["reason"])
         self.assertIn("not checked", " ".join(result["gaps"]))
         self.assertIn("kanban_create", [t for t, _a in self.board.calls])
+
+
+    # --- parallel and sequential work ---------------------------------------
+
+    DIAMOND = make_graph(
+        [("start", "task", "Split the brief"),
+         ("fan", "parallel", "Three at once"),
+         ("a", "task", "Research vendors"),
+         ("b", "task", "Research pricing"),
+         ("c", "task", "Research risks"),
+         ("join", "merge", "Bring it together"),
+         ("write", "task", "Write the brief"),
+         ("end", "terminal", "Done")],
+        [("start", "fan"), ("fan", "a"), ("fan", "b"), ("fan", "c"),
+         ("a", "join"), ("b", "join"), ("c", "join"), ("join", "write"), ("write", "end")])
+
+    def _unique_ids(self) -> None:
+        """Reply with a task id derived from the title, so parent lists can be read back."""
+        self.board.replies["kanban_create"] = lambda args: {
+            "ok": True, "task_id": "t-" + str(args["title"]).lower().replace(" ", "-")}
+
+    def _diamond(self) -> str:
+        """The fixture needs room for three parallel cards; the default limit is four in flight."""
+        # The plan is stored and run under limits that allow three cards at once; the default of four in
+        # flight is a policy choice, not something this test is arguing about.
+        wide = {"limits": policy_mod.Limits(max_parallel_tasks=9)}
+        wid = self.make_workflow(graph=self.DIAMOND, revision_kwargs=wide)
+        db.with_write(lambda conn: store.set_policy(
+            conn, wid, mode="manual", limits={"max_parallel_tasks": 9}, actor="tester"))
+        return wid
+
+    def test_a_task_after_a_merge_carries_every_branch_as_a_parent(self) -> None:
+        """The point of a merge is that the next card waits for all of them.
+
+        `kanban_create` gates a card on the ids it is handed, and a merge node is graph geometry, not a
+        task — so reading *direct* incoming edges hands the host nothing and the card is born ready,
+        dispatchable while its three branches are still running. The plan says sequential-after-parallel;
+        the board has to agree.
+        """
+        self._unique_ids()
+        wid = self._diamond()
+        result = actions.create_tasks(
+            wid, origin=Origin.ui(rpc="orchestrator.create_tasks", confirmed=True),
+            assignees={"start": "lead", "a": "coder", "b": "coder", "c": "coder",
+                       "write": "writer"})
+        self.assertTrue(result["ok"], result["reason"])
+        by_title = {a["title"]: a for t, a in self.board.calls if t == "kanban_create"}
+        self.assertEqual(by_title["Write the brief"]["parents"],
+                         ["t-research-pricing", "t-research-risks", "t-research-vendors"])
+        # Parallel siblings share the one upstream card, and the join itself creates no card.
+        self.assertEqual(by_title["Research vendors"]["parents"], ["t-split-the-brief"])
+        self.assertEqual(by_title["Research risks"]["parents"], ["t-split-the-brief"])
+        self.assertNotIn("Bring it together", by_title, "a merge is not work")
+        self.assertNotIn("Three at once", by_title, "a parallel node is not work")
+
+    def test_a_task_behind_a_merge_is_not_created_while_a_branch_is_unbound(self) -> None:
+        """Half a dependency is worse than none: it reads as gated and is not.
+
+        Asked for the last card alone, the verb must refuse and name the *task* nodes still missing —
+        naming `join` would be naming a node that will never have a task.
+        """
+        self._unique_ids()
+        wid = self._diamond()
+        result = actions.create_tasks(
+            wid, origin=Origin.ui(rpc="orchestrator.create_tasks", confirmed=True),
+            node_ids=["write"], assignees={"write": "writer"})
+        self.assertFalse(result["ok"])
+        self.assertEqual([t for t, _a in self.board.calls], [])
+        reason = result["reason"] + " " + " ".join(
+            str(s.get("reason", "")) for s in result.get("skipped", []))
+        for branch in ("a", "b", "c"):
+            self.assertIn(branch, reason)
+        self.assertNotIn("'join'", reason, "the refusal must name real task nodes, not the merge")
 
 
 class TestPauseGate(ActionCase):

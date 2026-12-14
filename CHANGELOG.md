@@ -17,6 +17,26 @@ as clickable.
 
 ### Added
 
+* **Parallel and sequential work is now what the board enforces, not just what the plan draws.** A card
+  whose incoming edge comes from a `merge` had no *direct* task parent, so it was created with an empty
+  parent list — born `ready`, dispatchable while the branches the merge joins were still running, which made
+  the whole fan-out-and-join vocabulary decorative. `Graph.task_ancestors` now walks through
+  `parallel`/`merge`/`barrier`/`branch`/`split`/`dependency` to the nearest task on each path,
+  `create_tasks` gates on that set and sends it as `parents`, and the refusal text names real task nodes
+  instead of a control node that will never have a card. Proven against the real host: both branches
+  released to `ready` together when their parent completed, and the joined card held in `todo` until both
+  were done (`TESTING.md` 11a′).
+* **The Reconciler notices a gate that is gone.** New cause class `dependency_drift`: the plan's task
+  ancestors compared against the board's own `task_links`, because an unlink — deliberate, or a
+  side-effect of archiving a card — silently turns sequential work into parallel work.
+  `missing_from_board` is the dangerous direction and says so; `extra_on_board` is informational, and this
+  plugin never unlinks anything. The read is counted: a sweep over bound tasks now costs 3 board reads
+  instead of 2.
+* **A finding with no door: the autonomy policy.** `store.set_policy` is written and tested and nothing
+  calls it, so every workflow is Manual with four cards in flight forever, and a five-card fan-out is a
+  reasonable plan this plugin cannot authorise through any interface (`REQUIREMENTS.md` A13). Recorded
+  rather than quietly patched, because a policy door needs the same refusal discipline as the others.
+
 * **A door that creates a workflow** (`actions.define_workflow`) — takes a graph as data, validates it, and
   stores it as a content-hashed revision, creating the workflow on the first call and appending revisions
   after that. It refuses instead of improvising: a graph the Validator rejects stores nothing and returns

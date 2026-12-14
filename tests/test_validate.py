@@ -123,6 +123,37 @@ class GraphRules(unittest.TestCase):
                             validate.validate_graph(other, caller="user").content_hash)
 
 
+class TaskAncestry(unittest.TestCase):
+    """Who a created card must wait for, read through the control nodes in between."""
+
+    DIAMOND = build([("start", "task", "Split"), ("fan", "parallel", "Fan"),
+                     ("a", "task", "A"), ("b", "task", "B"), ("join", "merge", "Join"),
+                     ("write", "task", "Write"), ("end", "terminal", "End")],
+                    [("start", "fan"), ("fan", "a"), ("fan", "b"), ("a", "join"), ("b", "join"),
+                     ("join", "write"), ("write", "end")])
+
+    def test_control_nodes_are_walked_through_not_stopped_at(self):
+        self.assertEqual(self.DIAMOND.task_ancestors("write"), ("a", "b"))
+        self.assertEqual(self.DIAMOND.task_ancestors("a"), ("start",))
+
+    def test_a_direct_task_parent_still_counts(self):
+        self.assertEqual(self.DIAMOND.task_ancestors("start"), ())
+
+    def test_the_nearest_task_wins_and_nothing_is_reached_twice(self):
+        # `deep` sits behind two chained control nodes and behind a task: only the nearest task on each
+        # path is a parent, because that task already waits for what came before it.
+        g = build([("t1", "task", "One"), ("m1", "dependency", "Dep"), ("m2", "barrier", "Barrier"),
+                   ("deep", "task", "Deep"), ("other", "task", "Other"), ("end", "terminal", "End")],
+                  [("t1", "m1"), ("m1", "m2"), ("m2", "deep"), ("other", "deep"), ("deep", "end")])
+        self.assertEqual(g.task_ancestors("deep"), ("other", "t1"))
+
+    def test_a_cycle_does_not_hang_the_walk(self):
+        g = build([("t1", "task", "One"), ("x", "merge", "X"), ("y", "parallel", "Y"),
+                   ("end", "terminal", "End")],
+                  [("t1", "x"), ("x", "y"), ("y", "x"), ("y", "end")])
+        self.assertEqual(g.task_ancestors("end"), ("t1",))
+
+
 class RegistryProbe(unittest.TestCase):
     """V6 distinguishes "the probe says no" from "the probe cannot answer" (§ 7 V6).
 

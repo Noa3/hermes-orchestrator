@@ -559,8 +559,9 @@ class Sweeps(unittest.TestCase):
             "SELECT * FROM event WHERE type = ?", (advisor.EVENT_SWEEP,)).fetchall()]
         self.assertEqual(len(sweep_events), 1)
         payload = json.loads(sweep_events[0]["payload"])
-        self.assertEqual(payload["cost"]["board_reads"], 2,
-                         "one board listing plus one snapshot for the bound ids — not one per node")
+        self.assertEqual(payload["cost"]["board_reads"], 3,
+                         "one board listing, one snapshot for the bound ids, one read of task_links"
+                         " for the dependency check — three reads per sweep, not one per node")
         self.assertEqual(payload["summary"]["workflows"], 1)
         self.assertIn("summary", payload)
         self.assertEqual(sweep_events[0]["source"], "cron", "the default trigger is the named job")

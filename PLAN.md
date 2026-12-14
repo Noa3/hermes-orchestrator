@@ -129,6 +129,11 @@ only verification and surface — one core door is missing.
   `orchestrator_define_workflow` agent tool — 19 new tests, including a new `tests/test_reachability.py`
   (category 16) that fails whenever a verb exists with no door, which is the class of bug A1 was. The
   remaining half of A1 is **the button**, now tracked with the DOM harness below rather than as a blocker.
+* **Give a person a door to set the autonomy policy.** `store.set_policy` exists and is tested, and no
+  door calls it: every workflow is Manual with `Limits()` (four cards in flight) forever. It surfaced while
+  proving step 6 — a five-card fan-out is a reasonable plan that this plugin cannot authorise through any
+  interface (`REQUIREMENTS.md` A13). Needs a mode + limits door with the same refusal discipline as the
+  others, plus the toggle in the pane (A5).
 * **Run the create door inside the live gateway.** The door has a real-host proof on an isolated board
   now (`TESTING.md` 11a): the host's own handler and schema, real ids, assignees taken from the stored
   choices, a working dependency gate, a retry that creates nothing. What is left of A6 is the last mile —

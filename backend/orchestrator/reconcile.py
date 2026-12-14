@@ -48,6 +48,7 @@ CAUSE_UNBOUND_NODE = "unbound_node"
 CAUSE_INTENT_NOT_LANDED = "intent_not_landed"
 CAUSE_INTENT_AMBIGUOUS = "intent_ambiguous"
 CAUSE_ORPHAN_TASK = "orphan_task"
+CAUSE_DEPENDENCY_DRIFT = "dependency_drift"
 # § 11, row "Silent degradation": when the board cannot be opened, the honest output is that sentence —
 # not a list of twelve nodes that merely look like their tasks vanished.
 CAUSE_BOARD_UNREACHABLE = "board_unreachable"
@@ -98,19 +99,22 @@ def task_nodes(conn: sqlite3.Connection, workflow_id: str) -> dict[str, Any]:
     """The task-bearing nodes of the head revision, or ``{"nodes": []}`` when there is no revision."""
     head = store.head_revision(conn, workflow_id)
     if head <= 0:
-        return {"nodes": [], "head_revision": 0, "content_hash": None}
+        return {"nodes": [], "head_revision": 0, "content_hash": None,
+                "graph": model.Graph((), ())}
     row = conn.execute(
         "SELECT graph, content_hash FROM workflow_revision WHERE workflow_id = ? AND revision = ?",
         (workflow_id, head)).fetchone()
     if row is None:
-        return {"nodes": [], "head_revision": head, "content_hash": None}
+        return {"nodes": [], "head_revision": head, "content_hash": None,
+                "graph": model.Graph((), ())}
     try:
         graph = model.Graph.from_dict(json.loads(row["graph"]))
     except (ValueError, TypeError, KeyError):
         return {"nodes": [], "head_revision": head, "content_hash": row["content_hash"],
+                "graph": model.Graph((), ()),
                 "error": "head revision could not be parsed"}
     return {"nodes": [n for n in graph.nodes if n.type in model.TASK_NODE_TYPES],
-            "head_revision": head, "content_hash": row["content_hash"]}
+            "head_revision": head, "content_hash": row["content_hash"], "graph": graph}
 
 
 def _bindings(conn: sqlite3.Connection, workflow_id: str) -> dict[str, dict[str, Any]]:
@@ -242,6 +246,25 @@ def sweep_workflow(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = 
     # A board we cannot open tells us nothing about the tasks on it. Say that once, here, instead of
     # reporting twelve nodes as twelve vanished tasks (§ 11, row "Silent degradation").
     board_down = bool(index["unreadable"] or snapshot_failures)
+
+    # The plan's dependency structure is only a claim until it is compared with the board's own links.
+    # Kanban gates a card on `task_links`, so an unlink on the board — deliberate, or the result of an
+    # archive — silently turns sequential work into parallel work. One extra read-only query per sweep,
+    # counted, because the Advisor's cost budget is the reason budgets exist.
+    graph = nodes_info.get("graph") or model.Graph((), ())
+    board_parents: dict[str, list[str]] = {}
+    parents_read_ok = True
+    if bound_ids and not board_down:
+        links = kanban_view.parents_by_child(bound_ids, board=board)
+        cost["board_reads"] += 1
+        link_gaps = _real_gaps(links.get("gaps") or [])
+        if link_gaps:
+            parents_read_ok = False
+            gaps = sorted(set(gaps) | set(link_gaps))
+        else:
+            board_parents = {str(k): [str(t) for t in v]
+                             for k, v in (links.get("parents") or {}).items()}
+
     if board_down and (nodes or bound_ids):
         findings.append(_finding(
             cause_class=CAUSE_BOARD_UNREACHABLE, node_id=None, kanban_task_id=None,
@@ -263,6 +286,29 @@ def sweep_workflow(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = 
                                 "kanban_status": task.get("status"), "lease_state": lease,
                                 "derived_state": state or "unknown",
                                 "basis": basis, "seen_at": read_at})
+            if parents_read_ok:
+                ancestors = graph.task_ancestors(node.id)
+                expected = sorted({bindings[n]["kanban_task_id"] for n in ancestors if n in bindings})
+                actual = sorted(board_parents.get(task["id"], []))
+                if expected and actual != expected:
+                    findings.append(_finding(
+                        cause_class=CAUSE_DEPENDENCY_DRIFT, node_id=node.id,
+                        kanban_task_id=task["id"],
+                        problem="This card is not gated the way the plan gates it.",
+                        observed_cause=(f"the plan waits for {expected} through its task ancestors;"
+                                        f" the board links it to {actual or 'nothing'}"),
+                        tried=["read the plan's task ancestors through its control nodes",
+                               "read task_links for the bound task"],
+                        options=["link the missing parents on the board (kanban_link) so the gate exists",
+                                 "if the board is right, store a revision that describes that order"],
+                        recommendation=("a card missing a planned parent can be dispatched before the work"
+                                        " it waits for is finished; extra links are informational and"
+                                        " never removed by this plugin"),
+                        evidence={"plan_ancestors": list(ancestors), "expected_parents": expected,
+                                  "board_parents": actual,
+                                  "missing_from_board": sorted(set(expected) - set(actual)),
+                                  "extra_on_board": sorted(set(actual) - set(expected)),
+                                  "board": board, "read_at": read_at}))
             continue
         if binding:
             if board_down:

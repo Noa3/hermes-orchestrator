@@ -34,6 +34,7 @@ CREATE TABLE tasks (
     workspace_kind TEXT, branch_name TEXT, consecutive_failures INTEGER,
     claim_expires INTEGER, worker_pid INTEGER, session_id TEXT, body TEXT
 );
+CREATE TABLE task_links (parent_id TEXT NOT NULL, child_id TEXT NOT NULL, PRIMARY KEY (parent_id, child_id));
 """
 
 NOW = "2026-12-01T10:00:00+00:00"
@@ -65,6 +66,7 @@ def _write_board(path: Path) -> None:
          for tid, title, who, status, failures in BOARD_ROWS])
     conn.commit()
     conn.close()
+
 
 
 class DeriveState(unittest.TestCase):
@@ -115,7 +117,13 @@ class DeriveState(unittest.TestCase):
         self.assertEqual(reconcile.FAILURE_LIMIT, 2)
 
 
-class ReconcileSweep(unittest.TestCase):
+class _BoardFixture:
+    """The board-file fixture, shared as a mixin so a subclass does not inherit the tests.
+
+    `ReconcileSweep` and `DependencyDrift` both need a real SQLite board and the same binding
+    helpers; putting them on a base `TestCase` would silently re-run every parent test under
+    each subclass, which is how a suite quietly doubles and stops saying what it proved.
+    """
     def setUp(self) -> None:
         self._data = tempfile.mkdtemp(prefix="hermes-orchestrator-reconcile-")
         self._saved_env = os.environ.get("HERMES_ORCHESTRATOR_DATA")
@@ -202,6 +210,9 @@ class ReconcileSweep(unittest.TestCase):
         return {f["node_id"]: f["cause_class"] for f in out["findings"]}
 
     # --- the read ----------------------------------------------------------
+class ReconcileSweep(_BoardFixture, unittest.TestCase):
+
+
     def test_bound_and_present_node_projects_a_read(self) -> None:
         wid = self.make_workflow(nodes=(("n1", "task", "Live task"), ("end", "terminal", "Done")),
                                  edges=(("n1", "end"),))
@@ -361,6 +372,86 @@ class ReconcileSweep(unittest.TestCase):
         db.with_write(lambda conn: reconcile.sweep(conn, workflow_id=wid, apply=True))
         page = events.read_after(self.conn, after=0, workflow_id=wid)
         self.assertIn("orchestrator.binding.repaired", [e["type"] for e in page["events"]])
+
+
+class DependencyDrift(_BoardFixture, unittest.TestCase):
+    """Parallel work that joins: the gate is a fact about the board, not an intention in the plan.
+
+    Kanban holds a card in `todo` because of rows in `task_links`. The plan says "these three, then that
+    one"; if the link is missing — never made, or lost when a card was archived — the dispatcher sees a
+    ready card and starts the next step while its predecessors are still running. The Reconciler is the
+    only thing in this plugin that would notice, so it compares the two and says so.
+    """
+
+    JOIN_NODES = (("p", "task", "Split the brief"), ("fan", "parallel", "Three at once"),
+                  ("x", "task", "Research vendors"), ("y", "task", "Research pricing"),
+                  ("join", "merge", "Bring it together"), ("z", "task", "Write the brief"),
+                  ("end", "terminal", "Done"))
+    JOIN_EDGES = (("p", "fan"), ("fan", "x"), ("fan", "y"), ("x", "join"), ("y", "join"),
+                  ("join", "z"), ("z", "end"))
+
+    def _join_workflow(self) -> str:
+        wid = self.make_workflow(nodes=self.JOIN_NODES, edges=self.JOIN_EDGES)
+        for node, task in (("p", "t-live"), ("x", "t-recover"), ("y", "t-broken"),
+                           ("z", "t-dup-a")):
+            self.bind(wid, node, task)
+        return wid
+
+    def _link(self, parent_id: str, child_id: str) -> None:
+        conn = sqlite3.connect(self.boards / "alpha.db")
+        conn.execute("INSERT OR REPLACE INTO task_links (parent_id, child_id) VALUES (?, ?)",
+                     (parent_id, child_id))
+        conn.commit()
+        conn.close()
+
+    def _drift(self, wid: str) -> list[dict]:
+        rep = reconcile.sweep_workflow(self.conn, wid, board="alpha")
+        return [f for f in rep["findings"] if f["cause_class"] == "dependency_drift"]
+
+    def test_every_gated_card_is_reported_when_the_links_are_missing(self) -> None:
+        """The dangerous direction, three times over: the plan gates x, y and z; the board gates none.
+
+        Asserting only `z` would have been the tidy story and a worse test — the parallel branches are
+        just as exposed as the card after the join, and the report says all three.
+        """
+        drift = self._drift(self._join_workflow())
+        self.assertEqual([d["node_id"] for d in drift], ["x", "y", "z"])
+        by_node = {d["node_id"]: d["evidence"] for d in drift}
+        self.assertEqual(by_node["x"]["expected_parents"], ["t-live"])
+        self.assertEqual(by_node["z"]["expected_parents"], ["t-broken", "t-recover"])
+        self.assertEqual(by_node["z"]["missing_from_board"], ["t-broken", "t-recover"])
+        self.assertEqual(by_node["z"]["plan_ancestors"], ["x", "y"],
+                         "the join and the parallel node are geometry, not ancestors")
+        self.assertIn("dispatched before", drift[0]["recommendation"])
+
+    def test_the_plan_being_matched_on_the_board_is_quiet(self) -> None:
+        """All four planned links present: no dependency finding, and no invented one."""
+        wid = self._join_workflow()
+        for parent, child in (("t-live", "t-recover"), ("t-live", "t-broken"),
+                              ("t-recover", "t-dup-a"), ("t-broken", "t-dup-a")):
+            self._link(parent, child)
+        self.assertEqual(self._drift(wid), [])
+
+    def test_an_extra_link_is_reported_as_information_not_as_a_missing_gate(self) -> None:
+        """Someone linked a fourth card by hand. That is drift, and it is not the dangerous kind."""
+        wid = self._join_workflow()
+        for parent, child in (("t-live", "t-recover"), ("t-live", "t-broken"),
+                              ("t-recover", "t-dup-a"), ("t-broken", "t-dup-a"),
+                              ("t-live", "t-dup-a")):
+            self._link(parent, child)
+        drift = self._drift(wid)
+        self.assertEqual([d["node_id"] for d in drift], ["z"])
+        ev = drift[0]["evidence"]
+        self.assertEqual(ev["missing_from_board"], [])
+        self.assertEqual(ev["extra_on_board"], ["t-live"])
+        self.assertIn("never removed by this plugin", drift[0]["recommendation"])
+
+    def test_a_card_with_no_planned_dependency_is_not_compared(self) -> None:
+        """Nothing to expect means nothing to report — a free-standing card is not drift."""
+        wid = self.make_workflow()
+        self.bind(wid, "n1", "t-live")
+        self.bind(wid, "n2", "t-broken")
+        self.assertEqual(self._drift(wid), [])
 
 
 if __name__ == "__main__":  # pragma: no cover

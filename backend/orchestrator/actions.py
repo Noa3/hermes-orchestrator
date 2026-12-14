@@ -1254,13 +1254,15 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
     created: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     for node in selected:
-        gated = [e.source for e in graph.incoming(node.id)
-                 if (graph.node(e.source) is not None and graph.node(e.source).is_task
-                     and e.source not in bindings)]
+        # Named through the control nodes, because a merge has no card of its own to wait on.
+        ancestors = graph.task_ancestors(node.id)
+        gated = [n for n in ancestors if n not in bindings]
+        parent_tasks = sorted({bindings[n] for n in ancestors if n in bindings}) or None
         if gated:
-            skipped.append({"node_id": node.id, "reason": f"parent task node(s) {gated} are not bound "
-                                                          f"to a Kanban task, so this one would be "
-                                                          f"created ungated"})
+            skipped.append({"node_id": node.id, "reason": f"task node(s) {gated} stand between this card"
+                                                          f" and the work it depends on and are not bound"
+                                                          f" to a Kanban task yet, so it would be created"
+                                                          f" with nothing gating it"})
             continue
 
         # Three sources of an assignee, in the order a person's authority outruns a file's: named in
@@ -1304,9 +1306,7 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                                        assignee))[:128]
         marker = _marker(workflow_id, node.id, ctx["content_hash"])
         request = {"tool": KANBAN_CREATE, "title": node.title, "assignee": assignee, "board": board,
-                   "parents": sorted(bindings[e.source] for e in graph.incoming(node.id)
-                                     if bindings.get(e.source)),
-                   "marker": marker}
+                   "parents": list(parent_tasks or []), "marker": marker}
         claim = _claim(op, caller=origin.caller, request=request,
                        intent={"workflow_id": workflow_id, "node_id": node.id,
                                "title": node.title[:200], "marker": marker})
@@ -1327,8 +1327,7 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                 "body": _body_with_marker(node, workflow_id=workflow_id,
                                           content_hash=ctx["content_hash"]),
                 "idempotency_key": op,
-                "parents": sorted(bindings[e.source] for e in graph.incoming(node.id)
-                                  if bindings.get(e.source)) or None}
+                "parents": parent_tasks}
         outcome = _call(KANBAN_CREATE, args)
         data = outcome.get("data") or {}
         task_id = str(data.get("task_id") or "") if outcome.get("ok") else ""

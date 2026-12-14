@@ -113,6 +113,36 @@ class Graph:
     def incoming(self, node_id: str) -> tuple[Edge, ...]:
         return tuple(e for e in self.edges if e.target == node_id)
 
+    def task_ancestors(self, node_id: str) -> tuple[str, ...]:
+        """The task nodes this one must wait for, walking *through* control nodes.
+
+        `parallel`, `merge`, `barrier`, `branch`, `split` and `dependency` are graph geometry: no card is
+        ever created for them. So a card whose incoming edge comes from a `merge` has no *direct* task
+        parent at all, and handing Kanban an empty parent list means the card is born ready — dispatchable
+        while the branches the merge joins are still running. Reading direct edges alone made the whole
+        fan-out-then-join vocabulary decorative.
+
+        The walk stops at the nearest task on each path: that task already waits for whatever precedes it,
+        so naming its own parents too would describe a dependency the board enforces twice. Cycle-safe,
+        because a cyclic plan is the Validator's problem to reject and not this walk's to hang on.
+        """
+        found: set[str] = set()
+        seen: set[str] = {node_id}
+        queue = [e.source for e in self.incoming(node_id)]
+        while queue:
+            current = queue.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            node = self.node(current)
+            if node is None:
+                continue
+            if node.is_task:
+                found.add(current)
+            else:
+                queue.extend(e.source for e in self.incoming(current))
+        return tuple(sorted(found))
+
 
 @dataclass(frozen=True)
 class Honesty:

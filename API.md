@@ -119,7 +119,9 @@ key together with `node_id`:
 `silent_degradation`.
 
 Reconciler cause classes (`orchestrator.reconcile`): `task_gone`, `unbound_node`, `intent_not_landed`,
-`intent_ambiguous`, `orphan_task`, `board_unreachable`.
+`intent_ambiguous`, `orphan_task`, `board_unreachable`, `dependency_drift`.
+
+`dependency_drift` compares what the plan gates a card on — its nearest **task** ancestors, read through `parallel`/`merge`/`barrier` nodes, which have no card of their own — against the board's own `task_links`. `missing_from_board` is the dangerous direction (the card can be dispatched before the work it waits for is finished); `extra_on_board` is reported in the same finding as information, and nothing is ever unlinked or rewritten by this plugin. Reading the links costs one extra read-only query per sweep, so `cost.board_reads` for a sweep over bound tasks is **3**, not 2.
 
 Events this plugin appends (all `orchestrator.*` except the Kanban hooks it records verbatim):
 
