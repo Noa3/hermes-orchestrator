@@ -177,11 +177,18 @@ def check_board() -> list[dict[str, Any]]:
                  "board observable read-only" if readable else "board not observable", evidence,
                  None if readable else "the graph pane shows our own state and labels every Kanban "
                                        "fact as unread")]
-    probe = kanban_view.assignee_probe()
+    from . import registry as registry_mod  # imported here, like actions below: registry → kanban_view
+
+    probe = registry_mod.assignee_probe()
+    profiles, seen = probe.get("profiles"), probe.get("observed_assignees")
     status = OK if probe["assignees"] else DEGRADED
-    rows.append(_row("registry.probe", "gateway", "assignee probe", status,
-                     f"{len(probe['assignees'])} assignees on this board" if probe["assignees"]
-                     else "no assignees readable",
+    if probe["assignees"] and profiles is not None:
+        detail = f"{len(profiles)} profiles on this host, {len(seen or [])} assignees seen on this board"
+    elif probe["assignees"]:
+        detail = f"{len(probe['assignees'])} assignees on this board (the profile list was not readable)"
+    else:
+        detail = "no assignees readable"
+    rows.append(_row("registry.probe", "gateway", "assignee probe", status, detail,
                      probe.get("source", "unavailable") + ("; " + "; ".join(probe["gaps"])
                                                            if probe["gaps"] else ""),
                      "V6 assignee checks report a gap instead of passing blindly"))

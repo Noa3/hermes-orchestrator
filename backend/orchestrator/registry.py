@@ -95,6 +95,36 @@ def run_elsewhere_probe() -> dict[str, Any]:
             "fallback": "behaviour unmeasured; Distributed remains opt-in (never required)"}
 
 
+def assignee_probe(*, board: str | None = None) -> dict[str, Any]:
+    """Who may be assigned — the one answer every door that validates (V6) or records a choice uses.
+
+    A Kanban assignee is a profile the host's dispatcher starts, so the host's profile list is the
+    authority; names already seen on the board are added, because a card may name a profile this host
+    does not list. Only when the profile list cannot be read does the board alone answer, and its gaps say
+    so. (Until 0.5.3 define_workflow validated against the merged registry while validate_revision,
+    assign_agent and the import preview read the board alone: the same plan passed one door and failed
+    the next, and on a fresh board nobody could be assigned at all.)
+    """
+    profiles = profile_agents()
+    observed = kanban_view.assignee_probe(board=board)
+    names = [str(a["name"]) for a in profiles["agents"] if a.get("name")]
+    seen = [str(x.get("assignee") or x.get("name") or "") if isinstance(x, dict) else str(x)
+            for x in observed.get("assignees", [])]
+    if not names:
+        return {**observed, "gaps": list(observed.get("gaps", [])) + list(profiles["gaps"])}
+    return {
+        "assignees": list(dict.fromkeys(names + [s for s in seen if s])),
+        "capabilities": observed.get("capabilities", {}),
+        "profiles": names,
+        "observed_assignees": [s for s in seen if s],
+        "source": f"{profiles['source']} + distinct tasks.assignee on this board",
+        "observed_at": observed.get("observed_at"),
+        # The board-only caveat no longer applies once the profile list answered.
+        "gaps": [g for g in observed.get("gaps", []) if "never touched a task" not in g]
+                + list(profiles["gaps"]),
+    }
+
+
 def registry() -> dict[str, Any]:
     """The merged registry the Orchestrator page renders: capability + observed assignees."""
     profiles = profile_agents()

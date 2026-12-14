@@ -5,10 +5,10 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
-## 0.5.2 — see what a start would do before it happens
+## 0.5.3 — the first real planning run, and what it found
 
-Backend and pane: after installing, restart the gateway once (`hermes gateway restart`) and reload the
-Orchestrator tab — the pane says so itself until the backend has caught up.
+Backend and pane: after installing, restart the gateway once and reload the Orchestrator tab — the pane
+says so itself until the backend has caught up.
 
 ### Fixed
 
@@ -25,6 +25,37 @@ Orchestrator tab — the pane says so itself until the backend has caught up.
   the new profile; and a profile without the orchestrator gets one card that says so, with the two lines
   that set it up there — no controls, no wall of red reads. Proven by 12 pane tests that record which
   door each call took (4 fail when the module falls back to the gateway socket).
+* **Every door now agrees on who may be assigned (V6).** A Kanban assignee is a profile the host's
+  dispatcher starts, and `define_workflow` validated against the host's profile list — but
+  `validate_revision`, `assign_agent`, the import preview and the preflight read only the names already
+  seen on the board. The same stored plan passed one door and failed the next (seen live: an agent's
+  plan for `alpha` was accepted, then refused by its own validation), and on a fresh board nobody at all
+  could be assigned. One source now answers for all of them (`registry.assignee_probe`): the host's
+  profiles, plus names seen on the board; the board alone only when the profile list cannot be read, and
+  then it says so. The preflight row reads "N profiles on this host, M assignees seen on this board".
+* **The write-door check no longer calls a working door broken.** The probe behind
+  `mutations.door` asks `kanban_list`, which answers with its task page and no `"ok"` key — unlike the
+  write tools, which answer through the host's `_ok(...)`. Keyed on `"ok"`, the probe reported
+  "kanban_list refused without giving a reason" for a door that worked; a planning agent read that and
+  warned the person that starting tasks would probably fail. The unit test had fed the probe an invented
+  reply with `"ok": true`; it now uses the host's real shape (`tools/kanban_tools.py` `_handle_list`).
+
+### Added
+
+* **`tools/live_plan.py` — "Plan & build" on the running gateway, on a model you name.** The pane's own
+  sequence (`project_create` → `project_plan_start` → `session.create` → `prompt.submit` →
+  `project_plan_record`), with the session created on `--model`/`--provider` and checked to report exactly
+  that model before the brief is sent; otherwise nothing is sent and the run is recorded as failed. It
+  then waits for the agent's turn, prints its tool calls and answer, and checks that the project holds a
+  plan that validates and that nothing was started. First run (2026-12-14, profile `default`, local
+  Strata model, free): 11 of 11 steps passed — the agent read the CHANGELOG, stored a one-task plan, was
+  refused by V6, fixed the plan, stored it again, validated it and started nothing (`manual`). The two
+  fixes above are what it found.
+
+## 0.5.2 — see what a start would do before it happens
+
+Backend and pane: after installing, restart the gateway once (`hermes gateway restart`) and reload the
+Orchestrator tab — the pane says so itself until the backend has caught up.
 
 ### Added
 

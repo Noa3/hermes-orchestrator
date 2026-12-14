@@ -28,7 +28,8 @@ REPO = Path(__file__).resolve().parent.parent
 PACKAGES = ("backend", "tools", "tests")
 
 # Our own package names, and the host modules whose public surface we are allowed to call.
-OWN = {"orchestrator", "gen_manifest", "check_imports", "_support"}
+# `live_smoke` is a dev tool whose RPC client `live_plan` reuses; neither ships.
+OWN = {"orchestrator", "gen_manifest", "check_imports", "_support", "live_smoke"}
 HOST = {
     "hermes_cli",       # version, plugin_storage, sqlite_util, kanban_db (read paths), plugins
     "hermes_constants", # get_hermes_home() — the only supported way to locate the data root

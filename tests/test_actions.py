@@ -748,6 +748,57 @@ class TestCommentAfterACrash(ActionCase):
                                                        body="b", board="default"))
 
 
+class TestOneAnswerToWhoMayBeAssigned(ActionCase):
+    """V6 must give the same answer at every door that validates.
+
+    A Kanban assignee is a profile the host's dispatcher starts, so the host's profile list is the
+    authority. Seen live (0.5.2): define_workflow accepted an assignee that is a profile but has never had
+    a card on this board, while validate_revision — reading the board alone — refused the same stored
+    revision with V6. On a fresh board that board-only answer refuses every assignee there is.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        from orchestrator import registry as registry_mod
+        self.board.assignees = ["runa"]  # the only name the board has seen
+        original = registry_mod.profile_agents
+        registry_mod.profile_agents = lambda: {
+            "agents": [{"name": "alpha", "gateway_running": False, "model": "m"},
+                       {"name": "runa", "gateway_running": False, "model": "m"}],
+            "source": "test: the host's profile list", "gaps": []}
+        self.addCleanup(setattr, registry_mod, "profile_agents", original)
+
+    def define(self, assignee: str) -> dict:
+        g = make_graph((("n1", "task", "Write the notes"), ("end", "terminal", "Done")), (("n1", "end"),)).to_dict()
+        g["nodes"][0]["assignee"] = assignee
+        return actions.define_workflow(origin=Origin.ui(rpc="define_workflow", confirmed=True),
+                                       key=f"k-{assignee}", graph=g, board="default")
+
+    def v6(self, report: dict) -> list:
+        return [e for e in report.get("errors", []) if (e.get("rule") if isinstance(e, dict) else None) == "V6"]
+
+    def test_a_profile_never_seen_on_the_board_passes_validate_revision_too(self) -> None:
+        stored = self.define("alpha")
+        self.assertTrue(stored["ok"], stored.get("reason"))
+        report = views.validate_head(stored["workflow_id"])
+        self.assertEqual(self.v6(report), [], "validate_revision refused a profile define_workflow accepted")
+        self.assertTrue(report["ok"], report.get("errors"))
+
+    def test_a_name_that_is_no_profile_and_never_on_the_board_is_still_refused(self) -> None:
+        stored = self.define("ghost")
+        wid = stored.get("workflow_id")
+        if wid:  # stored with findings or refused outright — either way V6 must name it
+            self.assertNotEqual(self.v6(views.validate_head(wid)), [])
+        else:
+            self.assertIn("V6", json.dumps(stored))
+
+    def test_the_dry_run_agrees(self) -> None:
+        from orchestrator import dryrun
+        stored = self.define("alpha")
+        preview = dryrun.simulate(stored["workflow_id"])
+        self.assertNotIn("unknown_assignee", json.dumps(preview.get("risks", [])))
+
+
 class TestDefineWorkflow(ActionCase):
     """The door that *creates* a workflow: our rows only, decided by policy, refused by the Validator.
 
@@ -926,13 +977,19 @@ class TestProbeMutationDoor(ActionCase):
         self.assertEqual(self.board.calls, [])
 
     def test_read_only_probe_answers_ok(self) -> None:
-        # ``_ok(**fields)`` in tools/kanban_tools.py:351 — a successful Kanban reply always
-        # carries "ok": true, which is exactly what _call keys on.
-        self.board.replies["kanban_list"] = {"ok": True, "tasks": [], "total": 0}
+        # The host's real kanban_list reply (tools/kanban_tools.py `_handle_list`, 725-752): a task page
+        # with NO "ok" key — unlike the write tools, which answer through `_ok(**fields)`. A probe keyed on
+        # "ok" read this working door as "refused without giving a reason" (seen live, 0.5.2).
+        self.board.replies["kanban_list"] = {"tasks": [], "count": 0, "limit": 1, "truncated": False,
+                                             "next_limit": None, "promoted": 0}
         probe = actions.probe_mutation_door()
-        self.assertTrue(probe["ok"])
+        self.assertTrue(probe["ok"], probe)
         self.assertEqual(self.board.calls[0][0], "kanban_list")
         self.assertEqual(self.board.calls[0][1], {"limit": 1})
+
+    def test_a_page_with_an_error_is_still_a_refusal(self) -> None:
+        self.board.replies["kanban_list"] = {"error": "limit must be >= 1"}
+        self.assertFalse(actions.probe_mutation_door()["ok"])
 
     def test_refusal_is_reported_as_degraded(self) -> None:
         self.board.replies["kanban_list"] = {"error": "kanban board not initialised"}

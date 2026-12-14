@@ -127,15 +127,20 @@ def probe_mutation_door() -> dict[str, Any]:
         return {"ok": False, "status": "missing", "detail": _HANDLE_NOTE,
                 "evidence": "orchestrator.actions.handle_status()"}
     result = _call(KANBAN_LIST, {"limit": 1})
-    if result.get("ok"):
+    # The write tools answer through the host's `_ok(**fields)`, which is what `_call` keys on; kanban_list
+    # answers with the task page itself and no "ok" key (tools/kanban_tools.py `_handle_list`). A page
+    # without an "error" is the answer the probe asked for.
+    raw = result.get("raw")
+    paged = isinstance(raw, dict) and isinstance(raw.get("tasks"), list) and not raw.get("error")
+    if result.get("ok") or paged:
         return {"ok": True, "status": "ok",
                 "detail": f"{KANBAN_LIST} answered through ctx.dispatch_tool, so the mutation tools "
                           f"are reachable from this process",
-                "evidence": f"dispatch_tool({KANBAN_LIST!r}, {{\"limit\": 1}}) -> ok"}
+                "evidence": f"dispatch_tool({KANBAN_LIST!r}, {{\"limit\": 1}}) -> a task page"}
     error = str(result.get("error") or "no reason given")
     status = "missing" if "nknown tool" in error else "degraded"
     return {"ok": False, "status": status, "detail": f"{KANBAN_LIST} refused: {error[:300]}",
-            "evidence": f"dispatch_tool({KANBAN_LIST!r}, {{}}) -> {error[:160]}"}
+            "evidence": f"dispatch_tool({KANBAN_LIST!r}, {{\"limit\": 1}}) -> {error[:160]}"}
 
 
 # --- origin --------------------------------------------------------------------
@@ -1068,14 +1073,14 @@ def assign_agent(*, origin: Origin, workflow_id: str, node_id: str, assignee: st
                          f" has no re-assign tool — {ASSIGN_LIMIT}. Change it where the work lives, on"
                          f" the board; this plugin never writes tasks.*"}
 
-    probe = kanban_view.assignee_probe(board=board)
+    probe = registry_mod.assignee_probe(board=board)
     known = validate_mod.probe_assignees(probe) or set()
     confirmed = who in known
     gaps = list(probe.get("gaps") or [])
     if not known:
-        gaps.append("the assignee probe could not name anyone on this board, so the choice was recorded"
-                    " without confirming that this agent exists (P8); the V6 check runs when the plan is"
-                    " validated")
+        gaps.append("neither the host's profile list nor this board could name anyone, so the choice was"
+                    " recorded without confirming that this agent exists (P8); the V6 check runs when the"
+                    " plan is validated")
 
     decision, unmet, blocked = _blocked(
         origin, action, workflow_id=wid,

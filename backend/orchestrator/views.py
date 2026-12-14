@@ -332,7 +332,7 @@ def validate_head(workflow_id: str, *, caller: str = "agent") -> dict[str, Any]:
     except Exception as exc:
         return _fail(exc, gap="the revision could not be read")
     boards, board_gaps = kanban_view.list_boards()
-    probe = kanban_view.assignee_probe()
+    probe = registry_mod.assignee_probe()
     report = validate_mod.validate_graph(
         graph, limits=limits, mode=pol["mode"], registry=probe, projection=projection,
         bindings=bindings, boards=boards or None, workflow_board=row.get("board"), caller=caller)
@@ -668,7 +668,7 @@ def board_view(board: str | None = None, *, status: str | None = None,
                             assignee=str(t.get("assignee") or "") or None)
                  for t in page["tasks"] if t.get("id")]
         graph = model.Graph(nodes=nodes, edges=())
-        probe = kanban_view.assignee_probe(board=board)
+        probe = registry_mod.assignee_probe(board=board)
         report = validate_mod.validate_graph(
             graph, registry=probe, boards=boards or None, workflow_board=board, caller="import-preview")
         out["import_preview"] = {
