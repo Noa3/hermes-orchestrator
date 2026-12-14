@@ -88,8 +88,31 @@ test('real-model: a real agent plans the project and a real worker closes its ta
 
   await test.step("Hermes' dispatcher hands the card to a real worker, which closes it", async () => {
     r.hermes(['kanban', 'dispatch', '--max', '1'])
-    await expect.poll(() => r.boardCards()[0]?.status, { timeout: 20 * 60_000, intervals: [10_000],
-      message: 'the real worker did not close the card' }).toMatch(/^(done|review)$/)
+    // While the real worker runs, the selected node's inspector shows its tool calls by name (GET /worker-trail,
+    // read-only from the worker profile's session store). Watch it the way a person would: re-read every 5 s.
+    const seen: string[] = []
+    const cards: string[] = []
+    const deadline = Date.now() + 20 * 60_000
+    let status = r.boardCards()[0]?.status
+    while (!/^(done|review)$/.test(status ?? '') && Date.now() < deadline) {
+      await page().waitForTimeout(5_000)
+      await page().getByRole('button', { name: 'Reload', exact: true }).click().catch(() => undefined)
+      const trail = await page().locator('[data-worker-trail]').first().textContent({ timeout: 1_000 }).catch(() => null)
+      const card = await page().getByRole('button', { name: /, type task/ }).first().textContent({ timeout: 1_000 }).catch(() => null)
+      status = r.boardCards()[0]?.status
+      if (card && status === 'running' && !cards.includes(card)) cards.push(card)
+      if (trail && status === 'running' && !seen.includes(trail)) {
+        seen.push(trail)
+        if (seen.length === 1) await shot(page(), 'real-01b-worker-trail')
+      }
+    }
+    console.log(`worker trail while running: ${JSON.stringify(seen)}`)
+    console.log(`node card while running: ${JSON.stringify(cards)}`)
+    expect(status, 'the real worker did not close the card').toMatch(/^(done|review)$/)
+    expect(seen.some((t) => /now: |recent: /.test(t)), `no tool call of the running worker was shown: ${JSON.stringify(seen)}`)
+      .toBe(true)
+    expect(cards.some((c) => /running \d+ (s|min) · (?!beat )[a-z_]+/.test(c)), `the card never showed a tool call: ${JSON.stringify(cards)}`)
+      .toBe(true)
     console.log(`card after the worker: ${r.boardCards().map((c) => `${c.id} ${c.status}`).join(', ')}`)
     const { execFileSync: run } = await import('node:child_process')
     const notes = run('find', [r.sandbox.root, '-name', 'NOTE.md', '-not', '-path', '*/node_modules/*'],

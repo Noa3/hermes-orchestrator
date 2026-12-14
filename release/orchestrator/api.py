@@ -134,6 +134,9 @@ def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
 
 def http_worker_trail(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     """A running card's recent tool calls by name; which worker session is the board's own record."""
+    many = [t for t in str(query.get("task_ids") or "").split(",") if t.strip()]
+    if many:
+        return 200, worker_trail.worker_trails(many, board=query.get("board") or None)
     task_id = str(query.get("task_id") or "").strip()
     if not task_id:
         # No card named: nothing to read, and the answer says so (every route answers an empty call).
@@ -198,9 +201,10 @@ ROUTES: tuple[dict[str, Any], ...] = (
     {"method": "GET", "path": "/board", "handler": http_board, "degradable": True,
      "params": ("board", "status", "assignee", "limit", "preview"),
      "summary": "Read-only Kanban page plus what an import would validate into."},
-    {"method": "GET", "path": "/worker-trail", "handler": http_worker_trail, "params": ("task_id", "board"),
+    {"method": "GET", "path": "/worker-trail", "handler": http_worker_trail, "params": ("task_id", "task_ids", "board"),
      "degradable": True,
-     "summary": "A running card's recent tool calls, by name only, read-only from its worker's session store."},
+     "summary": "Running cards' recent tool calls, by name only, read-only from their workers' session stores "
+                "(one card: task_id; several, one board read: task_ids=a,b)."},
     {"method": "GET", "path": "/policy", "handler": http_policy, "params": ("mode",),
      "summary": "The autonomy table as the engine enforces it, plus stored policies."},
     {"method": "GET", "path": "/attention", "handler": http_attention,

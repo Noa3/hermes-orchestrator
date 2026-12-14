@@ -1001,6 +1001,7 @@ var en = {
   "zoom.fitHint": "Fit the plan to the column — never smaller than readable; a wider plan scrolls",
   "graphCanvas.agent": "agent {agent}",
   "worker.node.running": "running {for} · beat {beat} ago",
+  "worker.node.runningStep": "running {for} · {step}",
   "worker.node.claimed": "claimed · worker starting",
   "worker.node.quiet": "no heartbeat for {quiet}",
   "worker.node.ended": "{outcome} · {ago} ago",
@@ -1566,6 +1567,7 @@ var de = {
   "zoom.fitHint": "Den Plan an die Spalte anpassen — nie kleiner als lesbar; ein breiterer Plan scrollt",
   "graphCanvas.agent": "Agent {agent}",
   "worker.node.running": "läuft {for} · Puls vor {beat}",
+  "worker.node.runningStep": "läuft {for} · {step}",
   "worker.node.claimed": "übernommen · Worker startet",
   "worker.node.quiet": "seit {quiet} kein Puls",
   "worker.node.ended": "{outcome} · vor {ago}",
@@ -2081,6 +2083,13 @@ function workerLine(run) {
     vars: { attempt, outcome, ago }
   };
 }
+function cardStep(steps) {
+  const running = [...steps].reverse().find((s) => s.running);
+  return running ?? steps[steps.length - 1] ?? null;
+}
+function stepLabel(step) {
+  return `${step.name}${step.running ? "" : " ✓"}`;
+}
 
 // src/notify.ts
 function decide(items, mark) {
@@ -2519,6 +2528,7 @@ function makeApi(ctx) {
       limit: input.limit
     }),
     workerTrail: (input) => call(ctx, "/worker-trail", { task_id: input.taskId, board: input.board ?? void 0 }),
+    workerTrails: (input) => call(ctx, "/worker-trail", { task_ids: input.taskIds.join(","), board: input.board ?? void 0 }),
     mutate: mutations
   };
 }
@@ -2989,13 +2999,14 @@ function useEventLog(api, workflowId) {
   }, [api, workflowId, cursor, paused]);
   return { events, cursor, tone, detail, paused, setPaused };
 }
-function nodeActivity(items, t) {
+function nodeActivity(items, t, steps = {}) {
   const out = {};
   for (const item of items) {
     const line = workerLine(item.run ?? null);
     if (!line) continue;
     const kind = line.key.slice("worker.".length);
-    const text = t(`worker.node.${kind}`, line.vars);
+    const step = kind === "running" ? steps[item.node_id] ?? null : null;
+    const text = step ? t("worker.node.runningStep", { ...line.vars, step: stepLabel(step) }) : t(`worker.node.${kind}`, line.vars);
     out[item.node_id] = {
       text: item.run && item.run.attempt > 1 ? `#${item.run.attempt} ${text}` : text,
       tone: line.tone,
@@ -3003,6 +3014,40 @@ function nodeActivity(items, t) {
     };
   }
   return out;
+}
+function useRunningSteps(api, items, board) {
+  const running = items.filter((i) => i.run?.status === "running" && i.kanban_task_id);
+  const key2 = running.map((i) => `${i.node_id}=${i.kanban_task_id}`).sort().join(",");
+  const [steps, setSteps] = useState2({});
+  useEffect2(() => {
+    setSteps({});
+    if (!key2) return void 0;
+    const byTask = new Map(running.map((i) => [String(i.kanban_task_id), i.node_id]));
+    let stopped = false;
+    let timer = null;
+    const tick = async () => {
+      try {
+        const answer = await api.workerTrails({ taskIds: [...byTask.keys()], board });
+        if (stopped) return;
+        const next = {};
+        for (const [taskId, trail] of Object.entries(answer.trails)) {
+          const nodeId = byTask.get(taskId);
+          if (nodeId) next[nodeId] = cardStep(trail.steps);
+        }
+        setSteps(next);
+      } catch {
+      }
+      if (!stopped) timer = setTimeout(() => {
+        void tick();
+      }, TRAIL_POLL_MS);
+    };
+    void tick();
+    return () => {
+      stopped = true;
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [key2, board]);
+  return steps;
 }
 function toCanvasGraph(graph) {
   if (graph === null) return null;
@@ -3902,10 +3947,11 @@ function DryRunCard({ api, workflowId }) {
     }
   );
 }
-function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }) {
+function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }) {
   const t = useT();
   const workflows = status.data?.workflows ?? [];
   const current = workflows.find((w) => w.workflow_id === workflowId) ?? null;
+  const runningSteps = useRunningSteps(api, detail.data?.verification?.items ?? [], detail.data?.board ?? null);
   const now = status.data?.kanban_now;
   const read = boardCounts(
     (current?.bindings ?? []).map((b) => b.kanban_task_id),
@@ -3977,7 +4023,7 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
           {
             graph: toCanvasGraph(detail.data?.head_graph ?? null),
             projection: toCanvasProjection(detail.data?.projection ?? []),
-            activity: nodeActivity(detail.data?.verification?.items ?? [], t),
+            activity: nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps),
             zoom,
             onScale: setDrawnScale,
             selectedId: nodeId,
@@ -5641,6 +5687,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
       /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx2(Slot, { grow: 1, children: /* @__PURE__ */ jsx2(
         CanvasCard,
         {
+          api,
           status,
           workflowId: effectiveId,
           detail,
@@ -5672,6 +5719,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
       /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0 }, children: /* @__PURE__ */ jsx2(
         CanvasCard,
         {
+          api,
           status,
           workflowId: effectiveId,
           detail,

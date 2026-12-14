@@ -83,24 +83,42 @@ def session_trail(state_db: Path, session_id: str, *, keep: int = KEEP) -> dict[
     return {"steps": steps[-keep:], "gaps": []}
 
 
-def worker_trail(task_id: str, *, board: str | None = None) -> dict[str, Any]:
-    """The trail of the card's latest attempt while it runs; an empty trail, with the reason, otherwise."""
-    runs, gaps = kanban_view._current_runs(board, [task_id])
-    run = runs.get(task_id)
-    base = {"ok": True, "task_id": task_id, "board": board, "steps": [], "running": False,
-            "basis": "tool names from the worker profile's own session store, read-only; never arguments, "
-                     "results or text"}
+BASIS = ("tool names from the worker profile's own session store, read-only; never arguments, results or text")
+MAX_BATCH = 20
+
+
+def _trail_for(run: dict[str, Any] | None) -> dict[str, Any]:
+    """One card's trail from its latest run: read only while that attempt runs."""
     if run is None:
-        return {**base, "gaps": gaps or ["this card has no attempt yet"]}
+        return {"steps": [], "running": False, "gaps": ["this card has no attempt yet"]}
     if run.get("status") != "running":
-        return {**base, "gaps": gaps}
+        return {"steps": [], "running": False, "gaps": []}
     profile, session_id = run.get("profile"), run.get("session_id")
     if not profile or not session_id:
-        return {**base, "running": True,
-                "gaps": gaps + ["the board does not name this attempt's worker session yet"]}
+        return {"steps": [], "running": True, "gaps": ["the board does not name this attempt's worker session yet"]}
     try:
         home = _profile_home(str(profile))
     except Exception as exc:  # an invalid or unknown profile name: say so, never guess a path
-        return {**base, "running": True, "gaps": gaps + [f"worker profile {profile!r} not resolvable: {exc}"]}
+        return {"steps": [], "running": True, "gaps": [f"worker profile {profile!r} not resolvable: {exc}"]}
     trail = session_trail(home / "state.db", str(session_id))
-    return {**base, "running": True, "profile": profile, "steps": trail["steps"], "gaps": gaps + trail["gaps"]}
+    return {"steps": trail["steps"], "running": True, "profile": profile, "gaps": trail["gaps"]}
+
+
+def worker_trails(task_ids: list[str], *, board: str | None = None) -> dict[str, Any]:
+    """The trails of several cards with one board read — the studio asks for every running card at once."""
+    wanted = [t for t in dict.fromkeys(str(t).strip() for t in task_ids) if t]
+    gaps: list[str] = []
+    if len(wanted) > MAX_BATCH:
+        gaps.append(f"only the first {MAX_BATCH} of {len(wanted)} cards were read")
+        wanted = wanted[:MAX_BATCH]
+    runs, run_gaps = kanban_view._current_runs(board, wanted) if wanted else ({}, [])
+    return {"ok": True, "board": board, "basis": BASIS, "gaps": gaps + list(run_gaps),
+            "trails": {t: _trail_for(runs.get(t)) for t in wanted}}
+
+
+def worker_trail(task_id: str, *, board: str | None = None) -> dict[str, Any]:
+    """The trail of one card's latest attempt while it runs; an empty trail, with the reason, otherwise."""
+    batch = worker_trails([task_id], board=board)
+    one = batch["trails"].get(task_id) or {"steps": [], "running": False, "gaps": []}
+    return {"ok": True, "task_id": task_id, "board": board, "basis": BASIS, **one,
+            "gaps": batch["gaps"] + one["gaps"]}

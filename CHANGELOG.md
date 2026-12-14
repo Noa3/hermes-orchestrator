@@ -23,6 +23,13 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   and no host session method is called; against real Hermes (E2E sandbox): the board's `owner_admitted` session
   is the store's `messages.session_id`, and the trail reads the worker's `kanban_complete`.
 * The worker line sits right under *zuständig* in the inspector, so it is visible without scrolling.
+* **The node card says it too:** *läuft 1 min · terminal*, *läuft 40 s · write_file ✓* — the running worker's
+  latest call takes the pulse's place on the card line (a fresh call is itself a sign of life; a stale pulse
+  keeps its own words and colour). One batched read for every running card (`GET /worker-trail?task_ids=…`,
+  one board read, at most 20 cards) every 3 s, only while some node's attempt runs.
+* **Seen with a real model in the real app** (opt-in E2E on Strata): while the worker ran, the inspector went
+  *no tool call yet → recent: write_file ✓ → recent: read_file ✓ · write_file ✓*, and the card carried the
+  call; the worker wrote NOTE.md and closed the card.
 
 ## 0.5.7 — the import preview tells the truth; calmer tabs
 

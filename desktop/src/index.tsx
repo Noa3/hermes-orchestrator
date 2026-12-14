@@ -77,7 +77,7 @@ import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
-import { workerLine, type RunNow, type TrailStep } from './worker'
+import { cardStep, stepLabel, workerLine, type RunNow, type TrailStep } from './worker'
 import { zoomStep, type CanvasZoom } from './zoom'
 import { decide, markKey, nextDelaySeconds } from './notify'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
@@ -660,17 +660,58 @@ function useEventLog(api: Api, workflowId: string | null): {
  *  spelled out instead of a cast, so a field that appears with a value can never be swallowed. */
 /** Each bound node's worker as one short card line (`worker.ts` decides the state, the translator the words).
  *  A later attempt is numbered, so a retry does not read like the first try. */
-function nodeActivity(items: readonly VerificationItem[], t: Translate): Record<string, NodeActivity> {
+function nodeActivity(items: readonly VerificationItem[], t: Translate,
+  steps: Record<string, TrailStep | null> = {}): Record<string, NodeActivity> {
   const out: Record<string, NodeActivity> = {}
   for (const item of items) {
     const line = workerLine(item.run ?? null)
     if (!line) continue
     const kind = line.key.slice('worker.'.length)
-    const text = t(`worker.node.${kind}`, line.vars)
+    // A live worker's latest tool call takes the pulse's place on its card line (GET /worker-trail): a fresh call
+    // is itself a sign of life, and the line has room for one detail. A stale pulse keeps its own words.
+    const step = kind === 'running' ? steps[item.node_id] ?? null : null
+    const text = step ? t('worker.node.runningStep', { ...line.vars, step: stepLabel(step) }) : t(`worker.node.${kind}`, line.vars)
     out[item.node_id] = { text: item.run && item.run.attempt > 1 ? `#${item.run.attempt} ${text}` : text,
       tone: line.tone, live: line.tone === 'live' }
   }
   return out
+}
+
+/** Every running card's latest tool call, by node: one batched read of `GET /worker-trail` every 3 s while any
+ *  node's attempt runs, nothing while none does. */
+function useRunningSteps(api: Api, items: readonly VerificationItem[], board: string | null):
+  Record<string, TrailStep | null> {
+  const running = items.filter((i) => i.run?.status === 'running' && i.kanban_task_id)
+  const key = running.map((i) => `${i.node_id}=${i.kanban_task_id}`).sort().join(',')
+  const [steps, setSteps] = useState<Record<string, TrailStep | null>>({})
+  useEffect(() => {
+    setSteps({})
+    if (!key) return undefined
+    const byTask = new Map(running.map((i) => [String(i.kanban_task_id), i.node_id]))
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const tick = async (): Promise<void> => {
+      try {
+        const answer = await api.workerTrails({ taskIds: [...byTask.keys()], board })
+        if (stopped) return
+        const next: Record<string, TrailStep | null> = {}
+        for (const [taskId, trail] of Object.entries(answer.trails)) {
+          const nodeId = byTask.get(taskId)
+          if (nodeId) next[nodeId] = cardStep(trail.steps)
+        }
+        setSteps(next)
+      } catch {
+        // The card keeps its board line; the inspector says why a trail is unreadable.
+      }
+      if (!stopped) timer = setTimeout(() => { void tick() }, TRAIL_POLL_MS)
+    }
+    void tick()
+    return () => {
+      stopped = true
+      if (timer !== null) clearTimeout(timer)
+    }
+  }, [key, board])
+  return steps
 }
 
 function toCanvasGraph(graph: GraphDoc | null): CanvasGraph | null {
@@ -1941,7 +1982,8 @@ function DryRunCard({ api, workflowId }: { api: Api; workflowId: string | null }
 }
 
 /** The plan drawn: the head revision with each node's state as the board reports it, plus its validation. */
-function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }: {
+function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }: {
+  api: Api
   status: Load<StatusPayload>
   workflowId: string | null
   detail: Load<DetailPayload>
@@ -1954,6 +1996,7 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
   const t = useT()
   const workflows = status.data?.workflows ?? []
   const current = workflows.find((w) => w.workflow_id === workflowId) ?? null
+  const runningSteps = useRunningSteps(api, detail.data?.verification?.items ?? [], detail.data?.board ?? null)
   // The board badge reads `kanban_now`, which is our read of the tasks bound to this workflow. When
   // that read came back with gaps we say "unknown" rather than showing a confident zero.
   // The read always carries an informational note ("state is a read, not a subscription"), so a note alone
@@ -1993,7 +2036,7 @@ function CanvasCard({ status, workflowId, detail, reloadDetail, report, reloadRe
         <GraphCanvas
           graph={toCanvasGraph(detail.data?.head_graph ?? null)}
           projection={toCanvasProjection(detail.data?.projection ?? [])}
-          activity={nodeActivity(detail.data?.verification?.items ?? [], t)}
+          activity={nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps)}
           zoom={zoom}
           onScale={setDrawnScale}
           selectedId={nodeId}
@@ -4204,7 +4247,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
           </div>
           <div style={{ gridArea: 'canvas', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <Slot grow={1}>
-              <CanvasCard status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
+              <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
                 report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />
             </Slot>
           </div>
@@ -4225,7 +4268,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
         // Narrower: the canvas first, the side panels under it, every panel at its natural height.
         <div style={{ display: 'grid', gap: '0.9rem', alignItems: 'start', ...STUDIO_GRID[columns] }}>
           <div style={{ gridArea: 'canvas', minWidth: 0 }}>
-            <CanvasCard status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
+            <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
               report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />
           </div>
           <div style={{ gridArea: 'left', minWidth: 0 }}>

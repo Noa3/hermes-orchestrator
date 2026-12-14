@@ -343,7 +343,8 @@ async function scenario(page, base, seeded) {
     }))`)
     const running = cards.find((c) => c.label.startsWith('Write the feature section'))
     if (!running) throw new Error(`no card for the running node: ${JSON.stringify(cards.map((c) => c.label))}`)
-    if (!/läuft \d+ (s|min) · Puls vor \d+ s/.test(running.text)) throw new Error(`card text: ${running.text}`)
+    // The line says how long it runs and then the pulse, or — once the worker's trail is read — its latest call.
+    if (!/läuft \d+ (s|min) · (Puls vor \d+ s|[a-z_]+( ✓)?)/.test(running.text)) throw new Error(`card text: ${running.text}`)
     if (!running.pulsing) throw new Error('the running node does not pulse')
     const others = cards.filter((c) => c !== running && c.pulsing)
     if (others.length) throw new Error(`other cards pulse: ${others.map((c) => c.label).join(' | ')}`)
@@ -377,13 +378,17 @@ async function scenario(page, base, seeded) {
     for (const secret of ['secret-plan', 'SECRET FILE BODY', 'make secret-target']) {
       if (pageText.includes(secret)) throw new Error(`leaked: ${secret}`)
     }
+    // The node card carries the latest call too, so it is visible without opening anything.
+    await page.waitFor(`[...document.querySelectorAll('svg g[role="button"]')].some((g) => (g.getAttribute('aria-label') || '').startsWith('Write the feature section') && g.textContent.includes('terminal'))`, 10000)
+    const card = await page.js(`[...document.querySelectorAll('svg g[role="button"]')].find((g) => (g.getAttribute('aria-label') || '').startsWith('Write the feature section')).textContent`)
+    if (card.includes('secret')) throw new Error(`card leaked: ${card}`)
     // Read from our backend through the ordinary read door; no host session method is called for it.
     const reads = await page.js(`window.__harness.calls.filter((c) => JSON.stringify(c.params || {}).includes('/worker-trail')).length`)
     const hostSession = await page.js(`window.__harness.calls.filter((c) => /^session\\.(events|resume)/.test(c.method)).length`)
     if (reads < 1) throw new Error('the trail was not read through /worker-trail')
     if (hostSession !== 0) throw new Error(`${hostSession} host session call(s) for the trail`)
     await page.shot('inspector-trail-de.png')
-    return `${text} · ${reads} read(s) of /worker-trail, 0 host session calls`
+    return `inspector "${text}" · card "${card}" · ${reads} read(s) of /worker-trail, 0 host session calls`
   })
 
   await attempt('a worker finishing a card shows up on reload', async () => {

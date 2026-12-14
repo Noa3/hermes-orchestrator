@@ -130,5 +130,36 @@ class WorkerTrailTest(unittest.TestCase):
         self.assertIn("not resolvable", " ".join(out["gaps"]))
 
 
+
+class WorkerTrailsTest(unittest.TestCase):
+    """The studio asks once for every running card: one board read, one store read per running attempt."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name) / "runa"
+        self.home.mkdir()
+        _store(self.home / "state.db", "s-1")
+
+    def test_only_running_attempts_are_read_and_every_asked_card_answers(self) -> None:
+        runs = {"t_1": {"status": "running", "profile": "runa", "session_id": "s-1"},
+                "t_2": {"status": "done", "profile": "runa", "session_id": "s-1"}}
+        with mock.patch.object(worker_trail.kanban_view, "_current_runs", return_value=(runs, [])) as board, \
+                mock.patch.object(worker_trail, "_profile_home", return_value=self.home) as home:
+            out = worker_trail.worker_trails(["t_1", "t_2", "t_3"], board="default")
+        board.assert_called_once_with("default", ["t_1", "t_2", "t_3"])
+        home.assert_called_once_with("runa")
+        self.assertEqual(sorted(out["trails"]), ["t_1", "t_2", "t_3"])
+        self.assertEqual([s["name"] for s in out["trails"]["t_1"]["steps"]], ["read_file", "search_files", "terminal"])
+        self.assertEqual(out["trails"]["t_2"]["steps"], [])
+        self.assertFalse(out["trails"]["t_3"]["running"])
+
+    def test_the_batch_is_bounded(self) -> None:
+        with mock.patch.object(worker_trail.kanban_view, "_current_runs", return_value=({}, [])) as board:
+            out = worker_trail.worker_trails([f"t_{i}" for i in range(50)])
+        self.assertEqual(len(board.call_args.args[1]), worker_trail.MAX_BATCH)
+        self.assertIn("only the first", " ".join(out["gaps"]))
+
+
 if __name__ == "__main__":
     unittest.main()

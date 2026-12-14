@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { HEARTBEAT_OVERDUE_S, span, workerLine, type RunNow } from '../src/worker'
+import { HEARTBEAT_OVERDUE_S, cardStep, span, stepLabel, workerLine, type RunNow } from '../src/worker'
 
 const NOW = 1_800_000_000
 
@@ -42,4 +42,13 @@ test('no run, no line', () => {
 
 test('spans read like a person would say them', () => {
   assert.deepEqual([span(0), span(59), span(60), span(3599), span(7200), span(-4)], ['0 s', '59 s', '1 min', '59 min', '2 h', '0 s'])
+})
+
+test('a card shows the call in flight, else the latest finished call, else nothing', () => {
+  const done = (name: string) => ({ name, running: false })
+  assert.deepEqual(cardStep([done('read_file'), { name: 'terminal', running: true }, done('x')]), { name: 'terminal', running: true })
+  assert.deepEqual(cardStep([done('read_file'), done('write_file')]), done('write_file'))
+  assert.equal(cardStep([]), null)
+  assert.equal(stepLabel({ name: 'terminal', running: true }), 'terminal')
+  assert.equal(stepLabel(done('write_file')), 'write_file ✓')
 })

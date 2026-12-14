@@ -593,6 +593,13 @@ export type WorkerTrailPayload = {
   gaps: string[]
 }
 
+/** `GET /worker-trail?task_ids=a,b`: several running cards' trails with one board read. */
+export type WorkerTrailsPayload = {
+  ok: boolean
+  trails: Record<string, { steps: Array<{ name: string; running: boolean }>; running: boolean; gaps: string[] }>
+  gaps: string[]
+}
+
 export type AttentionPayload = {
   ok: boolean
   plugin_version: string
@@ -746,6 +753,7 @@ export type Api = {
   preflight(): Promise<PreflightPayload>
   attention(input?: { workflowId?: string; state?: string; limit?: number }): Promise<AttentionPayload>
   workerTrail(input: { taskId: string; board?: string | null }): Promise<WorkerTrailPayload>
+  workerTrails(input: { taskIds: string[]; board?: string | null }): Promise<WorkerTrailsPayload>
   policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>
 }
 
@@ -783,6 +791,7 @@ export function makeApi(ctx: PluginContext): Api {
         limit: input.limit,
       }),
     workerTrail: (input) => call<WorkerTrailPayload>(ctx, '/worker-trail', { task_id: input.taskId, board: input.board ?? undefined }),
+    workerTrails: (input) => call<WorkerTrailsPayload>(ctx, '/worker-trail', { task_ids: input.taskIds.join(','), board: input.board ?? undefined }),
     mutate: mutations,
   }
 }
