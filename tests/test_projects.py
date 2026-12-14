@@ -15,7 +15,7 @@ import shutil
 import tempfile
 import unittest
 
-from _support import db, migrations, store
+from _support import db, migrations, store, views
 
 
 class ProjectSchema(unittest.TestCase):
@@ -97,6 +97,44 @@ class ProjectSchema(unittest.TestCase):
     def test_deleting_an_unknown_project_refuses_instead_of_succeeding_quietly(self):
         with self.assertRaises(KeyError):
             store.delete_project(self.conn, "pr-does-not-exist")
+
+
+class ProjectView(unittest.TestCase):
+    """The read the pane's sidebar needs: which projects exist, and how many plans each holds."""
+
+    def setUp(self) -> None:
+        self._data_dir = tempfile.mkdtemp(prefix="hermes-orchestrator-project-view-")
+        self._saved_env = os.environ.get("HERMES_ORCHESTRATOR_DATA")
+        os.environ["HERMES_ORCHESTRATOR_DATA"] = self._data_dir
+        self.conn = db.connect(create=True)
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        if self._saved_env is None:
+            os.environ.pop("HERMES_ORCHESTRATOR_DATA", None)
+        else:
+            os.environ["HERMES_ORCHESTRATOR_DATA"] = self._saved_env
+        shutil.rmtree(self._data_dir, ignore_errors=True)
+
+    def test_counts_the_workflows_a_project_holds(self):
+        a = db.with_write(lambda conn: store.create_project(conn, name="A"))
+        b = db.with_write(lambda conn: store.create_project(conn, name="B"))
+        workflow_id = db.with_write(
+            lambda conn: store.ensure_workflow(conn, key="wf-a", title="Plan A")["id"])
+        db.with_write(lambda conn: store.link_workflow(conn, a["project_id"], workflow_id))
+
+        body = views.projects()
+        self.assertTrue(body["ok"], body)
+        by_id = {row["project_id"]: row for row in body["projects"]}
+        self.assertEqual(by_id[a["project_id"]]["workflow_count"], 1)
+        self.assertEqual(by_id[b["project_id"]]["workflow_count"], 0)
+        self.assertEqual(body["honesty"]["confidence"], "observed")
+
+    def test_hides_archived_projects_unless_they_are_asked_for(self):
+        project = db.with_write(lambda conn: store.create_project(conn, name="Old"))
+        db.with_write(lambda conn: store.archive_project(conn, project["project_id"]))
+        self.assertEqual(views.projects()["projects"], [])
+        self.assertEqual(len(views.projects(include_archived=True)["projects"]), 1)
 
 
 if __name__ == "__main__":

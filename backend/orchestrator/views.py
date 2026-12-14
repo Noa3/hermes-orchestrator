@@ -404,6 +404,36 @@ def agents() -> dict[str, Any]:
     return out
 
 
+# --- projects (§ 38.2) ---------------------------------------------------------
+
+def projects(*, include_archived: bool = False) -> dict[str, Any]:
+    """Which projects exist, and how many plans each holds.
+
+    The count is a live GROUP BY rather than a stored column: a denormalised counter that drifts is
+    exactly the kind of number a person would later have to distrust, and this read is cheap.
+    """
+    conn = db_mod.connect()
+    try:
+        rows = store_mod.list_projects(conn, include_archived=include_archived)
+        counts = {str(r["project_id"]): int(r["n"]) for r in conn.execute(
+            "SELECT project_id, COUNT(*) AS n FROM project_workflow GROUP BY project_id").fetchall()}
+    finally:
+        conn.close()
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        item["workflow_count"] = counts.get(str(item["project_id"]), 0)
+        items.append(item)
+    return {
+        "ok": True,
+        "plugin_version": VERSION,
+        "projects": items,
+        "honesty": model.Honesty.build(
+            evidence=("our own project and project_workflow tables",),
+            gaps=(), confidence="observed").to_dict(),
+    }
+
+
 # --- needs attention (§ 12) ---------------------------------------------------
 
 ATTENTION_STATES = ("open", "resolved", "dismissed")

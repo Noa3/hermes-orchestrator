@@ -95,6 +95,11 @@ def http_agents(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return (200, body) if body.get("ok") else (503, body)
 
 
+def http_projects(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    include = str(query.get("include_archived", "0")).lower() in ("1", "true", "yes", "on")
+    return 200, views.projects(include_archived=include)
+
+
 def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     preview = str(query.get("preview", "1")).lower() not in ("0", "false", "no")
     body = views.board_view(query.get("board") or None,
@@ -149,6 +154,8 @@ ROUTES: tuple[dict[str, Any], ...] = (
      "summary": "Re-validate the head revision with live probes. 422 when the graph is invalid."},
     {"method": "GET", "path": "/agents", "handler": http_agents, "params": (), "degradable": True,
      "summary": "Agent registry: host profiles as capability, board assignees as presence."},
+    {"method": "GET", "path": "/projects", "handler": http_projects, "params": ("include_archived",),
+     "summary": "Projects with their workflow counts; archived ones only when asked for."},
     {"method": "GET", "path": "/board", "handler": http_board, "degradable": True,
      "params": ("board", "status", "assignee", "limit", "preview"),
      "summary": "Read-only Kanban page plus what an import would validate into."},
