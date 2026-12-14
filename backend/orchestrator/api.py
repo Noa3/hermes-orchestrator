@@ -95,6 +95,23 @@ def http_agents(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return (200, body) if body.get("ok") else (503, body)
 
 
+def http_dry_run(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """What starting this workflow would do, computed without doing it (REQUIREMENTS 39.4).
+
+    A read in the strict sense: no audit row, no event, no Kanban write, no model call — the tests dump
+    the whole database before and after and compare.
+    """
+    from . import dryrun  # local: dryrun reuses the write engine's read helpers, which import views
+    body = dryrun.simulate(path.get("workflow_id") or "")
+    if body.get("ok"):
+        return 200, body
+    if body.get("bad_request"):
+        return 400, body
+    if body.get("unknown_workflow"):
+        return 404, body
+    return 409, body  # the workflow exists but has no revision to simulate yet
+
+
 def http_projects(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     include = str(query.get("include_archived", "0")).lower() in ("1", "true", "yes", "on")
     return 200, views.projects(include_archived=include)
@@ -157,6 +174,10 @@ ROUTES: tuple[dict[str, Any], ...] = (
     {"method": "GET", "path": "/workflows/{workflow_id}/validate", "handler": http_validate,
      "params": ("workflow_id", "caller"),
      "summary": "Re-validate the head revision with live probes. 422 when the graph is invalid."},
+    {"method": "GET", "path": "/workflows/{workflow_id}/dry-run", "handler": http_dry_run,
+     "params": ("workflow_id",),
+     "summary": "What a start would do — tasks, waves, agents, permissions, bottlenecks, risks — "
+                "computed without writing anything."},
     {"method": "GET", "path": "/agents", "handler": http_agents, "params": (), "degradable": True,
      "summary": "Agent registry: host profiles as capability, board assignees as presence."},
     {"method": "GET", "path": "/projects", "handler": http_projects, "params": ("include_archived",),

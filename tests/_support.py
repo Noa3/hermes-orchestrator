@@ -27,7 +27,7 @@ for host_module in ("plugins.plugin_storage", "hermes_cli", "cron.plugin_api"):
     sys.modules[host_module] = None
 
 from orchestrator import (  # noqa: E402,F401  (re-exported for the test modules)
-    actions, api, db, events, hooks, idempotency, kanban_view, migrations, model, paths, policy,
+    actions, api, db, dryrun, events, hooks, idempotency, kanban_view, migrations, model, paths, policy,
     advisor, planning, preflight, reconcile, registry, rpc, settings, store, tools, validate, version,
     views,
 )

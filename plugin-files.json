@@ -32,6 +32,10 @@
       "dest": "orchestrator/db.py"
     },
     {
+      "source": "backend/orchestrator/dryrun.py",
+      "dest": "orchestrator/dryrun.py"
+    },
+    {
       "source": "backend/orchestrator/events.py",
       "dest": "orchestrator/events.py"
     },
