@@ -59,6 +59,7 @@ TOOL_VALIDATE_REVISION = "orchestrator_validate_revision"
 TOOL_CREATE_TASKS = "orchestrator_create_tasks"
 TOOL_HANDOFF = "orchestrator_handoff"
 TOOL_REPLY_ATTENTION = "orchestrator_reply_attention"
+TOOL_RECONCILE = "orchestrator_reconcile"
 TOOL_NAMES: tuple[str, ...] = (
     TOOL_READ_STATUS,
     TOOL_READ_EVENTS,
@@ -66,6 +67,7 @@ TOOL_NAMES: tuple[str, ...] = (
     TOOL_CREATE_TASKS,
     TOOL_HANDOFF,
     TOOL_REPLY_ATTENTION,
+    TOOL_RECONCILE,
 )
 
 # There is deliberately no ``orchestrator_set_pause``. Pausing is the human's control over the
@@ -82,6 +84,10 @@ RPC_CREATE_TASKS = "create_tasks"
 RPC_HANDOFF = "handoff"
 RPC_ATTENTION_REPLY = "attention_reply"
 RPC_PAUSE = "pause"
+RPC_RECONCILE = "reconcile"
+RPC_ADVISOR = "advisor"
+RPC_ADVISOR_RUN = "advisor_run"
+RPC_ADVISOR_JOB = "advisor_job"
 RPC_NAMES: tuple[str, ...] = (
     RPC_STATUS,
     RPC_EVENTS,
@@ -90,10 +96,15 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_HANDOFF,
     RPC_ATTENTION_REPLY,
     RPC_PAUSE,
+    RPC_RECONCILE,
+    RPC_ADVISOR,
+    RPC_ADVISOR_RUN,
+    RPC_ADVISOR_JOB,
 )
 
-# The named cron advisor for Unattended mode. Created only when a workflow's policy opts in, and
-# it advises — it never dispatches (ARCHITECTURE.md § 9).
+# The named cron advisor for Unattended mode. Created only when a person enables it through
+# ``plugin.hermes-orchestrator.advisor_job`` after reading what it does; it is idempotent by name and
+# it advises — it never dispatches (ARCHITECTURE.md § 9). Nothing installs it at plugin load.
 CRON_ADVISOR_JOB = "hermes-orchestrator-advisor"
 
 # Storage layout inside <hermes home>/plugin-data/hermes-orchestrator/ (plugins/plugin_storage.py).

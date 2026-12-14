@@ -95,6 +95,22 @@ def http_policy(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return 200, views.policy_view(query.get("mode") or None)
 
 
+def http_drift(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """Plan-vs-board drift, read-only; repairs are applied by a sweep, never by a GET."""
+    body = views.drift(workflow_id=query.get("workflow_id") or None,
+                       board=query.get("board") or None)
+    if body.get("ok"):
+        return 200, body
+    return (404, body) if body.get("unknown_workflow") else (503, body)
+
+
+def http_advisor(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """The advisor's last sweep, its open items, spent budget and the cron door's real state."""
+    body = views.advisor(workflow_id=query.get("workflow_id") or None,
+                         limit=_int(query.get("limit"), 60))
+    return (200, body) if body.get("ok") else (503, body)
+
+
 def http_attention(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return 200, views.attention(workflow_id=query.get("workflow_id") or None,
                                 state=query.get("state") or "open",
@@ -128,6 +144,13 @@ ROUTES: tuple[dict[str, Any], ...] = (
     {"method": "GET", "path": "/attention", "handler": http_attention,
      "params": ("workflow_id", "state", "limit"),
      "summary": "Needs Attention items, each with a live read of the task it points at."},
+    {"method": "GET", "path": "/drift", "handler": http_drift, "params": ("workflow_id", "board"),
+     "degradable": True,
+     "summary": "Read-only drift between the head revision and the board; a GET never repairs anything."},
+    {"method": "GET", "path": "/advisor", "handler": http_advisor,
+     "params": ("workflow_id", "limit"), "degradable": True,
+     "summary": "Advisor read model: last sweep and cost, open items by cause, recovery budget, "
+                "and whether the host's cron door exists."},
 )
 
 
@@ -179,6 +202,8 @@ def surface() -> dict[str, Any]:
                     "summary": r["summary"], "degradable": bool(r.get("degradable"))}
                    for r in ROUTES],
         "note": "A degradable route answers 503 with `gaps` when a host read it depends on is "
-                "unavailable, instead of 200 with invented data. GET-only in this build: mutation routes arrive with the apply/recovery paths (step 7), "
-                "each behind an idempotency key and a policy decision",
+                "unavailable, instead of 200 with invented data. GET-only by design, not per phase: "
+                "every mutation goes through ctx.register_rpc, the channel whose session_id we can "
+                "audit and whose click is what `confirmed` stands for. A POST route here would be a "
+                "second mutation surface behind authentication we do not control.",
     }

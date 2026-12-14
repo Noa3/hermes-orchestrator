@@ -1,4 +1,4 @@
-"""Six agent-facing tools under our own prefix: three read-only, three of them a write door.
+"""Seven agent-facing tools under our own prefix: four read-only, three of them a write door.
 
 The tool registry has no namespace mechanism (``tools/registry.py:600-630``, verified), so isolation is
 by name: everything we contribute starts with ``orchestrator_``. ``override`` stays False — we replace
@@ -28,7 +28,7 @@ from . import store as store_mod
 from . import views
 from .actions import Origin
 from .version import (TOOL_CREATE_TASKS, TOOL_HANDOFF, TOOL_READ_EVENTS, TOOL_READ_STATUS,
-                      TOOL_REPLY_ATTENTION, TOOL_VALIDATE_REVISION)
+                      TOOL_RECONCILE, TOOL_REPLY_ATTENTION, TOOL_VALIDATE_REVISION)
 
 TOOLSET = "orchestrator"
 
@@ -281,6 +281,36 @@ def reply_attention_handler(args: dict[str, Any], **_kw: Any) -> str:
         resolve=bool(args.get("resolve", True))))
 
 
+# --- orchestrator_reconcile --------------------------------------------------
+
+RECONCILE_SCHEMA = {
+    "name": TOOL_RECONCILE,
+    "description": (
+        "Read-only drift check between a workflow's head revision and the Kanban board it pins: which"
+        " task nodes have a task, which lost theirs, which tasks carry our create-intent but never"
+        " landed. Nothing is created, repaired or dispatched by calling this — a repair is applied by"
+        " an advisor sweep, and creating tasks is a separate verb with its own door. It reads only the"
+        " columns the Kanban read allow-list permits, so a task's body and marker text are never"
+        " inspected, and a board that cannot be opened yields one finding, not one per node."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "workflow_id": {"type": "string",
+                            "description": "Optional workflow; every workflow with a revision if omitted."},
+            "board": {"type": "string", "description": "Optional board slug override."},
+        },
+        "additionalProperties": False,
+    },
+}
+
+
+def reconcile_handler(args: dict[str, Any] | None = None, **_kw: Any) -> str:
+    args = args or {}
+    return _dumps(views.drift(workflow_id=str(args.get("workflow_id") or "") or None,
+                              board=str(args.get("board") or "") or None))
+
+
 TOOLS: tuple[tuple[str, dict, Callable[..., str]], ...] = (
     (TOOL_READ_STATUS, STATUS_SCHEMA, status_handler),
     (TOOL_READ_EVENTS, EVENTS_SCHEMA, events_handler),
@@ -288,6 +318,7 @@ TOOLS: tuple[tuple[str, dict, Callable[..., str]], ...] = (
     (TOOL_CREATE_TASKS, CREATE_TASKS_SCHEMA, create_tasks_handler),
     (TOOL_HANDOFF, HANDOFF_SCHEMA, handoff_handler),
     (TOOL_REPLY_ATTENTION, REPLY_ATTENTION_SCHEMA, reply_attention_handler),
+    (TOOL_RECONCILE, RECONCILE_SCHEMA, reconcile_handler),
 )
 
 

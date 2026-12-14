@@ -18,10 +18,15 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from . import actions as actions_mod
+from . import advisor as advisor_mod
+from . import db as db_mod
+from . import policy as policy_mod
+from . import store as store_mod
 from . import views
 from .actions import Origin
-from .version import (RPC_ATTENTION_REPLY, RPC_CREATE_TASKS, RPC_EVENTS, RPC_HANDOFF, RPC_PAUSE,
-                      RPC_PREFLIGHT, RPC_STATUS)
+from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ATTENTION_REPLY,
+                      RPC_CREATE_TASKS, RPC_EVENTS, RPC_HANDOFF, RPC_PAUSE, RPC_PREFLIGHT,
+                      RPC_RECONCILE, RPC_STATUS)
 
 
 def _str(params: dict[str, Any], key: str) -> str:
@@ -114,6 +119,66 @@ def pause_handler(params: dict[str, Any] | None = None, *, session_id: str | Non
         paused=bool(params["paused"]), reason=_str(params, "reason"))
 
 
+def reconcile_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                      **_kw: Any) -> dict[str, Any]:
+    """Drift between the head revision and the board, read-only (§ 11)."""
+    params = params or {}
+    return views.drift(workflow_id=_str(params, "workflow_id") or None,
+                       board=_str(params, "board") or None)
+
+
+def advisor_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                    **_kw: Any) -> dict[str, Any]:
+    """The advisor's own read model: last sweep, open items, spent budget, cron truth (§ 12)."""
+    params = params or {}
+    return views.advisor(workflow_id=_str(params, "workflow_id") or None,
+                         limit=int(params.get("limit") or 60))
+
+
+def advisor_run_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                        **_kw: Any) -> dict[str, Any]:
+    """Run one sweep now, because a person pressed the button — not because we felt like it (§ 9).
+
+    The sweep writes only our own rows (attention, attempt, event, policy_decision) and never touches
+    Kanban, but it *opens* Needs Attention items, so the click has to be confirmed: the pane states
+    that effect before the button is enabled.
+    """
+    params = params or {}
+    if not params.get("confirmed"):
+        return {"ok": False,
+                "error": "confirmed is required: a sweep reads the board again and opens Needs "
+                         "Attention items in our own log (it never edits a Kanban task)"}
+    try:
+        return advisor_mod.sweep_now(workflow_id=_str(params, "workflow_id") or None, trigger="ui")
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def advisor_job_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                        **_kw: Any) -> dict[str, Any]:
+    """Describe, or enable, the one named advisor job (§ 9: the user's clock, not ours).
+
+    ``describe`` is free. ``enable`` asks the host's ``cron.plugin_api.ensure_named_job`` for the one
+    job, and the answer — including the refusal and its reason — is written to ``policy_decision``.
+    The mode we check against is the stored global policy, never a value the caller supplies.
+    """
+    params = params or {}
+    action = _str(params, "action") or "describe"
+    if action == "describe":
+        return {"ok": True, "job": advisor_mod.describe_job(), "door": advisor_mod.probe_cron_door(),
+                "note": "nothing is installed by asking; enabling is a separate confirmed call"}
+    if action != "enable":
+        return {"ok": False, "error": "action is describe or enable — there is no disable verb here"}
+    try:
+        def run(tx):
+            mode = str(store_mod.get_policy(tx, "global").get("mode") or policy_mod.MANUAL)
+            return advisor_mod.enable_job(tx, confirmed=bool(params.get("confirmed")), mode=mode,
+                                          door=policy_mod.DOOR_UI)
+        return db_mod.with_write(run)
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
 RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
     (RPC_STATUS, status_handler, "Workflows, mode, event totals and a fresh read of bound Kanban tasks"),
     (RPC_EVENTS, events_handler, "One page of the append-only event log from a cursor"),
@@ -126,6 +191,15 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
      "Answer a Needs Attention item by commenting on the exact task that raised it"),
     (RPC_PAUSE, pause_handler,
      "Pause or resume the orchestrator's own next step; ready Kanban tasks keep being dispatched"),
+    (RPC_RECONCILE, reconcile_handler,
+     "Read-only drift report: does the head revision still match the board (nothing is repaired here)"),
+    (RPC_ADVISOR, advisor_handler,
+     "Advisor read model: last sweep and its cost, open items by cause, spent recovery budget, "
+     "and whether the host's cron door exists"),
+    (RPC_ADVISOR_RUN, advisor_run_handler,
+     "Run one advisor sweep now (needs a confirmed click; writes only our own rows, never Kanban)"),
+    (RPC_ADVISOR_JOB, advisor_job_handler,
+     "Describe or enable the single named advisor cron job — idempotent by name, the user's decision"),
 )
 
 

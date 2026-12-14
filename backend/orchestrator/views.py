@@ -12,11 +12,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from . import advisor as advisor_mod
 from . import db as db_mod
 from . import events as events_mod
 from . import kanban_view
 from . import model
 from . import policy as policy_mod
+from . import reconcile as reconcile_mod
 from . import preflight as preflight_mod
 from . import registry as registry_mod
 from . import store as store_mod
@@ -429,4 +431,138 @@ def board_view(board: str | None = None, *, status: str | None = None,
         evidence=("tasks table read with uri mode=ro through kanban_view",
                   "the preview is validated by the same validator that guards put_revision"),
         gaps=tuple(out["gaps"]), confidence="observed").to_dict()
+    return out
+
+
+# --- drift and advisor (§ 9, § 11, § 12) -------------------------------------
+
+def _json_list(value: Any) -> list[str]:
+    """Read back a JSON column without pretending a malformed one is an empty list."""
+    if isinstance(value, list):
+        return [str(v) for v in value]
+    if not value:
+        return []
+    try:
+        decoded = json.loads(str(value))
+    except (TypeError, ValueError):
+        return [f"<unreadable stored value: {str(value)[:80]}>"]
+    return [str(v) for v in decoded] if isinstance(decoded, list) else [str(decoded)]
+
+
+def drift(*, workflow_id: str | None = None, board: str | None = None) -> dict[str, Any]:
+    """Answer "does the plan still match the board?" without touching anything (§ 11).
+
+    Read-only on purpose. A view that repaired bindings would make the picture depend on who last
+    looked; repairs belong to a sweep, which either the named job or a confirmed click starts.
+    """
+    try:
+        with db_mod.db() as conn:
+            report = reconcile_mod.sweep(conn, workflow_id=workflow_id, apply=False, board=board)
+    except Exception as exc:  # pragma: no cover - the failure shape is the contract
+        return _fail(exc, gap="the drift sweep could not read our tables or the board")
+    if report["errors"]:
+        # Answering 200 with an empty drift report for a workflow that does not exist would be the
+        # most convincing lie this endpoint could tell.
+        return {"ok": False, "unknown_workflow": True, "error": "; ".join(report["errors"]),
+                "workflow_ids": report["workflow_ids"], "gaps": report["gaps"],
+                "plugin_version": VERSION}
+    out = {
+        "ok": True,
+        "plugin_version": VERSION,
+        "workflow_ids": report["workflow_ids"],
+        "counts": report["counts"],
+        "findings": report["findings"],
+        "repairs": report["repairs"],
+        "cost": report["cost"],
+        "read_at": str(report["read_at"]),
+        "gaps": report["gaps"],
+        "applied": report["applied"],
+        "writes": "none — a drift read stores nothing; repairs happen in a sweep",
+        "next_step": ("a sweep (the named advisor job, or plugin.hermes-orchestrator.advisor_run) "
+                      "reconciles and opens Needs Attention items for what it finds"),
+    }
+    out["honesty"] = report["honesty"]
+    return out
+
+
+def advisor(*, workflow_id: str | None = None, limit: int = 60) -> dict[str, Any]:
+    """What the Advisor last saw, what it costs, what it spent, and whether it even has a clock.
+
+    Nothing here runs a sweep: this is the read side of § 12. The recovery budget is arithmetic over
+    our own ``attempt`` rows, so it says "1 of 2 automatic recoveries used" rather than implying the
+    advisor can act on its own.
+    """
+    try:
+        with db_mod.db() as conn:
+            last = conn.execute("SELECT * FROM event WHERE type = ? ORDER BY id DESC LIMIT 1",
+                                (advisor_mod.EVENT_SWEEP,)).fetchone()
+            ids = ([workflow_id] if workflow_id
+                   else [r["id"] for r in store_mod.list_workflows(conn)])
+            budgets, open_items = {}, []
+            for one in ids:
+                stored = store_mod.get_policy(conn, one)
+                limits = policy_mod.Limits.from_json(stored.get("limits") or {})
+                budget = advisor_mod.recovery_budget(conn, one, limits=limits)
+                budget["mode"] = str(stored.get("mode"))
+                budget["unattended"] = bool(stored.get("unattended"))
+                budget["per_node_limits"] = {n.id: n.max_automatic_retries
+                                             for n in reconcile_mod.task_nodes(conn, one)["nodes"]
+                                             if n.is_task and n.max_automatic_retries}
+                budgets[one] = budget
+            rows = conn.execute(
+                "SELECT id, workflow_id, node_id, kanban_task_id, cause_class, problem,"
+                " observed_cause, tried, options, recommendation, mode_context, created_at"
+                " FROM attention WHERE state = 'open'"
+                + (" AND workflow_id = ?" if workflow_id else "")
+                + " ORDER BY id DESC LIMIT ?",
+                ((workflow_id,) if workflow_id else ()) + (max(1, min(int(limit), 200)),)).fetchall()
+            for row in rows:
+                open_items.append({
+                    "id": row["id"], "workflow_id": row["workflow_id"], "node_id": row["node_id"],
+                    "kanban_task_id": row["kanban_task_id"], "cause_class": row["cause_class"],
+                    "problem": row["problem"], "observed_cause": row["observed_cause"],
+                    "tried": _json_list(row["tried"]), "options": _json_list(row["options"]),
+                    "recommendation": row["recommendation"], "mode_context": row["mode_context"],
+                    "created_at": row["created_at"],
+                })
+    except Exception as exc:  # pragma: no cover - the failure shape is the contract
+        return _fail(exc, gap="the advisor view could not read our tables")
+
+    door = advisor_mod.probe_cron_door()
+    sweep = None
+    if last is not None:
+        try:
+            payload = json.loads(last["payload"] or "{}")
+        except ValueError:
+            payload = {}
+        sweep = {"id": last["id"], "ts": last["ts"], "trigger": last["source"],
+                 "cost": payload.get("cost"), "summary": payload.get("summary"),
+                 "workflow_ids": payload.get("workflow_ids")}
+    causes: dict[str, int] = {}
+    for item in open_items:
+        causes[item["cause_class"]] = causes.get(item["cause_class"], 0) + 1
+    gaps = list(door["gaps"])
+    if sweep is None:
+        gaps.append("no sweep has run in this plugin's own log yet, so nothing here is evidence "
+                    "that the workflows are healthy")
+    out = {
+        "ok": True,
+        "plugin_version": VERSION,
+        "last_sweep": sweep,
+        "detectors": list(advisor_mod.DETECTORS),
+        "open_items": open_items,
+        "open_by_cause": causes,
+        "recovery_budget": budgets,
+        "job": advisor_mod.describe_job(),
+        "cron_door": door,
+        "gaps": sorted(set(gaps)),
+        "writes": "none — this view reads; a sweep is started by the job or by advisor_run",
+        "meaning": ("the last sweep is evidence of what was read at that moment, not proof that the "
+                    "workflow is healthy now; a workflow with no findings after a sweep still has to "
+                    "be re-read to be believed"),
+    }
+    out["honesty"] = model.Honesty.build(
+        evidence=("our own event log, attention and attempt tables",
+                  "cron.plugin_api probed for existence only, never invoked from this view"),
+        gaps=tuple(out["gaps"]), confidence="read").to_dict()
     return out

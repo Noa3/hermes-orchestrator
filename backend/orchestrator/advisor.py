@@ -35,6 +35,7 @@ from . import model
 from . import policy as policy_mod
 from . import reconcile
 from . import store as store_mod
+from . import version as version_mod
 
 #: Cause classes this module owns. § 11's table, one row each; the unbound/orphan rows come from
 #: :mod:`orchestrator.reconcile` and are carried through unchanged.
@@ -71,7 +72,7 @@ HOOK_STALE_CLAIM = "kanban.worker.stale_claim"
 _OK_OUTCOMES = frozenset({"ok", "success", "succeeded", "completed", "done", "clean", "none", ""})
 
 #: The cron job name from § 9. Idempotent by name: enabling it twice must not create a second job.
-ADVISOR_JOB_NAME = "hermes-orchestrator-advisor"
+ADVISOR_JOB_NAME = version_mod.CRON_ADVISOR_JOB  # one source of truth (§ version.py)
 ADVISOR_JOB_SCHEDULE = "*/15 * * * *"
 ADVISOR_JOB_PROMPT = (
     "Hermes Orchestrator advisor sweep (read-only). Call the tool orchestrator_status, then "

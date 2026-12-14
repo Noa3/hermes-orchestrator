@@ -211,8 +211,13 @@ def sweep_workflow(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = 
     index_cache = index_cache if index_cache is not None else {}
     wf = store.get_workflow(conn, workflow_id)
     if wf is None:
+        # Same key set as a real sweep, plus the error. A caller that indexes ``repairs`` must never
+        # get a KeyError because a workflow id was mistyped — that is how a typo turns into a 500.
         return {"workflow_id": workflow_id, "error": f"workflow {workflow_id} does not exist",
-                "findings": [], "nodes": 0}
+                "board": board, "head_revision": 0, "nodes": 0, "bound": 0, "found": 0,
+                "missing": [], "found_tasks": [], "repairs": [], "projections": [], "findings": [],
+                "read_at": model.utc_now(), "gaps": [f"workflow {workflow_id} is unknown to this plugin"],
+                "applied": False}
     board = board or wf.get("board")
     nodes_info = task_nodes(conn, workflow_id)
     nodes = nodes_info["nodes"]
@@ -415,6 +420,8 @@ def sweep(conn: sqlite3.Connection, *, workflow_id: str | None = None, apply: bo
                   | {g for entry in index_cache.values() for g in _real_gaps(entry.get("gaps") or [])})
     return {
         "workflows": results, "workflow_ids": ids, "findings": findings, "repairs": repairs,
+        # A mistyped id is reported, not swallowed: the view turns this into a 404.
+        "errors": [r["error"] for r in results if r.get("error")],
         "counts": {
             "workflows": len(ids),
             "nodes": sum(r["nodes"] for r in results),
