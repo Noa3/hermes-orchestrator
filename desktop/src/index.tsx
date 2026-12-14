@@ -63,6 +63,7 @@ import {
   type Locale,
   type Translate,
 } from './i18n'
+import { VERSION } from './version'
 import {
   fetchActiveSessions,
   fetchStoredSessions,
@@ -140,7 +141,9 @@ const PAUSE_SCOPE_FALLBACK =
 // VERSION is also read back from the backend's own payloads, so the header can prove that what is
 // rendering and what is serving are the same build.
 const LOCAL_PLUGIN_ID = PLUGIN_ID
-const LOCAL_PLUGIN_VERSION = '0.1.0'
+// Both halves of the mismatch check come from one generated constant now: a hand-written `'0.1.0'`
+// kept reporting "pane/backend version mismatch" for a correct 0.2.0 install.
+const LOCAL_PLUGIN_VERSION = VERSION
 
 /** Our page's route inside the app router (one hash route segment). */
 const PAGE_PATH = '/hermes-orchestrator'
