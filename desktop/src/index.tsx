@@ -388,11 +388,12 @@ function useMutation() {
 }
 
 function ReadState<T>({ read, label }: { read: Load<T>; label: string }): JSX.Element | null {
-  if (read.loading && read.data === null) return <div style={S.empty}>{label}: reading…</div>
+  const t = useT()
+  if (read.loading && read.data === null) return <div style={S.empty}>{t('read.reading', { label })}</div>
   if (read.error !== null && read.data === null) {
     return (
       <div style={S.empty}>
-        <div>{label}: read failed — {read.error}</div>
+        <div>{t('read.failed', { label, error: read.error })}</div>
         {read.gaps.length > 0 && (
           <ul style={S.gaps}>
             {read.gaps.map((g, i) => (
@@ -524,18 +525,19 @@ function statusTone(counts: Record<string, number> | undefined): { tone: Tone; t
 }
 
 function Gaps({ gaps, cap = 6 }: { gaps: string[]; cap?: number }): JSX.Element | null {
+  const t = useT()
   if (gaps.length === 0) return null
   const shown = gaps.slice(0, cap)
   return (
     <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
       <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
-        What this read cannot say
+        {t('gaps.title')}
       </div>
       <ul style={S.gaps}>
         {shown.map((g, i) => (
           <li key={i}>{g}</li>
         ))}
-        {gaps.length > shown.length && <li>… {gaps.length - shown.length} more</li>}
+        {gaps.length > shown.length && <li>{t('gaps.more', { count: gaps.length - shown.length })}</li>}
       </ul>
     </div>
   )
@@ -619,10 +621,11 @@ function MutationOutcomeView({
   outcome: MutationOutcome
   onDismiss?: () => void
 }): JSX.Element | null {
+  const t = useT()
   if (outcome.phase === 'idle') return null
   if (outcome.phase === 'running') {
     // Unknown-outcome state (§ 15): the request is out there and we refuse to imply anything about it.
-    return <div style={S.empty}>{outcome.label ?? 'The request'}: sent, waiting for the answer…</div>
+    return <div style={S.empty}>{t('call.sent', { label: outcome.label ?? t('call.theRequest') })}</div>
   }
   if (outcome.transportError !== null) {
     return (
@@ -644,17 +647,21 @@ function MutationOutcomeView({
   const breached = r.policy?.limits_breached ?? []
   return (
     <div style={{ borderTop: '1px solid rgba(128,128,128,0.2)' }}>
-      <Row label={r.ok ? 'written' : 'refused'} value={r.reason} />
+      <Row label={r.ok ? t('call.written') : t('call.refused')} value={r.reason} />
       {r.policy && (
         <Row
           label="policy"
           alt
-          value={`${r.policy.action} · mode says ${r.policy.allowed ? 'allowed' : 'not allowed'} — ${r.policy.reason}`}
+          value={t('call.modePolicy', {
+            action: r.policy.action,
+            verdict: r.policy.allowed ? t('call.allowed') : t('call.notAllowed'),
+            reason: r.policy.reason,
+          })}
         />
       )}
       {requires.length > 0 && (
         <>
-          <div style={{ ...S.cardBody, paddingBottom: 0 }}>This call did not satisfy:</div>
+          <div style={{ ...S.cardBody, paddingBottom: 0 }}>{t('call.notSatisfied')}</div>
           {/* Verbatim requirement names, same list idiom as `Gaps` — they are greppable in policy.py. */}
           <ul style={{ ...S.gaps, ...S.cardBody, paddingTop: 0 }}>
             {requires.map((req, i) => (
@@ -702,7 +709,7 @@ function MutationOutcomeView({
       )}
       {Array.isArray(r.skipped) && r.skipped.length > 0 && (
         <>
-          <div style={{ ...S.cardBody, paddingBottom: 0 }}>Not created:</div>
+          <div style={{ ...S.cardBody, paddingBottom: 0 }}>{t('call.notCreated')}</div>
           <ul style={{ ...S.gaps, ...S.cardBody, paddingTop: 0 }}>
             {r.skipped.map((s, i) => (
               <li key={i}>
@@ -1187,13 +1194,13 @@ function GraphPane({
   const bound = current?.bindings.length ?? 0
   const board = now && now.gaps.length === 0 && bound > 0
     ? statusTone(now.tasks)
-    : { tone: 'plain' as Tone, text: bound === 0 ? 'no bound tasks' : 'board unknown (see gaps)' }
+    : { tone: 'plain' as Tone, text: bound === 0 ? t('graph.noBoundTasks') : t('graph.boardUnknown') }
 
   return (
     <div>
       <Card
         title={t('graph.workflows')}
-        right={<Badge tone={status.error ? 'error' : 'plain'}>{status.at ? `read ${status.at}` : 'no read yet'}</Badge>}
+        right={<Badge tone={status.error ? 'error' : 'plain'}>{status.at ? t('badge.readAt', { at: status.at }) : t('badge.pending')}</Badge>}
       >
         {workflows.length === 0 && !creating && <div style={S.empty}>{t('create.none')}</div>}
         {creating ? (
@@ -1237,10 +1244,10 @@ function GraphPane({
             onSelectNode={onSelectNode}
             emptyReason={
               detail.error
-                ? `Graph not readable: ${detail.error}`
+                ? t('graph.notReadable', { error: detail.error })
                 : workflowId
-                  ? 'This revision has no nodes.'
-                  : 'Select a workflow above to read its head revision.'
+                  ? t('graph.noNodes')
+                  : t('graph.selectHead')
             }
           />
         </div>
@@ -1260,11 +1267,11 @@ function GraphPane({
             <Findings findings={[...(report.data.errors ?? []), ...(report.data.warnings ?? [])]} />
           </div>
         )}
-        <ReadState read={detail} label="Workflow detail" />
+        <ReadState read={detail} label={t('readState.workflowDetail')} />
         <Gaps gaps={detail.data?.projection.length === 0 ? ['no projection rows: derived node state has never been observed for this workflow'] : []} />
         <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
           <button type="button" style={S.button} onClick={() => { reloadDetail(); reloadReport() }}>
-            Re-read revision
+            {t('graph.rereadRevision')}
           </button>
         </div>
       </Card>
@@ -1324,17 +1331,17 @@ function AgentsPane({ api }: { api: Api }): JSX.Element {
   const data = read.data
   return (
     <Card title={t('agents.title')} right={<Badge tone={data ? (data.ok ? 'live' : 'stale') : 'plain'}>{data ? t('agents.count', { count: data.agents.length }) : t('badge.pending')}</Badge>}>
-      {data === null && <ReadState read={read} label="Agent registry" />}
+      {data === null && <ReadState read={read} label={t('readState.agentRegistry')} />}
       {data !== null && (
         <>
           <div style={S.cardBody}>
             {data.channel_note} Profile capability comes from{' '}
             <span style={S.mono}>{data.profiles.source}</span>; board presence from distinct{' '}
             <span style={S.mono}>tasks.assignee</span>. Distributed mode:{' '}
-            {data.run_elsewhere.run_elsewhere === 'present' ? 'interface present (behaviour unmeasured)' : data.run_elsewhere.fallback}.
+            {data.run_elsewhere.run_elsewhere === 'present' ? t('agents.runElsewherePresent') : data.run_elsewhere.fallback}.
           </div>
           {data.agents.length === 0 ? (
-            <div style={S.empty}>No agent could be read. The gaps below are the whole answer.</div>
+            <div style={S.empty}>{t('agents.noneRead')}</div>
           ) : (
             <table style={S.table}>
               <thead>
@@ -1367,7 +1374,7 @@ function AgentsPane({ api }: { api: Api }): JSX.Element {
           <Gaps gaps={data.gaps} />
           <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
             <button type="button" style={S.button} onClick={reload}>
-              Re-read registry
+              {t('agents.rereadRegistry')}
             </button>
           </div>
         </>
@@ -1388,9 +1395,9 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
   return (
     <Card
       title={t('board.title')}
-      right={<Badge tone={data ? (data.ok ? 'live' : 'stale') : 'plain'}>{data ? `${data.returned} of ${data.total}` : 'no read yet'}</Badge>}
+      right={<Badge tone={data ? (data.ok ? 'live' : 'stale') : 'plain'}>{data ? t('board.returned', { returned: data.returned, total: data.total }) : t('badge.pending')}</Badge>}
     >
-      {data === null && <ReadState read={read} label="Board" />}
+      {data === null && <ReadState read={read} label={t('readState.board')} />}
       {data !== null && (
         <>
           <div style={S.cardBody}>
@@ -1402,7 +1409,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
                   onChange={(e) => setBoard(e.target.value === '' ? null : e.target.value)}
                   style={{ font: 'inherit' }}
                 >
-                  <option value="">current</option>
+                  <option value="">{t('option.current')}</option>
                   {data.boards.map((b) => (
                     <option key={b} value={b}>{b}</option>
                   ))}
@@ -1410,14 +1417,14 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
               </label>
             )}
             <button type="button" style={S.button} onClick={() => { reload(); setScoped() }}>
-              Re-read board
+              {t('board.reread')}
             </button>{' '}
             <span style={{ opacity: 0.8 }}>
-              {Object.entries(data.status_counts).map(([k, v]) => `${k} ${v}`).join(' · ') || 'no tasks'} · read {data.read_at.replace('T', ' ')}
+              {Object.entries(data.status_counts).map(([k, v]) => `${k} ${v}`).join(' · ') || t('board.noTasks')} · {t('board.readAt', { at: data.read_at.replace('T', ' ') })}
             </span>
           </div>
           {data.tasks.length === 0 ? (
-            <div style={S.empty}>No task rows in this board. Task bodies and results are never read by this plugin, so they cannot appear here.</div>
+            <div style={S.empty}>{t('board.noRows')}</div>
           ) : (
             <table style={S.table}>
               <thead>
@@ -1532,8 +1539,8 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
   if (d === null) {
     return (
       <Card title={t('inspector.title')}>
-        <ReadState read={detail} label="Inspector" />
-        {detail.error === null && <div style={S.empty}>Select a workflow to inspect its nodes.</div>}
+        <ReadState read={detail} label={t('readState.inspector')} />
+        {detail.error === null && <div style={S.empty}>{t('inspector.selectWorkflow')}</div>}
       </Card>
     )
   }
@@ -1557,7 +1564,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
             onChange={(e) => select(e.target.value === '' ? null : e.target.value)}
             style={{ font: 'inherit', maxWidth: '100%' }}
           >
-            <option value="">select…</option>
+            <option value="">{t('option.select')}</option>
             {nodes.map((n) => (
               <option key={n.id} value={n.id}>{n.title ?? n.id}</option>
             ))}
@@ -1615,7 +1622,7 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus }: {
       )}
       <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
         <button type="button" style={S.button} onClick={reload}>
-          Re-read inspector
+          {t('inspector.reread')}
         </button>
       </div>
     </Card>
@@ -2042,12 +2049,12 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
             style={{ font: 'inherit', maxWidth: '100%' }}
           >
             {options.length === 0 ? (
-              <option value="">no assignee option available</option>
+              <option value="">{t('option.noAssignee')}</option>
             ) : (
               <>
                 {/* No "keep the definition's assignee" option: `user_choice` is satisfied by the pick itself
                     (policy.py:351-353), so leaving it empty would send a create the Manual policy refuses. */}
-                <option value="">select an assignee…</option>
+                <option value="">{t('option.selectAssignee')}</option>
                 {options.map((name) => (
                   <option key={name} value={name}>{name}</option>
                 ))}
@@ -2178,10 +2185,10 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
                 style={{ font: 'inherit', maxWidth: '100%' }}
               >
                 {options.length === 0 ? (
-                  <option value="">no reviewer option available</option>
+                  <option value="">{t('option.noReviewer')}</option>
                 ) : (
                   <>
-                    <option value="">— leave the current owner —</option>
+                    <option value="">{t('option.leaveOwner')}</option>
                     {options.map((name) => (
                       <option key={name} value={name}>{name}</option>
                     ))}
@@ -2201,10 +2208,10 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
               style={{ font: 'inherit', maxWidth: '100%' }}
             >
               {linkableParents.length === 0 ? (
-                <option value="">no bound parent task in this revision</option>
+                <option value="">{t('option.noBoundParent')}</option>
               ) : (
                 <>
-                  <option value="">select a parent…</option>
+                <option value="">{t('option.selectParent')}</option>
                   {linkableParents.map((o) => (
                     <option key={o.nodeId} value={o.taskId ?? ''}>
                       {`${o.taskId} ← ${o.nodeId}`}
@@ -2323,18 +2330,18 @@ function HostSessionsCards(): JSX.Element {
         title={t('sessions.live')}
         right={
           <span>
-            <Badge tone={notIdle.length > 0 ? 'live' : 'plain'}>{notIdle.length} not idle</Badge>{' '}
-            <Badge tone={pulse > 0 ? 'live' : 'plain'}>push: sessions.changed ×{pulse}</Badge>
+            <Badge tone={notIdle.length > 0 ? 'live' : 'plain'}>{t('sessions.notIdle', { count: notIdle.length })}</Badge>{' '}
+            <Badge tone={pulse > 0 ? 'live' : 'plain'}>{t('sessions.push', { count: pulse })}</Badge>
           </span>
         }
       >
         {failed.length > 0 && <div style={S.empty}>{failed.join(' ')}</div>}
         {live.data?.ok !== true && failed.length === 0 && (
-          <div style={S.empty}>Host call did not complete (gateway socket: {gateway}).</div>
+          <div style={S.empty}>{t('host.callFailed', { gateway })}</div>
         )}
         {live.data?.ok === true && liveRows.length === 0 && (
           <div style={S.empty}>
-            No live sessions in this gateway process (gateway socket: {gateway}).
+            {t('sessions.noneLive', { gateway })}
           </div>
         )}
         {live.data?.ok === true && liveRows.length > 0 && (
@@ -2364,8 +2371,8 @@ function HostSessionsCards(): JSX.Element {
       </Card>
 
       <Card title={t('sessions.stored')} right={<Badge tone="plain">{t('sessions.rows', { count: storedRows.length })}</Badge>}>
-        {stored.data?.ok !== true && failed.length === 0 && <div style={S.empty}>Host call did not complete (gateway socket: {gateway}).</div>}
-        {stored.data?.ok === true && storedRows.length === 0 && <div style={S.empty}>Host returned no stored sessions.</div>}
+        {stored.data?.ok !== true && failed.length === 0 && <div style={S.empty}>{t('host.callFailed', { gateway })}</div>}
+        {stored.data?.ok === true && storedRows.length === 0 && <div style={S.empty}>{t('host.noStoredSessions')}</div>}
         {stored.data?.ok === true && storedRows.length > 0 && (
           <table style={S.table}>
             <thead>
@@ -2393,7 +2400,7 @@ function HostSessionsCards(): JSX.Element {
         {gaps.length > 0 && <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>{gaps.join(' ')}</div>}
         <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
           <button type="button" style={S.button} onClick={refetch}>
-            Re-read host sessions
+            {t('sessions.rereadHost')}
           </button>
         </div>
       </Card>
@@ -2461,10 +2468,10 @@ function SessionPane({ api, workflowId }: { api: Api; workflowId: string | null 
           </tbody>
         </table>
       )}
-      {read.error !== null && <div style={S.empty}>Session log read failed — {read.error}</div>}
+      {read.error !== null && <div style={S.empty}>{t('sessions.logFailed', { error: read.error })}</div>}
       <div style={{ ...S.cardBody, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
         <button type="button" style={S.button} onClick={reload}>
-          Re-read log
+          {t('sessions.rereadLog')}
         </button>
       </div>
     </Card>
@@ -2597,12 +2604,16 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
           <span style={{ display: 'inline-flex', gap: '0.3rem' }}>
             {totals !== null && (
               <Badge tone={(totals.open ?? 0) > 0 ? 'stale' : 'plain'}>
-                open {totals.open ?? 0} · resolved {totals.resolved ?? 0} · dismissed {totals.dismissed ?? 0}
+                {t('attention.totals', {
+                  open: totals.open ?? 0,
+                  resolved: totals.resolved ?? 0,
+                  dismissed: totals.dismissed ?? 0,
+                })}
               </Badge>
             )}
-            <Badge tone="plain">{payload?.read_at ?? 'board read time unknown'}</Badge>
+            <Badge tone="plain">{payload?.read_at ?? t('attention.readUnknown')}</Badge>
             <button type="button" style={S.button} onClick={reload}>
-              Re-read
+              {t('attention.reread')}
             </button>
           </span>
         }
@@ -2621,7 +2632,7 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
             </button>
           ))}
         </div>
-        <ReadState read={attention} label="Attention list" />
+        <ReadState read={attention} label={t('readState.attention')} />
         {payload?.controls.note && (
           <div style={{ ...S.empty, borderTop: '1px solid rgba(128,128,128,0.2)' }}>
             {payload.controls.note}
@@ -2673,16 +2684,17 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
 
       {payload !== null && payload.items.length === 0 && (
         <div style={S.empty}>
-          No {stateFilter === 'all' ? '' : `${stateFilter} `}attention items for{' '}
-          {workflowId ?? 'any workflow'} in this read. That is the backend’s answer, not an empty default:
-          the table was queried and nothing matched.
+          {t(stateFilter === 'all' ? 'attention.none' : 'attention.noneFiltered', {
+            filter: stateFilter,
+            workflow: workflowId ?? t('attention.anyWorkflow'),
+          })}
         </div>
       )}
 
       {payload !== null && (
         <Card title={t('attention.limits')}>
           <Gaps gaps={payload.gaps} cap={12} />
-          {payload.gaps.length === 0 && <div style={S.empty}>No gaps reported by this read.</div>}
+          {payload.gaps.length === 0 && <div style={S.empty}>{t('gaps.none')}</div>}
           <Row label="pause means" value={payload.controls.paused_means ?? PAUSE_SCOPE_FALLBACK} alt />
           <Row label="reply door" value={(payload.items[0]?.reply_door ?? []).join(' · ') || '—'} alt />
         </Card>
