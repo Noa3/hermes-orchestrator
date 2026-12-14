@@ -193,7 +193,11 @@ def recovery_allowance(node: model.Node, budget: Mapping[str, Any], cause_class:
         return False, (f"the workflow's global recovery budget is spent "
                        f"({budget['used']}/{budget['workflow_cap']}); § 11's hard stop into Needs "
                        f"Attention")
-    return True, f"within budget ({per_node}/{cap} for this node, {budget['used']}/{budget['workflow_cap']} for the workflow)"
+    return True, (f"within budget ({per_node}/{cap} for this node, {budget['used']}/"
+                  f"{budget['workflow_cap']} for the workflow). That count is read from our own `attempt`"
+                  f" rows marked recovery=1, and no door in this plugin writes one — so nothing here has"
+                  f" yet spent it, and the cap that actually holds today is the host's failure breaker"
+                  f" plus the rule that one node gets one card (REQUIREMENTS.md A14)")
 
 
 # -------------------------------------------------------------------------- detectors
@@ -718,10 +722,19 @@ def sweep_one(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = False
                         actor=policy_mod.ADVISOR_CALLER, reason=finding["observed_cause"],
                         payload={"cause_class": finding["cause_class"], "attention_id": attention_id,
                                  "options": finding["options"]})
+            # A proposal is tied to an item, not to a sweep. Proposing on every sweep is what a budget
+            # that can never be spent produces: with a 15-minute cron job one stuck node writes this
+            # event and a policy_decision row 96 times a day, for a decision nobody has been asked to
+            # make yet. An audit log has to be readable, and a "decision" recorded without a door that
+            # asks is not evidence of a decision. If the person resolves the item and the failure is
+            # still there, the next sweep opens a fresh item and proposes once more — that is the loop.
+            opened_now = {str(i["node_id"] or "") for i in items if i.get("opened")}
             for finding in findings:
                 if finding["cause_class"] != CAUSE_FAILED_ATTEMPT:
                     continue
                 allowed = bool(finding["evidence"].get("recovery_allowed"))
+                if not opened_now:
+                    continue
                 decision = policy_mod.check(
                     policy_mod.ACTION_CREATE_RECOVERY, mode=facts["mode"], limits=facts["limits"],
                     caller=policy_mod.ADVISOR_CALLER,
@@ -741,14 +754,17 @@ def sweep_one(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = False
                     "executed_by_advisor": False,
                     "why_not": ("the advisor proposes; the task is created by the user or by an agent "
                                 "through orchestrator_create_tasks (§ 10)")})
-                if allowed:
+                if allowed and str(finding["node_id"] or "") in opened_now:
                     events_mod.append_event(
                         tx, source=facts["trigger"], type=EVENT_RECOVERY_PROPOSED, source_ref="advisor_sweep",
                         workflow_id=workflow_id, node_id=finding["node_id"],
                         kanban_task_id=finding["kanban_task_id"], board=facts["board"],
                         actor=policy_mod.ADVISOR_CALLER,
                         payload={"cause_class": CAUSE_FAILED_ATTEMPT, "allowed_by_policy": True,
-                                 "executed": False, "recommendation": finding["recommendation"]})
+                                 "executed": False, "recommendation": finding["recommendation"],
+                                 "attention_id": next((i["id"] for i in items
+                                                       if str(i["node_id"] or "")
+                                                       == str(finding["node_id"] or "")), None)})
                     proposals.append({"node_id": finding["node_id"],
                                       "kanban_task_id": finding["kanban_task_id"],
                                       "action": policy_mod.ACTION_CREATE_RECOVERY,

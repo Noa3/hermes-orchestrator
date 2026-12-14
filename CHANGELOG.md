@@ -15,6 +15,11 @@ task is created, edited or reassigned anywhere in here. None of it has a pane co
 untested gets a button (`TESTING.md` category 12, `REQUIREMENTS.md` finding A5), so nothing below is claimed
 as clickable.
 
+### Changed
+
+* **A recovery proposal belongs to an item, not to a sweep.** `orchestrator.recovery.proposed` and its `create_recovery` policy_decision row were written on *every* sweep that still saw a failed node, and because the recovery budget can never be spent (see below) that never stopped: with the advisor job on, one stuck node wrote 96 rows a day for a decision no door had asked anyone to make. A node now earns one proposal per open item; resolving the item and still failing earns a fresh one, and the proposal carries the `attention_id` it belongs to. Proven live three-sweeps-at-once (`TESTING.md` 11d).
+* **"Within budget" now says what it counts.** `recovery_allowance` reads `attempt` rows marked `recovery = 1` — and no door in this plugin writes one, so the number is a promise this product cannot keep. The text says so and points at the open item (`REQUIREMENTS.md` A14) instead of reading like an enforced cap; what actually bounds retries today is the host's failure breaker and the rule that one node gets one card.
+
 ### Added
 
 * **A blocked card now says what it is waiting on.** The advisor takes the dependency edges the Reconciler already read and puts them in the finding: each parent's id, whether it is a task of *this* workflow, and what it is doing — `t_087dc032, which is running, node 'hold' of this workflow` — while a parent belonging to another workflow is named but left unjudged, because we do not read tasks that another workflow bound. If the links could not be read the text says the gate is unknown rather than absent, and `evidence.parents_read_ok` carries that distinction for the pane. A real gate now comes *before* the generic advice for the block kind: telling someone to answer a blocker on a card whose parent is mid-run is advice that cannot work. No extra board read — the links are the read `dependency_drift` already pays for, so a sweep still costs three. Proven live with a real `claim_task`, a real `block_task(kind='needs_input')` and a real `kanban_link` onto the stopped card, one parent ours and one foreign (`TESTING.md` 11c′).

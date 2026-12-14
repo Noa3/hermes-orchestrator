@@ -129,6 +129,13 @@ only verification and surface — one core door is missing.
   `orchestrator_define_workflow` agent tool — 19 new tests, including a new `tests/test_reachability.py`
   (category 16) that fails whenever a verb exists with no door, which is the class of bug A1 was. The
   remaining half of A1 is **the button**, now tracked with the DOM harness below rather than as a blocker.
+* **Build the door that performs a recovery — and spends the budget.** Step 10 proved the asking half end
+  to end (a real failure, one proposal per open item, the person's answer landing as a real comment) and
+  proved the other half is missing: no verb creates the bounded recovery or writes the `attempt` row the
+  budget counts (`REQUIREMENTS.md` A14). Related, and cheaper: a card the host *force-trips* — iteration
+  budget exhausted, timeout — sits one failure short of the counter we read as `failed`, so we never
+  propose anything for it (`REQUIREMENTS.md` A15). That one is a reading change, not a new door, and it
+  needs a § 8 decision about the node machine rather than a step-10 patch.
 * **Say how long the gate has been held, honestly.** A blocked card now names its parents and their
   status (`… which is running, node 'hold' of this workflow`), but `tasks` carries no per-status timestamp:
   `started_at` is set by the worker's own start, so a card claimed and left idle shows no running age and

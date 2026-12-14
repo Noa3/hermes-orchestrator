@@ -587,6 +587,70 @@ class Sweeps(unittest.TestCase):
         self.assertTrue(any("orchestrator_create_tasks" in o for o in options),
                         "the option to execute the proposal must be named")
 
+    def _crashing_node_with_one_retry(self) -> str:
+        wid = self.make_workflow(node_ids=("n-crash",), retries=1)
+        self.bind(wid, "n-crash", "t-crash")
+        self.set_policy(wid, mode=policy.ASSISTED,
+                        limits=policy.Limits(max_automatic_retries=1,
+                                             max_automatic_recoveries_per_workflow=2))
+        self.log_event(workflow_id=wid, type="kanban.worker.exited", task_id="t-crash",
+                       run_id=201, payload={"outcome": "error", "exit_code": 1})
+        return wid
+
+    def test_one_open_item_gets_one_proposal_however_many_sweeps_pass(self) -> None:
+        """A proposal belongs to an item, not to a sweep.
+
+        With the cron job enabled this runs every fifteen minutes. Before this rule one stuck node
+        appended `orchestrator.recovery.proposed` and a `create_recovery` policy_decision row 96 times a
+        day for a decision nobody had been asked to make — an audit log that buries the one thing a
+        person is meant to see.
+        """
+        wid = self._crashing_node_with_one_retry()
+        for _ in range(3):
+            db.with_write(lambda tx: advisor.run_sweep(tx, workflow_id=wid, apply=True, now=T0))
+        proposals = [r for r in self.rows("event", wid)
+                     if r["type"] == advisor.EVENT_RECOVERY_PROPOSED]
+        self.assertEqual(len(proposals), 1, "the proposal is made once per open item")
+        decisions = [d for d in store.recent_decisions(self.conn, wid)
+                     if d["action"] == policy.ACTION_CREATE_RECOVERY]
+        self.assertEqual(len(decisions), 1, "no decision is recorded that nobody was asked for")
+        items = [r for r in self.rows("attention", wid)
+                 if r["cause_class"] == "failed_attempt" and r["state"] == "open"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(json.loads(proposals[0]["payload"])["attention_id"], items[0]["id"],
+                         "the proposal points at the item a person is meant to answer")
+
+    def test_the_loop_continues_after_the_person_answers(self) -> None:
+        """Resolving is a decision, not a mute button: if it is still failing, say so once more."""
+        wid = self._crashing_node_with_one_retry()
+        db.with_write(lambda tx: advisor.run_sweep(tx, workflow_id=wid, apply=True, now=T0))
+        item = next(r for r in self.rows("attention", wid) if r["cause_class"] == "failed_attempt")
+        self.resolve(item["id"])
+        self.log_event(workflow_id=wid, type="kanban.worker.exited", task_id="t-crash",
+                       run_id=202, payload={"outcome": "error", "exit_code": 1})
+
+        db.with_write(lambda tx: advisor.run_sweep(tx, workflow_id=wid, apply=True, now=T0))
+
+        open_items = [r for r in self.rows("attention", wid)
+                      if r["cause_class"] == "failed_attempt" and r["state"] == "open"]
+        self.assertEqual(len(open_items), 1, "a fresh item for the unanswered problem")
+        self.assertGreater(open_items[0]["id"], item["id"])
+        self.assertEqual(len([r for r in self.rows("event", wid)
+                              if r["type"] == advisor.EVENT_RECOVERY_PROPOSED]), 2,
+                         "a second proposal, tied to the second item — not one per sweep")
+
+    def test_an_unspent_budget_says_what_it_counts_and_what_actually_bounds_retries(self) -> None:
+        """`within budget` must not read like a guarantee this plugin has no door to spend."""
+        node = model.Node(id="n-crash", type="task", title="Crashing step", max_automatic_retries=1)
+        budget = {"used": 0, "per_node": {}, "per_node_cause": {}, "workflow_cap": 2,
+                  "node_cap_default": 1}
+        allowed, why = advisor.recovery_allowance(node, budget, "failed_attempt",
+                                                  policy.Limits(max_automatic_retries=1))
+        self.assertTrue(allowed)
+        self.assertIn("attempt", why)
+        self.assertIn("no door in this plugin writes one", why)
+        self.assertIn("REQUIREMENTS.md A14", why, "the reader can look up what is missing")
+
     def test_the_budget_is_spent_once_and_then_says_so(self) -> None:
         wid = self.make_workflow(node_ids=("n-crash",), retries=1)
         self.bind(wid, "n-crash", "t-crash")
