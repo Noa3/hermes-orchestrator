@@ -6,8 +6,8 @@ Status values: `Planned` · `In Development` · `Implemented` · `Tested` · `Bl
 Related: [IDEA.md](IDEA.md) (vision) · [COMPATIBILITY.md](COMPATIBILITY.md) (frozen API surface) ·
 [PLUGIN_MINING.md](PLUGIN_MINING.md) (what the installed plugins teach us) ·
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (licence gate and attribution) ·
-`ARCHITECTURE.md` · `API.md` · `SECURITY.md` · `TESTING.md` · `TROUBLESHOOTING.md` ·
-`CHANGELOG.md` (later phases).
+`ARCHITECTURE.md` · `API.md` · `SECURITY.md` · `TESTING.md` · `TROUBLESHOOTING.md` · `CHANGELOG.md` ·
+[`v0.1.0`](CHANGELOG.md).
 
 ## Verified environment (2026-12-13)
 
@@ -116,9 +116,21 @@ including which component writes each row and what no one may write at all, is `
 | 5 | Scaffold the dual-layout package and CI | `backend/` + `desktop/` build, `install.sh --dry-run`, migrations, packaging, CI checks | Implemented |
 | 6 | Phase 2 — read-only vertical slice | Orchestrator page: agent discovery, imported Kanban tasks, live graph, session inspector | Implemented |
 | 7 | Phase 3 — interactive orchestration | Validated orchestrator tools, assignment and handoffs, Needs Attention replies, pause/resume | Implemented |
-| 8 | Phase 4+ — autonomy, tests, release | Advisor, blocker detection, bounded recovery, the mandated test matrix, docs, tagged release | Planned |
+| 8 | Phase 4+ — autonomy, tests, docs, release | Reconciler + Advisor with bounded recovery on all three doors, the mandated test matrix (`TESTING.md`), `API.md` / `SECURITY.md` / `TESTING.md` / `TROUBLESHOOTING.md` / `CHANGELOG.md`, tagged `v0.1.0` | Tested |
 
-Steps 1–5 are Phase 1 groundwork; 6 is Phase 2; 7 is Phase 3; 8 opens Phases 4–7.
+Steps 1–5 are Phase 1 groundwork; 6 is Phase 2; 7 is Phase 3; 8 is Phase 4 plus the test matrix, the docs
+and the `v0.1.0` tag. All eight steps are done, and the plan does not pretend that closes the project:
+what remains is verification and surface, not core machinery —
+
+* **Live write proof** (post-release, needs the plugin installed and enabled here): one confirmed
+  `create_tasks` against a real board, one `handoff`, one `advisor_run` sweep, one `advisor_job enable` and
+  its resulting cron tick. Until then `preflight` is unmeasured on a live host and no write path is proven.
+* **Desktop DOM harness**, so the pane's four verbs stop being `Implemented` only
+  (`TESTING.md` category 12).
+* **Advisor surface in the pane** once that harness exists, and an autonomy-mode control with its own
+  confirmation copy.
+* **Event retention** and a migration-4 upgrade test (`TESTING.md` categories 14–15).
+
 Prefer one complete vertical slice over many half-built features.
 
 ### Step 6 record — what shipped, and where it stops
@@ -135,8 +147,9 @@ Page, `desktop/src/`: `api.ts` (typed `ctx.rest` reads), `graph.tsx` (determinis
 cycle-tolerant, no layout library), `host-sessions.ts` (`session.list` / `session.active_list` and the
 `sessions.changed` subscription), `index.tsx` (four tabs: graph + event log with a cursor, board +
 import preview, agents, sessions). Status `Implemented`, not `Tested`: the desktop half is gated by
-`tsc --noEmit` and the esbuild externals self-check, and has **no automated UI test** — that belongs to
-step 8's mandated test matrix, where a DOM harness exists.
+`tsc --noEmit` and the esbuild externals self-check, and has **no automated UI test**. Step 8's matrix
+records that as an open gap (`TESTING.md` category 12): no DOM harness was built there either, so the
+status stayed `Implemented` for the page and did **not** silently upgrade to `Tested`.
 
 Deliberately not built, because the host says so (`COMPATIBILITY.md` § *Push, stated exactly*): there is
 no `kanban.*` gateway event, and `ctx.socket` is inbound-only and needs a `@router.websocket` we do not
@@ -194,12 +207,61 @@ two real SQLite board files and a fake board that mimics the host's `_ok` replie
 externals unchanged (`@hermes/plugin-sdk`, `react`, `react/jsx-runtime`).
 
 Where it stops. Status `Implemented`, not `Tested`, for the page: it is gated by `tsc` and the bundle
-self-check and has no automated UI test (step 8's matrix). The door was proven by reading host source and
+self-check and has no automated UI test (open gap, `TESTING.md` category 12). The door was proven by reading host source and
 by `probe_mutation_door()` / `preflight` in an offline process; **no write has been executed against a live
-host board**, so step 8's live run is the first end-to-end proof. Assisted-mode handoff is refused by policy
+host board**, and step 8 did not change that: its one live measurement was read-only (the cron door), so
+the first end-to-end write proof is still ahead of this release. Assisted-mode handoff is refused by policy
 until the advisor exists — `advisor_recommendation` is unreachable from the UI door by design, and the page
 shows that refusal instead of forging the evidence. No dispatch, nudge, apply-revision, definition edit,
 archive or re-assign control exists (§ 17 unchanged).
+
+### Step 8 record — the autonomy loop, the matrix, and what a `v0.1.0` tag may honestly claim
+
+Backend, two new modules and four new doors. `reconcile.py` answers one question — does the head revision
+still match the board it pins — with cause classes `task_gone`, `unbound_node`, `intent_not_landed`,
+`intent_ambiguous`, `orphan_task`, `board_unreachable`, node projections derived as a total function over the
+nine real Kanban statuses, and a repair that is *offered* only when `node_task_intent`'s deterministic title
+matches exactly one task. `advisor.py` runs seven detectors (`stalled_run`, `blocked_too_long`,
+`failed_attempt`, `unbound_node`, `contract_unmet`, `policy_breach`, `silent_degradation`), opens Needs
+Attention items deduped on `(node, cause class)`, and proposes recovery inside a budget: one automatic attempt
+per node and cause class, a per-node cap from `max_automatic_retries` (0 by default), a global per-workflow
+cap of 2, then a hard stop into the queue. It aligns to the host's own `DEFAULT_FAILURE_LIMIT = 2` and never
+raises it, because a plugin that out-retries the native breaker is a second scheduler in disguise. **The
+advisor never writes to Kanban, never dispatches, never pauses and never resolves its own items**; every
+proposal carries `executed: false`, and every sweep logs its own cost (`board_reads`, our reads and writes)
+into the event payload.
+
+Surfacing was its own problem, and it was solved once: `views.drift` and `views.advisor` are the single read
+models, and REST (`GET /drift`, `GET /advisor`), RPC (`reconcile`, `advisor`, `advisor_run`, `advisor_job`)
+and the `orchestrator_reconcile` tool are thin doors over them, so the page, the API and an agent cannot
+disagree. Two write verbs stayed gated exactly as § 9/§ 10 demand: a sweep needs a confirmed click (audited
+as `source=ui`), and the one named job `hermes-orchestrator-advisor` is created only through
+`advisor_job enable` → `cron.plugin_api.ensure_named_job`, idempotent by name, with refusals written to
+`policy_decision` under workflow id `global`. `describe` installs nothing. Nothing is scheduled at load.
+
+One real bug was found by the new tests and fixed: `reconcile.sweep_workflow` returned a short dict for an
+unknown workflow id, so `reconcile.sweep` raised `KeyError: 'repairs'` and a mistyped id became a 500. The
+unknown id is now reported and `GET /drift` answers 404 — an empty 200 for a workflow that does not exist is
+the most convincing lie this surface could tell.
+
+Verification, all re-run on the shipped tree: **206 tests OK** (`test_reconcile.py` 23, `test_advisor.py` 36,
+`test_phase4_surface.py` 20, plus the earlier 127), `compileall` clean, `tools/check_imports.py` 39 files
+clean, `tools/gen_manifest.py --check` silent, `install.sh --dry-run` 27 files and nothing written. The
+mandated matrix is `TESTING.md`: 15 categories, each with the file that carries it or an explicit `Gap`,
+including the desktop half's missing DOM harness. Docs added: `API.md`, `SECURITY.md`, `TESTING.md`,
+`TROUBLESHOOTING.md`, `CHANGELOG.md`; README's status, door census and gap list rewritten to match.
+
+What was measured live, and only that: a read-only cron-door probe inside this machine's Hermes 1.0.2 install
+reported `available: true` with `ensure_named_job` present and `agent_scheduling_allowed: false` from the
+gateway's own interpreter, and `available: false` (`ModuleNotFoundError: No module named 'ruamel'`) from a
+bare system `python3`. `ensure_named_job` was **not** called; no board was opened; the plugin's own database
+was not touched, because running `/preflight` there would have created a directory in the live Hermes home.
+
+What this tag does **not** claim: no write has ever been executed against a live board, so the first
+end-to-end write proof is still ahead (the plan's post-release smoke test). No advisor UI exists — the
+findings land in the queue the page already lists, and `/advisor`, `advisor_run` and `advisor_job` have no
+button, because a control that has never been exercised in a browser is the dead UI § 17 and the working
+rules below both forbid. No visual revision editor, no autonomy-mode toggle, no event retention.
 
 ## Working rules
 

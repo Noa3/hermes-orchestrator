@@ -1,0 +1,96 @@
+# SECURITY — what this plugin is allowed to reach, and how that is enforced
+
+This is a control plane sitting on top of a task engine that other agents write to. The interesting risk
+is not a stolen cookie; it is a component that reads untrusted text and then acts on a board. So the
+design starts from reach, not from sanitisation: the smallest set of things we can touch, enforced by
+tests rather than by intent.
+
+Related: [`API.md`](API.md) (the surface), [`ARCHITECTURE.md`](ARCHITECTURE.md) § 16 (the section this
+file expands), [`COMPATIBILITY.md`](COMPATIBILITY.md) (host evidence), [`TESTING.md`](TESTING.md) (which
+claims are executed somewhere).
+
+## Reach, stated exactly
+
+| Resource | Access | Enforcement |
+| --- | --- | --- |
+| Hermes Kanban database | **Read-only.** `sqlite3` URI with `mode=ro`, plus a column allow-list; `tasks.body`, `workspace_path`, `claim_lock` and friends are excluded (`kanban_view.EXCLUDED_COLUMNS`) | Integration tests assert the excluded columns are absent from payloads; a byte-identical board file after every sweep is asserted, not assumed |
+| Kanban *writes* | Only through five host agent tools: `kanban_create`, `kanban_comment`, `kanban_link`, `kanban_request_review`, `kanban_unblock` | `orchestrator/actions.py` is the only module that dispatches them; the host owns the approval path for those tools |
+| Our own database | Read-write, `<hermes home>/plugin-data/hermes-orchestrator/data.db` (host-managed per `plugins/plugin_storage.py`) | Migrations own the schema; every statement is parameterised — no user text reaches SQL as syntax |
+| Hermes cron | `cron.plugin_api.ensure_named_job` / `agent_scheduling_allowed`, **only** from a confirmed `advisor_job` enable | Import happens inside the call, never at module load; the answer (including the failure) is written to `policy_decision` |
+| Hermes profiles | `hermes_cli.profiles.list_profiles`, read-only, degraded and labelled when absent | `orchestrator/registry.py` |
+| Network | **None.** No listener, no client, no telemetry | `tools/check_imports.py` forbids `socket`, `urllib`, `http`, and also `subprocess`, `threading`, `multiprocessing`, `asyncio`, `shutil` — in *every* shipped file, CI-gated |
+| Filesystem beyond our own data dir | Nothing by design; the board path is resolved by the host (`kanban_view.board_path`) | No path is hardcoded; `HERMES_ORCHESTRATOR_DATA` is the documented override used by tests |
+| Secrets | We neither store nor request any. Authentication of `/api/plugins/*` is the host web server's, and we add no token of our own | `API.md`; nothing in our schema has a credential column |
+
+## Trust boundaries
+
+**Task titles, board names, comments, hook payloads and agent output are untrusted input.** They arrive
+from profiles we do not control and, in a multi-agent fleet, from text another model wrote. Three rules
+follow:
+
+* We never read `tasks.body`, so the marker text and any instruction inside a task description never
+  enter our process at all. Re-binding a lost create rests on the deterministic title recorded in
+  `node_task_intent`, and an ambiguous match is refused instead of guessed.
+* We quote, we do not execute. Findings embed observed text in quotes (`f"{quote!r}"`); nothing we read
+  from a board becomes a tool argument except through a fixed verb with a fixed parameter set.
+* A detector's conclusion never becomes an action by itself. The advisor writes attention rows, attempt
+  rows, events and decisions — recovery is *proposed* with `executed: false`, and the two verbs that
+  could act (`create_tasks`, `handoff`) require their own door.
+
+**An agent calling a tool is not a person.** `explicit_user_confirmation` is unreachable from the tool
+door, so Manual mode answers with the unmet requirement instead of accepting a model's word. The advisor
+and any agent caller are refused the scheduling action in every mode. Pausing is RPC-only for the same
+reason: there is no `orchestrator_set_pause`.
+
+**The one cron job is the user's clock.** Nothing is scheduled at plugin load, when the dashboard half
+imports, or when a workflow is created. `advisor_job` with `action=describe` installs nothing; `enable`
+requires a confirmed click, asks the host for the job idempotently by the exact name
+`hermes-orchestrator-advisor`, and its prompt states that the job is read-only and must not create, edit,
+reassign or dispatch Kanban tasks. If registration fails after the host created a row, the failure names
+the exception type and quotes the row it returned — a half-created job must be visible, because it will
+keep firing.
+
+## Audit
+
+Every decision, including denials, lands in `policy_decision` with the action, mode, allowed flag, reason
+(listing unmet requirements and breached limits) and context. Kanban writes additionally carry an
+idempotency key and an effect read-back. The advisor logs its own cost per sweep (`board_reads`, our
+reads and writes) into the event payload, so "what did the autonomy loop do and what did it cost" is
+answerable from our database alone.
+
+## Privacy
+
+Event payloads pass through `orchestrator/events.py::redact` before storage: keys matching known secret
+and credential markers are removed, free text is length-bounded, and nested values are reduced to scalars
+so a host row cannot smuggle a document into our log. We store no prompt text, no task bodies, and no
+conversation content.
+
+## Known security gaps (not fixed in 0.1.0)
+
+1. **No live write path has ever been exercised.** No write has ever run against a real board, and
+   `ensure_named_job` has never been called, so no cron job has been created from this plugin. One
+   *read-only* live measurement exists: the cron-door probe inside the installed Hermes 1.0.2 tree reported
+   the door open (`available: true`, `ensure_named_job` present, `agent_scheduling_allowed: false` — a flag
+   that governs a cron run chaining further jobs, not our registration). Everything else rests on
+   file-and-line evidence and stubs, which proves our handling, not the host's behaviour
+   (`TESTING.md` § *What was measured on the installed host*).
+2. **Append-only means unbounded.** The event log has no retention or rotation policy yet, so a long-lived
+   gateway accumulates rows — and a board with sensitive titles accumulates copies of them in our log.
+   Until retention exists, treat `data.db` as holding board metadata.
+3. **Authorisation is the host's.** If the operator exposes the dashboard, our read routes are as
+   reachable as the host's own; we cannot add an auth layer the host does not ask for, and we do not.
+4. **No integrity attestation.** Revisions are content-hashed, but there is no signed manifest of the
+   shipped files; verifying a tampered install means comparing against the repository.
+5. **Desktop bundle trust.** The pane runs in the Desktop renderer with the SDK's privileges. We keep the
+   externals list to `@hermes/plugin-sdk` and `react` (checked from the esbuild metafile by
+   `desktop/check-externals.mjs`) so the bundle provably imports nothing else, but we do not ship a
+   content hash the user can verify.
+
+## Reporting a vulnerability
+
+Use GitHub's *Report a vulnerability* form on
+[`github.com/Noa3/hermes-orchestrator`](https://github.com/Noa3/hermes-orchestrator) rather than a public
+issue, so the report is private until a fix exists. Include the output of
+`GET /api/plugins/hermes-orchestrator/preflight` (it states what was actually probed, with evidence) and
+the plugin version from `GET /health`. We treat "this plugin could write something it should not" as a
+vulnerability even when the write succeeded — that is the class of bug this design is most exposed to.

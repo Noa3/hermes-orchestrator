@@ -1,0 +1,120 @@
+# Changelog
+
+All notable changes to Hermes Visual Orchestrator are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
+`backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
+
+## 0.1.0 — 2026-12-14
+
+First public release. The plugin works with **zero extra infrastructure**: no Redis, no queue, no second
+server, no third-party Python dependency. Standalone is the default; the Distributed and Hybrid shapes are
+documented as optional extensions of the same core, not shipped as features.
+
+### Added
+
+* **Plugin package** (`backend/`) — `register(ctx)` registers the read-only HTTP surface, the RPC methods
+  and the agent tools; the module-level `router` never calls `ctx.*`, and nothing is scheduled, dispatched
+  or spawned at load. Standard library only, host imports restricted to an allow-list that CI enforces.
+* **Own state store** (`backend/orchestrator/db.py`, `migrations.py`, `store.py`) — WAL SQLite in the
+  host-managed plugin data directory, forward-only migrations, immutable content-hashed workflow
+  revisions with optimistic revision checks (`StaleRevisionError`), and an append-only event log with
+  payload redaction.
+* **Autonomy policy engine** (`policy.py`) — one table for `mode × caller × action` (Manual, Assisted,
+  Unattended; the advisor and a tool-calling agent are distinct callers), explicit requirements such as
+  `explicit_user_confirmation`, limits per workflow, and a `policy_decision` record for every decision
+  *including denials*. Default mode is Manual.
+* **Graph validator** (`validate.py`) — acyclicity, reachability, fan-out, depth, assignee and board
+  binding checks; any `error` finding blocks task creation rather than warning about it.
+* **Read-only Kanban view** (`kanban_view.py`) — board opened with the SQLite URI in `mode=ro`, a column
+  allow-list that excludes `tasks.body` and the claim/lock columns, and `BoardUnavailable` instead of an
+  empty answer when the board cannot be read.
+* **Agent registry** (`registry.py`) — host profiles as capability, board assignees as presence, degraded
+  and labelled when the profile API is absent.
+* **Mutation engine** (`actions.py`) — the five host tools only (`kanban_create`, `kanban_comment`,
+  `kanban_link`, `kanban_request_review`, `kanban_unblock`): create-and-bind a plan's tasks, hand off work
+  with the four verbs the host actually offers, answer a Needs Attention item on the task that raised it,
+  and pause/resume *this plugin's* next step. Idempotency ledger with replay, effect read-back, refusal
+  sentences shown verbatim, and an `Origin` that records which door the call came through.
+* **Needs Attention queue** (`attention` table + `/attention`) — deduped on
+  `(workflow_id, node_id, cause_class)`, each item carrying the problem, the observed cause, what was
+  tried and the options a human can act on.
+* **Reconciler** (`reconcile.py`) — read-only drift between a head revision and the board it pins, with
+  cause classes `task_gone`, `unbound_node`, `intent_not_landed`, `intent_ambiguous`, `orphan_task`,
+  `board_unreachable`, node projections derived from the nine real Kanban statuses, and a repair that is
+  *offered* only when the evidence is unambiguous.
+* **Advisor** (`advisor.py`) — seven blocker detectors (`stalled_run`, `blocked_too_long`,
+  `failed_attempt`, `unbound_node`, `contract_unmet`, `policy_breach`, `silent_degradation`), bounded
+  recovery with one automatic attempt per `(node, cause class)`, a per-node cap and a global per-workflow
+  budget, and hard stop into Needs Attention. **The advisor never writes to Kanban, never dispatches and
+  never pauses**; recovery is proposed with `executed: false` and executed only through a permitted door.
+  Each sweep logs its own cost.
+* **Cron door** — exactly one named job, `hermes-orchestrator-advisor`, created idempotently through
+  `cron.plugin_api.ensure_named_job` **only** from a confirmed `advisor_job` enable. Nothing is scheduled
+  at load; `describe` installs nothing; refusals are recorded.
+* **HTTP surface** — thirteen GET routes under the host's `/api/plugins/hermes-orchestrator` mount,
+  including `/drift` and `/advisor`; a `false` answer always carries `error` and `gaps`, degradable routes
+  answer 503 rather than 200-with-nothing, and `honesty` states what the answer is evidence *of*.
+* **Plugin RPC** — eleven methods under `plugin.hermes-orchestrator.*`: `status`, `events`, `preflight`,
+  `create_tasks`, `handoff`, `attention_reply`, `pause`, `reconcile`, `advisor`, `advisor_run`,
+  `advisor_job`.
+* **Agent tools** — seven `orchestrator_*` tools, four read-only and three write doors that cannot reach
+  `explicit_user_confirmation`.
+* **Desktop pane** (`desktop/`) — an **Orchestrator** entry in the Desktop sidebar: workflow graph with
+  live node states, event log, Kanban board with import preview, agent registry, session tables, and the
+  Needs Attention queue with its four write verbs behind ticked acknowledgements. `react` and
+  `@hermes/plugin-sdk` stay external; `desktop/check-externals.mjs` proves it from the esbuild metafile
+  instead of grepping the bundle.
+* **Tooling** — `tools/gen_manifest.py` (single source of the shipped file set, `--check` in CI),
+  `tools/check_imports.py` (import gate: no `socket`, `urllib`, `http`, `subprocess`, `threading`,
+  `multiprocessing`, `asyncio`, `shutil`), `install.sh` for both halves with `--dry-run`.
+* **Tests** — 206 stdlib-unittest tests (`TESTING.md` has the mandated matrix, including the categories
+  this release does *not* cover), and `.github/workflows/ci.yml` running every gate plus a real install
+  into a temporary `HERMES_HOME`.
+* **Documentation** — `ARCHITECTURE.md` (invariants I1–I9 as normative), `COMPATIBILITY.md` and
+  `PLUGIN_MINING.md` (file-and-line evidence for every host claim), `API.md`, `SECURITY.md`, `TESTING.md`,
+  `TROUBLESHOOTING.md`, `PLAN.md`, `THIRD_PARTY_NOTICES.md`, and this file.
+
+### Fixed
+
+* `reconcile.sweep_workflow` returned a short dict for an unknown workflow id, so `reconcile.sweep` raised
+  `KeyError: 'repairs'` and a mistyped id became a 500. The unknown id is now reported, and `GET /drift`
+  answers **404** instead of an empty 200 that would read as a healthy board.
+* `events.redact` recursed into mappings but not into scalars inside sequences, so a host row could carry a
+  document into the event log. Values are now reduced to bounded scalars at any depth.
+* The externals check scanned bundle *text* for import specifiers and could pass a bundle that imported
+  something new. It now reads the esbuild metafile (`135badc`).
+
+### Known gaps in 0.1.0 — read this before calling it a control centre
+
+* **No live write path has been exercised.** No write has ever executed against a real `~/.hermes` board,
+  and `ensure_named_job` has never been called, so no cron job has ever been created by this plugin. One
+  read-only measurement was taken inside the installed Hermes 1.0.2 tree on 2026-12-14: the cron-door probe
+  reported `available: true` with `ensure_named_job` present and `agent_scheduling_allowed: false`, and
+  `available: false` from a bare system interpreter where `cron.plugin_api` cannot import (`TESTING.md`).
+  Everything else rests on file-and-line evidence plus stubs. The first live smoke test is a milestone, not
+  a formality.
+* **No visual workflow editor.** The pane renders the graph and its live states; editing a revision from
+  the UI does not exist. Revisions are created through the backend, and there is no fake "edit" affordance.
+* **No advisor UI.** Advisor findings land in the same Needs Attention queue the pane already lists, but
+  `/advisor`, `advisor_run` and `advisor_job` have no button. Shipping a button whose handler has never
+  been exercised in a browser is the one thing the specification forbids twice.
+* **No DOM/UI test.** The desktop half is gated by `tsc --noEmit`, the build and the externals check.
+  `TESTING.md` category 12 states the gap and what closing it takes.
+* **No autonomy toggle.** The stored mode is read from the plugin's own database and defaults to Manual;
+  there is no endpoint and no control for switching modes.
+* **No event retention.** The log is append-only with no rotation or pruning.
+* **No WebSocket push.** The pane polls with a cursor because the host gives a plugin no outbound event
+  channel and emits no `kanban.*` gateway events (`COMPATIBILITY.md`); the polling interval is visible in
+  the UI.
+* **Single-gateway.** One gateway process per Hermes home; two writing the same plugin database is not
+  supported.
+* **Assisted handoff is refused from the UI door** because its requirement
+  (`advisor_recommendation`) cannot be satisfied by a click. The verb exists; the door does not reach it.
+
+## Policy for later releases
+
+Migration 4 and up must ship with an upgrade test (`TESTING.md` category 14). Any new write verb needs its
+door, its refusal text, its idempotency key and a test that the agent tool door cannot confirm it. Anything
+that changes a host contract needs the evidence line updated in `COMPATIBILITY.md` first, because the
+document — not this changelog — is what keeps us from inventing Hermes APIs.

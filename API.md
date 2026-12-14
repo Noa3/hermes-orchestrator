@@ -1,0 +1,137 @@
+# API — every door this plugin opens, and what each one refuses
+
+Generated-by-hand from the code: the tables below are the declared surface in
+`backend/orchestrator/api.py` (`ROUTES`), `backend/orchestrator/rpc.py` (`RPC_METHODS`) and
+`backend/orchestrator/tools.py` (`TOOLS`). `tests/test_package.py` and
+`tests/test_phase4_surface.py::test_declared_names_have_handlers_behind_them` fail if a name is
+documented, declared or registered without the others, so this file cannot drift silently.
+
+Identity: plugin id `hermes-orchestrator`, version `0.1.0` (`backend/orchestrator/version.py` is the
+single source; `plugin.yaml` and the manifest are generated from it). HTTP mount prefix
+`/api/plugins/hermes-orchestrator` — chosen by the host, which includes our router at that prefix
+(`hermes_cli/web_server_dashboard.py:1478`). RPC wire names are `plugin.hermes-orchestrator.<name>`
+because the host forces the namespace (`hermes_cli/plugin_rpc.py:18`). No port, no socket, no host
+address is ever ours.
+
+## Response contract
+
+Every builder returns a JSON object with at least:
+
+| Key | Meaning |
+| --- | --- |
+| `ok` | `true`/`false`. A `false` always carries `error` and usually `gaps` |
+| `plugin_version` | So a stale pane cannot be mistaken for a current backend |
+| `gaps` | What this answer could not establish, in plain sentences |
+| `honesty` | `{evidence, gaps, confidence}` — `confidence` is `observed`, `read` or `inferred` |
+| `writes` | On read models: literally what the call did not write, so the docs cannot oversell a GET |
+
+A route marked *degradable* answers **503** with `gaps` when a host read it depends on is unavailable.
+It does not answer 200 with an empty picture — an empty list that means "I could not look" is the most
+convincing lie an orchestrator can tell.
+
+## HTTP — read-only, by design rather than by phase
+
+| Method | Path | Params | Answers |
+| --- | --- | --- | --- |
+| GET | `/health` | — | Liveness and version; opens no database |
+| GET | `/status` | `workflow_id`, `preflight` | All workflows (or one): mode, event totals, a fresh read of the bound Kanban tasks |
+| GET | `/events` | `after`, `limit`, `workflow_id`, `types` | One page of the append-only event log plus the cursor to continue from |
+| GET | `/preflight` | — | Capability probe with evidence and fallbacks; nothing claimed that was not run |
+| GET | `/workflows` | — | Same read model as `/status` without the per-workflow detail |
+| GET | `/workflows/{workflow_id}` | — | Head revision, graph, stored policy, projection |
+| GET | `/workflows/{workflow_id}/validate` | `caller` | Re-validate the head revision with live probes. **422** when the graph is invalid, **404** when the workflow or its revision is missing |
+| GET | `/agents` | — | Host profiles as capability, board assignees as presence (degradable) |
+| GET | `/board` | `board`, `status`, `assignee`, `limit`, `preview` | Read-only Kanban page plus what an import would validate into (degradable) |
+| GET | `/policy` | `mode` | The autonomy table as the engine enforces it, plus stored policies |
+| GET | `/attention` | `workflow_id`, `state`, `limit` | Needs Attention items, each with a live read of the task it points at |
+| GET | `/drift` | `workflow_id`, `board` | Plan-vs-board drift. **404** for an unknown workflow id, **503** when a board or our own database cannot be read (degradable) |
+| GET | `/advisor` | `workflow_id`, `limit` | Last sweep with its cost, open items by cause class, spent recovery budget, and whether the host's cron door exists (degradable) |
+
+There is no POST/PUT/DELETE route, and that is a decision, not a missing phase. Mutations belong to
+`ctx.register_rpc`: it is the channel the desktop actually uses, the one whose `session_id` we can audit,
+and the only door the host documents for a plugin acting on a user's behalf. A mutation route here would
+be a second write surface behind authentication we do not control and without the click that `confirmed`
+stands for (`ARCHITECTURE.md` § 3, § 16).
+
+## Plugin RPC — `plugin.hermes-orchestrator.<name>`
+
+Handlers are called as `handler(params, *, session_id, **kwargs)` and must return JSON.
+
+| Name | Kind | Params | Notes |
+| --- | --- | --- | --- |
+| `status` | read | `workflow_id?`, `include_preflight?` | Same builder as `GET /status` |
+| `events` | read | `after`, `limit`, `workflow_id?`, `types?` | Cursor is ours, not the board's |
+| `preflight` | read | `persist?` | Capability probe. Over HTTP it never persists; over RPC the snapshot may be stored (`persist`, default true), because that is the mutation-capable door |
+| `create_tasks` | **write** | `workflow_id`, `confirmed` | Creates the Kanban tasks a validated revision describes, for nodes that have none. Refuses in Manual mode without `confirmed`; refuses to create anything when the validator reports an error; replay-safe per idempotency key |
+| `handoff` | **write** | `workflow_id`, `verb` (`comment`/`link`/`review`/`unblock`), `node_id` or `kanban_task_id`, payload, `confirmed` | Only ever against a task bound to this workflow; the four verbs are the four the host actually offers |
+| `attention_reply` | **write** | `attention_id`, `text`, `resolve?`, `confirmed` | Posts a `kanban_comment` on the exact task that raised the item. Needs a task-bound item and a live host tool |
+| `pause` | **write** | `workflow_id`, `paused`, `reason?`, `confirmed` | Ours only: it stops *this plugin* from taking its next step; ready tasks keep being dispatched by Hermes |
+| `reconcile` | read | `workflow_id?`, `board?` | Drift report, nothing repaired |
+| `advisor` | read | `workflow_id?`, `limit?` | The advisor's own read model |
+| `advisor_run` | **write (ours only)** | `workflow_id?`, `confirmed` | Runs one sweep now. Writes attention items, attempts, events and decisions — never a Kanban row, never a dispatch. Refusal text: `confirmed is required: a sweep reads the board again and opens Needs Attention items in our own log (it never edits a Kanban task)` |
+| `advisor_job` | read / **write (host cron)** | `action` (`describe`/`enable`), `confirmed` | `describe` installs nothing and returns the exact name, schedule, prompt and toolsets the job would have. `enable` is the only path to a cron job in this plugin, is idempotent by name, and writes its answer — including the refusal and the reason — into `policy_decision` under workflow id `global` |
+
+`advisor_job` has no `disable` verb. Removing a job is the user's act in the host's own cron surface; we
+do not delete rows another component owns.
+
+`confirmed` is only meaningful behind a button that stated its effect. An agent tool cannot produce it
+(see below), and the mode check happens server-side regardless of what the caller claims.
+
+## Agent tools — `orchestrator_*`
+
+The host's tool registry has no namespace mechanism, so isolation is by name prefix. Seven tools:
+
+| Tool | Effect | Door note |
+| --- | --- | --- |
+| `orchestrator_status` | read | — |
+| `orchestrator_events` | read | — |
+| `orchestrator_validate_revision` | read | Reports the same findings the RPC would act on |
+| `orchestrator_reconcile` | read | Drift only; states that a repair needs a sweep and creation needs its own verb |
+| `orchestrator_create_tasks` | write | Refuses in Manual mode and names `explicit_user_confirmation` as the unmet requirement, because a model calling a tool is not a person pressing a button |
+| `orchestrator_handoff` | write | Same refusal rule; only the four host verbs, only bound tasks |
+| `orchestrator_reply_attention` | write | Same refusal rule |
+
+There is deliberately no `orchestrator_set_pause` and no `orchestrator_advisor_run`: both require evidence
+of a human decision that a tool call cannot supply. Registering a tool whose happy path an agent can
+never reach would be the fake button the specification forbids.
+
+## Advisor vocabulary
+
+Detectors (`orchestrator.advisor.DETECTORS`) — one cause class each, used as the Needs Attention dedupe
+key together with `node_id`:
+
+`stalled_run`, `blocked_too_long`, `failed_attempt`, `unbound_node`, `contract_unmet`, `policy_breach`,
+`silent_degradation`.
+
+Reconciler cause classes (`orchestrator.reconcile`): `task_gone`, `unbound_node`, `intent_not_landed`,
+`intent_ambiguous`, `orphan_task`, `board_unreachable`.
+
+Events this plugin appends (all `orchestrator.*` except the Kanban hooks it records verbatim):
+
+| Type | Written when |
+| --- | --- |
+| `orchestrator.advisor.sweep` | End of an applying sweep; payload carries `cost`, `summary`, `workflow_ids`, `apply` and `source` is the trigger (`cron` or `ui`) |
+| `orchestrator.observation.blocked` | First time we see a bound task blocked — our own clock for "blocked too long", because we do not own a status timestamp |
+| `orchestrator.attention.opened` | A Needs Attention item opened (or found already open, which is how dedupe becomes visible) |
+| `orchestrator.recovery.proposed` | A bounded recovery the advisor *proposes*; `executed: false`, always, from the advisor |
+| `orchestrator.advisor.job_enabled` / `orchestrator.advisor.job_refused` | The outcome of a confirmed `advisor_job` enable, including the host's error type and the row it returned |
+| `kanban.task.claimed`, `kanban.task.blocked`, `kanban.worker.exited`, `kanban.worker.stale_claim` | Host hooks, stored as observed with payload redaction applied |
+
+`GET /advisor` returns `last_sweep` (trigger, time, cost, summary), `open_items`, `open_by_cause`,
+`recovery_budget` per workflow (`used`, `per_node`, `per_node_cause`, caps, mode, whether unattended is
+on), `job` (what `describe` shows), `cron_door` (`available`, `ensure_named_job`,
+`agent_scheduling_allowed`, `detail`, `gaps`) and `meaning` — one sentence saying why an empty findings
+list is not proof of health.
+
+## What is not an API
+
+* No WebSocket and no server-push event: `ctx.socket` is inbound-only without a `@router.websocket` we
+  do not mount, and the host emits no `kanban.*` gateway events (`COMPATIBILITY.md` § *Push, stated
+  exactly*). The pane polls with a cursor, and says so in the UI.
+* No endpoint that changes the autonomy mode. The stored default is Manual; changing it means editing the
+  plugin's own database. A "become autonomous" button is not shipped in 0.1.0, on purpose.
+* No endpoint that creates, edits, reassigns, dispatches or deletes a Kanban task beyond the verbs above,
+  and there is no general re-assign verb because the host has none — `kanban_request_review(reviewer=…)`
+  is the closest thing and we call it only as `review`.
+* No token, cookie or credential endpoint: authentication and authorisation of `/api/plugins/*` belong to
+  the host web server, which sits in front of us.

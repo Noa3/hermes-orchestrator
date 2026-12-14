@@ -1,0 +1,96 @@
+# TESTING — the mandated matrix, and what is honestly not covered
+
+Two rules govern this file. The first is the spec's: a test may only claim what it actually executed.
+The second follows from the plugin's purpose: a control plane that cannot say what it did not verify is
+worse than no control plane, so the gaps below are as detailed as the coverage.
+
+## Running it
+
+Nothing here needs a Hermes install, a network, or a second process. The suite points the package at a
+scratch data directory through the documented offline fallback
+(`HERMES_ORCHESTRATOR_DATA`, `backend/orchestrator/paths.py`), and every "board" is a SQLite file the
+test itself writes with the host's real column names.
+
+```bash
+python3 -m compileall -q backend tools tests        # syntax of every shipped file
+(cd tests && python3 -m unittest discover -s . -t .) # the whole suite, stdlib unittest only
+python3 tools/check_imports.py                      # import gate: no sockets, no threads, no unknown hosts
+python3 tools/gen_manifest.py --check               # shipped-file manifest must match the tree
+npm --prefix desktop ci && npm --prefix desktop run typecheck
+npm --prefix desktop run build                      # esbuild bundle
+npm --prefix desktop run check                      # externals gate, read from the esbuild metafile
+bash install.sh --dry-run                           # packaging + copy plan, writes nothing
+```
+
+`.github/workflows/ci.yml` runs exactly these, plus a real `install.sh` into a temporary `HERMES_HOME`
+so the installer is exercised rather than described. There is no `pip install` step anywhere: the
+backend has zero third-party dependencies, and the desktop dev dependencies are pinned
+(`desktop/package.json`).
+
+Current verified state on `main`: **206 tests, OK**; import gate **39 files, no forbidden or unlisted
+imports**; manifest check silent (matching); `install.sh --dry-run` reports **27 files** and writes
+nothing; desktop `tsc --noEmit`, `build` and `check` green.
+
+## The matrix
+
+Each row is a category the specification mandates. "Where" names the files that carry it today; a row
+whose evidence does not exist says so instead of pointing at a lookalike.
+
+| # | Category | What it has to prove | Where | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Unit — pure logic | Autonomy table (mode × caller × action), limits arithmetic, graph validation rules, node-state derivation from the nine real Kanban statuses, redaction, idempotency keys, revision hashing, timestamp/age math, recovery allowance | `test_policy.py` (10), `test_validate.py` (18), `test_events.py` (6), `test_idempotency.py` (6), `test_store.py` (9), `test_advisor.py` (`PureMath`) | Tested |
+| 2 | Integration — our database and a real board file | Workflows, revisions, bindings, intents, attention items and projections written and read back through the public API only, against a SQLite board with the host's column names | `test_actions.py` (38), `test_reconcile.py` (23), `test_advisor.py` (`Sweeps`), `test_attention_view.py` (11), `test_views_phase2.py` (10) | Tested |
+| 3 | Invariant I2 — Kanban is never written by us | Byte-identical board file after a reconcile, after an advisor sweep, and after a refused write; no `UPDATE`/`INSERT` against a board connection anywhere | `test_reconcile.py`, `test_advisor.py`, `test_phase4_surface.py::test_rpc_sweep_runs_on_a_confirmed_click_and_leaves_the_board_byte_identical` | Tested |
+| 4 | Invariant I3 — one state, not three | The REST route, the RPC handler and the agent tool return the same body for the same question; declared names have handlers and handlers have names | `test_phase4_surface.py` (20) | Tested |
+| 5 | Autonomy and door honesty | An agent tool can never produce `explicit_user_confirmation`; denials are recorded with the unmet requirement; the advisor's caller is denied scheduling in every mode; recovery beyond the budget is refused | `test_policy.py`, `test_actions.py`, `test_advisor.py` (caller matrix, budget exhaustion) | Tested |
+| 6 | Bounded recovery (§ 11) | At most one automatic recovery per `(node, cause class)`, a per-node cap from `max_automatic_retries`, a global per-workflow budget, hard stop into Needs Attention, and `max_automatic_retries=0` by default meaning "never" | `test_advisor.py` (`PureMath` + budget tests) | Tested — as *proposals*: the executed half is category 11 |
+| 7 | Blocker detection (§ 11) | All seven cause classes fire on their own evidence and stay silent without it: `stalled_run`, `blocked_too_long`, `failed_attempt`, `unbound_node`, `contract_unmet`, `policy_breach`, `silent_degradation`; dedupe on `(node, cause class)`; an open item quiets the detector that caused it | `test_advisor.py` | Tested |
+| 8 | Privacy and read hygiene | `tasks.body` and the excluded columns never appear in a payload; hook payloads are redacted before storage; the import gate forbids `socket`, `threading`, `multiprocessing`, `subprocess`, `asyncio`, `shutil`, `urllib`, `http` | `test_views_phase2.py`, `test_events.py`, `tools/check_imports.py` | Tested |
+| 9 | Contract / packaging | Manifest and `plugin.yaml` agree with the tree and with `version.py` (one version constant); hidden dashboard tab ships no orphan bundle; the HTTP surface stays GET-only; the bundle imports nothing outside the allow-listed externals | `test_package.py` (19), `test_phase4_surface.py`, `desktop/check-externals.mjs` | Tested |
+| 10 | Install path | `install.sh` places both halves; CI runs it for real into a temp `HERMES_HOME` and asserts the files land where the host reads them | `.github/workflows/ci.yml`, `install.sh` | Tested in CI |
+| 11 | Live host end-to-end | A real `kanban_create` from a confirmed click, real hooks firing, real `cron.plugin_api.ensure_named_job`, real worker exits | one read-only probe, run by hand (section below) | **Partial; the write half is unrun.** The cron door was probed inside the installed Hermes tree and reported the door open. `ensure_named_job` has never been called, no write has ever touched a real board, and no hook has ever fired in this plugin. The suite's cron path runs against a stubbed module (`test_advisor.py::CronDoor`), which proves our handling, not the host's behaviour |
+| 12 | Desktop UI behaviour | The pane renders, a click sends the right params, a failure shows the refusal text | `tsc --noEmit` + the externals gate only | **Gap.** No DOM harness exists in this repo, so there is no UI test and the status is `Implemented`, not `Tested`. Closing it means adding a jsdom/playwright harness and a component test per verb |
+| 13 | Concurrency and reload (§ 15) | WAL busy-retry path, idempotent replay of the same key, no state lost across a plugin reload | `test_idempotency.py`, `db.is_lock_error` branches | Partial — replay and lock classification are unit-tested; two processes contending one database is not |
+| 14 | Migration upgrade | A database from an older migration applies forward without losing rows | `migrations.apply_migrations` on a fresh file | Gap — there is only one schema generation to upgrade *from*; the test arrives with migration 4 |
+| 15 | Scale | A board larger than the 500-task listing cap | the cap is asserted as a stated gap in `reconcile.sweep` honesty | Gap — deliberately not simulated; "not in the page we read" is reported as such rather than as "task deleted" |
+
+## What was measured on the installed host
+
+On 2026-12-14, against this machine's Hermes 1.0.2 install (`/opt/hermes-agent`; `install-stamp.json`
+`displayVersion: 1.0.2`, built 2026-12-12, AUR/pacman), a narrow **read-only** probe was run by hand. It
+imported `cron.plugin_api`, called `agent_scheduling_allowed()`, and read the plugin's own `describe_job()`.
+It did not call `ensure_named_job`, did not open a board, and did not open the plugin's own database, so
+nothing was written anywhere.
+
+| Interpreter | `advisor.probe_cron_door()` |
+| --- | --- |
+| `/opt/hermes-agent/venv/bin/python` — the runtime the gateway actually uses | `available: true`, `ensure_named_job: true`, `agent_scheduling_allowed: false`; signature confirmed live as `ensure_named_job(name, *, prompt, schedule, repeat=None, deliver=None, enabled_toolsets=None, home=None) -> dict` |
+| bare system `python3` | `available: false`, detail `cron.plugin_api is not importable here (ModuleNotFoundError: No module named 'ruamel')` |
+
+Two conclusions the release docs now carry instead of a guess. The Unattended clock is reachable from a
+gateway process but not from an arbitrary interpreter, so `available: false` is a normal answer to read, not
+a bug to chase. And `agent_scheduling_allowed: false` on that profile is *not* the plugin's gate: the flag
+decides whether a cron run may schedule further cron jobs, while our registration is one confirmed call from
+the UI door. The probe reports the flag and never overrides it.
+
+Full `/preflight` was deliberately **not** run there. It opens the plugin's own storage through the host
+resolver, which would create a directory in the live Hermes home, and a probe that claims to be read-only
+should stay read-only. That measurement belongs to the first real install.
+
+## Reading the statuses
+
+*Tested* means the listed file asserts it, on this machine and in CI. *Partial* and *Gap* mean what they
+say. `PLAN.md` uses the same discipline for steps; the desktop pane is `Implemented` for exactly reason
+12.
+
+Nothing in this suite opens a socket, spawns a process, reads `~/.hermes`, or writes outside its own
+temporary directory. That is not a style preference: the plugin claims it needs no extra infrastructure
+and touches nothing it does not own, and the tests are where that claim is either true or embarrassing.
+
+## Adding a test
+
+Name the invariant or the section in the docstring, and prefer a fixture that could fail. The board
+fixtures in `test_reconcile.py`, `test_advisor.py` and `test_phase4_surface.py` each own their own DDL
+on purpose: sibling test modules do not import each other, so discovery order cannot turn a green suite
+red. Commit fixture writes before reading them through a second connection — SQLite write locks do not
+share a transaction.
