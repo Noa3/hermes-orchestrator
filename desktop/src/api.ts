@@ -156,8 +156,8 @@ export type ProjectRow = {
   policy_limits: Record<string, number>
   workflow_count: number
   /** How far this project's plans got (task nodes of each linked plan's head revision, by last observed
-   *  state). `percent` is null when nothing is planned. */
-  progress: {
+   *  state). `percent` is null when nothing is planned. Absent from a backend older than 0.5.1. */
+  progress?: {
     planned: number
     done: number
     active: number
@@ -168,8 +168,9 @@ export type ProjectRow = {
     workflows: Array<{ workflow_id: string; title: string | null; status: string | null; revision: number | null;
       planned: number; done: number }>
   }
-  /** The most recent planning run for this project, or null when it was never planned. */
-  latest_run: {
+  /** The most recent planning run for this project, or null when it was never planned. Absent from a
+   *  backend older than 0.5.0 (gateway not restarted after an update). */
+  latest_run?: {
     run_id: string
     session_id: string | null
     state: 'requested' | 'submitted' | 'failed'

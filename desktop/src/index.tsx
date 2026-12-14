@@ -57,6 +57,7 @@ import { interpolate, pluginLocaleBundles, translate, type Translate } from './i
 import { VERSION } from './version'
 import { parseGraphText } from './payloads'
 import { agentState, runPlanning, type PlanRunResult } from './planRun'
+import { versionSkew } from './versionSkew'
 import {
   fetchActiveSessions,
   fetchStoredSessions,
@@ -1129,15 +1130,19 @@ function ProjectStatus({ project, live, onOpenWorkflow }: {
 }): JSX.Element {
   const t = useT()
   const [openError, setOpenError] = useState<string | null>(null)
-  const p = project.progress
-  const run = project.latest_run
+  // An older backend (gateway not restarted after an update) sends neither field: say "unknown" rather than
+  // crash or draw a 0 % bar. The header notice says why and what fixes it.
+  const p = project.progress ?? null
+  const run = project.latest_run ?? null
   const state = agentState(run, live)
   const session = run?.session_id ?? '—'
-  const pct = p.percent ?? 0
+  const pct = p?.percent ?? 0
 
   return (
     <div style={{ marginTop: '0.35rem' }}>
-      {p.planned === 0 ? (
+      {p === null ? (
+        <div style={{ opacity: 0.75 }}>{t('progress.unknown')}</div>
+      ) : p.planned === 0 ? (
         <div style={{ opacity: 0.75 }}>{t('progress.none')}</div>
       ) : (
         <>
@@ -1181,7 +1186,7 @@ function ProjectStatus({ project, live, onOpenWorkflow }: {
         </div>
       )}
       {openError && <div style={S.empty}>{t('agent.openFailed', { error: openError })}</div>}
-      {p.workflows.length > 0 && (
+      {p !== null && p.workflows.length > 0 && (
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
           {p.workflows.map((w) => (
             <button key={w.workflow_id} type="button" style={S.button} onClick={() => onOpenWorkflow(w.workflow_id)}>
@@ -3107,6 +3112,7 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
   }
   const serving = health.data?.plugin_version ?? null
   const mismatch = serving !== null && serving !== LOCAL_PLUGIN_VERSION
+  const skew = versionSkew(LOCAL_PLUGIN_VERSION, serving)
 
   // The workflow the header's pause control acts on, taken from the same /status read that renders its
   // status. `effectiveId` alone is not enough: after a write the list re-reads and this lookup follows it,
@@ -3147,6 +3153,16 @@ function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
         <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
         <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
       </div>
+
+      {skew !== null && (
+        <div role="status" style={{ ...S.card, marginTop: '0.5rem' }}>
+          <div style={S.cardBody}>
+            {skew.behind === 'backend'
+              ? t('skew.backendBehind', { pane: skew.pane, backend: skew.backend })
+              : t('skew.paneBehind', { pane: skew.pane, backend: skew.backend })}
+          </div>
+        </div>
+      )}
 
       {/* The filing system sits above the panes: a project is what the person manages, so it must be
           reachable from every tab rather than from one of them. */}

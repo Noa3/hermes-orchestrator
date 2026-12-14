@@ -5,6 +5,26 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 0.5.1 — see the project move, and survive an update
+
+### Added
+
+* **Project card shows the live picture.** Progress from the projection (task nodes of each linked
+  plan's head revision by last observed state; never-observed counts as "not started", a project without
+  a plan says so), the planning agent's state from the host's live session list (working / waiting for
+  you / finished its turn / not live / hand-over failed), **Open session** via the host's own
+  `host.openSession`, and **Show plan** into the Graph tab. Re-reads on new events and on the host's
+  `sessions.changed` push; no polling timer.
+* **Version-skew notice.** After an update the pane is new at once, the backend only after a gateway
+  restart. The pane now says which half is behind and the one step that fixes it, and the project card
+  reads "unknown" instead of failing on fields an older backend does not send (`desktop/src/versionSkew.ts`).
+* **`npm test` runs every pane test**, discovered by file name, and CI runs it (it ran none before).
+
+### Fixed
+
+* Deleting a project now also removes its project-scoped setting overrides and planning runs (rows of
+  ours that would otherwise be unreadable and revive on id reuse). Plans and global settings stay.
+
 ## 0.5.0 — describe it, and an agent plans it
 
 The user path is now: give a project a name and a description of what you want, press **Plan & build**,
