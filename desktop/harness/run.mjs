@@ -582,6 +582,7 @@ async function scenario(page, base, seeded) {
     const open = (await statusOf()).emergency.open
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`!!(${byText('button', 'Notstopp')})`, 10000)  // drawn once /status answered
     await page.click(byText('button', 'Notstopp'))
     await page.waitFor(`document.querySelector('[data-emergency-panel]')`)
     await page.shot('emergency-stop-de.png')
@@ -595,6 +596,7 @@ async function scenario(page, base, seeded) {
     // The way back: the button turns into "resume", and resumes exactly what the stop paused.
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`!!(${byText('button', 'Nach dem Notstopp fortsetzen')})`, 10000)
     await page.click(byText('button', 'Nach dem Notstopp fortsetzen'))
     await page.click(tickFor('/paused: false/'))
     await page.click(sendButton('/pause_all \\(paused: false\\)/'))

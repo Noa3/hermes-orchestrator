@@ -27,9 +27,12 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state: **574 tests, OK** (including real multi-process creates, `tests/test_concurrency.py`); import gate **70 files, no forbidden
-or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**143 pane tests** green; browser harness **56/56**; desktop E2E **green** in the real app.
+Current verified state (1.0.2): **680 tests, OK** (including real multi-process races: creates, the recovery cap,
+*Cards at once* — `tests/test_concurrency.py`, `test_recovery_concurrency.py`, `test_cards_at_once_concurrency.py`);
+import gate **105 files, no forbidden or unlisted imports**; manifest check silent (matching); desktop
+`tsc --noEmit`, `build`, `check` and **159 pane tests** green; browser harness **65/65**; the five scripted desktop
+E2E specs **green** in the real app; the four real-model specs **green** against a local model (below). GitHub CI
+(three jobs) green on the release commit.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
 
@@ -126,18 +129,30 @@ change. When a release adds a schema version, add a fixture from the release bef
 copy of a real database (nine plans, schema 6) was migrated to schema 7 and every view read and serialised; it
 caught the closing report reading stale step states, fixed before the release.
 
-### The autonomous promise with a real model (opt-in)
+### Real models, end to end (opt-in)
 
 ```
 ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:<port>/v1 ORCH_E2E_REAL_MODEL=<model> \
-  npm --prefix desktop run e2e -- --grep real-autonomous
+  npm --prefix desktop run e2e -- --grep 'real-model|real-autonomous|real-multi|real-decision'
 ```
 
-Autonomous in Settings, a project with a description, one *Plan & build* click, then no click: the spec waits
-until every card on the sandbox board is done and a `NOTE.md` exists. Last run (2026-12-15, Strata
-`nvfp4-nvfp4`, local): the agent planned and started one task, the dispatcher handed it to a real worker, the
-worker wrote `hello from the orchestrator` and closed it — 100 %, *Complete* offered, 1.7 min. Use a free
-endpoint; the sandbox sends no API key.
+Scripted models prove the wiring; these four prove that a real model can use it. Each runs in the real Hermes
+Desktop in a sandbox, with Hermes' own dispatcher handing cards to real workers, and proves its claims from the
+board, the stored plan and each bot's own session store (`rig.workerWrites`: a card's scratch workspace is deleted
+when it completes, `kanban_db.complete_task` → `_cleanup_workspace`). Use a free endpoint; the sandbox sends no API
+key. Runs for 1.0.2 (2026-12-15, Strata `nvfp4-nvfp4`, Qwen3.8-Flash-Next NVFP4, local):
+
+| Spec | What a real model had to do | Result |
+| --- | --- | --- |
+| `real-model` | plan one task from a project description; a person starts it; the worker writes `NOTE.md` | passed, 1.1 min |
+| `real-autonomous` | the same in Autonomous: plan **and** start with no click after *Plan & build* | passed, 1.8 min |
+| `real-multi` | two more bots (`writer`, `checker`) with roles: two independent writing steps and a check waiting on both | passed, 2.1 min — both writing cards ran at once, the check after them; the checker read both files and accepted |
+| `real-decision` | the worker must ask a person (`needs_input`), the person answers in Needs Attention | passed, 2.3 min — the question was counted and pointed at with no advisor run; one answer; the card went on |
+
+Their first runs on 1.x failed — on three stale spec assumptions (a moved button, the card's old wording, the
+deleted scratch workspace) and on one product gap: a worker's question was neither shown nor released by an
+answer (fixed in 1.0.2, CHANGELOG). Not yet run with a real model (MASTER_ROADMAP M102-3): a failed task and its
+recovery, a failed review, a gateway restart mid-run, several projects at once, a longer workflow.
 
 ### A real crash in the window that matters
 
@@ -315,7 +330,7 @@ whose evidence does not exist says so instead of pointing at a lookalike.
 | 11g | Live run, real board, dispatched worker | Start → repeated start → pause → resume → Hermes' dispatcher → a worker does the work → complete, through the RPC door the pane uses | the running gateway, plugin in `alpha`, `tools/live_run.py --assignee code --expect-model nvfp4-nvfp4` (the worker runs on a local model: no cost; the tool refuses to create a card for a profile on any other model) | **Run live** (2026-12-14): card `t_15852695` ready → running → done in 50 s; the worker wrote the file with exactly the requested line; the repeated start named no new card (1 binding); pause read `paused`, resume `running`; completion found nothing open. **One step failed:** our projection never saw the card (`never_read`), because nothing of ours observes a card the dispatcher moves — fixed in 0.5.4 (reads lay a fresh board read over the stored rows; completion reads before deciding), with tests that reproduce it. The first attempt was refused before any card existed: in Manual mode the person picks the agent in the same click (`user_choice`), as the pane's per-node start does. **Re-run on 0.5.4, all 15 steps green** (card `t_5c1b1001`, ready → running → done in 98 s): a plain status read — no sweep, no reconcile call — reported the card `done` with the basis "a read-only board read at …", and completion found nothing open and nothing unread |
 | 11f | Live planning hand-over, real gateway | "Plan & build" as the pane sends it — `project_create` → `project_plan_start` → `session.create` → `prompt.submit` → `project_plan_record` — then a real agent turn, and what the Orchestrator tab will show | the running gateway (profile `default`), `tools/live_plan.py --model nvfp4-nvfp4 --provider strata-local` (a local model: no cost); the session is created on that model and checked to report it before the brief is sent | **Run live** (2026-12-14), 11/11: the agent read `CHANGELOG.md`, stored a one-task plan under the project, was refused by V6 for `alpha`, re-stored it for `runa`, validated it (0 errors, 0 warnings) and started nothing (`manual`, 0 bound cards). Its answer surfaced two of our bugs, both fixed in 0.5.3 with tests that reproduce them: V6 answered differently at `define_workflow` (host profiles) and `validate_revision` (board names only), and the write-door probe read the host's real `kanban_list` page as a refusal. Two earlier attempts in the same session stopped before anything was sent — `config.set key=model` is refused on this gateway (`use_session_mutation_model`) and the classic `idempotency_key` is `invalid_params` on its canonical `/api/ws` — which is why the tool sets the model in `session.create` and keys the create on `request_id`, as `planRun.ts` does. Not covered: clicks in the running Desktop, `create_tasks` on the live board, a dispatched worker |
 | 11b′ | Live host writes, isolated | Steps 5–7 above: real `kanban_create`, real `task_links` gating, host promotion on completion, real handover verbs | scratch `HERMES_HOME`, run by hand (rows 11a, 11a′, 11b″) | **Run three times.** What is still not run: the plugin loaded inside Hermes Desktop behind `ctx.dispatch_tool`, a live gateway, a dispatcher spawning a worker for one of our cards, and `ensure_named_job` — the cron path in the suite still runs against a stubbed module (`test_advisor.py::CronDoor`), which proves our handling, not the host's behaviour |
-| 12 | Desktop UI behaviour | The pane renders, a click sends the right params, a failure shows the refusal text | `desktop/harness/run.mjs` (63 checks: the shipped `plugin.js` against the real handlers, clicked headless), `desktop/e2e/` (5 specs in the real Hermes Desktop), `desktop/test/` (158 pure-logic tests, `buttons.test.ts` for disabled-with-a-reason) | **Tested** — the gap this row described is closed: every visible control has a harness check or an E2E step; the screenshots are looked at, because a Wayland capture of the running app is black |
+| 12 | Desktop UI behaviour | The pane renders, a click sends the right params, a failure shows the refusal text | `desktop/harness/run.mjs` (65 checks: the shipped `plugin.js` against the real handlers, clicked headless), `desktop/e2e/` (5 scripted specs in the real Hermes Desktop, plus 4 opt-in real-model specs), `desktop/test/` (159 pure-logic tests, `buttons.test.ts` for disabled-with-a-reason) | **Tested** — the gap this row described is closed: every visible control has a harness check or an E2E step; the screenshots are looked at, because a Wayland capture of the running app is black |
 | 13 | Concurrency and reload (§ 15) | WAL busy-retry path, idempotent replay of the same key, no state lost across a plugin reload | `test_idempotency.py`, `db.is_lock_error` branches, `test_concurrency.py` (real processes on one database and one board: four parallel creates make one card), `test_crash_recovery.py`, the crash E2E | **Tested** — two processes contending one database are real processes, not an in-process fake that is atomic by accident |
 | 14 | Migration upgrade | A database from an older migration applies forward without losing rows | `test_migrations_upgrade.py` (4): a v3 database — older `MIGRATIONS` list **and** older `LATEST_VERSION`, so the old schema is genuinely what gets applied — filled with a workflow, a revision, a policy, a decision and an event, then upgraded to v4; every row survives and still reads back through `store`/`events`, re-running is a no-op, and one bookkeeping row exists per migration | **Tested** — migration 4 (`assignment_choice`) is the second schema generation, which is what made this testable. The gap this row described is closed |
 | 15 | Scale | A board larger than the 500-task listing cap | the cap is asserted as a stated gap in `reconcile.sweep` honesty | Gap — deliberately not simulated; "not in the page we read" is reported as such rather than as "task deleted" |

@@ -8,7 +8,7 @@ in ``PLUGIN_MINING.md`` P11. Nothing else in the tree may hardcode the plugin id
 from __future__ import annotations
 
 PLUGIN_ID = "hermes-orchestrator"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 LABEL = "Orchestrator"
 DESCRIPTION = (
     "Visual multi-agent orchestration over the Hermes Kanban board: workflow DAGs, autonomy "

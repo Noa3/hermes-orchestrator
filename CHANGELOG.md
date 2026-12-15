@@ -5,7 +5,21 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
-## Unreleased (1.0.2 — stability and release validation, MASTER_ROADMAP.md)
+## 1.0.2 — a worker's question reaches you, and real agents prove the path
+
+Stability and release validation (MASTER_ROADMAP.md, milestone 1.0.2). The first runs with a real model since 0.5.x
+— a local model on Strata, four opt-in specs in the real Hermes Desktop — passed: one agent planning and working,
+the same in Autonomous with no click after *Plan & build*, two bots with a parallel step and a check that waits on
+both, and a worker that stops to ask a person. They also found the most important fix of this release: a worker's
+question was neither shown nor released by an answer. Every requirement now has a status with evidence
+(REQUIREMENTS.md § 0). Behaviour that changes for an existing install: *Cards at once* now holds at a start (cards
+beyond it wait, said in the answer and the dry run); validating a started plan no longer calls it invalid; an
+answer to a waiting worker lets its card continue.
+
+Not run for this release: macOS (no machine), the Windows and Ubuntu VM checks (run for 1.0.0; the install path
+changed only by `--check`/`--uninstall` and the install record, which the scratch-home tests cover), the real-model
+scenarios still open in MASTER_ROADMAP M102-3 (a failed task with recovery, a failed review, a gateway restart
+under a real model, several projects at once, a longer workflow).
 
 ### Fixed
 
@@ -32,8 +46,9 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   in the tab and the header, first in the next action, and announced by the desktop notification. A person's
   confirmed answer records it, posts the answer on the card and lets the card continue — not counted as a
   recovery; the same now holds for answering an older stored item. An agent's answer stays a comment
-  (`tests/test_worker_questions.py`, 9 cases, red first; harness check *a worker asks*; the real-model spec answers
-  in Needs Attention). New keys in all nine languages.
+  (`tests/test_worker_questions.py`, 9 cases, red first; harness check *a worker asks*; the real-model spec now
+  answers in Needs Attention and passed: the question was counted and pointed at, one answer, the card went on).
+  New keys in all nine languages.
 * **"Cards at once" did not hold.** The limit a person sets in Autonomy was checked by nobody at the start: at a
   limit of one, one confirmed click on a plan with three independent steps made three cards, Hermes ran all three,
   and the advisor reported the breach afterwards — while the dry run promised "up to 1 at once". A start now makes

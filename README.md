@@ -229,7 +229,7 @@ follows it: light/dark mode, a different theme, and a live accent change repaint
 No pytest, no network, no Hermes install:
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_*.py'   # ~500 tests, under a minute; also runs on Windows
+python3 -m unittest discover -s tests -p 'test_*.py'   # ~680 tests, about two minutes; also runs on Windows
 python3 tools/check_imports.py                         # no sockets/threads/subprocesses; imports allow-listed
 python3 tools/check_names.py backend                   # no call site names something undefined
 npm --prefix desktop run typecheck

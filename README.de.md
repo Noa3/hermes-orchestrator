@@ -248,7 +248,7 @@ färben den Orchestrator-Tab mit um.
 Kein pytest, kein Netz, keine Hermes-Installation nötig:
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_*.py'   # ~500 Tests, unter einer Minute; läuft auch unter Windows
+python3 -m unittest discover -s tests -p 'test_*.py'   # ~680 Tests, etwa zwei Minuten; läuft auch unter Windows
 python3 tools/check_imports.py                         # keine Sockets/Threads/Subprozesse; Importe allow-listed
 python3 tools/check_names.py backend                   # kein Aufruf nennt etwas Undefiniertes
 npm --prefix desktop run typecheck

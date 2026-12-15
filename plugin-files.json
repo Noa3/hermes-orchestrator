@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/gen_manifest.py",
   "plugin_id": "hermes-orchestrator",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "files": [
     {
       "source": "backend/plugin.yaml",
