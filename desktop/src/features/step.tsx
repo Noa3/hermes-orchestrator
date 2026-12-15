@@ -35,7 +35,6 @@ export function StepSummary({ api, workflowId, node, item, why, stateWord, reloa
   const { steps, error: trailError, live } = useWorkerTrail(api, run, taskId, null)
   const [instructing, setInstructing] = useState(false)
   const [text, setText] = useState('')
-  const [ack, setAck] = useState(false)
   const send = useMutation()
   const [openError, setOpenError] = useState<string | null>(null)
   // How long the current attempt has run (or ran): the board's own epoch seconds, on the backend's clock.
@@ -104,7 +103,7 @@ export function StepSummary({ api, workflowId, node, item, why, stateWord, reloa
         {openError && <span style={{ ...S.mono, color: C.textMuted, fontSize: 12 }}>{t('agent.openFailed', { error: openError })}</span>}
         <Button variant={instructing ? 'secondary' : 'outline'} size="sm" type="button" disabled={!taskId}
           title={taskId ? t('step.instructHint') : t('step.instructNoCard')}
-          onClick={() => { setInstructing(!instructing); setAck(false); send.reset() }}>{t('step.instruct')}</Button>
+          onClick={() => { setInstructing(!instructing); send.reset() }}>{t('step.instruct')}</Button>
       </div>
       {instructing && taskId && (
         <div data-instruct style={{ marginTop: '0.5rem' }}>
@@ -114,12 +113,12 @@ export function StepSummary({ api, workflowId, node, item, why, stateWord, reloa
             <>
               <Textarea value={text} rows={3} placeholder={t('step.instructPlaceholder')} aria-label={t('step.instruct')}
                 onChange={(e: { target: { value: string } }) => setText(e.target.value)} />
-              <ConfirmControl ack={ack} onAck={setAck} busy={send.outcome.phase === 'running'}
+              <ConfirmControl busy={send.outcome.phase === 'running'}
                 disabled={text.trim() === '' ? t('step.instructEmpty') : null}
-                buttonLabel={t('send.verb', { verb: VERB.handoff })}
+                buttonLabel={t('step.instruct')}
                 onClick={() => {
                   void send.run(() => api.mutate.handoff({ workflowId, kind: 'comment', nodeId: node.id, taskId,
-                    body: text.trim(), confirmed: true }), VERB.handoff).then(() => { setAck(false); reload() })
+                    body: text.trim(), confirmed: true }), VERB.handoff).then(() => { reload() })
                 }}>
                 {t('step.instructAck', { task: taskId, agent: who ?? '—' })}
               </ConfirmControl>

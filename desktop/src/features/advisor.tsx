@@ -28,7 +28,6 @@ export function AdvisorCard({ api, workflowId, onChecked }: {
   const t = useT()
   const [read, reload] = useResource<AdvisorPayload>(() => api.advisor({ workflowId }), [workflowId], [workflowId])
   const [open, setOpen] = useState<'run' | 'job' | null>(null)
-  const [ack, setAck] = useState(false)
   const run = useMutation()
   const job = useMutation()
   const data = read.data
@@ -37,7 +36,6 @@ export function AdvisorCard({ api, workflowId, onChecked }: {
   const door = data?.cron_door ?? null
   const toggle = (next: 'run' | 'job'): void => {
     setOpen(open === next ? null : next)
-    setAck(false)
     run.reset()
     job.reset()
   }
@@ -85,11 +83,10 @@ export function AdvisorCard({ api, workflowId, onChecked }: {
                   ))}
                 </>
               ) : (
-                <ConfirmControl ack={ack} onAck={setAck} disabled={null} busy={run.outcome.phase === 'running'}
-                  buttonLabel={t('send.verb', { verb: VERB.advisorRun })}
+                <ConfirmControl disabled={null} busy={run.outcome.phase === 'running'} openNow onCancel={() => setOpen(null)}
+                  buttonLabel={t('advisor.run')}
                   onClick={() => {
                     void run.run(() => api.mutate.advisorRun({ workflowId }), VERB.advisorRun).then(() => {
-                      setAck(false)
                       reload()
                       onChecked?.()
                     })
@@ -107,12 +104,11 @@ export function AdvisorCard({ api, workflowId, onChecked }: {
               {job.outcome.phase === 'settled' ? (
                 <MutationOutcomeView outcome={job.outcome} onDismiss={() => toggle('job')} />
               ) : (
-                <ConfirmControl ack={ack} onAck={setAck} busy={job.outcome.phase === 'running'}
+                <ConfirmControl busy={job.outcome.phase === 'running'}
                   disabled={door && door.available === false ? t('advisor.job.unavailable', { detail: door.detail || '—' }) : null}
-                  buttonLabel={t('send.verb', { verb: VERB.advisorJob })}
+                  buttonLabel={t('advisor.job.create')}
                   onClick={() => {
                     void job.run(() => api.mutate.advisorJobEnable(), VERB.advisorJob).then(() => {
-                      setAck(false)
                       reload()
                     })
                   }}>

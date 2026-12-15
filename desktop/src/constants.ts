@@ -89,6 +89,8 @@ export const PAGE_PATH = '/hermes-orchestrator'
 
 /** Storage key of the studio's side-column widths (app-wide, like the orchestrator choice). */
 export const SIDES_KEY = 'studioSides'
+/** `ctx.storage` key of the pane's view: 'simple' (the default) or 'expert'. App-wide, like the column widths. */
+export const VIEW_KEY = 'view'
 
 /** The canvas direction (`GraphDirection`), kept for the app in plugin storage. */
 export const DIRECTION_KEY = 'graphDirection'

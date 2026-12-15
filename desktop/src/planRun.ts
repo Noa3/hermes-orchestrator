@@ -3,7 +3,7 @@
  *  The sequence, and why each step is where it is:
  *
  *  1. `project_plan_start` (our backend) records the run and returns the brief. Nothing reaches the host
- *     before this succeeds — a refused start (no description, archived project, no tick) costs nothing.
+ *     before this succeeds — a refused start (no description, archived project, no confirm) costs nothing.
  *  2. `session.create` (the host) opens the agent session. `request_id` is the run id, so a retried click
  *     for the same run gets the same session back instead of a second one.
  *  3. `prompt.submit` (the host) sends the brief. `submission_id` is the run id for the same reason.

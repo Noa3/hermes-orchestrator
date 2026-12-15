@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { type JSX } from 'react/jsx-runtime'
 import { type Translate } from '../i18n'
 import { PLUGIN_ID, type AgentsPayload, type Api, type BindingRow, type DetailPayload, type EventRow, type GraphEdge, type GraphNode, type WorkflowSummary } from '../api'
-import { Badge, Card, ConfirmControl, Field, LINE, MutationOutcomeView, ReadState, Row, S } from '../components/kit'
+import { Badge, Card, ConfirmControl, Field, LINE, MutationOutcomeView, ReadState, Row, S, useExpert } from '../components/kit'
 import { HANDOFF_KINDS, type HandoffKind, POLICY_MODES, TASK_NODE_TYPES, VERB } from '../constants'
 import { WorkerRunRow } from '../features/agents'
 import { StepSummary } from './step'
@@ -171,7 +171,6 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
 }): JSX.Element {
   const t = useT()
   const mutation = useMutation()
-  const [ack, setAck] = useState(false)
   const current = workflow?.policy.mode ?? null
   const [mode, setMode] = useState<string>(current ?? 'manual')
   // The limits a person may set (1.0.0 R10), with their bounds as the server enforces them (`GET /policy` → settable).
@@ -180,10 +179,9 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
   const stored = workflow?.policy.limits ?? {}
   const [edits, setEdits] = useState<Record<string, string>>({})
 
-  // A different workflow, or a re-read that moved the mode, invalidates both the tick and the outcome:
-  // an acknowledgement belongs to one target, and an outcome to the state it described.
+  // A different workflow, or a re-read that moved the mode, invalidates the outcome: an outcome belongs to the
+  // state it described.
   useEffect(() => {
-    setAck(false)
     setMode(current ?? 'manual')
     setEdits({})
     mutation.reset()
@@ -220,7 +218,6 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
           disabled={busy}
           onChange={(e) => {
             setMode(e.target.value)
-            setAck(false)
             mutation.reset()
           }}
         >
@@ -241,7 +238,6 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
                 value={edits[spec.key] ?? String(stored[spec.key] ?? spec.default)}
                 onChange={(e: { target: { value: string } }) => {
                   setEdits({ ...edits, [spec.key]: e.target.value })
-                  setAck(false)
                   mutation.reset()
                 }} />
             </label>
@@ -255,8 +251,6 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
       )}
       {mutation.outcome.phase !== 'settled' && (
         <ConfirmControl
-          ack={ack}
-          onAck={setAck}
           disabled={invalid.length > 0 ? t('policy.limitInvalid', { limits: invalid.map((k) => t(`limit.${k}.label`)).join(', ') })
             : unchanged ? t('policy.noChange') : null}
           busy={busy}
@@ -270,13 +264,13 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
               )
               // Re-read first, render second: the badge above must show what /status says now.
               .then(() => {
-                setAck(false)
                 reloadStatus()
               })
           }}
         >
-          {t('policy.ack', { plugin: PLUGIN_ID, from: current ?? 'unknown', to: mode })}
-          {limitText && <> {t('policy.ackLimits', { limits: limitText })}</>}
+          {/* One sentence string, so the window shows it as its description. */}
+          {t('policy.ack', { plugin: PLUGIN_ID, from: current ?? 'unknown', to: mode })
+            + (limitText ? ` ${t('policy.ackLimits', { limits: limitText })}` : '')}
         </ConfirmControl>
       )}
     </span>
@@ -300,10 +294,8 @@ export function CompleteControl({ api, workflow, reloadStatus }: {
 }): JSX.Element {
   const t = useT()
   const mutation = useMutation()
-  const [ack, setAck] = useState(false)
 
   useEffect(() => {
-    setAck(false)
     mutation.reset()
   }, [workflow?.workflow_id])
 
@@ -325,8 +317,6 @@ export function CompleteControl({ api, workflow, reloadStatus }: {
         </div>
       ) : (
         <ConfirmControl
-          ack={ack}
-          onAck={setAck}
           disabled={alreadyDone ? t('complete.alreadyDone') : null}
           busy={busy}
           buttonLabel={t('complete.send')}
@@ -337,7 +327,6 @@ export function CompleteControl({ api, workflow, reloadStatus }: {
                 `${VERB.workflowComplete} ${workflow.workflow_id}`,
               )
               .then(() => {
-                setAck(false)
                 reloadStatus()
               })
           }}
@@ -351,10 +340,10 @@ export function CompleteControl({ api, workflow, reloadStatus }: {
 
 /** Pause / resume THIS PLUGIN's control plane for one workflow.
  *
- *  The scope sentence sits above the tick, not below the button: `confirmed` is the evidence the policy
- *  requires a person to have understood the scope (backend/orchestrator/policy.py:321-329 →
- *  `user_understands_board_keeps_running`), so it has to be readable before the tick, and it comes from
- *  the backend's own `attention.controls.paused_means` whenever that read is available. The button says
+ *  The scope is said before the confirm, not after: `confirmed` is the evidence the policy requires a person to
+ *  have understood the scope (backend/orchestrator/policy.py:321-329 → `user_understands_board_keeps_running`),
+ *  so the window's own sentence says what a pause does NOT stop, and the panel behind it repeats the backend's
+ *  `attention.controls.paused_means` whenever that read is available. The button says
  *  "our next step", never "the board": pausing writes our workflow row and nothing else — there is no
  *  Kanban call in this verb at all (backend/orchestrator/actions.py:1234-1240).
  *
@@ -362,27 +351,28 @@ export function CompleteControl({ api, workflow, reloadStatus }: {
  *  The backend can answer `ok:false` for honest reasons — already paused, not paused, or a refusal — and
  *  in every one of those cases the status did not move, so painting the clicked value would be false
  *  (backend/orchestrator/actions.py:1225-1232). */
-export function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent }: {
+export function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent, onClose }: {
   api: Api
   workflow: WorkflowSummary | null
   reloadStatus: () => void
   pausedMeans: string
+  /** The person declined in the window: the panel that asked closes. */
+  onClose?: () => void
   /** Chosen by the header button that opened this panel, and fixed for its lifetime: the panel's own write
    *  moves the status, and a panel that re-derived its intent from the status would turn into the opposite
    *  form the moment it succeeded, wiping the outcome the person is about to read (seen in the harness). */
   intent: 'pause' | 'resume'
 }): JSX.Element {
   const t = useT()
+  const expert = useExpert()
   const mutation = useMutation()
-  const [ack, setAck] = useState(false)
 
   const status = workflow?.status ?? null
   const isPaused = status === 'paused'
   const wantPaused = intent === 'pause'
 
-  // Selecting another workflow invalidates both the tick and an outcome that no longer describes this row.
+  // Selecting another workflow invalidates an outcome that no longer describes this row.
   useEffect(() => {
-    setAck(false)
     mutation.reset()
   }, [workflow?.workflow_id])
 
@@ -393,13 +383,11 @@ export function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent 
   }
 
   const busy = mutation.outcome.phase === 'running'
-  const effect = wantPaused
-    ? `I understand this stops ${PLUGIN_ID} from creating or changing Kanban work for “${workflow.title ?? workflow.workflow_id}”. It does NOT stop Hermes’ dispatcher: tasks that are already ready keep being dispatched by the host.`
-    : `I understand this lets ${PLUGIN_ID} create and change Kanban work for “${workflow.title ?? workflow.workflow_id}” again. The status goes back to running (or validated if no revision exists); we do not guess what the status was before the pause — Kanban is the truth about the work.`
+  const effect = t(wantPaused ? 'pause.effect.pause' : 'pause.effect.resume', { name: workflow.title ?? workflow.workflow_id })
 
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
-      <Badge tone={isPaused ? 'stale' : 'plain'}>{t('control.statusReread', { status: status ?? 'unknown' })}</Badge>
+      {expert && <Badge tone={isPaused ? 'stale' : 'plain'}>{t('control.statusReread', { status: status ?? 'unknown' })}</Badge>}
       {mutation.outcome.phase === 'settled' && (
         <div style={{ ...S.card, maxWidth: 620, marginBottom: 0 }}>
           <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
@@ -407,15 +395,17 @@ export function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent 
       )}
       {mutation.outcome.phase !== 'settled' && (
         <>
-          <p style={{ ...S.note, margin: 0, fontSize: 12 }}>{pausedMeans}</p>
+          {/* The backend's own scope sentence, for the expert; the window says the same in the person's language. */}
+          {expert && <p style={{ ...S.note, margin: 0, fontSize: 12 }}>{pausedMeans}</p>}
           <ConfirmControl
-            ack={ack}
-            onAck={setAck}
             disabled={wantPaused === isPaused
               ? t(wantPaused ? 'control.alreadyPaused' : 'control.alreadyRunning')
               : null}
             busy={busy}
-            buttonLabel={t('send.verb', { verb: `${VERB.pause} (paused: ${wantPaused ? 'true' : 'false'})` })}
+            // The header's Pause / Resume was the choice: the window asks at once; declining closes the panel.
+            openNow
+            onCancel={onClose}
+            buttonLabel={wantPaused ? t('action.pause') : t('action.resume')}
             onClick={() => {
               void mutation
                 .run(
@@ -424,7 +414,6 @@ export function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent 
                 )
                 // Re-read first, render second: the badge above must show what /status now says.
                 .then(() => {
-                  setAck(false)
                   reloadStatus()
                 })
             }}
@@ -491,13 +480,10 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
   const handoff = useMutation()
   const assign = useMutation()
   const [assignee, setAssignee] = useState('')
-  const [createAck, setCreateAck] = useState(false)
-  const [assignAck, setAssignAck] = useState(false)
   const [kind, setKind] = useState<HandoffKind>('comment')
   const [body, setBody] = useState('')
   const [summary, setSummary] = useState('')
   const [reviewer, setReviewer] = useState('')
-  const [handoffAck, setHandoffAck] = useState(false)
   /** The parent task chosen for a `link`, always a value read from the revision's own edges. */
   const [parentId, setParentId] = useState('')
 
@@ -537,14 +523,11 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
   // outcome at that moment would hide the proof that the write worked.
   useEffect(() => {
     setAssignee('')
-    setCreateAck(false)
-    setAssignAck(false)
     create.reset()
     assign.reset()
   }, [node.id])
 
   useEffect(() => {
-    setHandoffAck(false)
     setBody('')
     setSummary('')
     setReviewer('')
@@ -571,7 +554,7 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
       {/* --- verb 1: create the Kanban task for this node ------------------------------------- */}
       <div style={{ ...S.cardBody, borderBottom: LINE }}>
         <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
-          {t('write.title', { verb: VERB.createTasks })}
+          {t('task.section')}
         </div>
         <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>
           {t('task.createBlurb', { workflow: workflowId })}
@@ -583,9 +566,6 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
             disabled={options.length === 0}
             onChange={(e) => {
               setAssignee(e.target.value)
-              // The sentence below names the assignee, so a new pick is a different action and has to be
-              // ticked again.
-              setCreateAck(false)
             }}
             style={S.select}
           >
@@ -609,14 +589,12 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
       )}
       {create.outcome.phase !== 'settled' && (
         <ConfirmControl
-          ack={createAck}
-          onAck={setCreateAck}
           busy={create.outcome.phase === 'running'}
           disabled={
             createBlocked(t, node.type, taskId, options.length, agents === null) ??
             (assignee === '' ? t('task.pickAssignee') : null)
           }
-          buttonLabel={t('send.verb', { verb: VERB.createTasks })}
+          buttonLabel={t('task.createDo')}
           onClick={() => {
             void create
               .run(
@@ -630,7 +608,6 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
                 `${VERB.createTasks} for ${node.id}`,
               )
               .then(() => {
-                setCreateAck(false)
                 reloadDetail()
                 reloadStatus()
               })
@@ -654,8 +631,6 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
           <MutationOutcomeView outcome={assign.outcome} onDismiss={assign.reset} />
         ) : (
           <ConfirmControl
-            ack={assignAck}
-            onAck={setAssignAck}
             busy={assign.outcome.phase === 'running'}
             disabled={
               taskId !== null
@@ -676,7 +651,6 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
                   `${VERB.assignAgent} for ${node.id}`,
                 )
                 .then(() => {
-                  setAssignAck(false)
                   reloadDetail()
                   reloadStatus()
                 })
@@ -690,7 +664,7 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
       {/* --- verb 2: handoff -------------------------------------------------------------------- */}
       <div style={{ ...S.cardBody, borderTop: LINE }}>
         <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.65 }}>
-          {t('write.title', { verb: VERB.handoff })}
+          {t('handoff.section')}
         </div>
         <div style={{ marginTop: '0.35rem', maxWidth: '100%', overflowX: 'auto' }}>
           <SegmentedControl
@@ -765,11 +739,9 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
       )}
       {handoff.outcome.phase !== 'settled' && (
         <ConfirmControl
-          ack={handoffAck}
-          onAck={setHandoffAck}
           busy={handoff.outcome.phase === 'running'}
           disabled={handoffBlocked}
-          buttonLabel={t('send.verb', { verb: `${VERB.handoff} (${kind})` })}
+          buttonLabel={t(`handoff.do.${kind}`)}
           onClick={() => {
             void handoff
               .run(
@@ -791,7 +763,6 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
                 `${VERB.handoff} ${kind} on ${node.id}`,
               )
               .then(() => {
-                setHandoffAck(false)
                 reloadDetail()
                 reloadStatus()
               })

@@ -1,11 +1,11 @@
 {
   "plugin_id": "hermes-orchestrator",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "built_by": "tools/build_package.py",
   "files": [
     {
       "path": "plugin.yaml",
-      "sha256": "655fda88321a480ca3318bfa5781b0e3bb3200527ee58f3c5cf874e1d7747269"
+      "sha256": "8d2b4eaa4df42a8b339c243090a5f90da8289d442e51dcfa31d4b5f61c875e7d"
     },
     {
       "path": "__init__.py",
@@ -17,7 +17,7 @@
     },
     {
       "path": "orchestrator/actions.py",
-      "sha256": "7d5c56073d83a57057e62612264a06838648aab906c8d13ce5467af664300cc7"
+      "sha256": "cd180e810cfeb279a3cc711de82f80287b8ae09a4bbb9347d8baedf4209d37df"
     },
     {
       "path": "orchestrator/advisor.py",
@@ -73,11 +73,11 @@
     },
     {
       "path": "orchestrator/planning.py",
-      "sha256": "336720400efb0d79cb13c6a94165fb12cfcf8e667dbbeedcb3ba374487aff0e4"
+      "sha256": "3b12a21687407ef06e1e6f5fea131244e7a7d63f34a17eae1752fc8e33c43354"
     },
     {
       "path": "orchestrator/policy.py",
-      "sha256": "e0d5ed64e5bd856f9d0282e609d604b8f338def0e8d4e4113e95de74928a21e4"
+      "sha256": "cede19982ee50c0a49c31575609f0f507061965a3d513393058ecf8880c17a33"
     },
     {
       "path": "orchestrator/preflight.py",
@@ -97,11 +97,11 @@
     },
     {
       "path": "orchestrator/rpc.py",
-      "sha256": "fc5276ff17a4805d44e5ecc2d8188b42c7e073c9a72976c5479d5407168eb103"
+      "sha256": "7776146a88399646d5eb322ec8091281186a64fce467d9be3ca0e009e7b81cd9"
     },
     {
       "path": "orchestrator/settings.py",
-      "sha256": "19869c93942cb16b42577354ed843d0f5571a0ce0f8da5aaba8ee80772ad9eba"
+      "sha256": "9fbaa7bdf6e8c6fe3e2b14ad0a5caf9436066ed3bf6ec24bf78e7b42213843f6"
     },
     {
       "path": "orchestrator/store.py",
@@ -109,7 +109,7 @@
     },
     {
       "path": "orchestrator/templates.py",
-      "sha256": "dd003c783661407130a025d0ea3ee8841f68045391f77c563fb7b8dc13ca48cc"
+      "sha256": "4b6118fd839b1be01b96f7de770ac70280981848822513112615336d4f836c98"
     },
     {
       "path": "orchestrator/tools.py",
@@ -117,7 +117,7 @@
     },
     {
       "path": "orchestrator/transfer.py",
-      "sha256": "0acbacf49331c3c2beac887d0bdad5e6ea7a3d116972c8bc7e78bc93a0935b91"
+      "sha256": "b2543f0db5cbd71025e0d1bcecbe883c1b8364ff1156d1af70014a10e8c0860d"
     },
     {
       "path": "orchestrator/validate.py",
@@ -125,7 +125,7 @@
     },
     {
       "path": "orchestrator/version.py",
-      "sha256": "5ad19c5d818bcd4357e0590a42f74b8b044bedb99062c297c556da244fa0fc62"
+      "sha256": "3a8899121bd4a1a34df3d96b550267986999c70b4819ac3d2411f4f39496e89a"
     },
     {
       "path": "orchestrator/views.py",
@@ -137,7 +137,7 @@
     },
     {
       "path": "dashboard/manifest.json",
-      "sha256": "abf2fb9a8940081f0f282ac29a2794eb878daa87dbeeb7ca77a26a73c08844c6"
+      "sha256": "78c8a686275c94ad33a64d5d0974b9be9fb76a884e81acace3f7ef1b15c1ef64"
     },
     {
       "path": "dashboard/plugin_api.py",
@@ -149,7 +149,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "cadf32a38a89b0423b14ebcf61d65e56e1d36056c925be90f55c82d2403bfa76"
+      "sha256": "dc4fed07547f085c7947584626829147202f2b15469186b95e2fa669f038c03a"
     }
   ]
 }

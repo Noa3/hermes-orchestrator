@@ -228,9 +228,22 @@ class Page {
 const byText = (tag, text) => `[...document.querySelectorAll(${JSON.stringify(tag)})].find((e) => e.textContent.trim() === ${JSON.stringify(text)})`
 const byTextStart = (tag, text) => `[...document.querySelectorAll(${JSON.stringify(tag)})].find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}))`
 const hasText = (text) => `document.body.innerText.includes(${JSON.stringify(text)})`
-/** The send button whose label matches, and the checkbox of the panel that holds it (not any checkbox). */
-const sendButton = (pattern) => `[...document.querySelectorAll('button')].find((e) => /senden|send/.test(e.textContent) && ${pattern}.test(e.textContent))`
-const tickFor = (pattern) => `(() => { let n = ${sendButton(pattern)}; while (n && !n.querySelector('[role=checkbox]')) n = n.parentElement; return n && n.querySelector('[role=checkbox]') })()`
+/** A write's button on the page (the one that opens its confirmation window), by its visible label. */
+const actionButton = (pattern) => `[...document.querySelectorAll('[data-confirm-control] button')].find((e) => ${pattern}.test(e.textContent.trim()))`
+/** The confirmation window (the host's ConfirmDialog) and a button in it. */
+const dialogOpen = `!!document.querySelector('[role=dialog]')`
+const dialogButton = (pattern) => `[...document.querySelectorAll('[role=dialog] button')].find((e) => ${pattern}.test(e.textContent.trim()))`
+/** Confirm a write as a person does: the page's button opens the window (unless the click that led here already
+ *  opened it), the window's action sends, and the window closes. */
+async function confirmVia(pattern) {
+  if (!(await page.js(dialogOpen))) {
+    await page.waitFor(actionButton(pattern), 10000)
+    await page.click(actionButton(pattern))
+  }
+  await page.waitFor(dialogButton(pattern), 10000)
+  await page.click(dialogButton(pattern))
+  await page.waitFor(`!document.querySelector('[role=dialog]')`, 10000)
+}
 
 // Pick a workflow in the header's chooser, after waiting until that option exists: right after a navigation the list
 // is still loading, and setting the value of a select that is not there yet throws "Illegal invocation".
@@ -265,6 +278,9 @@ async function attempt(name, body) {
 async function scenario(page, base, seeded) {
   const studio = `${base}/?locale=de&theme=dark`
   await page.size(1920, 1080)
+  await page.goto(studio)
+  // The tour checks every panel, so it runs in the expert view; the simple view (the default) has its own check.
+  await page.js(`localStorage.setItem('hermes.plugin.hermes-orchestrator.view', JSON.stringify('expert'))`)
   await page.goto(studio)
 
   await attempt('the studio renders with real data (de, dark, 1920×1080)', async () => {
@@ -301,19 +317,23 @@ async function scenario(page, base, seeded) {
     return 'inspector select = features'
   })
 
-  await attempt('Pause: opens a confirmation, sends nothing until ticked', async () => {
+  await attempt('Pause: a window asks first; Cancel sends nothing', async () => {
     const before = await page.js('window.__harness.calls.length')
     await page.click(byText('button', 'Pausieren'))
-    await page.waitFor(tickFor('/paused: true/'))
-    const send = await page.js(`(${sendButton('/paused: true/')}).disabled`)
-    if (send !== true) throw new Error(`the send button is not disabled before the tick (${send})`)
+    await page.waitFor(dialogButton('/^Abbrechen$/'), 10000)
+    const said = await page.js(`document.querySelector('[role=dialog]').textContent`)
+    if (!/Pausieren\?/.test(said) || !/NICHT angehalten/.test(said)) throw new Error(`the window says: ${said.slice(0, 200)}`)
+    await page.shot('confirm-dialog-pause-de.png')
+    await page.click(dialogButton('/^Abbrechen$/'))
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 10000)
     const calls = await page.js(`window.__harness.calls.slice(${before}).map((c) => c.method)`)
-    if (calls.some((m) => m.endsWith('.pause'))) throw new Error('a pause call was made before the tick')
-    return 'send disabled, no pause call'
+    if (calls.some((m) => m.endsWith('.pause'))) throw new Error('a pause call was made without the confirm')
+    if (await page.js(`Boolean(${actionButton('/^Pausieren$/')})`)) throw new Error('declining left the pause panel open')
+    return 'window: "Pausieren?" + what a pause does not stop; Cancel: no call, panel closed'
   })
-  await attempt('Pause: tick + send writes through the acting profile', async () => {
-    await page.click(tickFor('/paused: true/'))
-    await page.click(sendButton('/paused: true/'))
+  await attempt('Pause: the window’s confirm writes through the acting profile', async () => {
+    await page.click(byText('button', 'Pausieren'))
+    await confirmVia('/^Pausieren$/')
     await page.waitFor(`window.__harness.calls.some((c) => c.method.endsWith('.pause'))`)
     const call = await page.js(`window.__harness.calls.find((c) => c.method.endsWith('.pause'))`)
     if (call.door !== 'profile' || call.route?.profile !== 'alpha') throw new Error(`went through ${call.door} ${JSON.stringify(call.route)}`)
@@ -322,15 +342,13 @@ async function scenario(page, base, seeded) {
     const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/status?workflow_id=${seeded.workflow_id}`)).json()
     if (status.workflows[0].status !== 'paused') throw new Error(`backend says ${status.workflows[0].status}`)
     // The outcome stays readable in the panel that sent it; it does not turn into the opposite form.
-    if (await page.js(`Boolean(${sendButton('/paused: false/')})`)) throw new Error('the pause panel turned into a resume form')
+    if (await page.js(`Boolean(${actionButton('/^Fortsetzen$/')})`)) throw new Error('the pause panel turned into a resume form')
     await page.shot('studio-paused-outcome.png')
     return 'requestProfile(alpha), confirmed: true; backend paused; outcome kept; button now "Fortsetzen"'
   })
   await attempt('Resume: the header opens a fresh resume panel, same door back', async () => {
     await page.click(byText('button', 'Fortsetzen'))
-    await page.waitFor(tickFor('/paused: false/'))
-    await page.click(tickFor('/paused: false/'))
-    await page.click(sendButton('/paused: false/'))
+    await confirmVia('/^Fortsetzen$/')
     await page.waitFor(`${byText('button', 'Pausieren')}`)
     const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/status?workflow_id=${seeded.workflow_id}`)).json()
     if (status.workflows[0].status === 'paused') throw new Error('backend still paused')
@@ -544,15 +562,12 @@ async function scenario(page, base, seeded) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Release notes (Import)');
       el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
     await page.shot('projects-import-de.png')
-    await page.click(tickFor('/project_import/'))
-    await page.click(sendButton('/project_import/'))
+    await confirmVia('/^Projekt importieren$/')
     await page.waitFor(`[...document.querySelectorAll('strong')].some((e) => e.textContent === 'Release notes (Import)')`, 10000)
 
     // Duplicate: the same, in one step.
     await pick('Release notes 0.5', 'Duplizieren')
-    await page.waitFor(sendButton('/project_duplicate/'))
-    await page.click(tickFor('/project_duplicate/'))
-    await page.click(sendButton('/project_duplicate/'))
+    await confirmVia('/^Duplizieren$/')
     await page.waitFor(`[...document.querySelectorAll('strong')].some((e) => e.textContent === 'Release notes 0.5 (Kopie)')`, 10000)
 
     const projects = (await (await fetch(`${base}/api/plugins/hermes-orchestrator/projects`)).json()).projects
@@ -568,6 +583,47 @@ async function scenario(page, base, seeded) {
     }
     return `${download.name} (${doc.workflows.length} plan, no card ids) → imported and duplicated: 2 new projects, `
       + `${imported.length} plans, all drafts in Manual without cards`
+  })
+
+  await attempt('Löschen in a project’s menu asks in a small window: Abbrechen sends nothing, Löschen deletes', async () => {
+    const made = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
+      method: 'plugin.hermes-orchestrator.project_create', params: { name: 'Wegwerfprojekt', goal: 'Gleich wieder weg', confirmed: true } }) })).json()).result
+    if (!made?.ok) throw new Error(`project not created: ${JSON.stringify(made).slice(0, 200)}`)
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Projekte'))`)
+    await page.waitFor(hasText('Wegwerfprojekt'))
+    const menu = `(() => { const title = [...document.querySelectorAll('strong')].find((e) => e.textContent === 'Wegwerfprojekt');
+      let n = title; while (n && ![...n.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Mehr …')) n = n.parentElement;
+      return n && [...n.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Mehr …') })()`
+    const chooseDelete = async () => {
+      await page.click(menu)
+      await page.waitFor(`[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === 'Löschen')`)
+      await page.click(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === 'Löschen')`)
+      await page.waitFor(dialogButton('/^Abbrechen$/'), 10000)
+    }
+    const deletes = () => page.js(`window.__harness.calls.filter((c) => c.method.endsWith('.project_delete')).length`)
+    const before = await deletes()
+    await chooseDelete()
+    const box = await page.js(`(() => { const d = document.querySelector('[role=dialog]');
+      return { text: d.textContent, confirm: [...d.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Löschen')?.dataset.variant } })()`)
+    if (!box.text.includes('Das Projekt „Wegwerfprojekt“ löschen?')) throw new Error(`title: ${box.text.slice(0, 160)}`)
+    if (!/NICHT gelöscht/.test(box.text)) throw new Error('the window does not say the plans stay')
+    if (box.confirm !== 'destructive') throw new Error(`the confirm is ${box.confirm}, not destructive`)
+    await page.shot('confirm-dialog-delete-de.png')
+    await page.click(dialogButton('/^Abbrechen$/'))
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 10000)
+    if (await deletes() !== before) throw new Error('Abbrechen sent a delete')
+    if (await page.js(`Boolean(${actionButton('/^Löschen$/')})`)) throw new Error('Abbrechen left the delete panel open')
+    if (!(await page.js(hasText('Wegwerfprojekt')))) throw new Error('the project went away on Abbrechen')
+    await chooseDelete()
+    await page.click(dialogButton('/^Löschen$/'))
+    await page.waitFor(`![...document.querySelectorAll('strong')].some((e) => e.textContent === 'Wegwerfprojekt')`, 10000)
+    const call = await page.js(`window.__harness.calls.filter((c) => c.method.endsWith('.project_delete')).at(-1)`)
+    if (call?.params?.confirmed !== true || call?.params?.intent !== 'delete') throw new Error(`sent ${JSON.stringify(call?.params)}`)
+    const left = (await (await fetch(`${base}/api/plugins/hermes-orchestrator/projects`)).json()).projects
+    if (left.some((p) => p.name === 'Wegwerfprojekt')) throw new Error('the backend still lists the project')
+    return 'window "Das Projekt … löschen?" with a destructive Löschen; Abbrechen: no call, nothing gone; Löschen: confirmed + intent, gone'
   })
 
   await attempt('the emergency stop pauses every open plan, and its way back resumes only what it stopped', async () => {
@@ -586,8 +642,7 @@ async function scenario(page, base, seeded) {
     await page.click(byText('button', 'Notstopp'))
     await page.waitFor(`document.querySelector('[data-emergency-panel]')`)
     await page.shot('emergency-stop-de.png')
-    await page.click(tickFor('/paused: true/'))
-    await page.click(sendButton('/pause_all \\(paused: true\\)/'))
+    await confirmVia('/^Alle Pläne anhalten$/')
     await page.waitFor(`document.querySelector('[data-emergency-panel]') && /angehalten|paused [0-9]+ plan/.test(document.querySelector('[data-emergency-panel]').textContent)`, 10000)
     const stopped = await statusOf()
     const stillOpen = stopped.workflows.filter((w) => !['paused', 'completed', 'abandoned'].includes(w.status))
@@ -598,8 +653,7 @@ async function scenario(page, base, seeded) {
     await page.waitFor(hasText('Verifizierter Fortschritt'))
     await page.waitFor(`!!(${byText('button', 'Nach dem Notstopp fortsetzen')})`, 10000)
     await page.click(byText('button', 'Nach dem Notstopp fortsetzen'))
-    await page.click(tickFor('/paused: false/'))
-    await page.click(sendButton('/pause_all \\(paused: false\\)/'))
+    await confirmVia('/^Angehaltene Pläne fortsetzen$/')
     await page.waitFor(`document.querySelector('[data-emergency-panel]') && /fortgesetzt|resumed [0-9]+ plan/.test(document.querySelector('[data-emergency-panel]').textContent)`, 10000)
     const after = await statusOf()
     const seededNow = after.workflows.find((w) => w.workflow_id === seeded.workflow_id)
@@ -650,8 +704,7 @@ async function scenario(page, base, seeded) {
     if (offered.length < 2) throw new Error(`bots offered: ${JSON.stringify(offered)}`)
     await page.click(`document.querySelector('[role="group"][aria-label="Erlaubte Agenten"] [role="checkbox"][aria-label="runa erlauben"]')`)
     await page.shot('settings-allowed-agents-de.png')
-    await page.click(tickFor('/settings_set/'))
-    await page.click(sendButton('/settings_set/'))
+    await confirmVia('/^(Speichern|Zurücksetzen)$/')
     await page.waitFor(hasText('jetzt: runa'), 10000)
     const graph = (who) => ({ nodes: [{ id: 'a', type: 'task', title: 'Write', assignee: who }, { id: 'end', type: 'terminal', title: 'Done' }],
       edges: [{ source: 'a', target: 'end' }] })
@@ -677,8 +730,7 @@ async function scenario(page, base, seeded) {
       el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
     await page.click(openRoles)
     await typeRoles('Runa ist für Regeln da')
-    await page.click(tickFor('/settings_set/'))
-    await page.click(sendButton('/settings_set/'))
+    await confirmVia('/^(Speichern|Zurücksetzen)$/')
     await page.waitFor(hasText("write 'bot: role'"), 10000)
     await page.shot('settings-roles-refused-de.png')
     await page.click(`[...document.querySelectorAll('button')].find((b) => /^(Schließen|Ausblenden|OK)$/.test(b.textContent.trim()))`).catch(() => undefined)
@@ -688,8 +740,7 @@ async function scenario(page, base, seeded) {
     await page.waitFor(hasText('Wofür jeder Bot da ist'))
     await page.click(openRoles)
     await typeRoles('runa: Regeln und Spielzustand\nvela: Review')
-    await page.click(tickFor('/settings_set/'))
-    await page.click(sendButton('/settings_set/'))
+    await confirmVia('/^(Speichern|Zurücksetzen)$/')
     await page.waitFor(hasText('jetzt: runa: Regeln'), 10000)
     // The brief the planner would get now names both roles and the review rule.
     const created = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
@@ -748,8 +799,7 @@ async function scenario(page, base, seeded) {
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
     await page.waitFor(`document.querySelector('[data-diagnostics]')`, 10000)
     await page.click(byText('button', 'Jetzt sichern'))
-    await page.click(tickFor('/backup_now/'))
-    await page.click(sendButton('/backup_now/'))
+    await confirmVia('/^Jetzt sichern$/')
     await page.waitFor(hasText('copied the database to backups/'), 10000)
     await page.waitFor(`/-manual-\\d{8}T\\d{6}Z\\.db/.test(document.querySelector('[data-diagnostics]').textContent)`, 10000)
     const line = await page.js(`[...document.querySelectorAll('[data-diagnostics] div')].map((d) => d.textContent).find((x) => /-manual-/.test(x) && x.length < 200)`)
@@ -809,8 +859,7 @@ async function scenario(page, base, seeded) {
     await page.js(`(() => { const el = document.querySelector('[data-instruct] textarea');
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Keep it under 200 words.');
       el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-    await page.click(tickFor('/handoff/'))
-    await page.click(sendButton('/handoff/'))
+    await confirmVia('/^Anweisung senden$/')
     let state = null
     for (let i = 0; i < 40; i += 1) {
       state = await (await fetch(`${base}/__state`)).json()
@@ -914,18 +963,15 @@ async function scenario(page, base, seeded) {
     await page.js(`(() => { const el = document.querySelector('[data-acceptance-control] textarea');
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'The 0.5.21 fixes are missing.');
       el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-    await page.click(tickFor('/record_verdict/'))
-    await page.click(sendButton('/record_verdict/'))
+    await confirmVia('/^Urteil speichern$/')
     await page.waitFor(`document.querySelector('[data-verdict-now]')?.textContent.includes('The 0.5.21 fixes are missing.')`, 10000)
     // Then: the fixed result is accepted.
     await page.click(`[...document.querySelectorAll('[data-acceptance-control] button')].find((b) => b.textContent.trim() === ${JSON.stringify('Antwort ausblenden')})`)
-    await page.waitFor(`!!document.querySelector('[data-acceptance-control] [role=checkbox]')`, 10000)
+    await page.waitFor(`!!document.querySelector('[data-acceptance-control] [data-confirm-control] button')`, 10000)
     await page.click(`[...document.querySelectorAll('[data-acceptance-control] button')].find((b) => b.textContent.trim() === 'Abnehmen')`)
-    await page.click(tickFor('/record_verdict/'))
-    await page.click(sendButton('/record_verdict/'))
+    await confirmVia('/^Urteil speichern$/')
     await page.waitFor(`/Von .* für Revision 1 abgenommen/.test(document.querySelector('[data-verdict-now]')?.textContent ?? '')`, 10000)
-    await page.click(tickFor('/workflow_complete/'))
-    await page.click(sendButton('/workflow_complete/'))
+    await confirmVia('/^Plan abschließen$/')
     await page.waitFor(`document.querySelector('[data-closing-report]')?.textContent.includes('von einer Person abgenommen')`, 15000)
     const report = await page.js(`document.querySelector('[data-closing-report]').innerText`)
     for (const want of ['Write the changelog', 'runa', 'lists every fix', '1/1']) {
@@ -957,9 +1003,9 @@ async function scenario(page, base, seeded) {
     await setField('max_parallel_tasks', 0)
     await page.waitFor(hasText('Nur ganze Zahlen innerhalb der Grenzen'), 5000)
     await setField('max_parallel_tasks', 2)
-    await page.waitFor(hasText('Außerdem ändert sich'), 5000)
-    await page.click(tickFor('/policy_set|senden/'))
-    await page.click(`[...document.querySelectorAll('button')].find((b) => /senden/.test(b.textContent) && /policy|manual|Manuell/i.test(b.textContent))`)
+    await page.click(actionButton('/^Übernehmen$/'))
+    await page.waitFor(`(document.querySelector('[role=dialog]')?.textContent ?? '').includes('Außerdem ändert sich')`, 5000)
+    await confirmVia('/^Übernehmen$/')
     let limits = null
     for (let i = 0; i < 40; i += 1) {
       const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/status?workflow_id=${wid}`)).json()
@@ -1185,8 +1231,7 @@ async function scenario(page, base, seeded) {
     await page.click(byText('button', 'Als Vorlage'))
     await page.waitFor(`!!(${field('Name der Vorlage')})`)
     await type('Name der Vorlage', 'Notizen-Ablauf')
-    await page.click(tickFor('/template_save/'))
-    await page.click(sendButton('/template_save/'))
+    await confirmVia('/^Vorlage speichern$/')
     await page.waitFor(hasText('saved template'), 10000)
     const own = (await templates()).filter((x) => !x.builtin)
     if (own.length !== 1 || own[0].name !== 'Notizen-Ablauf') throw new Error(`own templates: ${JSON.stringify(own.map((x) => x.name))}`)
@@ -1201,8 +1246,7 @@ async function scenario(page, base, seeded) {
     const key = await page.js(`${field('Schlüssel')}.value`)
     if (key !== 'notizen-ablauf') throw new Error(`the key did not follow the chosen template: ${key}`)
     await page.shot('templates-new-workflow-de.png')
-    await page.click(tickFor('/define_workflow/'))
-    await page.click(sendButton('/define_workflow/'))
+    await confirmVia('/^Plan speichern$/')
     await page.waitFor(hasText('stored revision 1'), 10000)
     const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/status`)).json()
     const made = status.workflows.find((w) => w.key === key)
@@ -1210,8 +1254,7 @@ async function scenario(page, base, seeded) {
     // Delete the own template again.
     await pick('Notizen-Ablauf')
     await page.click(byText('button', 'Diese Vorlage löschen'))
-    await page.click(tickFor('/template_delete/'))
-    await page.click(sendButton('/template_delete/'))
+    await confirmVia('/^Löschen$/')
     await page.waitFor(hasText('deleted template'), 10000)
     if ((await templates()).some((x) => !x.builtin)) throw new Error('the template is still listed after deleting it')
     return `saved "Notizen-Ablauf" -> a new workflow "${key}" from it (built-in "Bug fix" filled the form too) -> deleted again`
@@ -1394,8 +1437,7 @@ async function scenario(page, base, seeded) {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Türkis.');
       el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
     await page.shot('attention-question-de.png')
-    await page.click(tickFor('/attention_reply/'))
-    await page.click(sendButton('/attention_reply/'))
+    await confirmVia('/^Antwort senden$/')
     let state = null
     for (let i = 0; i < 40; i += 1) {
       state = await (await fetch(`${base}/__state`)).json()
@@ -1427,8 +1469,7 @@ async function scenario(page, base, seeded) {
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Needs Attention'))`)
     await page.waitFor(`document.querySelector('[data-retry-step]')`, 10000)
     await page.shot('attention-retry-de.png')
-    await page.click(tickFor('/retry_step/'))
-    await page.click(sendButton('/retry_step/'))
+    await confirmVia('/^Erneut versuchen$/')
     await page.waitFor(hasText('is tried again'), 10000)
     const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/attention?state=open&limit=50`)).json()
     if (status.items.some((i) => i.id === raised.id)) throw new Error(`item #${raised.id} is still open`)
@@ -1460,8 +1501,7 @@ async function scenario(page, base, seeded) {
     await page.waitFor(`!!document.querySelector('[data-advisor]')`, 10000)
     await page.click(byText('button', 'Jetzt prüfen'))
     await page.waitFor(`!!document.querySelector('[data-advisor-run]')`, 5000)
-    await page.click(tickFor('/advisor_run/'))
-    await page.click(sendButton('/advisor_run/'))
+    await confirmVia('/^Jetzt prüfen$/')
     try {
       await page.waitFor(`!!document.querySelector('[data-advisor-recovery="performed"]')`, 15000)
     } catch (error) {
@@ -1548,6 +1588,39 @@ async function scenario(page, base, seeded) {
       return `scrollWidth ${sw}`
     })
   }
+
+  await attempt('the simple view is the default: no versions, log or raw tabs; Experte brings them back and is kept', async () => {
+    await page.js(`localStorage.removeItem('hermes.plugin.hermes-orchestrator.view')`)
+    await page.size(1920, 1080)
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`document.querySelector('[data-backend-state="ok"]')`, 10000)
+    const look = () => page.js(`(() => ({
+      tabs: [...document.querySelectorAll('[role="tab"]')].map((b) => b.textContent.trim().replace(/ \\(.*$/, '')),
+      version: document.body.innerText.includes('pane v'),
+      poll: /poll \\d+ ?s/.test(document.body.innerText),
+      activity: [...document.querySelectorAll('span')].some((s) => s.textContent.trim().toLowerCase() === 'aktivität'),
+      dry: [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Probelauf'),
+      backendBadge: document.body.innerText.includes('Backend erreichbar'),
+      view: document.querySelector('[data-view-toggle]')?.dataset.viewToggle,
+    }))()`)
+    const simple = await look()
+    if (simple.view !== 'simple') throw new Error(`view ${simple.view}`)
+    if (simple.tabs.includes('Board & Import') || simple.tabs.includes('Sitzungen')) throw new Error(`tabs: ${simple.tabs.join(', ')}`)
+    if (simple.version || simple.poll || simple.activity || simple.dry || simple.backendBadge) throw new Error(`still shown: ${JSON.stringify(simple)}`)
+    const issues = page.takeIssues()
+    if (issues.length) throw new Error(issues.join(' | '))
+    await page.shot('studio-simple-de.png')
+    await page.click(`[...document.querySelectorAll('[data-view-toggle] button, [data-view-toggle] [role="radio"]')].find((b) => b.textContent.trim() === 'Experte')`)
+    await page.waitFor(`document.querySelector('[data-view-toggle]')?.dataset.viewToggle === 'expert'`)
+    const expert = await look()
+    if (!expert.tabs.includes('Board & Import') || !expert.version || !expert.activity || !expert.dry) throw new Error(`expert: ${JSON.stringify(expert)}`)
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    const kept = await look()
+    if (kept.view !== 'expert') throw new Error('the choice did not survive a reload')
+    return `simple: ${simple.tabs.length} tabs (${simple.tabs.join(', ')}), no versions/log/dry run; expert: ${expert.tabs.length} tabs; kept after reload`
+  })
 
   await attempt('English, light theme renders', async () => {
     await page.size(1920, 1080)

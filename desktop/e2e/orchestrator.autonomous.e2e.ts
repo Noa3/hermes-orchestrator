@@ -44,7 +44,7 @@ test('autonomous: a project created with a description plans, starts, runs and f
     const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Autonomy for new plans$/ }) }).last()
     await row.getByRole('button', { name: 'Change' }).click()
     await page().getByLabel('Autonomy for new plans', { exact: true }).selectOption('autonomous')
-    await confirmAndSend(page(), /Send settings_set/)
+    await confirmAndSend(page(), /^(Save|Reset)$/)
     await expect(page().getByText(/now: Autonomous/).filter({ visible: true }).first()).toBeVisible()
   })
 
@@ -53,7 +53,7 @@ test('autonomous: a project created with a description plans, starts, runs and f
     const row = page().locator('div').filter({ has: page().locator('strong', { hasText: new RegExp(`^${label}$`) }) }).last()
     await row.getByRole('button', { name: 'Change' }).click()
     await page().getByLabel(label, { exact: true }).selectOption('on')
-    await confirmAndSend(page(), /Send settings_set/)
+    await confirmAndSend(page(), /^(Save|Reset)$/)
     await expect(row.getByText(/now: on/i).first()).toBeVisible()
     await shot(page(), 'auto-01-settings')
   })
@@ -102,7 +102,7 @@ test('autonomous: a project created with a description plans, starts, runs and f
     await page().getByLabel(/What should be built/).fill('Write one short note. One task is enough.')
     // The acknowledgement itself says that creating will start a planning session now.
     await expect(page().getByText(/immediately starts a Hermes agent session/).filter({ visible: true }).first()).toBeVisible()
-    await confirmAndSend(page(), /Send project_create/)
+    await confirmAndSend(page(), /^(Create project|Create and plan)$/)
     await expect(page().getByText('Autonomous project').filter({ visible: true }).first()).toBeVisible()
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())
       .toBeVisible({ timeout: 120_000 })
@@ -145,7 +145,7 @@ test('autonomous: a project created with a description plans, starts, runs and f
 
   await test.step('complete: the workflow closes, and the page stops pointing at it', async () => {
     await page().getByRole('button', { name: 'Complete', exact: true }).click()
-    await confirmAndSend(page(), /Send workflow_complete/)
+    await confirmAndSend(page(), /^Complete the plan$/)
     await expect(page().getByText(/completed/).filter({ visible: true }).first()).toBeVisible()
     // The header's reload (the closing report in the Complete panel has its own, since 1.0.0 R9).
     await page().locator('[data-head-reload]').click()

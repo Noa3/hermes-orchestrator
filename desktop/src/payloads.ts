@@ -79,7 +79,7 @@ export function assignAgentParams(input: AssignAgentInput): Record<string, unkno
 
 // ── projects ───────────────────────────────────────────────────────────────────
 // Five verbs over the person's own filing system. Each carries the literal `true` the handler insists
-// on; `delete` carries a second lock, because it is the only one that removes rows and a tick alone
+// on; `delete` carries a second lock, because it is the only one that removes rows and a confirm alone
 // says "I meant to press this", not "I meant this".
 
 export interface CreateProjectInput {

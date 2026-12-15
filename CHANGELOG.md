@@ -5,6 +5,45 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 1.0.3 — Delete asks in a small window, and the page opens simple
+
+Two things a person notices at once, asked for after 1.0.2: every write now asks in Hermes' own confirmation window,
+and the page leaves out what only someone debugging it needs. No schema change; the backend changed only in the
+wording of its refusals.
+
+### Changed
+
+- **Every write asks in a small window — the one Hermes shows before a guarded model switch.** *Delete* in a
+  project's menu opens it at once: "Delete the project “…”?", what happens (its plans are kept), **Cancel** beside
+  a red **Delete**. The same window asks before every other write — *Pause*, *Plan & build*, the emergency stop,
+  a reset, a backup, *Check now* open it straight away; a write that needs typing first (a rename, an answer, a
+  setting) opens it from its button. It replaces the tick-a-line-then-press-send form. Esc, the backdrop and
+  Cancel send nothing; only the window's action sends the `confirmed: true` the backend demands, so nothing about
+  what is allowed changed. The pane uses the host's `ConfirmDialog` from `@hermes/plugin-sdk` (declared in
+  `sdk.d.ts` with its source line). A destructive confirm (delete, emergency stop) is red and, in Hermes' portal
+  shell, opens with focus on Cancel.
+- **Buttons say what they do.** "Send project_delete", "Send policy_set (manual)" and their kind became *Delete*,
+  *Apply*, *Create card*, *Send answer*, *Save the plan* … — in all nine languages. The sentences in the window
+  are statements ("This deletes …", "Your answer is posted …") instead of "I understand …". The inspector's
+  section titles lost their method names ("Write · create_tasks" → *Create the card for this step*).
+- **The page opens in a simple view.** A switch at the top right (*Simple* / *Expert*, kept for the app) hides
+  what a person planning work does not need: the pane and API versions, the poll/cursor badge, the revision,
+  board and version badges, the event log, the order panel, revision hashes, the *Board & Import* and *Sessions*
+  tabs, the dry run, the JSON editor (*New workflow*) and *Save as template*. The backend badge shows up only
+  when something is wrong with it. Nothing a write sends or checks depends on the view.
+
+### Fixed
+
+- The pause and resume sentences were English in every language (hard-coded in the pane); they are translated now.
+
+### Tests
+
+Harness: the pause window (*Cancel* sends nothing, the panel closes), *Löschen* in a project's menu (title,
+destructive confirm, Cancel sends nothing, Delete sends `confirmed` + `intent: "delete"` and the project is gone),
+the simple view as default and the switch kept across a reload; every other write check now confirms through the
+window. E2E: `confirmAndSend` confirms in the window; the specs that drive the JSON editor or templates switch to
+the expert view first, everything before that runs in the simple view a new user gets.
+
 ## 1.0.2 — a worker's question reaches you, and real agents prove the path
 
 Stability and release validation (MASTER_ROADMAP.md, milestone 1.0.2). The first runs with a real model since 0.5.x

@@ -375,6 +375,29 @@ declare module '@hermes/plugin-sdk' {
   }): JSX.Element
   export function DropdownMenuSeparator(props: Record<string, never>): JSX.Element
 
+  /** The app's one confirmation window — the same one Hermes asks through before a guarded model switch
+   *  ("Switch anyway" / "Keep current model"): a title, a sentence, Cancel beside the action; Esc, the
+   *  backdrop and Cancel all decline, and a destructive confirm opens with focus on Cancel (portal shell).
+   *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:1617 (`export { ConfirmDialog }`);
+   *  components/ui/confirm-dialog.tsx:18-36 (props), :49 (`export function ConfirmDialog`);
+   *  lib/guarded-model-switch.ts (the model-switch confirm routes through it) */
+  export function ConfirmDialog(props: {
+    open: boolean
+    onClose: () => void
+    /** Does the work; throwing keeps the dialog open with the error shown. */
+    onConfirm: () => Promise<void> | void
+    title: ReactNode
+    description?: ReactNode
+    children?: ReactNode
+    confirmLabel?: string
+    busyLabel?: string
+    doneLabel?: string
+    cancelLabel?: string
+    destructive?: boolean
+    /** Close as soon as onConfirm resolves. */
+    dismissOnConfirm?: boolean
+  }): JSX.Element
+
   /** verified: sdk/index.ts:1608; components/ui/badge.tsx:13-26 (variants), :37 (`export function Badge`) */
   export function Badge(
     props: ComponentProps<'span'> & {

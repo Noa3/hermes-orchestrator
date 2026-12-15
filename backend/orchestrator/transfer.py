@@ -143,7 +143,7 @@ def import_project(*, origin: Any, document: Any, name: str | None = None) -> di
     action = "project.import"
     if not origin.confirmed:
         return _answer(origin, action, ok=False,
-                       reason="importing creates a project and its plans, so it needs a ticked acknowledgement "
+                       reason="importing creates a project and its plans, so it needs a person's confirmation "
                               "(confirmed must be true)")
     problem, plans = _check(document)
     if problem:

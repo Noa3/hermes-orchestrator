@@ -83,14 +83,14 @@ test('real-multi: two writing steps in parallel and a check by another bot, plan
     const autonomy = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Autonomy for new plans$/ }) }).last()
     await autonomy.getByRole('button', { name: 'Change' }).click()
     await page().getByLabel('Autonomy for new plans', { exact: true }).selectOption('autonomous')
-    await confirmAndSend(page(), /Send settings_set/)
+    await confirmAndSend(page(), /^(Save|Reset)$/)
     await expect(page().getByText(/now: Autonomous/).filter({ visible: true }).first()).toBeVisible()
     const roles = page().locator('div').filter({ has: page().locator('strong', { hasText: /^What each bot is for$/ }) }).last()
     await roles.getByRole('button', { name: 'Change' }).click()
     await page().getByLabel('What each bot is for', { exact: true }).fill(
       'writer: writes files; does every writing step\nchecker: checks what writer reported; never writes files\n'
       + 'default: plans only, takes no step')
-    await confirmAndSend(page(), /Send settings_set/)
+    await confirmAndSend(page(), /^(Save|Reset)$/)
     await expect(page().getByText(/checker: checks what writer reported/).filter({ visible: true }).first()).toBeVisible()
     await shot(page(), 'real-multi-01-roles')
   })
@@ -105,7 +105,7 @@ test('real-multi: two writing steps in parallel and a check by another bot, plan
       + 'exactly one line: beta. Steps 1 and 2 do not depend on each other. Step 3 waits on both: the agent "checker" '
       + 'reads what the two writing steps reported and accepts only if A.md holds exactly alpha and B.md exactly beta. '
       + 'Three task nodes and one terminal node; nothing else.')
-    await confirmAndSend(page(), /Send project_create/)
+    await confirmAndSend(page(), /^(Create project|Create and plan)$/)
     // Startup plugin discovery must be quiet before an agent turn (see orchestrator.autonomous.e2e.ts).
     const log = path.join(r.sandbox.hermesHome, 'logs', 'agent.log')
     const runs = (): number => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').match(/Plugin discovery complete/g)?.length ?? 0 : 0)
@@ -118,7 +118,7 @@ test('real-multi: two writing steps in parallel and a check by another bot, plan
       await page().waitForTimeout(1_000)
     }
     await page().getByRole('button', { name: 'Plan & build' }).first().click()
-    await confirmAndSend(page(), /Send project_plan_start/)
+    await confirmAndSend(page(), /^Plan & build$/)
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first()).toBeVisible({ timeout: 120_000 })
     await shot(page(), 'real-multi-02-handed-over')
   })

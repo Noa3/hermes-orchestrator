@@ -300,26 +300,38 @@ export async function shot(page: any, name: string): Promise<void> {
   await page.screenshot({ path: path.join(OUT, `${name}.png`) })
 }
 
-/** The send button whose label matches, and the checkbox of the confirmation that holds it. */
+/** A write's button on the page — the one that opens its confirmation window — by its label. */
 export function sendButton(page: any, label: RegExp): any {
-  return page.getByRole('button', { name: label }).first()
+  return page.locator('[data-confirm-control]').getByRole('button', { name: label }).first()
 }
-export function tickFor(send: any): any {
-  return send.locator('xpath=ancestor::div[.//*[@role="checkbox"]][1]').getByRole('checkbox').first()
-}
+/** Confirm a write the way a person does: the page's button opens Hermes' confirmation window (unless the click
+ *  that led here, "Delete" in a menu or "Plan & build", already opened it); the window's action sends, and the
+ *  window closes. Nothing is sent from the page itself. */
 export async function confirmAndSend(page: any, label: RegExp): Promise<void> {
-  const send = sendButton(page, label)
-  await expect(send).toBeVisible()
-  await expect(send, 'a write must not be sendable before its tick').toBeDisabled()
-  await tickFor(send).click()
-  await expect(send).toBeEnabled()
-  await send.click()
+  const dialog = page.getByRole('dialog')
+  if (!(await dialog.isVisible().catch(() => false))) {
+    const send = sendButton(page, label)
+    await expect(send).toBeVisible()
+    await expect(send).toBeEnabled()
+    await send.click()
+  }
+  await expect(dialog, 'a write is confirmed in its window').toBeVisible()
+  await dialog.getByRole('button', { name: label }).click()
+  await expect(dialog).toBeHidden()
+}
+
+/** The expert view (versions, the event log, the JSON editor, the dry run): the specs that drive those turn it on
+ *  once; the choice is the app's and survives a restart. */
+export async function expertView(page: any): Promise<void> {
+  await page.locator('[data-view-toggle]').getByText('Expert', { exact: true }).click()
+  await expect(page.locator('[data-view-toggle="expert"]')).toHaveCount(1)
 }
 
 export async function openOrchestrator(page: any): Promise<void> {
   await page.getByRole('button', { name: 'Orchestrator' }).first().click()
   try {
-    await expect(page.getByText('backend reachable').filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 })
+    // The simple view names the backend only when something is wrong; the state is on the element either way.
+    await expect(page.locator('[data-backend-state="ok"]').first()).toBeAttached({ timeout: 60_000 })
   } catch (error) {
     // What the person would see instead: the evidence for the failure, not a guess.
     await shot(page, 'failed-open')

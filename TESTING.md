@@ -53,17 +53,17 @@ One continuous path, each step asserted in the app and, where it matters, outsid
 | Step | Asserted |
 | --- | --- |
 | install | `install.sh` places both halves; consent is `plugins.enabled` in the sandbox config |
-| open | the Orchestrator entry is reachable (no overlay on top of it) and the page says *backend reachable* |
+| open | the Orchestrator entry is reachable (no overlay on top of it) and the backend answers (`data-backend-state="ok"`; the simple view shows the badge only when something is wrong) |
 | choose | the header's *Choose the orchestrator bot* opens **Hermes' own Settings ▸ Plugins ▸ Orchestrator**; the bot shows *ready*; *Use as orchestrator*; the tab's header then says *orchestrator: default* — and still does after the restart below |
-| project | **New project** → name and description → tick → send; the project is listed |
-| plan by an agent | **Plan & build** → tick → send: the brief goes to a **real Hermes agent session**; the scripted model answers it with one call of `orchestrator_define_workflow` carrying the project id the brief named; the plan appears under the project and in the studio |
-| plan by form | **New workflow** → key, title → tick → send; *stored revision 1*; listed beside the agent's plan |
-| start | node → assignee picked from the agent list → tick → send; *created 1 Kanban task*; **`hermes kanban list --json` shows exactly one card**; the head reads *board default* |
+| project | **New project** → name and description → **Create project** → the confirmation window → **Create project**; the project is listed |
+| plan by an agent | **Plan & build** opens the confirmation window at once → **Plan & build**: the brief goes to a **real Hermes agent session**; the scripted model answers it with one call of `orchestrator_define_workflow` carrying the project id the brief named; the plan appears under the project and in the studio |
+| plan by form | **Expert** view → **New workflow** → key, title → **Save the plan** → window → **Save the plan**; *stored revision 1*; listed beside the agent's plan |
+| start | node → assignee picked from the agent list → **Create card** → window → **Create card**; *created 1 Kanban task*; **`hermes kanban list --json` shows exactly one card**; the head reads *board default* |
 | no second card | the node's start is disabled, the board still holds one card |
-| pause / resume | header **Pause** → tick → send → the header offers **Resume** → tick → send |
+| pause / resume | header **Pause** opens the window at once → **Pause** → the header offers **Resume** → window → **Resume** |
 | restart | app closed, sandbox backend stopped, **backend pid differs after the relaunch**; binding still there, start still disabled, still one card |
 | worker | `hermes kanban dispatch` hands the card to a **worker session**; the scripted model closes it with `kanban_complete`; the card is `done` on the board, the tab shows **100 %** and *board: 1 of 1 done*, the inspector says *done* too, and its worker line reads *attempt 1: completed* with **Open session** — from the run and `owner_admitted` receipt the real Hermes wrote |
-| complete | header **Complete** → tick → send; one card, done |
+| complete | header **Complete** → **Complete the plan** → window → **Complete the plan**; one card, done |
 
 Last run: green, 54 s (`backend restarted: pid 1034715 → 1037087`, `board after the run: t_3587b80f done default`).
 The planner's tool call reached our tool although Hermes listed it in its deferred catalog (`tool_search` /
@@ -290,9 +290,11 @@ host's session methods (recorded, never executed — nothing starts a model). Th
 desktop: the route scrolls in its own area above a status bar.
 
 It checks: the studio renders real data with no exception or console error; the route neither scrolls nor
-overflows; all studio panels are on screen at 1920×1080; a plan row selects the node; Pause sends nothing
-before the tick, then writes through `requestProfile` of the acting profile with `confirmed: true`, keeps
-its outcome readable, and Resume opens a fresh panel; a card a worker finishes shows up on reload; every tab
+overflows; all studio panels are on screen at 1920×1080; a plan row selects the node; Pause asks in the
+host's confirmation window and sends nothing on *Abbrechen*, then writes through `requestProfile` of the acting
+profile with `confirmed: true`, keeps its outcome readable, and Resume opens a fresh panel; *Löschen* in a
+project's menu asks in the same window (destructive confirm, *Abbrechen* sends nothing); the simple view is the
+default and *Experte* brings versions, the event log and the raw tabs back; a card a worker finishes shows up on reload; every tab
 renders; no sideways overflow at 3440, 1280 and 1024 px; English and light theme render; a profile without
 the backend shows one notice and no controls. Screenshots land in `desktop/harness/out/`. It found, on its
 first runs, the pause panel turning into the opposite form after its own write, the studio overflowing by
@@ -387,7 +389,7 @@ single-use ticket; the script never prints it):
 python3 tools/live_smoke.py --home ~/.hermes/profiles/alpha
 ```
 
-Steps, each checked: read status → `project_create` refused without a tick → `project_create` →
+Steps, each checked: read status → `project_create` refused without `confirmed` → `project_create` →
 `define_workflow` → `validate_revision` (0 errors) → `project_link` → `policy_set assisted` → `pause` →
 status reads `paused` → resume → `workflow_complete` → status reads `completed` → `project_delete` keeps
 the plan (`kept_workflows`) → the event log shows every write. Exit code 0 only when all pass.

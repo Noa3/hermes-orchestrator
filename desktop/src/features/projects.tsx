@@ -47,7 +47,6 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
   const [globals] = useResource(() => api.settings(), [])
   const [autoResult, setAutoResult] = useState<PlanRunResult | 'running' | null>(null)
   const mutation = useMutation()
-  const [ack, setAck] = useState(false)
   const [creating, setCreating] = useState(createAsk > 0)
   useEffect(() => {
     if (createAsk > 0) setCreating(true)
@@ -70,7 +69,6 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
   const [exported, setExported] = useState<{ id: string; text: string } | null>(null)
   /** Open one project action's confirmation from a clean slate (the previous answer must not show in its place). */
   const open = (kind: ProjectAction, p: ProjectRow, nameDraft?: string): void => {
-    setAck(false)
     mutation.reset()
     setImporting(null)
     if (nameDraft !== undefined) setRenameTo(nameDraft)
@@ -103,7 +101,6 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
     && globals.data?.settings.find((s) => s.key === 'auto_plan_on_create')?.value === true
 
   const afterWrite = (): void => {
-    setAck(false)
     setPending(null)
     reload()
   }
@@ -123,7 +120,6 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
                 const preview = readExport(text)
                 setImporting({ file: file.name, preview })
                 setImportName(preview.ok ? preview.name : '')
-                setAck(false)
                 mutation.reset()
               })
             }} />
@@ -155,11 +151,9 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
               <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.2rem' }}>{t('project.importLeavesOut')}</div>
               <Field label={t('project.name')} value={importName} onChange={setImportName} />
               <ConfirmControl
-                ack={ack}
-                onAck={setAck}
                 disabled={importName.trim() === '' ? t('project.nameRequired') : null}
                 busy={busy}
-                buttonLabel={t('send.verb', { verb: VERB.projectImport })}
+                buttonLabel={t('project.importDo')}
                 onClick={() => {
                   const preview = importing.preview
                   if (!preview.ok) return
@@ -201,11 +195,9 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
             </>
           ) : (
             <ConfirmControl
-              ack={ack}
-              onAck={setAck}
               disabled={trimmed === '' ? t('project.nameRequired') : null}
               busy={busy}
-              buttonLabel={t('send.verb', { verb: VERB.projectCreate })}
+              buttonLabel={autoPlan ? t('project.createAndPlanDo') : t('project.createDo')}
               onClick={() => {
                 let created: MutationResult | null = null
                 const planAfter = autoPlan
@@ -321,7 +313,6 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
                           disabled={busy}
                           onChange={(e) => {
                             setLinkWorkflow(e.target.value)
-                            setAck(false)
                           }}
                         >
                           {workflows.map((w) => (
@@ -337,8 +328,6 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
                     <Field label={t('project.name')} value={renameTo} onChange={setRenameTo} />
                   )}
                   <ConfirmControl
-                    ack={ack}
-                    onAck={setAck}
                     disabled={
                       pending.kind === 'link' && workflows.length === 0
                         ? t('project.noWorkflows')
@@ -351,19 +340,14 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
                               : null
                     }
                     busy={busy}
-                    buttonLabel={
-                      pending.kind === 'archive'
-                        ? t('send.verb', { verb: VERB.projectArchive })
-                        : pending.kind === 'restore'
-                          ? t('send.verb', { verb: VERB.projectRestore })
-                          : pending.kind === 'rename'
-                            ? t('send.verb', { verb: VERB.projectRename })
-                            : pending.kind === 'link'
-                              ? t('send.verb', { verb: VERB.projectLink })
-                              : pending.kind === 'duplicate'
-                                ? t('send.verb', { verb: VERB.projectDuplicate })
-                                : t('send.verb', { verb: VERB.projectDelete })
-                    }
+                    // Archive, restore and delete need nothing typed: the menu choice was the click, so the window
+                    // asks at once ("Delete project …?" — Cancel / Delete), like Hermes' own confirmations.
+                    openNow={pending.kind === 'archive' || pending.kind === 'restore' || pending.kind === 'delete'}
+                    onCancel={() => setPending(null)}
+                    destructive={pending.kind === 'delete'}
+                    title={pending.kind === 'archive' || pending.kind === 'restore' || pending.kind === 'delete'
+                      ? t(`project.confirm.${pending.kind}`, { name: pending.name }) : undefined}
+                    buttonLabel={t(`project.${pending.kind}`)}
                     onClick={() => {
                       const target = pending
                       void mutation
@@ -502,7 +486,6 @@ export function PlanControl({ api, project, onChanged }: {
 }): JSX.Element | null {
   const t = useT()
   const [armed, setArmed] = useState(false)
-  const [ack, setAck] = useState(false)
   const [phase, setPhase] = useState<'idle' | 'running'>('idle')
   const [result, setResult] = useState<PlanRunResult | null>(null)
   const description = (project.goal || project.description || '').trim()
@@ -514,7 +497,7 @@ export function PlanControl({ api, project, onChanged }: {
           type="button"
           disabled={description === ''}
           title={description === '' ? t('plan.needsGoal') : undefined}
-          onClick={() => { setArmed(true); setAck(false); setResult(null) }}
+          onClick={() => { setArmed(true); setResult(null) }}
         >
           {t('plan.button')}
         </Button>
@@ -535,11 +518,12 @@ export function PlanControl({ api, project, onChanged }: {
           </div>
         ) : (
           <ConfirmControl
-            ack={ack}
-            onAck={setAck}
             busy={phase === 'running'}
             disabled={description === '' ? t('plan.needsGoal') : null}
-            buttonLabel={phase === 'running' ? t('plan.running') : t('plan.send')}
+            // "Plan & build" was the choice; the window asks at once, and declining puts the button back.
+            openNow
+            onCancel={() => setArmed(false)}
+            buttonLabel={phase === 'running' ? t('plan.running') : t('plan.button')}
             onClick={() => {
               setPhase('running')
               void inScopedSequence((request) => runPlanning(project.project_id, {
@@ -553,7 +537,6 @@ export function PlanControl({ api, project, onChanged }: {
                 }))
                 .finally(() => {
                   setPhase('idle')
-                  setAck(false)
                   onChanged()
                 })
             }}

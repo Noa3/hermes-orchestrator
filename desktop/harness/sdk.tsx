@@ -234,6 +234,56 @@ export function DropdownMenuSeparator(): JSX.Element {
   return <div role="separator" style={{ height: 1, margin: '4px 0', background: v('--ui-stroke-secondary', '#444') }} />
 }
 
+/** Stand-in for the host's ConfirmDialog (components/ui/confirm-dialog.tsx): a modal portalled to the body with
+ *  the title, the sentence, Cancel beside the action; Esc, the backdrop and Cancel decline; Enter confirms; with
+ *  `dismissOnConfirm` it closes as soon as `onConfirm` returned. Same roles as Radix (`dialog`, aria-modal), so a
+ *  check finds it the way a person sees it. */
+export function ConfirmDialog({ open, onClose, onConfirm, title, description, children, confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel', destructive = false, dismissOnConfirm = false }: {
+  open: boolean; onClose: () => void; onConfirm: () => Promise<void> | void; title: ReactNode; description?: ReactNode
+  children?: ReactNode; confirmLabel?: string; busyLabel?: string; doneLabel?: string; cancelLabel?: string
+  destructive?: boolean; dismissOnConfirm?: boolean
+}): JSX.Element | null {
+  const [busy, setBusy] = useState(false)
+  if (!open) return null
+  const run = async (): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await onConfirm()
+      onClose()
+    } finally {
+      setBusy(false)
+    }
+  }
+  void dismissOnConfirm
+  return createPortal(
+    <div data-harness-backdrop onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}
+      style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,0.45)', display: 'flex',
+        alignItems: 'center', justifyContent: 'center' }}>
+      <div role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && !busy) { e.preventDefault(); onClose() }
+          if (e.key === 'Enter' && !busy) { e.preventDefault(); void run() }
+        }}
+        style={{ width: 'min(28rem, calc(100vw - 2rem))', padding: '1rem 1.1rem', borderRadius: 8,
+          background: v('--ui-bg-elevated', '#1f2024'), color: v('--ui-text-primary', '#ddd'),
+          border: `1px solid ${v('--ui-stroke-secondary', '#444')}`, boxShadow: '0 12px 40px rgba(0,0,0,0.45)' }}>
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{title}</h2>
+        {description ? <p style={{ margin: '0.5rem 0 0', fontSize: 13, whiteSpace: 'pre-line',
+          color: v('--ui-text-secondary', '#bbb') }}>{description}</p> : null}
+        {children}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>{cancelLabel}</Button>
+          <Button type="button" variant={destructive ? 'destructive' : 'default'} disabled={busy} autoFocus
+            onClick={() => { void run() }}>{confirmLabel}</Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 export function Button({ variant = 'default', size = 'default', style, asChild: _asChild, ...rest }:
   ComponentProps<'button'> & { variant?: string; size?: string; asChild?: boolean }): JSX.Element {
   return (

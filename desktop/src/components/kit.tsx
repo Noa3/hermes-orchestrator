@@ -1,7 +1,7 @@
 /** The pane's building blocks: the styles, cards, badges, rows, confirmations and the outcome views every feature uses.
  *  Split out of index.tsx unchanged (see the module map in index.tsx). */
-import { Badge as HostBadge, Button, Checkbox, Input, Textarea } from '@hermes/plugin-sdk'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { Badge as HostBadge, Button, ConfirmDialog, Input, Textarea } from '@hermes/plugin-sdk'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { type JSX } from 'react/jsx-runtime'
 import { type BoardCounts } from '../studio'
 import { C, FONT, RADIUS } from '../theme'
@@ -85,6 +85,14 @@ export function Row({ label, value, alt }: { label: string; value: string; alt?:
 
 /** Set by a studio slot: the first card inside fills the slot and scrolls its own body, so its header stays
  *  in view. Cards nested inside that card are ordinary again. */
+/** The expert view (Settings of this pane, kept app-wide): versions, the event log, revision hashes, the board's
+ *  raw tabs and the JSON editor. Off by default — a person planning work needs none of it, and every one of those
+ *  reads stays one switch away. Only what is SHOWN changes; nothing a write sends or checks depends on it. */
+export const ExpertView = createContext(false)
+export function useExpert(): boolean {
+  return useContext(ExpertView)
+}
+
 export const FillSlot = createContext(false)
 
 export function Card({ title, right, children, flexBody = false }: {
@@ -247,12 +255,12 @@ export function effectTaskIds(effect: Record<string, unknown> | undefined): stri
  *
  *  There is deliberately no rephrasing here. § 10 puts the decision server-side and I5 makes "no data" a
  *  value, so the engine's sentence IS the UI text; a generic "something went wrong" would hide the one
- *  string that says what to do next (a missing tick, a paused workflow, an unbound task).
+ *  string that says what to do next (a missing confirm, a paused workflow, an unbound task).
  *
  *  `onDismiss` exists because an answer REPLACES the control that produced it, and a refusal that leaves no
  *  way back is a dead end: after a person resumes the workflow or picks an assignee, the same node has to be
  *  offerable again without hunting for another node to select. Dismissing forgets only the answer we already
- *  displayed — it does not retry, re-tick or undo anything, so it cannot misreport what the backend did. */
+ *  displayed — it does not retry, re-confirm or undo anything, so it cannot misreport what the backend did. */
 export function MutationOutcomeView({
   outcome,
   onDismiss,
@@ -398,51 +406,77 @@ export function MutationOutcomeView({
   )
 }
 
-/** The acknowledgement tick, and the sentence beside it.
+/** One action that writes, and the window that asks first.
  *
- *  `ack` is what becomes `confirmed: true` on the wire, so this component owns the whole claim that the
- *  backend's `explicit_user_confirmation` / `user_understands_board_keeps_running` requirements rest on
- *  (backend/orchestrator/policy.py:348-350, :376). Two consequences are structural here rather than by
- *  convention: the button cannot be pressed unticked, and there is no other path that sends `confirmed`.
- *  The caller supplies the plain-English effect text; this component never writes one itself. */
+ *  The button says in plain words what happens ("Delete", "Plan & build"). A click opens the host's own
+ *  ConfirmDialog — the window Hermes asks through before a guarded model switch — with the sentence that states
+ *  the effect, and Cancel beside the action. Only the dialog's confirm calls `onClick`, and that call is what
+ *  becomes `confirmed: true` on the wire, so this component still owns the whole claim the backend's
+ *  `explicit_user_confirmation` / `user_understands_board_keeps_running` requirements rest on
+ *  (backend/orchestrator/policy.py): there is no other path that sends `confirmed`. Esc, the backdrop and Cancel
+ *  all decline and send nothing. A destructive action (delete, the emergency stop) gets the destructive confirm,
+ *  which the host opens with focus on Cancel, so a stray Enter never destroys.
+ *  The caller supplies the effect sentence; this component never writes one itself. */
 export function ConfirmControl({
-  ack,
-  onAck,
   disabled,
   busy,
   buttonLabel,
   onClick,
   children,
+  title,
+  destructive = false,
+  openNow = false,
+  onCancel,
 }: {
-  ack: boolean
-  onAck: (next: boolean) => void
   /** Why the action cannot be offered at all right now (no target, no assignee option…). Shown verbatim. */
   disabled: string | null
   busy: boolean
+  /** The action in plain words: the button's label and the dialog's confirm. */
   buttonLabel: string
   onClick: () => void
+  /** The effect, as a statement ("This deletes …"); the dialog's body. */
   children: ReactNode
+  /** The dialog's question; "{action}?" when omitted. */
+  title?: string
+  destructive?: boolean
+  /** Open the window right away: for an action the person already chose in a menu ("Delete") and that needs
+   *  no further input, the window IS the next step. */
+  openNow?: boolean
+  /** The person declined (Cancel, Esc, the backdrop): nothing was sent. */
+  onCancel?: () => void
 }): JSX.Element {
   const t = useT()
+  const [open, setOpen] = useState(openNow && disabled === null)
+  // The host closes the window after a confirm as well; only a close without one is a decline.
+  const confirmedRef = useRef(false)
   const blocked = disabled !== null
+  const sentence = typeof children === 'string'
   return (
-    <div style={{ ...S.cardBody, borderTop: LINE }}>
-      <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', cursor: blocked ? 'default' : 'pointer' }}>
-        <Checkbox
-          checked={ack}
-          disabled={blocked || busy}
-          onCheckedChange={(next) => onAck(next === true)}
-          style={{ marginTop: '0.15rem' }}
-        />
-        <span>{children}</span>
-      </label>
-      {blocked && <div style={{ ...S.empty, padding: '0.35rem 0 0' }}>{disabled}</div>}
-      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.5rem' }}>
-        <Button type="button" variant="default" size="sm" disabled={blocked || busy || !ack} onClick={onClick}>
-          {busy ? t('confirm.sending') : buttonLabel}
-        </Button>
-        {!blocked && !ack && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('confirm.tickFirst')}</span>}
-      </div>
+    <div data-confirm-control style={{ ...S.cardBody, borderTop: LINE }}>
+      {blocked && <div style={{ ...S.empty, padding: '0 0 0.4rem' }}>{disabled}</div>}
+      <Button type="button" variant={destructive ? 'outline' : 'default'} size="sm" aria-haspopup="dialog"
+        disabled={blocked || busy} onClick={() => { confirmedRef.current = false; setOpen(true) }}>
+        {busy ? t('confirm.sending') : buttonLabel}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => {
+          setOpen(false)
+          if (!confirmedRef.current) onCancel?.()
+        }}
+        onConfirm={() => {
+          confirmedRef.current = true
+          onClick()
+        }}
+        dismissOnConfirm
+        destructive={destructive}
+        title={title ?? t('confirm.title', { action: buttonLabel })}
+        description={sentence ? children : undefined}
+        confirmLabel={buttonLabel}
+        cancelLabel={t('confirm.cancel')}
+      >
+        {sentence ? null : children}
+      </ConfirmDialog>
     </div>
   )
 }

@@ -152,7 +152,7 @@ def start(*, origin: Any, project_id: str) -> dict[str, Any]:
     action = "project.plan_start"
     if not origin.confirmed:
         return _answer(origin, action, ok=False,
-                       reason="starting a planning agent needs a ticked acknowledgement (confirmed must be true)")
+                       reason="starting a planning agent needs a person's confirmation (confirmed must be true)")
 
     def run(conn: sqlite3.Connection) -> dict[str, Any]:
         project = store_mod.get_project(conn, project_id)

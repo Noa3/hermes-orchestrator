@@ -11,7 +11,7 @@ import { boardTimes, formatDuration, planRows as listRows, stateCounts, type Ste
 import { boardCounts } from '../studio'
 import { C } from '../theme'
 import { acting, type Api, type DetailPayload, type DryRunPayload, type StatusPayload, type ValidateReport } from '../api'
-import { Badge, Card, ConfirmControl, Field, FillSlot, Findings, Gaps, LINE, MutationOutcomeView, ReadState, S, boardBadge, localTime } from '../components/kit'
+import { Badge, Card, ConfirmControl, Field, FillSlot, Findings, Gaps, LINE, MutationOutcomeView, ReadState, S, boardBadge, localTime, useExpert } from '../components/kit'
 import { LOG_WINDOW, REPLAY_MAX, VERB } from '../constants'
 import { type Load, nodeActivity, toCanvasGraph, toCanvasProjection, useEventLog, useMutation, useResource, useRunningSteps, useT } from '../hooks/pane'
 
@@ -31,7 +31,7 @@ export const GRAPH_TEMPLATE = `{
  *  What this control does and does not do, because a person reading the button has to know:
  *
  *  * it writes **our** rows (a workflow and a content-hashed revision). No Kanban task is created, no
- *    agent starts, no repository is touched — `create_tasks` is a separate door with its own tick;
+ *    agent starts, no repository is touched — `create_tasks` is a separate door with its own confirm;
  *  * the JSON is parsed here, before anything is sent, so a half-typed document produces a sentence in
  *    the form instead of a refusal round-trip. `parseGraphText` never throws: invalid JSON is a normal
  *    state of a form being filled in, not a crash;
@@ -40,12 +40,17 @@ export const GRAPH_TEMPLATE = `{
  *    database now says rather than what we hoped.
  */
 /** The confirmation for deleting one of your own templates. */
-export function DeleteTemplate({ name, busy, onDelete }: { name: string; busy: boolean; onDelete: () => void }): JSX.Element {
+export function DeleteTemplate({ name, busy, onDelete, onCancel }: {
+  name: string
+  busy: boolean
+  onDelete: () => void
+  onCancel: () => void
+}): JSX.Element {
   const t = useT()
-  const [ack, setAck] = useState(false)
+  // "Delete this template" was the click: the window asks at once (Cancel / Delete), like Hermes' own.
   return (
-    <ConfirmControl ack={ack} onAck={setAck} disabled={null} busy={busy}
-      buttonLabel={t('send.verb', { verb: VERB.templateDelete })} onClick={onDelete}>
+    <ConfirmControl disabled={null} busy={busy} destructive openNow onCancel={onCancel}
+      title={t('template.confirmDelete', { name })} buttonLabel={t('confirm.delete')} onClick={onDelete}>
       {t('template.ack.delete', { name })}
     </ConfirmControl>
   )
@@ -55,19 +60,18 @@ export function DeleteTemplate({ name, busy, onDelete }: { name: string; busy: b
 export function SaveTemplateControl({ api, workflow }: { api: Api; workflow: { workflow_id: string; title?: string | null; key?: string | null } | null }): JSX.Element {
   const t = useT()
   const mutation = useMutation()
-  const [ack, setAck] = useState(false)
   const [name, setName] = useState(workflow?.title || workflow?.key || '')
   const [description, setDescription] = useState('')
   if (!workflow) return <div style={S.empty}>{t('action.needsWorkflow')}</div>
-  if (mutation.outcome.phase === 'settled') return <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAck(false) }} />
+  if (mutation.outcome.phase === 'settled') return <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset() }} />
   return (
     <>
       <div style={{ color: C.textMuted, marginBottom: '0.3rem' }}>{t('template.saveWhat')}</div>
-      <Field label={t('template.name')} value={name} onChange={(v) => { setName(v); setAck(false) }} />
+      <Field label={t('template.name')} value={name} onChange={(v) => { setName(v) }} />
       <Field label={t('template.description')} value={description} onChange={setDescription} />
-      <ConfirmControl ack={ack} onAck={setAck} busy={mutation.outcome.phase === 'running'}
+      <ConfirmControl busy={mutation.outcome.phase === 'running'}
         disabled={name.trim() === '' ? t('template.nameRequired') : null}
-        buttonLabel={t('send.verb', { verb: VERB.templateSave })}
+        buttonLabel={t('template.saveDo')}
         onClick={() => { void mutation.run(() => api.mutate.templateSave({ workflowId: workflow.workflow_id, name, description }), `${VERB.templateSave} ${name.trim()}`) }}>
         {t('template.ack.save', { name: name.trim() })}
       </ConfirmControl>
@@ -82,7 +86,6 @@ export function CreateWorkflowForm({ api, onReload, onClose }: {
 }): JSX.Element {
   const t = useT()
   const mutation = useMutation()
-  const [ack, setAck] = useState(false)
   const [key, setKey] = useState('')
   const [title, setTitle] = useState('')
   const [text, setText] = useState(GRAPH_TEMPLATE)
@@ -115,7 +118,6 @@ export function CreateWorkflowForm({ api, onReload, onClose }: {
               setText(JSON.stringify(tpl.graph, null, 2))
               if (!ownTitle) setTitle(tpl.name)
               if (!ownKey) setKey(tpl.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''))
-              setAck(false)
             }
           }}>
           <option value="">{t('template.none')}</option>
@@ -133,7 +135,7 @@ export function CreateWorkflowForm({ api, onReload, onClose }: {
       {deleting && chosen && !chosen.builtin && (
         removal.outcome.phase === 'settled'
           ? <MutationOutcomeView outcome={removal.outcome} onDismiss={() => { removal.reset(); setDeleting(false); setPicked(''); reloadTemplates() }} />
-          : <DeleteTemplate name={chosen.name} busy={removal.outcome.phase === 'running'}
+          : <DeleteTemplate name={chosen.name} busy={removal.outcome.phase === 'running'} onCancel={() => setDeleting(false)}
               onDelete={() => { void removal.run(() => api.mutate.templateDelete({ templateId: chosen.id }), `${VERB.templateDelete} ${chosen.id}`) }} />
       )}
       <Field label={t('create.key')} value={key} onChange={(v) => { setKey(v); setOwnKey(true) }} placeholder="release-notes-bot" />
@@ -147,8 +149,6 @@ export function CreateWorkflowForm({ api, onReload, onClose }: {
         </>
       ) : (
         <ConfirmControl
-          ack={ack}
-          onAck={setAck}
           disabled={trimmedKey === '' ? t('create.noKey') : null}
           busy={busy}
           buttonLabel={t('create.send')}
@@ -156,7 +156,6 @@ export function CreateWorkflowForm({ api, onReload, onClose }: {
             const parsed = parseGraphText(text)
             if (!parsed.ok) {
               setError(parsed.error)
-              setAck(false)
               return
             }
             setError(null)
@@ -170,7 +169,6 @@ export function CreateWorkflowForm({ api, onReload, onClose }: {
                 `${VERB.defineWorkflow} ${trimmedKey}`,
               )
               .then(() => {
-                setAck(false)
                 // A re-read is harmless after a refusal and necessary after a success, so it always runs:
                 // the list above must show the database, never the click.
                 onReload()
@@ -196,7 +194,7 @@ export const DRY_SEVERITY_TONE = { error: 'error', warning: 'stale', info: 'plai
 
 /** "What would happen?" for the selected plan — the backend's dry run (backend/orchestrator/dryrun.py).
  *
- *  It is a read: nothing is created, no audit row is written and no model is called, so it needs no tick.
+ *  It is a read: nothing is created, no audit row is written and no model is called, so it needs no confirmation window.
  *  It is asked for rather than polled, because each run reads the agent list and the board. The answer
  *  belongs to the workflow it was asked about: switching workflows clears it, and a reply that arrives
  *  after the switch is dropped instead of being shown under the wrong plan.
@@ -527,6 +525,7 @@ export function CanvasCard({ api, status, workflowId, detail, reloadDetail, repo
   onSelectNode: (id: string) => void
 }): JSX.Element {
   const t = useT()
+  const expert = useExpert()
   // The orchestrator as the plan's first node: the bot that plans and steers it, and the plan's state as a whole —
   // the derived lifecycle from /status, never a word of our own (1.0.0 R4).
   const lifecycle = status.data?.workflows.find((w) => w.workflow_id === workflowId)?.lifecycle ?? null
@@ -736,7 +735,7 @@ export function CanvasCard({ api, status, workflowId, detail, reloadDetail, repo
         />
         )}
       </div>
-      {detail.data && (
+      {expert && detail.data && (
         <div style={{ ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }}>
           {t('canvas.meta', {
             board: detail.data.board ?? t('value.notBound'),
@@ -753,13 +752,16 @@ export function CanvasCard({ api, status, workflowId, detail, reloadDetail, repo
       )}
       {workflowId !== null && <ReadState read={detail} label={t('readState.workflowDetail')} />}
       <Gaps gaps={detail.data?.projection.length === 0 ? [t('graph.gapNoProjection')] : []} />
-      <div style={{ ...S.cardBody, borderTop: LINE }}>
-        <Button variant="outline" size="sm" type="button" disabled={workflowId === null}
-          title={workflowId === null ? t('action.needsWorkflow') : undefined}
-          onClick={() => { reloadDetail(); reloadReport() }}>
-          {t('graph.rereadRevision')}
-        </Button>
-      </div>
+      {/* The header's Reload reads the same again; the expert view keeps the revision-only re-read beside the hash. */}
+      {expert && (
+        <div style={{ ...S.cardBody, borderTop: LINE }}>
+          <Button variant="outline" size="sm" type="button" disabled={workflowId === null}
+            title={workflowId === null ? t('action.needsWorkflow') : undefined}
+            onClick={() => { reloadDetail(); reloadReport() }}>
+            {t('graph.rereadRevision')}
+          </Button>
+        </div>
+      )}
     </Card>
     </FillSlot.Provider>
     </div>

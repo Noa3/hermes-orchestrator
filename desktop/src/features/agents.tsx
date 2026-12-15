@@ -139,7 +139,6 @@ export function AgentsPane({ api }: { api: Api }): JSX.Element {
 export function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }): JSX.Element {
   const t = useT()
   const mutation = useMutation()
-  const [ack, setAck] = useState(false)
   const [read, reload] = useResource(() => api.board({ limit: 50, preview: true }), [])
   const [board, setBoard] = useState<string | null>(null)
   const [scoped, setScoped] = useResource(() => api.board({ board: board ?? undefined, limit: 50, preview: true }), [board], [board])
@@ -235,8 +234,6 @@ export function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () =>
                 <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
               ) : (
                 <ConfirmControl
-                  ack={ack}
-                  onAck={setAck}
                   disabled={data.import_preview.validation.errors.length > 0 ? t('import.blocked') : null}
                   busy={mutation.outcome.phase === 'running'}
                   buttonLabel={t('import.send')}
@@ -247,7 +244,6 @@ export function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () =>
                         `${VERB.importBoard} ${board ?? 'current'}`,
                       )
                       .then(() => {
-                        setAck(false)
                         // Re-read the board and the status: the new workflow must appear from the
                         // database, never from the click.
                         reload()

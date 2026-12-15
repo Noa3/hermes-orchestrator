@@ -2,7 +2,7 @@
 
 `store` can do all of this since migration 5, and nothing can reach it: the same shape as finding A13,
 one table over. These tests come first because each door has a refusal that matters more than its happy
-path — a create without a ticked acknowledgement, a rename of something that is not there, and above all
+path — a create without a person's confirmation, a rename of something that is not there, and above all
 a delete that reaches outside our own rows.
 
 They go through the RPC handlers, not the store, on purpose: the store is already covered by

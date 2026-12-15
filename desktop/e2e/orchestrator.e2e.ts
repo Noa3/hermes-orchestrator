@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, openOrchestrator, sendButton, shot, test, waitForPaneEntry, waitForPluginDiscovery } from './rig.ts'
+import { confirmAndSend, createRig, expect, expertView, openOrchestrator, sendButton, shot, test, waitForPaneEntry, waitForPluginDiscovery } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 const PLUGIN = 'hermes-orchestrator'
@@ -129,7 +129,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     // The form is already open: the orchestrator choice led here.
     await page().getByLabel('Name').first().fill('E2E project')
     await page().getByLabel(/What should be built/).fill('Write one short E2E note. One task is enough.')
-    await confirmAndSend(page(), /Send project_create/)
+    await confirmAndSend(page(), /^(Create project|Create and plan)$/)
     await expect(page().getByText('E2E project').filter({ visible: true }).first()).toBeVisible()
   })
 
@@ -137,7 +137,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await page().getByRole('button', { name: 'More actions for “E2E project”' }).click()
     await page().getByRole('menuitem', { name: 'Rename' }).click()
     await page().getByRole('textbox', { name: 'Name', exact: true }).last().fill('E2E project (renamed)')
-    await confirmAndSend(page(), /Send project_rename/)
+    await confirmAndSend(page(), /^Rename$/)
     await expect(page().getByText('E2E project (renamed)', { exact: true }).filter({ visible: true }).first()).toBeVisible()
   })
 
@@ -167,7 +167,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     // the tool missing from the registry. Seen once in this spec at 1.0.2 ("never stored a plan").
     console.log(`plugin discovery runs before planning: ${await waitForPluginDiscovery(page(), rig.sandbox.hermesHome)}`)
     await page().getByRole('button', { name: 'Plan & build' }).first().click()
-    await confirmAndSend(page(), /Send project_plan_start/)
+    await confirmAndSend(page(), /^Plan & build$/)
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())
       .toBeVisible({ timeout: 120_000 })
     // The agent's turn runs on after the click; the plan exists once its tool call went through.
@@ -191,10 +191,12 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
   })
 
   await test.step('the workflow form stores a plan too', async () => {
+    // Everything up to here ran in the simple view a new user gets; the JSON editor is the expert view's.
+    await expertView(page())
     await page().getByRole('button', { name: 'New workflow' }).click()
     await page().getByLabel(/^Key/).fill('form-flow')
     await page().getByLabel(/^Title/).fill('Form flow')
-    await confirmAndSend(page(), /Send define_workflow/)
+    await confirmAndSend(page(), /^Save the plan$/)
     await expect(page().getByText(/stored revision 1/).filter({ visible: true }).first()).toBeVisible()
     await page().getByRole('button', { name: 'Close' }).first().click()
     await expect(page().locator('select option', { hasText: 'Form flow' })).toHaveCount(1)
@@ -209,7 +211,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     const assignee = page().getByLabel('Assignee (from the agent list)')
     await expect(assignee.locator('option', { hasText: 'default' })).toHaveCount(1)
     await assignee.selectOption('default')
-    await confirmAndSend(page(), /Send create_tasks/)
+    await confirmAndSend(page(), /^Create card$/)
     await expect(page().getByText(/created 1 Kanban task/).filter({ visible: true }).first()).toBeVisible()
     const cards = rig.boardCards()
     expect(cards, JSON.stringify(cards)).toHaveLength(1)
@@ -221,18 +223,18 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
 
   await test.step('the same node cannot be started twice', async () => {
     await page().getByRole('button', { name: /Do the thing/ }).first().click()
-    const send = sendButton(page(), /Send create_tasks/)
+    const send = sendButton(page(), /^Create card$/)
     if (await send.count()) await expect(send).toBeDisabled()
     expect(rig.boardCards()).toHaveLength(1)
   })
 
   await test.step('pause, then resume, through the header', async () => {
     await page().getByRole('button', { name: 'Pause', exact: true }).click()
-    await confirmAndSend(page(), /Send pause \(paused: true\)/)
+    await confirmAndSend(page(), /^Pause$/)
     await expect(page().getByRole('button', { name: 'Resume', exact: true })).toBeVisible()
     await shot(page(), '04-paused')
     await page().getByRole('button', { name: 'Resume', exact: true }).click()
-    await confirmAndSend(page(), /Send pause \(paused: false\)/)
+    await confirmAndSend(page(), /^Resume$/)
     await expect(page().getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
   })
 
@@ -244,7 +246,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await expect(page().getByText('orchestrator: default').filter({ visible: true }).first()).toBeVisible()
     await expect(page().getByText('E2E flow').filter({ visible: true }).first()).toBeVisible()
     await page().getByRole('button', { name: /Do the thing/ }).first().click()
-    const send = sendButton(page(), /Send create_tasks/)
+    const send = sendButton(page(), /^Create card$/)
     if (await send.count()) await expect(send).toBeDisabled()
     expect(rig.boardCards()).toHaveLength(1)
     await shot(page(), '05-after-restart')
@@ -274,7 +276,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
 
   await test.step('complete the workflow: nothing open, nothing unread', async () => {
     await page().getByRole('button', { name: 'Complete', exact: true }).click()
-    await confirmAndSend(page(), /Send workflow_complete/)
+    await confirmAndSend(page(), /^Complete the plan$/)
     await expect(page().getByText(/completed/).filter({ visible: true }).first()).toBeVisible()
     // A finished plan has nothing left to pause: the button says so instead of reopening it (0.5.20).
     await page().locator('[data-head-reload]').click()

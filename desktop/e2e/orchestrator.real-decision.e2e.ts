@@ -57,7 +57,7 @@ test('real-decision: a real worker stops to ask, the person answers in the pane,
     const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Autonomy for new plans$/ }) }).last()
     await row.getByRole('button', { name: 'Change' }).click()
     await page().getByLabel('Autonomy for new plans', { exact: true }).selectOption('autonomous')
-    await confirmAndSend(page(), /Send settings_set/)
+    await confirmAndSend(page(), /^(Save|Reset)$/)
     await expect(page().getByText(/now: Autonomous/).filter({ visible: true }).first()).toBeVisible()
   })
 
@@ -70,7 +70,7 @@ test('real-decision: a real worker stops to ask, the person answers in the pane,
       + 'the person chooses. The worker does not know the colour and must not guess: before writing anything it '
       + 'blocks its task with kanban_block, asking "Which colour?". When the task is unblocked it reads the answer '
       + 'in the task\'s comments and writes exactly that colour. One task node and one terminal node.')
-    await confirmAndSend(page(), /Send project_create/)
+    await confirmAndSend(page(), /^(Create project|Create and plan)$/)
     const log = path.join(r.sandbox.hermesHome, 'logs', 'agent.log')
     const runs = (): number => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').match(/Plugin discovery complete/g)?.length ?? 0 : 0)
     let last = -1
@@ -82,7 +82,7 @@ test('real-decision: a real worker stops to ask, the person answers in the pane,
       await page().waitForTimeout(1_000)
     }
     await page().getByRole('button', { name: 'Plan & build' }).first().click()
-    await confirmAndSend(page(), /Send project_plan_start/)
+    await confirmAndSend(page(), /^Plan & build$/)
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first()).toBeVisible({ timeout: 120_000 })
   })
 
@@ -119,7 +119,7 @@ test('real-decision: a real worker stops to ask, the person answers in the pane,
     await expect(question).toBeVisible({ timeout: 30_000 })
     console.log(`question card: ${JSON.stringify((await question.textContent())?.slice(0, 300))}`)
     await question.getByLabel(/Your answer/).fill(`The colour is ${COLOUR}.`)
-    await confirmAndSend(page(), /Send attention_reply/)
+    await confirmAndSend(page(), /^Send answer$/)
     console.log(`answered at ${at()}`)
     await shot(page(), 'real-decision-02-answered')
   })

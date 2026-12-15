@@ -51,7 +51,7 @@ test('real-autonomous: a real agent plans AND starts the project on its own, and
     const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Autonomy for new plans$/ }) }).last()
     await row.getByRole('button', { name: 'Change' }).click()
     await page().getByLabel('Autonomy for new plans', { exact: true }).selectOption('autonomous')
-    await confirmAndSend(page(), /Send settings_set/)
+    await confirmAndSend(page(), /^(Save|Reset)$/)
     await expect(page().getByText(/now: Autonomous/).filter({ visible: true }).first()).toBeVisible()
   })
 
@@ -62,7 +62,7 @@ test('real-autonomous: a real agent plans AND starts the project on its own, and
     await page().getByLabel(/What should be built/).fill(
       'Write a file named NOTE.md in your working directory that contains exactly one line: hello from the '
       + 'orchestrator. One task assigned to the agent "default" is enough.')
-    await confirmAndSend(page(), /Send project_create/)
+    await confirmAndSend(page(), /^(Create project|Create and plan)$/)
     // Startup plugin discovery must be quiet before an agent turn (see orchestrator.autonomous.e2e.ts).
     const log = path.join(r.sandbox.hermesHome, 'logs', 'agent.log')
     const runs = (): number => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').match(/Plugin discovery complete/g)?.length ?? 0 : 0)
@@ -75,7 +75,7 @@ test('real-autonomous: a real agent plans AND starts the project on its own, and
       await page().waitForTimeout(1_000)
     }
     await page().getByRole('button', { name: 'Plan & build' }).first().click()
-    await confirmAndSend(page(), /Send project_plan_start/)
+    await confirmAndSend(page(), /^Plan & build$/)
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first()).toBeVisible({ timeout: 120_000 })
     await shot(page(), 'real-auto-01-handed-over')
   })

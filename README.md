@@ -43,8 +43,9 @@ This matters more than the feature list, so it is not buried:
   dispatcher from starting cards that are already ready, nor a worker's current turn. The pane says so before
   you click, and the inspector opens the worker's session so you can stop it there. Taking that engine over
   would make us a second scheduler ([`ARCHITECTURE.md`](ARCHITECTURE.md) § 9).
-- **No silent writes.** Every change is a confirmed click: a checkbox that states the effect, then a button that
-  names the method. The backend requires a literal `true`, which no agent tool can produce. What an agent may do
+- **No silent writes.** Every change asks first, in Hermes' own small confirmation window (the one it shows
+  before a guarded model switch): it says what will happen, with **Cancel** beside the action — *Delete*,
+  *Pause*, *Plan & build*. The backend requires a literal `true`, which no agent tool can produce. What an agent may do
   on its own is decided server-side by the plan's autonomy (Manual, Assisted, Autonomous), and only a person can
   change it.
 - **A planning agent stays in its project.** The session that received a project's brief can store plans, start
@@ -179,12 +180,14 @@ install (`hermes plugins install …#release`) is removed with `hermes plugins r
    under *Settings ▸ Plugins ▸ Orchestrator* (or the tab's own Settings).
 2. **Create a project.** *Projects ▸ New project*: a name and a goal. **Plan & build** lets the orchestrator bot
    write the plan — a real model turn on your configured provider, which may cost tokens. You can also start from a
-   template, import JSON, or adopt an existing Kanban board (*Board & Import*).
+   template, import JSON, or adopt an existing Kanban board (*Board & Import*) — those live in the **Expert** view
+   (top right); the page opens in **Simple**, which leaves out versions, the event log, revision hashes and the
+   board's raw tabs.
 3. **Read the plan.** *Workflow* shows it as a graph under the orchestrator and as numbered phases. Select a step:
    the inspector says what it is, **why this bot**, and what counts as done.
 4. **Let it run.** The autonomy decides who starts cards: in *Manual* you start a step from the inspector, in
-   *Autonomous* the orchestrator bot does within the limits you set (*Autonomy*). Every write from the page asks for
-   a confirmation. Cards go to Hermes' Kanban board; Hermes' dispatcher hands them to the bots named on them.
+   *Autonomous* the orchestrator bot does within the limits you set (*Autonomy*). Every write from the page asks
+   first in a small window — *Cancel* or the action (*Delete*, *Pause*, …). Cards go to Hermes' Kanban board; Hermes' dispatcher hands them to the bots named on them.
 5. **Watch and answer.** Each step card says what its worker does now; *Open live session* shows the worker
    itself. The timeline shows what ran; *Next action* names the one thing that is up to you. **Needs Attention**
    holds what only you can decide — a worker's question, a failed step, a card blocked too long — with the options
@@ -217,7 +220,7 @@ The pane is drawn with **Hermes Desktop's own components and theme**, so it look
 follows it: light/dark mode, a different theme, and a live accent change repaint the Orchestrator tab too.
 
 * Controls are the host's components from `@hermes/plugin-sdk` — `Button`, `Badge`, `Checkbox`, `Input`,
-  `Textarea`, `Tabs`, `SegmentedControl` — declared in [`desktop/src/sdk.d.ts`](desktop/src/sdk.d.ts) with
+  `Textarea`, `Tabs`, `SegmentedControl`, `ConfirmDialog` — declared in [`desktop/src/sdk.d.ts`](desktop/src/sdk.d.ts) with
   the host source line that proves each exists.
 * Every colour, type face and radius comes from [`desktop/src/theme.ts`](desktop/src/theme.ts), which reads
   the variables the host paints on every theme switch (`--ui-*` surfaces, strokes, text tiers and status

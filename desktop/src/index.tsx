@@ -21,8 +21,8 @@
  * host (backend/orchestrator/rpc.py:143-144 → hermes_cli/plugin_rpc.py:18).
  *
  * What a write on this page guarantees, in code and not in prose:
- *   • Nothing is sent until a person ticks an acknowledgement, and the sentence next to that tick states
- *     the real effect. The tick IS `confirmed: true`; the button stays disabled without it (I5, § 10).
+ *   • Nothing is sent until a person confirms in Hermes' own confirmation window, whose sentence states the
+ *     real effect. That confirm IS `confirmed: true`; Cancel, Esc and the backdrop send nothing (I5, § 10).
  *   • A refusal is DATA (`ok: false`), never an exception, so `reason`, `gaps[]` and `policy.requires[]`
  *     are rendered verbatim — the same way `Gaps` renders a backend gap. The UI has no sentence of its
  *     own to substitute for the engine's (§ 10: authorisation is decided server-side).

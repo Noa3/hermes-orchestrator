@@ -16,21 +16,21 @@ var ar = {
   "advisor.budget": "عمليات الاسترداد التلقائية في هذه الخطة: {used} من {cap} · الوضع {mode}",
   "advisor.run": "افحص الآن",
   "advisor.runHint": "شغّل المستشار مرة واحدة الآن",
-  "advisor.runAck": "أفهم أن هذا يعيد الآن قراءة لوحة هذه الخطة، ويفتح عناصر في «يحتاج إلى انتباه» لما يجده، ويعيد محاولة خطوة متوقفة حيث تسمح الخطة بإعادة المحاولة تلقائيًا.",
-  "advisor.runAckAll": "أفهم أن هذا يعيد الآن قراءة لوحة كل خطة، ويفتح عناصر في «يحتاج إلى انتباه» لما يجده، ويعيد محاولة خطوة متوقفة حيث تسمح خطتها بإعادة المحاولة تلقائيًا.",
+  "advisor.runAck": "يعيد هذا الآن قراءة لوحة هذه الخطة، ويفتح عناصر في «يحتاج إلى انتباه» لما يجده، ويعيد محاولة خطوة متوقفة حيث تسمح الخطة بإعادة المحاولة تلقائيًا.",
+  "advisor.runAckAll": "يعيد هذا الآن قراءة لوحة كل خطة، ويفتح عناصر في «يحتاج إلى انتباه» لما يجده، ويعيد محاولة خطوة متوقفة حيث تسمح خطتها بإعادة المحاولة تلقائيًا.",
   "advisor.recovered": "{node}: أُعيدت المحاولة — {reason}",
   "advisor.held": "{node}: متروكة لقرارك — {reason}",
   "advisor.job.button": "وفق جدول",
   "advisor.job.hint": "دع Hermes يُجري هذا الفحص وفق جدول",
   "advisor.job.what": "يمكن لـ Hermes إجراء الفحص نفسه وفق جدول، كمهمة {name} ({schedule}). كل تشغيل هو دور وكيل واحد، لذا يستخدم نموذجك. تبقى متوقفة حتى تشغّلها؛ وتزيلها من «الروتينات» في Hermes.",
   "advisor.job.unavailable": "لا يتيح Hermes هذا للإضافات أي طريقة لجدولة مهمة: {detail}",
-  "advisor.job.ack": "أفهم أن هذا ينشئ المهمة المجدولة {name} في Hermes ({schedule}، دور وكيل واحد في كل مرة).",
+  "advisor.job.ack": "ينشئ هذا المهمة المجدولة {name} في Hermes ({schedule}، دور وكيل واحد في كل مرة).",
   "action.pauseFinished": "هذه الخطة في الحالة {status}: لم يتبقَّ فيها ما يمكن إيقافه مؤقتًا",
   "direction.label": "الاتجاه {arrow}",
   "direction.toRight": "تتدفق الخطة من الأعلى إلى الأسفل — اعرضها من اليسار إلى اليمين",
   "direction.toDown": "تتدفق الخطة من اليسار إلى اليمين — اعرضها من الأعلى إلى الأسفل",
   "retry.what": "توقف Hermes عن محاولة البطاقة {task} بعد إخفاقات متكررة. إعادة المحاولة تصفّر عدّاد إخفاقاتها، فيمنحها المُرسِل محاولات جديدة.",
-  "retry.ack": "أفهم أن هذا يرفع الحظر عن البطاقة {task} لتُحاوَل الخطوة {node} من جديد؛ ويُحتسب ذلك من ميزانية الاسترداد لهذه الخطة.",
+  "retry.ack": "يرفع هذا الحظر عن البطاقة {task} لتُحاوَل الخطوة {node} من جديد؛ ويُحتسب ذلك من ميزانية الاسترداد لهذه الخطة.",
   "replay.boardGap": "تعذرت قراءة محاولات اللوحة ({gap})؛ يعرض هذا سجل هذه الإضافة فقط.",
   "view.col.started": "البدء",
   "view.col.duration": "المدة",
@@ -38,7 +38,7 @@ var ar = {
   "view.timesBasis": "يأتي «البدء» و«المدة» من اللوحة: من أول استلام للبطاقة حتى اكتمالها، بما في ذلك إعادات المحاولة. الخطوة التي ليس لها بطاقة ليس لها أي منهما.",
   "backup.button": "نسخ احتياطي الآن",
   "backup.hint": "انسخ قاعدة بيانات الإضافة إلى مجلد النسخ الاحتياطية الآن",
-  "backup.ack": "أفهم أن هذا ينسخ قاعدة بيانات الإضافة إلى backups/ ضمن {dir}؛ وتُحفظ أحدث خمس نسخ. الاستعادة نسخ ملف والبوابة متوقفة (README).",
+  "backup.ack": "ينسخ هذا قاعدة بيانات الإضافة إلى backups/ ضمن {dir}؛ وتُحفظ أحدث خمس نسخ. الاستعادة نسخ ملف والبوابة متوقفة (README).",
   "view.group": "اعرض الخطة على شكل",
   "view.graph": "مخطط",
   "view.list": "قائمة",
@@ -57,13 +57,13 @@ var ar = {
   "template.name": "اسم القالب",
   "template.description": "الغرض منه (اختياري)",
   "template.nameRequired": "سمِّ القالب أولًا",
-  "template.ack.save": "أفهم أن هذا يحفظ مخطط الخطة كالقالب «{name}» (ملف في مجلد بيانات الإضافة).",
+  "template.ack.save": "يحفظ هذا مخطط الخطة كالقالب «{name}» (ملف في مجلد بيانات الإضافة).",
   "template.pick": "البدء من قالب",
   "template.none": "— لا شيء: اكتب المخطط بنفسك —",
   "template.builtin": "{name} (مُضمَّن)",
   "template.noDescription": "لا يوجد وصف.",
   "template.delete": "حذف هذا القالب",
-  "template.ack.delete": "أفهم أن هذا يحذف القالب «{name}» نهائيًا؛ وتبقى الخطط المنشأة منه كما هي.",
+  "template.ack.delete": "يُحذف القالب «{name}» نهائيًا. وتبقى الخطط المنشأة منه كما هي.",
   "first.title": "الخطوات الأولى",
   "first.count": "{done} من {of} جاهزة",
   "first.intro": "ما يحتاجه المنسّق قبل أن يتمكن من التخطيط والبناء — مقروء من هذا البوت، فلا شيء يُملأ مرتين. يشير السهم إلى ما هو التالي.",
@@ -161,8 +161,8 @@ var ar = {
   "emergency.hint": "أوقف كل خطة مفتوحة مؤقتًا دفعة واحدة — خطواتنا التالية فقط؛ يواصل Hermes إرسال ما هو جاهز",
   "emergency.title": "إيقاف طارئ",
   "emergency.scope": "يمنع هذا المنسّق من إنشاء عمل Kanban أو تغييره لكل خطة مفتوحة دفعة واحدة. لا يمنع مُرسِل Hermes من بدء البطاقات الجاهزة بالفعل، والعمّال قيد التشغيل يُنهون دورهم الحالي — لإيقاف أحدهم الآن، افتح جلسته من مفتش العقدة وأوقفه هناك.",
-  "emergency.ack.stop": "أفهم أن هذا يوقف الآن جميع الخطط المفتوحة وعددها {count} مؤقتًا، وأن البطاقات الجاهزة والعمّال قيد التشغيل لا يتوقفون به.",
-  "emergency.ack.resume": "أفهم أن هذا يستأنف الخطط التي أوقفها الإيقاف الطارئ وعددها {count}، كلٌّ إلى الحالة التي كانت عليها؛ وتبقى الخطط التي أوقفتها بنفسي متوقفة.",
+  "emergency.ack.stop": "يوقف هذا الآن جميع الخطط المفتوحة وعددها {count} مؤقتًا. ولا تتوقف به البطاقات الجاهزة ولا العمّال قيد التشغيل.",
+  "emergency.ack.resume": "يستأنف هذا الخطط التي أوقفها الإيقاف الطارئ وعددها {count}، كلٌّ إلى الحالة التي كانت عليها؛ وتبقى الخطط التي أوقفتها بنفسك متوقفة.",
   // ── tabs ────────────────────────────────────────────────────────────────────
   "tab.graph": "سير العمل",
   "tab.board": "اللوحة والاستيراد",
@@ -212,7 +212,7 @@ var ar = {
   "step.instructNoCard": "لا توجد بطاقة للكتابة عليها حتى تبدأ الخطوة.",
   "step.instructPlaceholder": "ما الذي يجب أن يفعله العامل أو يعرفه؟",
   "step.instructEmpty": "اكتب التعليمات أولًا.",
-  "step.instructAck": "أفهم أن هذا يضيف نصي كتعليق إلى البطاقة {task}، حيث يقرأه {agent} في دوره التالي؛ ولا يوقف الخطوة أو يعيد تشغيلها.",
+  "step.instructAck": "يُضاف نصك كتعليق إلى البطاقة {task}، حيث يقرأه {agent} في دوره التالي؛ ولا يوقف ذلك الخطوة أو يعيد تشغيلها.",
   "step.details": "التفاصيل التقنية",
   "inspector.noNode": "لم تُحدَّد أي عقدة. انقر عقدة في المخطط لترى ما تفعله.",
   "inspector.assignee": "المُسنَد إليه",
@@ -265,8 +265,8 @@ var ar = {
   "policy.current": "الاستقلالية السارية (أُعيدت قراءتها): {mode}",
   "policy.noWorkflow": "لم يُحدَّد سير عمل — الاستقلالية لكل سير عمل على حدة",
   "policy.noChange": "غيّر الوضع أو حدًا أولًا؛ إرسال ما هو سارٍ بالفعل لن يكتب سوى صف تدقيق",
-  "policy.send": "إرسال policy_set ({mode})",
-  "policy.ack": "أفهم أن هذا يغيّر ما يجوز لـ {plugin} فعله دون أن يسألني مجددًا: من «{from}» إلى «{to}». لا يمكنه منح صلاحيات يحجبها Hermes نفسه، ولا يسمح أبدًا لوكيل برفع استقلاليته بنفسه.",
+  "policy.send": "تطبيق",
+  "policy.ack": "يغيّر هذا ما يجوز لـ {plugin} فعله دون أن يسألك مجددًا: من «{from}» إلى «{to}». لا يمكنه منح صلاحيات يحجبها Hermes نفسه، ولا يسمح أبدًا لوكيل برفع استقلاليته بنفسه.",
   "policy.mode.manual": "يدوي — اسأل قبل كل خطوة",
   "policy.mode.assisted": "بمساعدة — تصرّف ثم أبلغ لأتمكن من الاعتراض",
   "policy.mode.autonomous": "مستقل — تصرّف ضمن الحدود أعلاه",
@@ -302,19 +302,19 @@ var ar = {
   "create.title": "العنوان (اختياري)",
   "create.graph": "الخطة بصيغة JSON — العُقد والحواف",
   "create.noKey": "المفتاح مطلوب: به يُعثر على سير العمل هذا مجددًا",
-  "create.send": "إرسال define_workflow",
-  "create.ack": "أفهم أن هذا يحفظ خطة في قاعدة بيانات هذه الإضافة الخاصة. لا يُنشئ أي مهمة Kanban، ولا يبدأ أي وكيل، ولا يمسّ أي مستودع — إنشاء المهام خطوة منفصلة تُؤكَّد على حدة.",
+  "create.send": "حفظ الخطة",
+  "create.ack": "يحفظ هذا خطة في قاعدة بيانات هذه الإضافة الخاصة. لا يُنشئ أي مهمة Kanban، ولا يبدأ أي وكيل، ولا يمسّ أي مستودع — إنشاء المهام خطوة منفصلة تُؤكَّد على حدة.",
   "create.invalid": "لم تُرسَل الخطة: {error}",
   "create.none": "لا يوجد سير عمل في قاعدة بيانات هذه الإضافة الخاصة بعد. لا شيء هنا مُزيَّف: يبقى المخطط والمفتش وتقرير التحقق فارغة حتى تُحفظ مراجعة.",
   "create.close": "إغلاق",
   // ── import a board ──────────────────────────────────────────────────────────
-  "import.send": "إرسال import_board",
-  "import.ack": "أفهم أن هذا يتبنّى اللوحة التي أنظر إليها كسير عمل لهذه الإضافة. يقرأ تلك اللوحة للقراءة فقط ولا يكتب إلا صفوفنا الخاصة — لا يُنشئ أي مهمة Kanban ولا يحرّرها ولا يعيد إسنادها، ولا يبدأ أي شيء.",
+  "import.send": "تبنّي هذه اللوحة كخطة",
+  "import.ack": "يتبنّى هذا اللوحة التي تنظر إليها كسير عمل لهذه الإضافة. يقرأ تلك اللوحة للقراءة فقط ولا يكتب إلا صفوفنا الخاصة — لا يُنشئ أي مهمة Kanban ولا يحرّرها ولا يعيد إسنادها، ولا يبدأ أي شيء.",
   "import.blocked": "في المعاينة أخطاء من المدقق، لذا سيحفظ الاستيراد خطة لا يمكنها البدء: أصلح اللوحة أو اختر لوحة أخرى",
   // ── assign an agent ─────────────────────────────────────────────────────────
-  "assign.title": "كتابة · assign_agent",
-  "assign.send": "إرسال assign_agent",
-  "assign.ack": "أفهم أن هذا يسجّل «{agent}» وكيلًا للعقدة «{node}». يكتب صفنا الخاص فقط — لا تُنشأ أي مهمة Kanban، ولا يبدأ أي شيء، ولا تُمنح أي صلاحية.",
+  "assign.title": "إسناد بوت",
+  "assign.send": "إسناد",
+  "assign.ack": "يسجّل هذا «{agent}» وكيلًا للعقدة «{node}». يكتب صفنا الخاص فقط — لا تُنشأ أي مهمة Kanban، ولا يبدأ أي شيء، ولا تُمنح أي صلاحية.",
   "assign.pick": "اختر ملفًا شخصيًا من القائمة أعلاه: تعدّ الواجهة الخلفية هذا الاختيار اختيارَ المستخدم، وبدونه لا دليل على أي اختيار",
   "assign.bound": "هذه العقدة مرتبطة بالفعل بمهمة Kanban؛ ليس لدى Hermes أداة لإعادة الإسناد، لذا ثُبِّت المُسنَد إليه عند الإنشاء",
   "assign.same": "هذا هو المُسنَد إليه لهذه العقدة بالفعل",
@@ -331,13 +331,13 @@ var ar = {
   "project.exportFailed": "فشل التصدير: {error}",
   "project.duplicate": "تكرار",
   "project.copyName": "{name} (نسخة)",
-  "project.ack.duplicate": "أفهم أن هذا يُنشئ مشروعًا جديدًا «{to}» يضم نسخًا من خطط «{name}» وعددها {count}؛ تبدأ النسخ كمسودات في الوضع اليدوي، بلا بطاقات Kanban.",
+  "project.ack.duplicate": "يُنشئ هذا مشروعًا جديدًا «{to}» يضم نسخًا من خطط «{name}» وعددها {count}؛ تبدأ النسخ كمسودات في الوضع اليدوي، بلا بطاقات Kanban.",
   "project.import": "استيراد",
   "project.importPick": "استيراد مشروع من ملف تصدير",
   "project.importPreview": "{plans} خطة بـ {revisions} مراجعة من {file}",
   "project.importLeavesOut": "لا يحملها ملف أبدًا: بطاقات Kanban (تبدأ الخطة المستوردة غير مرتبطة)، والاستقلالية (تبدأ كل خطة في الوضع اليدوي)، والأحداث، وعناصر «يحتاج إلى انتباه»، وعمليات التخطيط.",
   "project.importInvalid": "لا يمكن استيراد هذا الملف: {reason}",
-  "project.ack.import": "أفهم أن هذا يُنشئ المشروع «{to}» بـ {plans} خطة من هذا الملف؛ تبدأ كمسودات في الوضع اليدوي، بلا بطاقات Kanban.",
+  "project.ack.import": "يُنشئ هذا المشروع «{to}» بـ {plans} خطة من هذا الملف؛ تبدأ كمسودات في الوضع اليدوي، بلا بطاقات Kanban.",
   "project.importClose": "إغلاق",
   "project.search": "البحث في المشاريع",
   "project.searchPlaceholder": "ابحث بالاسم أو الهدف أو المعرّف",
@@ -345,7 +345,7 @@ var ar = {
   "project.searchNone": "لا يطابق أي مشروع «{query}».",
   "project.name": "الاسم",
   "project.goal": "ما الذي ينبغي بناؤه؟ (تكفي جملة أو جملتان؛ يقرؤها المخطِّط)",
-  "project.ack.createAndPlan": "أفهم أن هذا يفتح مشروعًا في قاعدة بيانات هذه الإضافة الخاصة، و— لأن «التخطيط تلقائيًا» مفعّل في الإعدادات — يبدأ فورًا جلسة وكيل Hermes تخطّط له على النموذج الذي ضبطته، وقد يكلّف ذلك رموزًا.",
+  "project.ack.createAndPlan": "يفتح هذا مشروعًا في قاعدة بيانات هذه الإضافة الخاصة، و— لأن «التخطيط تلقائيًا» مفعّل في الإعدادات — يبدأ فورًا جلسة وكيل Hermes تخطّط له على النموذج الذي ضبطتَه، وقد يكلّف ذلك رموزًا.",
   "skew.backendBehind": "تم التحديث، لكنه ليس نشطًا بعد: هذه الواجهة بالإصدار v{pane}، بينما لا تزال البوابة تشغّل الواجهة الخلفية v{backend}. أعد تشغيل البوابة (`hermes gateway restart`) وأعد تحميل هذا التبويب؛ وحتى ذلك الحين، كل ما هو أحدث من v{backend} — الإعدادات والتخطيط وتقدّم المشروع — غير متاح أو يُعرض على أنه غير معروف.",
   "skew.paneBehind": "هذه الواجهة (v{pane}) أقدم من الواجهة الخلفية التي تشغّلها البوابة (v{backend}). أعد تحميل هذا التبويب ليلتقط التطبيق الواجهة المثبّتة.",
   "scope.profile": "الملف الشخصي: {profile}",
@@ -361,15 +361,43 @@ var ar = {
   "control.alreadyPaused": "سير العمل هذا متوقف مؤقتًا بالفعل",
   "control.alreadyRunning": "سير العمل هذا ليس متوقفًا مؤقتًا",
   "confirm.sending": "جارٍ الإرسال…",
-  "confirm.tickFirst": "حدّد السطر أعلاه أولًا",
+  "emergency.do.stop": "إيقاف كل الخطط",
+  "emergency.do.resume": "استئناف الخطط المتوقفة",
+  "advisor.job.create": "إنشاء الفحص المجدول",
+  "project.importDo": "استيراد المشروع",
+  "project.createDo": "إنشاء المشروع",
+  "project.createAndPlanDo": "إنشاء وتخطيط",
+  "project.confirm.archive": "أرشفة «{name}»؟",
+  "project.confirm.restore": "إعادة «{name}» إلى القائمة؟",
+  "project.confirm.delete": "حذف المشروع «{name}»؟",
+  "settings.resetDo": "إعادة تعيين",
+  "verdict.save": "حفظ الحكم",
+  "task.createDo": "إنشاء البطاقة",
+  "handoff.do.comment": "نشر التعليق",
+  "handoff.do.link": "ربط البطاقات",
+  "handoff.do.review": "إرسال إلى المراجعة",
+  "handoff.do.unblock": "رفع الحظر",
+  "pause.effect.pause": "يتوقف المنسّق عن إنشاء عمل Kanban لـ «{name}» أو تغييره. مُرسِل Hermes لا يتوقف: البطاقات الجاهزة بالفعل تستمر في الوصول إلى العمّال.",
+  "pause.effect.resume": "يجوز للمنسّق مجددًا إنشاء عمل Kanban لـ «{name}» وتغييره. تعود الحالة إلى «قيد التشغيل» (أو «مُتحقَّق منها» إن لم توجد مراجعة)؛ ولا يخمّن ما كانت عليه الحالة قبل الإيقاف المؤقت — اللوحة هي مرجع الحقيقة عن العمل.",
+  "retry.do": "إعادة المحاولة",
+  "attention.replyDo": "إرسال الإجابة",
+  "template.confirmDelete": "حذف القالب «{name}»؟",
+  "confirm.delete": "حذف",
+  "template.saveDo": "حفظ القالب",
+  "confirm.title": "{action}؟",
+  "confirm.cancel": "إلغاء",
+  "view.label": "العرض",
+  "view.hint": "يعرض البسيط ما تحتاجه لتخطيط العمل ومتابعته؛ ويضيف الخبير الإصدارات وسجل الأحداث وتجزئات المراجعات واستيراد اللوحة والجلسات ومحرر JSON.",
+  "view.simple": "بسيط",
+  "view.expert": "خبير",
+  "task.section": "إنشاء بطاقة هذه الخطوة",
+  "handoff.section": "العمل على البطاقة",
   "log.pause": "تثبيت",
   "log.pauseHint": "أوقف قراءة الأحداث الجديدة حتى تعود إلى البث الحي",
   "log.resume": "البث الحي",
   "log.resumeHint": "اقرأ الأحداث الجديدة مجددًا",
   "status.readFailed": "فشلت قراءة الحالة — {error}",
-  "pane.intro": "خطّط للعمل الذي ينجزه عدة وكلاء معًا وتابعه. يضم المشروع خططًا؛ والخطة مخطط سير عمل تصبح عُقد المهام فيه مهام Kanban. كل كتابة هنا — إنشاء مشروع أو مهمة، أو تسليم عمل، أو الرد على عنصر «يحتاج إلى انتباه»، أو الإيقاف المؤقت، أو الاستئناف، أو الإنهاء، أو تغيير إعداد، أو بدء وكيل تخطيط — تحتاج إلى سطر محدَّد يقول ما تفعله. لا يُرسَل شيء من وراء ظهرك: مُرسِل Hermes نفسه يقرر متى تعمل المهمة. تقول الشارات أعلاه من أين يقرأ كل عرض.",
-  "send.verb": "إرسال {verb}",
-  "write.title": "كتابة · {verb}",
+  "pane.intro": "خطّط للعمل الذي ينجزه عدة وكلاء معًا وتابعه. يضم المشروع خططًا؛ والخطة مخطط سير عمل تصبح خطواته بطاقات Kanban. قبل كتابة أي شيء — مشروع أو بطاقة، أو تسليم عمل، أو إجابة، أو إيقاف مؤقت، أو استئناف، أو إنهاء خطة، أو إعداد، أو وكيل تخطيط — تخبرك نافذة صغيرة بما سيحدث وتنتظر موافقتك. لا يُرسَل شيء من وراء ظهرك: مُرسِل Hermes نفسه يقرر متى تعمل البطاقة. يُظهر عرض الخبير (أعلى اليمين) من أين يقرأ كل عرض.",
   "row.transport": "النقل",
   "row.policy": "السياسة",
   "row.tasks": "المهام",
@@ -492,7 +520,7 @@ var ar = {
   "task.createBlurb": "يُنشئ مهمة Kanban واحدة على اللوحة التي ثُبّت عليها سير العمل هذا ({workflow}). ليس لدى Hermes أداة لإعادة الإسناد، لذا يُثبَّت المُسنَد إليه الذي تختاره هنا عند الإنشاء.",
   "task.assigneeFromList": "المُسنَد إليه (من قائمة الوكلاء)",
   "task.assigneeLoading": "المُسنَد إليه (لم تُحمَّل قائمة الوكلاء بعد)",
-  "task.createAck": "أفهم أن هذا يُنشئ مهمة Kanban حقيقية على اللوحة للعقدة «{node}»، مُسندة إلى {assignee} — مثبّتة عند الإنشاء، لأن Hermes لا يستطيع إعادة الإسناد — وأن مُرسِل Hermes، لا هذه الإضافة، هو من يقرر متى تعمل.",
+  "task.createAck": "يُنشئ هذا مهمة Kanban حقيقية على اللوحة للعقدة «{node}»، مُسندة إلى {assignee} — مثبّتة عند الإنشاء، لأن Hermes لا يستطيع إعادة الإسناد. ومُرسِل Hermes، لا هذه الإضافة، هو من يقرر متى تعمل.",
   "handoff.kind.comment": "تعليق",
   "handoff.kind.link": "ربط",
   "handoff.kind.review": "مراجعة",
@@ -513,11 +541,11 @@ var ar = {
   "handoff.parentLabel": "المهمة الأب (الحواف الواردة إلى هذه العقدة في المراجعة {revision})",
   "handoff.unboundParents": "لهذه العقدة حواف واردة من {nodes}، لكن لا عقدة من تلك العُقد مرتبطة بمهمة Kanban في سير العمل هذا، لذا لا يوجد ما يُربط به. أنشئ ذلك الأب أو استورده أولًا.",
   "handoff.targetFallback": "المهمة المرتبطة بـ {node}",
-  "handoff.ack.comment": "أفهم أن هذا ينشر النص أعلاه كتعليق على مهمة Kanban {target} — مرئيًا لكل من يقرأ تلك المهمة، ولا يمكن سحبه من هنا.",
-  "handoff.ack.link": "أفهم أن هذا يربط مهمة Kanban {parent} بوصفها الأب لـ {target}، فتُبقي اللوحة {target} معلّقة حتى تكتمل — اعتمادية ينتظرها الآن عمل آخر.",
-  "handoff.ack.review": "أفهم أن هذا ينقل مهمة Kanban {target} إلى المراجعة، وهي كتابة يمكن لملف شخصي آخر رؤيتها.",
-  "handoff.ack.reviewTo": "أفهم أن هذا ينقل مهمة Kanban {target} إلى المراجعة ويعيد إسنادها إلى {reviewer}، وهي كتابة يمكن لملف شخصي آخر رؤيتها.",
-  "handoff.ack.unblock": "أفهم أن هذا يرفع الحظر عن مهمة Kanban {target} على اللوحة، فتصبح مؤهلة لمُرسِل Hermes.",
+  "handoff.ack.comment": "يُنشر النص أعلاه كتعليق على مهمة Kanban {target} — مرئيًا لكل من يقرأ تلك المهمة، ولا يمكن سحبه من هنا.",
+  "handoff.ack.link": "يربط هذا مهمة Kanban {parent} بوصفها الأب لـ {target}، فتُبقي اللوحة {target} معلّقة حتى تكتمل — اعتمادية ينتظرها الآن عمل آخر.",
+  "handoff.ack.review": "ينقل هذا مهمة Kanban {target} إلى المراجعة، وهي كتابة يمكن لملف شخصي آخر رؤيتها.",
+  "handoff.ack.reviewTo": "ينقل هذا مهمة Kanban {target} إلى المراجعة ويعيد إسنادها إلى {reviewer}، وهي كتابة يمكن لملف شخصي آخر رؤيتها.",
+  "handoff.ack.unblock": "يرفع هذا الحظر عن مهمة Kanban {target} على اللوحة، فتصبح مؤهلة لمُرسِل Hermes.",
   "sessions.focusedMark": "(في التركيز)",
   "sessions.thisMark": "(هذه)",
   "sessions.ids": "{count} معرّف جلسة",
@@ -529,12 +557,12 @@ var ar = {
   "question.title": "عامل يسأل · {step}",
   "question.onCard": "السؤال موجود على البطاقة {task} — عمل عاملها في بوت بدون هذا الملحق، لذا النص موجود على البطاقة فقط.",
   "question.answerLabel": "إجابتك — تذهب إلى البطاقة {task}",
-  "question.ack": "أفهم أن إجابتي تُنشر كتعليق على البطاقة {task} وأن البطاقة تستأنف، ليقرأها {agent} ويتابع.",
-  "attention.replyAckContinue": "أفهم أن ردي يُنشر كتعليق على البطاقة {task} وأن البطاقة تستأنف — وحتى ذلك الحين تنتظر شخصًا (العنصر #{id}).",
+  "question.ack": "تُنشر إجابتك كتعليق على البطاقة {task} وتستأنف البطاقة، ليقرأها {agent} ويتابع.",
+  "attention.replyAckContinue": "يُنشر ردك كتعليق على البطاقة {task} وتستأنف البطاقة — وحتى ذلك الحين تنتظر شخصًا (العنصر #{id}).",
   "next.question": "{step} يسألك شيئًا — أجب في Needs Attention",
   "notify.question": "عامل يسألك شيئًا",
   "notify.questionOnCard": "السؤال موجود على البطاقة",
-  "attention.replyAck": "أفهم أن هذا ينشر النص أعلاه كتعليق على مهمة Kanban {task} ويضع علامة «تم الحل» على عنصر الانتباه #{id}. المضيف — لا هذه الإضافة — يقرر أي عامل يقرأ ذلك التعليق، ويظهر بهوية المضيف.",
+  "attention.replyAck": "يُنشر النص أعلاه كتعليق على مهمة Kanban {task} ويُوضع على عنصر الانتباه #{id} علامة «تم الحل». المضيف — لا هذه الإضافة — يقرر أي عامل يقرأ ذلك التعليق، ويظهر بهوية المضيف.",
   "attention.filter.open": "مفتوحة",
   "attention.filter.resolved": "تم حلّها",
   "attention.filter.dismissed": "مُتجاهَلة",
@@ -660,9 +688,8 @@ var ar = {
   "agent.openFailed": "تعذر فتح الجلسة: {error}",
   "project.showPlan": "عرض الخطة: {title} ({done}/{planned})",
   "plan.button": "خطّط وابنِ",
-  "plan.send": "إرسال project_plan_start",
   "plan.running": "جارٍ تسليم الموجز إلى جلسة وكيل جديدة…",
-  "plan.ack": "أفهم أن هذا يفتح جلسة وكيل Hermes جديدة في هذا الملف الشخصي ويرسل إليها موجز «{name}». تعمل على النموذج الذي ضبطته وقد تكلّف رموزًا. يخطّط الوكيل بأدوات المنسّق؛ أما هل يجوز له أيضًا بدء المهام أو إصلاح المشكلات بنفسه فتقرره استقلالية المشروع (تبويب الإعدادات)، والسياسة تفرض ذلك.",
+  "plan.ack": "يفتح هذا جلسة وكيل Hermes جديدة في هذا الملف الشخصي ويرسل إليها موجز «{name}». تعمل على النموذج الذي ضبطتَه وقد تكلّف رموزًا. يخطّط الوكيل بأدوات المنسّق؛ أما هل يجوز له أيضًا بدء المهام أو إصلاح المشكلات بنفسه فتقرره استقلالية المشروع (تبويب الإعدادات)، والسياسة تفرض ذلك.",
   "plan.ok": "ذهب الموجز إلى الجلسة {session}. الوكيل يخطّط الآن: تظهر خطته تحت هذا المشروع وفي تبويب المخطط، وتظهر أسئلته في تلك الجلسة.",
   "plan.failed": "لم يبدأ التخطيط (الخطوة: {stage}): {error}",
   "plan.needsGoal": "أضف وصفًا أولًا: يحتاج المخطِّط إلى معرفة ما يُبنى",
@@ -673,23 +700,23 @@ var ar = {
   "project.delete": "حذف",
   "project.close": "إغلاق",
   "project.nameRequired": "المشروع يحتاج إلى اسم",
-  "project.ack.create": "أفهم أن هذا يفتح مشروعًا في قاعدة بيانات هذه الإضافة الخاصة. يضم خططًا؛ ولا يُنشئ أي مهمة Kanban ولا يمسّ أي مستودع.",
-  "project.ack.archive": "أفهم أن هذا يُخفي «{name}» من القائمة فقط. لا يُحذف شيء — تبقى خططه وعددها {count} حيث هي تمامًا.",
-  "project.ack.restore": "أفهم أن هذا يعيد «{name}» إلى القائمة.",
-  "project.ack.delete": "أفهم أن هذا يزيل المشروع «{name}» من قاعدة بيانات هذه الإضافة، مع إعداداته الخاصة بالمشروع وسجلات تخطيطه. خططه لا تُحذف — يُحتفظ بها ويُفك ارتباطها فقط. لا تُمسّ أي مهمة Kanban ولا أي ملف ولا أي جلسة Hermes ولا أي ملف شخصي لوكيل.",
-  "project.ack.rename": "أفهم أن هذا يعيد تسمية المشروع «{name}» إلى «{to}». يتغير اسمه فقط؛ وتبقى خططه ومراجعاتها وكل مهمة Kanban كما هي تمامًا.",
+  "project.ack.create": "يفتح هذا مشروعًا في قاعدة بيانات هذه الإضافة الخاصة. يضم خططًا؛ ولا يُنشئ أي مهمة Kanban ولا يمسّ أي مستودع.",
+  "project.ack.archive": "يُخفي هذا «{name}» من القائمة فقط. لا يُحذف شيء — تبقى خططه وعددها {count} حيث هي تمامًا.",
+  "project.ack.restore": "يعيد هذا «{name}» إلى القائمة.",
+  "project.ack.delete": "يُزال المشروع «{name}» من قاعدة بيانات هذه الإضافة، مع إعداداته الخاصة بالمشروع وسجلات تخطيطه. خططه لا تُحذف — يُحتفظ بها ويُفك ارتباطها فقط. لا تُمسّ أي مهمة Kanban ولا أي ملف ولا أي جلسة Hermes ولا أي ملف شخصي لوكيل.",
+  "project.ack.rename": "يعيد هذا تسمية المشروع «{name}» إلى «{to}». يتغير اسمه فقط؛ وتبقى خططه ومراجعاتها وكل مهمة Kanban كما هي تمامًا.",
   "project.renameSame": "هذا هو اسم المشروع بالفعل",
   "project.link": "ربط خطة",
   "project.unlink": "فك الربط",
   "project.pickWorkflow": "الخطة المراد ربطها",
   "project.noWorkflows": "لا توجد خطة بعد — أنشئ واحدة في تبويب المخطط أولًا، ثم ضعها هنا",
-  "project.ack.link": "أفهم أن هذا يضع «{plan}» تحت «{project}». يغيّر صف ربط واحدًا؛ وتبقى الخطة وكل مهمة Kanban كما هي تمامًا.",
-  "project.ack.unlink": "أفهم أن هذا يُخرج «{plan}» من «{project}». الخطة نفسها لا تُمسّ — يزول الرابط فقط.",
+  "project.ack.link": "يضع هذا «{plan}» تحت «{project}». يغيّر صف ربط واحدًا؛ وتبقى الخطة وكل مهمة Kanban كما هي تمامًا.",
+  "project.ack.unlink": "يُخرج هذا «{plan}» من «{project}». الخطة نفسها لا تُمسّ — يزول الرابط فقط.",
   // ── completing a workflow ───────────────────────────────────────────────────
   "complete.noWorkflow": "لم يُحدَّد سير عمل — الإكمال لكل سير عمل على حدة",
   "complete.status": "الحالة (أُعيدت قراءتها): {status}",
   "complete.alreadyDone": "سير العمل هذا يُقرأ مكتملًا بالفعل",
-  "complete.send": "إرسال workflow_complete",
+  "complete.send": "إنهاء الخطة",
   "verdict.title": "هل النتيجة صحيحة؟",
   "verdict.none": "لا يوجد حكم بعد. لا يُعد أي شيء هنا الخطة مفحوصة حتى يقول شخص ذلك.",
   "verdict.nowAccepted": "قبله {who} للمراجعة {rev} ({at}).",
@@ -699,8 +726,8 @@ var ar = {
   "verdict.note": "ما يجب تغييره",
   "verdict.notePlaceholder": "ما الناقص أو الخاطئ في النتيجة؟",
   "verdict.needNote": "قل أولًا ما الذي يجب تغييره.",
-  "verdict.ackAccept": "أفهم أن هذا يسجل، كتصريح مني، أن نتيجة هذه المراجعة صحيحة. ولا يجري أي فحص بنفسه.",
-  "verdict.ackChanges": "أفهم أن هذا يسجل، كتصريح مني، أن النتيجة تحتاج إلى التغييرات التي كتبتها. ولا يُعاد تشغيل أي شيء.",
+  "verdict.ackAccept": "يسجّل هذا، كتصريح منك، أن نتيجة هذه المراجعة صحيحة. ولا يجري أي فحص بنفسه.",
+  "verdict.ackChanges": "يسجّل هذا، كتصريح منك، أن النتيجة تحتاج إلى التغييرات التي كتبتها. ولا يُعاد تشغيل أي شيء به.",
   "report.title": "التقرير الختامي",
   "report.goal": "الهدف: {goal}",
   "report.done": "{done}/{total} خطوات منجزة",
@@ -716,7 +743,7 @@ var ar = {
   "report.card": "البطاقة",
   "report.note": "ملاحظة الحكم: {note}",
   "report.basis": "مبني على سجلات هذه الإضافة وقراءة واحدة للوحة؛ مخرجات العمال موجودة على بطاقاتهم.",
-  "complete.ack": "أفهم أن هذا يضع علامة «مكتمل» على «{name}» في عمود الحالة الخاص بهذه الإضافة. تبقى Kanban مرجع الحقيقة عن العمل: كل بطاقة مرتبطة لا تزال آخر قراءة للوحة تُظهرها غير منتهية يُبلَّغ عنها كفجوة، لا تُخفى.",
+  "complete.ack": "يضع هذا علامة «مكتمل» على «{name}» في عمود الحالة الخاص بهذه الإضافة. تبقى Kanban مرجع الحقيقة عن العمل: كل بطاقة مرتبطة لا تزال آخر قراءة للوحة تُظهرها غير منتهية يُبلَّغ عنها كفجوة، لا تُخفى.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}: جارٍ القراءة…",
   "read.failed": "{label}: فشلت القراءة — {error}",
@@ -896,11 +923,11 @@ var ar = {
   "settings.empty": "(فارغ)",
   "settings.change": "تغيير",
   "settings.reset": "إعادة الضبط إلى {fallback}",
-  "settings.send": "إرسال settings_set",
+  "settings.send": "حفظ",
   "settings.unchanged": "هذه هي القيمة السارية بالفعل",
   "settings.tooLong": "محدود بـ {max} حرفًا",
-  "settings.ack.set": "أفهم أن هذا يغيّر «{label}» لـ {scope} من «{from}» إلى «{to}». يغيّر ما يجوز للمنسّق فعله دون أن يسألني مجددًا في مشاريع المنسّق فقط.",
-  "settings.ack.reset": "أفهم أن هذا يزيل القيمة المحفوظة لـ «{label}» لـ {scope}؛ ثم تعود إلى {fallback}.",
+  "settings.ack.set": "يغيّر هذا «{label}» لـ {scope} من «{from}» إلى «{to}». يغيّر ما يجوز للمنسّق فعله دون أن يسألك مجددًا، في مشاريع المنسّق فقط.",
+  "settings.ack.reset": "يزيل هذا القيمة المحفوظة لـ «{label}» لـ {scope}؛ ثم تعود إلى {fallback}.",
   "settings.key.default_autonomy.label": "الاستقلالية للخطط الجديدة",
   "settings.key.default_autonomy.summary": "يدوي: يرسم الوكيل الخطة، وبدء المهام يحتاج إلى نقرتك. بمساعدة: يجوز له بدء المهام ويُبلغ لتتمكن من الاعتراض. مستقل: يتصرف ضمن حدود السياسة.",
   "settings.key.auto_plan_on_create.label": "التخطيط تلقائيًا عند إنشاء مشروع",
@@ -934,21 +961,21 @@ var de = {
   "advisor.budget": "Automatische Wiederherstellungen in diesem Plan: {used} von {cap} · Modus {mode}",
   "advisor.run": "Jetzt prüfen",
   "advisor.runHint": "Den Advisor jetzt einmal laufen lassen",
-  "advisor.runAck": "Ich verstehe, dass dies das Board dieses Plans jetzt erneut liest, für das Gefundene Einträge in Needs Attention öffnet und einen angehaltenen Schritt erneut versucht, wo der Plan automatische Wiederholungen erlaubt.",
-  "advisor.runAckAll": "Ich verstehe, dass dies das Board jedes Plans jetzt erneut liest, für das Gefundene Einträge in Needs Attention öffnet und einen angehaltenen Schritt erneut versucht, wo sein Plan automatische Wiederholungen erlaubt.",
+  "advisor.runAck": "Das liest das Board dieses Plans jetzt erneut, öffnet für das Gefundene Einträge in Needs Attention und versucht einen angehaltenen Schritt erneut, wo der Plan automatische Wiederholungen erlaubt.",
+  "advisor.runAckAll": "Das liest das Board jedes Plans jetzt erneut, öffnet für das Gefundene Einträge in Needs Attention und versucht einen angehaltenen Schritt erneut, wo sein Plan automatische Wiederholungen erlaubt.",
   "advisor.recovered": "{node}: erneut versucht — {reason}",
   "advisor.held": "{node}: dir überlassen — {reason}",
   "advisor.job.button": "Nach Zeitplan",
   "advisor.job.hint": "Hermes diese Prüfung nach Zeitplan ausführen lassen",
   "advisor.job.what": "Hermes kann dieselbe Prüfung nach Zeitplan ausführen, als Job {name} ({schedule}). Jeder Lauf ist ein Agenten-Turn und nutzt also dein Modell. Er bleibt aus, bis du ihn einschaltest; entfernen kannst du ihn wieder unter Routinen in Hermes.",
   "advisor.job.unavailable": "Dieses Hermes bietet Plugins keine Möglichkeit, einen Job zu planen: {detail}",
-  "advisor.job.ack": "Ich verstehe, dass dies den geplanten Job {name} in Hermes anlegt ({schedule}, jedes Mal ein Agenten-Turn).",
+  "advisor.job.ack": "Das legt den geplanten Job {name} in Hermes an ({schedule}, jedes Mal ein Agenten-Turn).",
   "action.pauseFinished": "Dieser Plan ist {status}: darin gibt es nichts mehr anzuhalten",
   "direction.label": "Richtung {arrow}",
   "direction.toRight": "Der Plan läuft von oben nach unten — von links nach rechts zeigen",
   "direction.toDown": "Der Plan läuft von links nach rechts — von oben nach unten zeigen",
   "retry.what": "Hermes hat Karte {task} nach wiederholten Fehlschlägen angehalten. Erneut versuchen setzt ihren Fehlerzähler zurück, der Dispatcher versucht es dann wieder.",
-  "retry.ack": "Ich verstehe, dass dies Karte {task} entsperrt, damit Schritt {node} erneut versucht wird; das zählt gegen das Recovery-Budget dieses Plans.",
+  "retry.ack": "Das entsperrt Karte {task}, damit Schritt {node} erneut versucht wird; das zählt gegen das Recovery-Budget dieses Plans.",
   "replay.boardGap": "Die Versuche auf dem Board ließen sich nicht lesen ({gap}); gezeigt wird nur das Protokoll dieses Plugins.",
   "view.col.started": "Begonnen",
   "view.col.duration": "Dauer",
@@ -956,7 +983,7 @@ var de = {
   "view.timesBasis": "Begonnen und Dauer stammen vom Board: erste Übernahme der Karte bis erledigt, Wiederholungen eingeschlossen. Ein Schritt ohne Karte hat keine.",
   "backup.button": "Jetzt sichern",
   "backup.hint": "Die Datenbank des Plugins jetzt in ihren Sicherungsordner kopieren",
-  "backup.ack": "Ich verstehe, dass dies die Datenbank des Plugins nach backups/ unter {dir} kopiert; die neuesten fünf Kopien bleiben. Wiederherstellen ist ein Dateikopieren bei gestopptem Gateway (README).",
+  "backup.ack": "Das kopiert die Datenbank des Plugins nach backups/ unter {dir}; die neuesten fünf Kopien bleiben. Wiederherstellen ist ein Dateikopieren bei gestopptem Gateway (README).",
   "view.group": "Den Plan zeigen als",
   "view.graph": "Graph",
   "view.list": "Liste",
@@ -975,13 +1002,13 @@ var de = {
   "template.name": "Name der Vorlage",
   "template.description": "Wofür sie gedacht ist (optional)",
   "template.nameRequired": "Gib der Vorlage zuerst einen Namen",
-  "template.ack.save": "Ich verstehe, dass dies den Graphen des Plans als Vorlage „{name}“ speichert (eine Datei im Datenordner des Plugins).",
+  "template.ack.save": "Das speichert den Graphen des Plans als Vorlage „{name}“ (eine Datei im Datenordner des Plugins).",
   "template.pick": "Mit einer Vorlage beginnen",
   "template.none": "— keine: den Graphen selbst schreiben —",
   "template.builtin": "{name} (eingebaut)",
   "template.noDescription": "Keine Beschreibung.",
   "template.delete": "Diese Vorlage löschen",
-  "template.ack.delete": "Ich verstehe, dass dies die Vorlage „{name}“ endgültig löscht; daraus entstandene Pläne bleiben, wie sie sind.",
+  "template.ack.delete": "Die Vorlage „{name}“ wird endgültig gelöscht. Daraus entstandene Pläne bleiben, wie sie sind.",
   "first.title": "Erste Schritte",
   "first.count": "{done} von {of} erledigt",
   "first.intro": "Was der Orchestrator braucht, bevor er planen und bauen kann — von diesem Bot gelesen, nichts doppelt einzutragen. Der Pfeil zeigt, was als Nächstes kommt.",
@@ -1079,8 +1106,8 @@ var de = {
   "emergency.hint": "Alle offenen Pläne auf einmal anhalten — nur unsere nächsten Schritte; Hermes verteilt weiter, was bereit ist",
   "emergency.title": "Notstopp",
   "emergency.scope": "Das hält den Orchestrator davon ab, für alle offenen Pläne auf einmal Kanban-Arbeit anzulegen oder zu ändern. Es hält den Dispatcher von Hermes nicht davon ab, bereits bereite Karten zu starten, und laufende Worker beenden ihren aktuellen Schritt — um einen sofort zu stoppen, öffne seine Sitzung im Knoten-Inspektor und stoppe sie dort.",
-  "emergency.ack.stop": "Ich verstehe, dass dies jetzt alle {count} offenen Pläne anhält, und dass bereite Karten und laufende Worker dadurch nicht gestoppt werden.",
-  "emergency.ack.resume": "Ich verstehe, dass dies die {count} Pläne fortsetzt, die der Notstopp angehalten hat, jeweils mit ihrem vorherigen Status; Pläne, die ich selbst angehalten habe, bleiben angehalten.",
+  "emergency.ack.stop": "Das hält jetzt alle {count} offenen Pläne an. Bereite Karten und laufende Worker werden dadurch nicht gestoppt.",
+  "emergency.ack.resume": "Das setzt die {count} Pläne fort, die der Notstopp angehalten hat, jeweils mit ihrem vorherigen Status; Pläne, die du selbst angehalten hast, bleiben angehalten.",
   "tab.graph": "Workflow",
   "tab.board": "Board & Import",
   "tab.agents": "Agenten",
@@ -1126,7 +1153,7 @@ var de = {
   "step.instructNoCard": "Bis der Schritt gestartet ist, gibt es keine Karte, auf die man schreiben kann.",
   "step.instructPlaceholder": "Was soll der Worker tun oder wissen?",
   "step.instructEmpty": "Zuerst die Anweisung schreiben.",
-  "step.instructAck": "Ich verstehe, dass dies meinen Text als Kommentar an Karte {task} hängt, wo {agent} ihn beim nächsten Durchgang liest; der Schritt wird dadurch weder angehalten noch neu gestartet.",
+  "step.instructAck": "Dein Text kommt als Kommentar an Karte {task}, wo {agent} ihn beim nächsten Durchgang liest; der Schritt wird dadurch weder angehalten noch neu gestartet.",
   "step.details": "Technische Details",
   "inspector.noNode": "Kein Knoten ausgewählt. Im Graphen auf einen Knoten klicken.",
   "inspector.assignee": "Zugewiesen an",
@@ -1171,8 +1198,8 @@ var de = {
   "policy.current": "geltende Autonomie (neu gelesen): {mode}",
   "policy.noWorkflow": "kein Workflow gewählt — Autonomie gilt pro Workflow",
   "policy.noChange": "zuerst den Modus oder eine Grenze ändern; das bereits Geltende zu senden schriebe nur eine Audit-Zeile",
-  "policy.send": "policy_set senden ({mode})",
-  "policy.ack": 'Ich verstehe, dass sich damit ändert, was {plugin} ohne erneute Nachfrage tun darf: von „{from}" zu „{to}". Es erweitert keine Rechte, die Hermes selbst verweigert, und niemals darf ein Agent seine eigene Autonomie erhöhen.',
+  "policy.send": "Übernehmen",
+  "policy.ack": 'Damit ändert sich, was {plugin} ohne erneute Nachfrage tun darf: von „{from}" zu „{to}". Es erweitert keine Rechte, die Hermes selbst verweigert, und niemals darf ein Agent seine eigene Autonomie erhöhen.',
   "policy.mode.manual": "Manual — vor jedem Schritt fragen",
   "policy.mode.assisted": "Assisted — handeln und melden, damit ich vetoen kann",
   "policy.mode.autonomous": "Autonomous — innerhalb der obigen Grenzen handeln",
@@ -1207,17 +1234,17 @@ var de = {
   "create.title": "Titel (optional)",
   "create.graph": "Plan als JSON — Knoten und Kanten",
   "create.noKey": "ein Schlüssel ist nötig: über ihn wird der Workflow wiedergefunden",
-  "create.send": "define_workflow senden",
-  "create.ack": "Ich verstehe, dass dies einen Plan in der Datenbank dieses Plugins ablegt. Es entsteht keine Kanban-Aufgabe, kein Agent startet und kein Repository wird berührt — Aufgaben anzulegen ist ein eigener, separat bestätigter Schritt.",
+  "create.send": "Plan speichern",
+  "create.ack": "Das legt einen Plan in der Datenbank dieses Plugins ab. Es entsteht keine Kanban-Aufgabe, kein Agent startet und kein Repository wird berührt — Aufgaben anzulegen ist ein eigener, separat bestätigter Schritt.",
   "create.invalid": "Der Plan wurde nicht gesendet: {error}",
   "create.none": "In der Datenbank dieses Plugins existiert noch kein Workflow. Nichts hier ist vorgetäuscht: Graph, Inspektor und Validierungsbericht bleiben leer, bis eine Revision gespeichert ist.",
   "create.close": "Schließen",
-  "import.send": "import_board senden",
-  "import.ack": "Ich verstehe, dass dies das Board, das ich gerade sehe, als Workflow dieses Plugins übernimmt. Es liest dieses Board nur lesend und schreibt ausschließlich eigene Zeilen — es legt keine Kanban-Aufgabe an, ändert keine und weist keine zu, und es startet nichts.",
+  "import.send": "Dieses Board als Plan übernehmen",
+  "import.ack": "Das übernimmt das Board, das du gerade siehst, als Workflow dieses Plugins. Es liest dieses Board nur lesend und schreibt ausschließlich eigene Zeilen — es legt keine Kanban-Aufgabe an, ändert keine und weist keine zu, und es startet nichts.",
   "import.blocked": "die Vorschau hat Validierungsfehler; ein Import würde einen Plan speichern, der nicht starten kann: Board korrigieren oder ein anderes wählen",
-  "assign.title": "Schreiben · assign_agent",
-  "assign.send": "assign_agent senden",
-  "assign.ack": 'Ich verstehe, dass dies „{agent}" als Agenten für Knoten „{node}" festhält. Es schreibt nur eine eigene Zeile — keine Kanban-Aufgabe entsteht, nichts startet und keine Berechtigung wird erteilt.',
+  "assign.title": "Bot zuweisen",
+  "assign.send": "Zuweisen",
+  "assign.ack": 'Das hält „{agent}" als Agenten für Knoten „{node}" fest. Es schreibt nur eine eigene Zeile — keine Kanban-Aufgabe entsteht, nichts startet und keine Berechtigung wird erteilt.',
   "assign.pick": "wähle oben ein Profil: der Backend zählt diese Auswahl als Nutzerentscheidung, ohne sie gibt es keinen Beleg für eine Wahl",
   "assign.bound": "dieser Knoten ist bereits an eine Kanban-Aufgabe gebunden; Hermes hat kein Re-Assign, die Zuweisung wurde beim Anlegen festgelegt",
   "assign.same": "das ist bereits der Assignee dieses Knotens",
@@ -1233,13 +1260,13 @@ var de = {
   "project.exportFailed": "Export fehlgeschlagen: {error}",
   "project.duplicate": "Duplizieren",
   "project.copyName": "{name} (Kopie)",
-  "project.ack.duplicate": "Ich verstehe, dass dies ein neues Projekt „{to}“ mit Kopien der {count} Plan/Pläne von „{name}“ anlegt; die Kopien beginnen als Entwürfe im Modus Manuell, ohne Kanban-Karten.",
+  "project.ack.duplicate": "Das legt ein neues Projekt „{to}“ mit Kopien der {count} Plan/Pläne von „{name}“ an; die Kopien beginnen als Entwürfe im Modus Manuell, ohne Kanban-Karten.",
   "project.import": "Importieren",
   "project.importPick": "Ein Projekt aus einer Exportdatei importieren",
   "project.importPreview": "{plans} Plan/Pläne mit {revisions} Revision(en) aus {file}",
   "project.importLeavesOut": "Was eine Datei nie mitbringt: Kanban-Karten (ein importierter Plan beginnt ungebunden), Autonomie (jeder Plan beginnt im Modus Manuell), Ereignisse, Needs-Attention-Einträge und Planungsläufe.",
   "project.importInvalid": "Diese Datei kann nicht importiert werden: {reason}",
-  "project.ack.import": "Ich verstehe, dass dies das Projekt „{to}“ mit {plans} Plan/Plänen aus dieser Datei anlegt; sie beginnen als Entwürfe im Modus Manuell, ohne Kanban-Karten.",
+  "project.ack.import": "Das legt das Projekt „{to}“ mit {plans} Plan/Plänen aus dieser Datei an; sie beginnen als Entwürfe im Modus Manuell, ohne Kanban-Karten.",
   "project.importClose": "Schließen",
   "project.search": "Projekte durchsuchen",
   "project.searchPlaceholder": "Nach Name, Ziel oder ID suchen",
@@ -1247,7 +1274,7 @@ var de = {
   "project.searchNone": "Kein Projekt passt zu „{query}“.",
   "project.name": "Name",
   "project.goal": "Was soll gebaut werden? (ein, zwei Sätze genügen; der Planer liest das)",
-  "project.ack.createAndPlan": 'Ich verstehe, dass dies ein Projekt in der Datenbank dieses Plugins anlegt und — weil „Automatisch planen" in den Einstellungen an ist — sofort eine Hermes-Agentensitzung startet, die es mit meinem Modell plant, was Tokens kosten kann.',
+  "project.ack.createAndPlan": 'Das legt ein Projekt in der Datenbank dieses Plugins an und startet — weil „Automatisch planen" in den Einstellungen an ist — sofort eine Hermes-Agentensitzung, die es mit deinem Modell plant, was Tokens kosten kann.',
   "skew.backendBehind": "Aktualisiert, aber noch nicht aktiv: dieses Pane ist v{pane}, das Gateway führt noch Backend v{backend} aus. Gateway neu starten (`hermes gateway restart`) und diesen Tab neu laden; bis dahin ist alles, was neuer als v{backend} ist — Einstellungen, Planung, Projektfortschritt — nicht verfügbar oder wird als unbekannt angezeigt.",
   "skew.paneBehind": "Dieses Pane (v{pane}) ist älter als das Backend im Gateway (v{backend}). Diesen Tab neu laden, damit die App das installierte Pane übernimmt.",
   "scope.profile": "Profil: {profile}",
@@ -1263,15 +1290,43 @@ var de = {
   "control.alreadyPaused": "dieser Workflow ist bereits pausiert",
   "control.alreadyRunning": "dieser Workflow ist nicht pausiert",
   "confirm.sending": "wird gesendet…",
-  "confirm.tickFirst": "erst die Zeile oben abhaken",
+  "emergency.do.stop": "Alle Pläne anhalten",
+  "emergency.do.resume": "Angehaltene Pläne fortsetzen",
+  "advisor.job.create": "Geplante Prüfung anlegen",
+  "project.importDo": "Projekt importieren",
+  "project.createDo": "Projekt anlegen",
+  "project.createAndPlanDo": "Anlegen und planen",
+  "project.confirm.archive": "„{name}“ archivieren?",
+  "project.confirm.restore": "„{name}“ wieder in die Liste holen?",
+  "project.confirm.delete": "Das Projekt „{name}“ löschen?",
+  "settings.resetDo": "Zurücksetzen",
+  "verdict.save": "Urteil speichern",
+  "task.createDo": "Karte anlegen",
+  "handoff.do.comment": "Kommentar senden",
+  "handoff.do.link": "Karten verknüpfen",
+  "handoff.do.review": "Zur Prüfung geben",
+  "handoff.do.unblock": "Freigeben",
+  "pause.effect.pause": "Der Orchestrator legt für „{name}“ keine Kanban-Arbeit mehr an und ändert keine. Hermes’ Dispatcher wird NICHT angehalten: Karten, die schon bereit sind, gehen weiter an Worker.",
+  "pause.effect.resume": "Der Orchestrator darf für „{name}“ wieder Kanban-Arbeit anlegen und ändern. Der Status geht zurück auf „läuft“ (oder „validiert“, wenn es keine Revision gibt); er rät nicht, welcher Status vor der Pause galt — das Board ist die Wahrheit über die Arbeit.",
+  "retry.do": "Erneut versuchen",
+  "attention.replyDo": "Antwort senden",
+  "template.confirmDelete": "Die Vorlage „{name}“ löschen?",
+  "confirm.delete": "Löschen",
+  "template.saveDo": "Vorlage speichern",
+  "confirm.title": "{action}?",
+  "confirm.cancel": "Abbrechen",
+  "view.label": "Ansicht",
+  "view.hint": "Einfach zeigt, was du zum Planen und Verfolgen der Arbeit brauchst; Experte zeigt zusätzlich Versionen, das Ereignisprotokoll, Revisions-Hashes, den Board-Import, Sitzungen und den JSON-Editor.",
+  "view.simple": "Einfach",
+  "view.expert": "Experte",
+  "task.section": "Karte für diesen Schritt anlegen",
+  "handoff.section": "Mit der Karte arbeiten",
   "log.pause": "Anhalten",
   "log.pauseHint": "Keine neuen Ereignisse mehr lesen, bis wieder live geschaltet wird",
   "log.resume": "Live schalten",
   "log.resumeHint": "Neue Ereignisse wieder lesen",
   "status.readFailed": "Status konnte nicht gelesen werden — {error}",
-  "pane.intro": "Arbeit planen und verfolgen, die mehrere Agenten gemeinsam erledigen. Ein Projekt enthält Pläne; ein Plan ist ein Workflow-Graph, dessen Aufgabenknoten zu Kanban-Aufgaben werden. Jeder Schreibvorgang hier — ein Projekt oder eine Aufgabe anlegen, Arbeit übergeben, einen Needs-Attention-Eintrag beantworten, anhalten, fortsetzen, abschließen, eine Einstellung ändern, einen Planungs-Agenten starten — braucht eine abgehakte Zeile, die sagt, was er tut. Nichts wird hinter deinem Rücken gestartet: wann eine Aufgabe läuft, entscheidet der Dispatcher von Hermes. Die Abzeichen oben sagen, woher jede Ansicht liest.",
-  "send.verb": "{verb} senden",
-  "write.title": "Schreiben · {verb}",
+  "pane.intro": "Arbeit planen und verfolgen, die mehrere Agenten gemeinsam erledigen. Ein Projekt enthält Pläne; ein Plan ist ein Workflow-Graph, dessen Schritte zu Kanban-Karten werden. Bevor etwas geschrieben wird — ein Projekt oder eine Karte, eine Übergabe, eine Antwort, eine Pause, ein Fortsetzen, ein Abschluss, eine Einstellung, ein Planungs-Agent — sagt ein kleines Fenster, was passiert, und wartet auf dein OK. Nichts wird hinter deinem Rücken gestartet: wann eine Karte läuft, entscheidet der Dispatcher von Hermes. Die Expertenansicht (oben rechts) zeigt, woher jede Ansicht liest.",
   "row.transport": "Übertragung",
   "row.policy": "Richtlinie",
   "row.tasks": "Aufgabe(n)",
@@ -1394,7 +1449,7 @@ var de = {
   "task.createBlurb": "Legt eine Kanban-Aufgabe auf dem Board an, an das dieser Workflow gebunden ist ({workflow}). Hermes kann Aufgaben nicht neu zuweisen, daher steht die hier gewählte Person ab dem Anlegen fest.",
   "task.assigneeFromList": "Zuständig (aus der Agentenliste)",
   "task.assigneeLoading": "Zuständig (Agentenliste noch nicht geladen)",
-  "task.createAck": "Ich verstehe, dass dies eine echte Kanban-Aufgabe auf dem Board für den Knoten „{node}“ anlegt, zugewiesen an {assignee} — fest ab dem Anlegen, weil Hermes nicht neu zuweisen kann — und dass der Dispatcher von Hermes, nicht dieses Plugin, entscheidet, wann sie läuft.",
+  "task.createAck": "Das legt eine echte Kanban-Aufgabe auf dem Board für den Knoten „{node}“ an, zugewiesen an {assignee} — fest ab dem Anlegen, weil Hermes nicht neu zuweisen kann. Der Dispatcher von Hermes, nicht dieses Plugin, entscheidet, wann sie läuft.",
   "handoff.kind.comment": "Kommentar",
   "handoff.kind.link": "verknüpfen",
   "handoff.kind.review": "Review",
@@ -1415,11 +1470,11 @@ var de = {
   "handoff.parentLabel": "Elternaufgabe (eingehende Kanten dieses Knotens in Revision {revision})",
   "handoff.unboundParents": "Dieser Knoten hat eingehende Kanten von {nodes}, aber keiner dieser Knoten ist an eine Kanban-Aufgabe dieses Workflows gebunden, daher gibt es nichts zu verknüpfen. Lege die Elternaufgabe zuerst an oder importiere sie.",
   "handoff.targetFallback": "die an {node} gebundene Aufgabe",
-  "handoff.ack.comment": "Ich verstehe, dass dies den Text oben als Kommentar an Kanban-Aufgabe {target} postet — sichtbar für alle, die diese Aufgabe lesen, und von hier aus nicht zurückzunehmen.",
-  "handoff.ack.link": "Ich verstehe, dass dies Kanban-Aufgabe {parent} als ELTERNAUFGABE von {target} verknüpft, sodass das Board {target} zurückhält, bis sie erledigt ist — eine Abhängigkeit, auf die andere Arbeit nun wartet.",
-  "handoff.ack.review": "Ich verstehe, dass dies Kanban-Aufgabe {target} ins Review verschiebt — ein Schreibvorgang, den ein anderes Profil sehen kann.",
-  "handoff.ack.reviewTo": "Ich verstehe, dass dies Kanban-Aufgabe {target} ins Review verschiebt und {reviewer} zuweist — ein Schreibvorgang, den ein anderes Profil sehen kann.",
-  "handoff.ack.unblock": "Ich verstehe, dass dies Kanban-Aufgabe {target} auf dem Board entsperrt und sie damit für den Dispatcher von Hermes freigibt.",
+  "handoff.ack.comment": "Der Text oben kommt als Kommentar an Kanban-Aufgabe {target} — sichtbar für alle, die diese Aufgabe lesen, und von hier aus nicht zurückzunehmen.",
+  "handoff.ack.link": "Das verknüpft Kanban-Aufgabe {parent} als ELTERNAUFGABE von {target}, sodass das Board {target} zurückhält, bis sie erledigt ist — eine Abhängigkeit, auf die andere Arbeit nun wartet.",
+  "handoff.ack.review": "Das verschiebt Kanban-Aufgabe {target} ins Review — ein Schreibvorgang, den ein anderes Profil sehen kann.",
+  "handoff.ack.reviewTo": "Das verschiebt Kanban-Aufgabe {target} ins Review und weist sie {reviewer} zu — ein Schreibvorgang, den ein anderes Profil sehen kann.",
+  "handoff.ack.unblock": "Das entsperrt Kanban-Aufgabe {target} auf dem Board und gibt sie damit für den Dispatcher von Hermes frei.",
   "sessions.focusedMark": "(fokussiert)",
   "sessions.thisMark": "(diese)",
   "sessions.ids": "{count} Sitzungs-IDs",
@@ -1431,12 +1486,12 @@ var de = {
   "question.title": "Ein Worker fragt · {step}",
   "question.onCard": "Die Frage steht auf Karte {task} — ihr Worker lief in einem Bot ohne dieses Plugin, deshalb hat nur die Karte den Wortlaut.",
   "question.answerLabel": "Deine Antwort — geht an Karte {task}",
-  "question.ack": "Ich verstehe, dass meine Antwort als Kommentar auf Karte {task} geschrieben wird und die Karte weiterläuft, sodass {agent} sie liest und weitermacht.",
-  "attention.replyAckContinue": "Ich verstehe, dass meine Antwort als Kommentar auf Karte {task} geschrieben wird und die Karte weiterläuft — bis dahin wartet sie auf eine Person (Eintrag #{id}).",
+  "question.ack": "Deine Antwort kommt als Kommentar auf Karte {task} und die Karte läuft weiter, sodass {agent} sie liest und weitermacht.",
+  "attention.replyAckContinue": "Deine Antwort kommt als Kommentar auf Karte {task} und die Karte läuft weiter — bis dahin wartet sie auf eine Person (Eintrag #{id}).",
   "next.question": "{step} fragt dich etwas — antworte unter Needs Attention",
   "notify.question": "Ein Worker fragt dich etwas",
   "notify.questionOnCard": "die Frage steht auf der Karte",
-  "attention.replyAck": "Ich verstehe, dass dies den Text oben als Kommentar an Kanban-Aufgabe {task} postet und Eintrag #{id} als erledigt markiert. Der Host — nicht dieses Plugin — entscheidet, welcher Worker den Kommentar liest, und er erscheint unter der Identität des Hosts.",
+  "attention.replyAck": "Der Text oben kommt als Kommentar an Kanban-Aufgabe {task}, und Eintrag #{id} wird als erledigt markiert. Der Host — nicht dieses Plugin — entscheidet, welcher Worker den Kommentar liest, und er erscheint unter der Identität des Hosts.",
   "attention.filter.open": "offen",
   "attention.filter.resolved": "erledigt",
   "attention.filter.dismissed": "verworfen",
@@ -1562,9 +1617,8 @@ var de = {
   "agent.openFailed": "Sitzung konnte nicht geöffnet werden: {error}",
   "project.showPlan": "Plan zeigen: {title} ({done}/{planned})",
   "plan.button": "Planen & bauen",
-  "plan.send": "project_plan_start senden",
   "plan.running": "Briefing geht an eine neue Agentensitzung…",
-  "plan.ack": 'Ich verstehe, dass dies eine neue Hermes-Agentensitzung in diesem Profil öffnet und ihr das Briefing für „{name}" schickt. Sie läuft mit meinem Modell und kann Tokens kosten. Der Agent plant mit den Orchestrator-Werkzeugen; ob er auch Aufgaben starten oder Probleme selbst lösen darf, entscheidet die Autonomie des Projekts (Einstellungen), und die Policy setzt das durch.',
+  "plan.ack": 'Das öffnet eine neue Hermes-Agentensitzung in diesem Profil und schickt ihr das Briefing für „{name}". Sie läuft mit deinem Modell und kann Tokens kosten. Der Agent plant mit den Orchestrator-Werkzeugen; ob er auch Aufgaben starten oder Probleme selbst lösen darf, entscheidet die Autonomie des Projekts (Einstellungen), und die Policy setzt das durch.',
   "plan.ok": "Das Briefing ging an Sitzung {session}. Der Agent plant jetzt: sein Plan erscheint unter diesem Projekt und im Graph-Tab, seine Rückfragen erscheinen in dieser Sitzung.",
   "plan.failed": "Die Planung ist nicht gestartet (Schritt: {stage}): {error}",
   "plan.needsGoal": "erst eine Beschreibung ergänzen: der Planer muss wissen, was gebaut werden soll",
@@ -1575,22 +1629,22 @@ var de = {
   "project.delete": "Löschen",
   "project.close": "Schließen",
   "project.nameRequired": "ein Projekt braucht einen Namen",
-  "project.ack.create": "Ich verstehe, dass dies ein Projekt in der Datenbank dieses Plugins anlegt. Es hält Pläne; es entsteht keine Kanban-Aufgabe und kein Repository wird berührt.",
-  "project.ack.archive": 'Ich verstehe, dass dies „{name}" nur aus der Liste nimmt. Nichts wird gelöscht — die {count} Pläne bleiben, wo sie sind.',
-  "project.ack.restore": 'Ich verstehe, dass dies „{name}" zurück in die Liste holt.',
-  "project.ack.delete": 'Ich verstehe, dass dies das Projekt „{name}" aus der Datenbank dieses Plugins entfernt, zusammen mit seinen projektbezogenen Einstellungen und Planungsprotokollen. Seine Pläne werden NICHT gelöscht — sie bleiben und werden nur entkoppelt. Keine Kanban-Aufgabe, keine Datei, keine Hermes-Sitzung und kein Agentenprofil wird berührt.',
-  "project.ack.rename": 'Ich verstehe, dass dies das Projekt „{name}" in „{to}" umbenennt. Es ändert sich nur der Name; seine Pläne, deren Revisionen und jede Kanban-Aufgabe bleiben, wie sie sind.',
+  "project.ack.create": "Das legt ein Projekt in der Datenbank dieses Plugins an. Es hält Pläne; es entsteht keine Kanban-Aufgabe und kein Repository wird berührt.",
+  "project.ack.archive": 'Das nimmt „{name}" nur aus der Liste. Nichts wird gelöscht — die {count} Pläne bleiben, wo sie sind.',
+  "project.ack.restore": 'Das holt „{name}" zurück in die Liste.',
+  "project.ack.delete": 'Das Projekt „{name}" wird aus der Datenbank dieses Plugins entfernt, zusammen mit seinen projektbezogenen Einstellungen und Planungsprotokollen. Seine Pläne werden NICHT gelöscht — sie bleiben und werden nur entkoppelt. Keine Kanban-Aufgabe, keine Datei, keine Hermes-Sitzung und kein Agentenprofil wird berührt.',
+  "project.ack.rename": 'Das benennt das Projekt „{name}" in „{to}" um. Es ändert sich nur der Name; seine Pläne, deren Revisionen und jede Kanban-Aufgabe bleiben, wie sie sind.',
   "project.renameSame": "das ist bereits der Name des Projekts",
   "project.link": "Plan zuordnen",
   "project.unlink": "Zuordnung lösen",
   "project.pickWorkflow": "zuzuordnender Plan",
   "project.noWorkflows": "es existiert noch kein Plan — lege zuerst einen im Graph-Tab an und ordne ihn dann hier zu",
-  "project.ack.link": 'Ich verstehe, dass dies „{plan}" unter „{project}" ablegt. Es ändert eine Verknüpfungszeile; der Plan und jede Kanban-Aufgabe bleiben, wie sie sind.',
-  "project.ack.unlink": 'Ich verstehe, dass dies „{plan}" aus „{project}" herausnimmt. Der Plan selbst bleibt unberührt — nur die Verknüpfung geht.',
+  "project.ack.link": 'Das legt „{plan}" unter „{project}" ab. Es ändert eine Verknüpfungszeile; der Plan und jede Kanban-Aufgabe bleiben, wie sie sind.',
+  "project.ack.unlink": 'Das nimmt „{plan}" aus „{project}" heraus. Der Plan selbst bleibt unberührt — nur die Verknüpfung geht.',
   "complete.noWorkflow": "kein Workflow gewählt — Abschließen gilt pro Workflow",
   "complete.status": "Status (neu gelesen): {status}",
   "complete.alreadyDone": 'dieser Workflow liest bereits „completed"',
-  "complete.send": "workflow_complete senden",
+  "complete.send": "Plan abschließen",
   "verdict.title": "Ist das Ergebnis richtig?",
   "verdict.none": "Noch kein Urteil. Hier gilt der Plan erst als geprüft, wenn eine Person das sagt.",
   "verdict.nowAccepted": "Von {who} für Revision {rev} abgenommen ({at}).",
@@ -1600,8 +1654,8 @@ var de = {
   "verdict.note": "Was sich ändern muss",
   "verdict.notePlaceholder": "Was fehlt oder stimmt nicht am Ergebnis?",
   "verdict.needNote": "Zuerst sagen, was sich ändern muss.",
-  "verdict.ackAccept": "Ich verstehe, dass dies als meine Aussage festhält, dass das Ergebnis dieser Revision stimmt. Es führt selbst keine Prüfung aus.",
-  "verdict.ackChanges": "Ich verstehe, dass dies als meine Aussage festhält, dass das Ergebnis die beschriebenen Änderungen braucht. Dadurch wird nichts neu gestartet.",
+  "verdict.ackAccept": "Das hält als deine Aussage fest, dass das Ergebnis dieser Revision stimmt. Es führt selbst keine Prüfung aus.",
+  "verdict.ackChanges": "Das hält als deine Aussage fest, dass das Ergebnis die beschriebenen Änderungen braucht. Dadurch wird nichts neu gestartet.",
   "report.title": "Abschlussbericht",
   "report.goal": "Ziel: {goal}",
   "report.done": "{done}/{total} Schritte erledigt",
@@ -1617,7 +1671,7 @@ var de = {
   "report.card": "Karte",
   "report.note": "Notiz zum Urteil: {note}",
   "report.basis": "Aus den Aufzeichnungen dieses Plugins und einem Board-Lesevorgang erstellt; die Ergebnisse der Worker stehen auf ihren Karten.",
-  "complete.ack": 'Ich verstehe, dass dies „{name}" in der Statusspalte dieses Plugins als abgeschlossen markiert. Kanban bleibt die Wahrheit über die Arbeit: jede gebundene Karte, die der letzte Board-Lesestand als unfertig zeigt, wird als Lücke gemeldet und nicht versteckt.',
+  "complete.ack": 'Das markiert „{name}" in der Statusspalte dieses Plugins als abgeschlossen. Kanban bleibt die Wahrheit über die Arbeit: jede gebundene Karte, die der letzte Board-Lesestand als unfertig zeigt, wird als Lücke gemeldet und nicht versteckt.',
   "read.reading": "{label}: wird gelesen…",
   "read.failed": "{label}: Lesen fehlgeschlagen — {error}",
   "readState.workflowDetail": "Workflow-Details",
@@ -1795,11 +1849,11 @@ var de = {
   "settings.empty": "(leer)",
   "settings.change": "Ändern",
   "settings.reset": "Zurücksetzen auf {fallback}",
-  "settings.send": "settings_set senden",
+  "settings.send": "Speichern",
   "settings.unchanged": "das ist bereits der geltende Wert",
   "settings.tooLong": "höchstens {max} Zeichen",
-  "settings.ack.set": 'Ich verstehe, dass dies „{label}" für {scope} von „{from}" auf „{to}" ändert. Es ändert, was der Orchestrator ohne erneute Nachfrage tun darf — nur in Orchestrator-Projekten.',
-  "settings.ack.reset": 'Ich verstehe, dass dies den gespeicherten Wert „{label}" für {scope} entfernt; danach gilt {fallback}.',
+  "settings.ack.set": 'Das ändert „{label}" für {scope} von „{from}" auf „{to}". Es ändert, was der Orchestrator ohne erneute Nachfrage tun darf — nur in Orchestrator-Projekten.',
+  "settings.ack.reset": 'Das entfernt den gespeicherten Wert „{label}" für {scope}; danach gilt {fallback}.',
   "settings.key.default_autonomy.label": "Autonomie für neue Pläne",
   "settings.key.default_autonomy.summary": "Manual: der Agent zeichnet den Plan, Aufgaben starten braucht deinen Klick. Assisted: er darf Aufgaben starten und meldet es, damit du widersprechen kannst. Autonomous: er handelt innerhalb der Policy-Grenzen.",
   "settings.key.auto_plan_on_create.label": "Automatisch planen, wenn ein Projekt angelegt wird",
@@ -1833,21 +1887,21 @@ var en = {
   "advisor.budget": "Automatic recoveries in this plan: {used} of {cap} · mode {mode}",
   "advisor.run": "Check now",
   "advisor.runHint": "Run the advisor once, now",
-  "advisor.runAck": "I understand that this reads this plan’s board again now, opens Needs Attention items for what it finds, and tries a stopped step again where the plan allows automatic retries.",
-  "advisor.runAckAll": "I understand that this reads every plan’s board again now, opens Needs Attention items for what it finds, and tries a stopped step again where its plan allows automatic retries.",
+  "advisor.runAck": "This reads this plan’s board again now, opens Needs Attention items for what it finds, and tries a stopped step again where the plan allows automatic retries.",
+  "advisor.runAckAll": "This reads every plan’s board again now, opens Needs Attention items for what it finds, and tries a stopped step again where its plan allows automatic retries.",
   "advisor.recovered": "{node}: tried again — {reason}",
   "advisor.held": "{node}: left to you — {reason}",
   "advisor.job.button": "On a schedule",
   "advisor.job.hint": "Let Hermes run this check on a schedule",
   "advisor.job.what": "Hermes can run the same check on a schedule, as the job {name} ({schedule}). Each run is one agent turn, so it uses your model. It stays off until you turn it on; you remove it again under Routines in Hermes.",
   "advisor.job.unavailable": "This Hermes offers plugins no way to schedule a job: {detail}",
-  "advisor.job.ack": "I understand that this creates the scheduled job {name} in Hermes ({schedule}, one agent turn each time).",
+  "advisor.job.ack": "This creates the scheduled job {name} in Hermes ({schedule}, one agent turn each time).",
   "action.pauseFinished": "This plan is {status}: there is nothing left in it to pause",
   "direction.label": "Flow {arrow}",
   "direction.toRight": "The plan flows top to bottom — show it left to right",
   "direction.toDown": "The plan flows left to right — show it top to bottom",
   "retry.what": "Hermes stopped trying card {task} after repeated failures. Trying again resets its failure counter, so the dispatcher gives it new attempts.",
-  "retry.ack": "I understand this unblocks card {task} so step {node} is tried again; it counts against this plan’s recovery budget.",
+  "retry.ack": "This unblocks card {task} so step {node} is tried again; it counts against this plan’s recovery budget.",
   "replay.boardGap": "The board’s attempts could not be read ({gap}); this shows this plugin’s log only.",
   "view.col.started": "Started",
   "view.col.duration": "Took",
@@ -1855,7 +1909,7 @@ var en = {
   "view.timesBasis": "Started and Took come from the board: the card’s first claim to its completion, retries included. A step without a card has none.",
   "backup.button": "Back up now",
   "backup.hint": "Copy the plugin’s database into its backups folder now",
-  "backup.ack": "I understand this copies the plugin’s database into backups/ under {dir}; the newest five copies are kept. Restoring is a file copy with the gateway stopped (README).",
+  "backup.ack": "This copies the plugin’s database into backups/ under {dir}; the newest five copies are kept. Restoring is a file copy with the gateway stopped (README).",
   "view.group": "Show the plan as",
   "view.graph": "Graph",
   "view.list": "List",
@@ -1874,13 +1928,13 @@ var en = {
   "template.name": "Template name",
   "template.description": "What it is for (optional)",
   "template.nameRequired": "Name the template first",
-  "template.ack.save": "I understand this saves the plan’s graph as the template “{name}” (a file in the plugin’s data folder).",
+  "template.ack.save": "This saves the plan’s graph as the template “{name}” (a file in the plugin’s data folder).",
   "template.pick": "Start from a template",
   "template.none": "— none: write the graph yourself —",
   "template.builtin": "{name} (built in)",
   "template.noDescription": "No description.",
   "template.delete": "Delete this template",
-  "template.ack.delete": "I understand this deletes the template “{name}” for good; plans made from it stay as they are.",
+  "template.ack.delete": "The template “{name}” is deleted for good. Plans made from it stay as they are.",
   "first.title": "First steps",
   "first.count": "{done} of {of} in place",
   "first.intro": "What the orchestrator needs before it can plan and build — read from this bot, nothing to fill in twice. The arrow marks what is next.",
@@ -1978,8 +2032,8 @@ var en = {
   "emergency.hint": "Pause every open plan at once — our next steps only; Hermes keeps dispatching what is ready",
   "emergency.title": "Emergency stop",
   "emergency.scope": "This stops the orchestrator from creating or changing Kanban work for every open plan at once. It does not stop Hermes’ dispatcher from starting cards that are already ready, and workers that are running finish their current turn — to stop one now, open its session from the node inspector and stop it there.",
-  "emergency.ack.stop": "I understand this pauses all {count} open plan(s) now, and that ready cards and running workers are not stopped by it.",
-  "emergency.ack.resume": "I understand this resumes the {count} plan(s) the emergency stop paused, each to the status it had; plans I paused myself stay paused.",
+  "emergency.ack.stop": "This pauses all {count} open plan(s) now. Ready cards and running workers are not stopped by it.",
+  "emergency.ack.resume": "This resumes the {count} plan(s) the emergency stop paused, each to the status it had; plans you paused yourself stay paused.",
   // ── tabs ────────────────────────────────────────────────────────────────────
   "tab.graph": "Workflow",
   "tab.board": "Board & import",
@@ -2029,7 +2083,7 @@ var en = {
   "step.instructNoCard": "There is no card to write to until the step is started.",
   "step.instructPlaceholder": "What should the worker do or know?",
   "step.instructEmpty": "Write the instruction first.",
-  "step.instructAck": "I understand that this adds my text as a comment to card {task}, where {agent} reads it on its next turn; it does not stop or restart the step.",
+  "step.instructAck": "Your text is added as a comment to card {task}, where {agent} reads it on its next turn; it does not stop or restart the step.",
   "step.details": "Technical details",
   "inspector.noNode": "No node selected. Click a node in the graph to see what it is doing.",
   "inspector.assignee": "Assignee",
@@ -2082,8 +2136,8 @@ var en = {
   "policy.current": "autonomy in force (re-read): {mode}",
   "policy.noWorkflow": "no workflow selected — autonomy is per workflow",
   "policy.noChange": "change the mode or a limit first; sending what is already in force would only write an audit row",
-  "policy.send": "Send policy_set ({mode})",
-  "policy.ack": "I understand this changes what {plugin} may do without asking me again: from “{from}” to “{to}”. It cannot grant permissions Hermes itself withholds, and it never lets an agent raise its own autonomy.",
+  "policy.send": "Apply",
+  "policy.ack": "This changes what {plugin} may do without asking you again: from “{from}” to “{to}”. It cannot grant permissions Hermes itself withholds, and it never lets an agent raise its own autonomy.",
   "policy.mode.manual": "Manual — ask before every step",
   "policy.mode.assisted": "Assisted — act, then report so I can veto",
   "policy.mode.autonomous": "Autonomous — act within the limits above",
@@ -2119,19 +2173,19 @@ var en = {
   "create.title": "Title (optional)",
   "create.graph": "Plan as JSON — nodes and edges",
   "create.noKey": "a key is required: it is how this workflow is found again",
-  "create.send": "Send define_workflow",
-  "create.ack": "I understand this stores a plan in this plugin’s own database. It creates no Kanban task, starts no agent and touches no repository — creating the tasks is a separate, separately confirmed step.",
+  "create.send": "Save the plan",
+  "create.ack": "This stores a plan in this plugin’s own database. It creates no Kanban task, starts no agent and touches no repository — creating the tasks is a separate, separately confirmed step.",
   "create.invalid": "The plan was not sent: {error}",
   "create.none": "No workflow exists in this plugin’s own database yet. Nothing here is faked: the graph, the inspector and the validation report stay empty until a revision is stored.",
   "create.close": "Close",
   // ── import a board ──────────────────────────────────────────────────────────
-  "import.send": "Send import_board",
-  "import.ack": "I understand this adopts the board I am looking at as a workflow of this plugin. It reads that board read-only and writes only our own rows — it creates, edits and reassigns no Kanban task, and it starts nothing.",
+  "import.send": "Adopt this board as a plan",
+  "import.ack": "This adopts the board you are looking at as a workflow of this plugin. It reads that board read-only and writes only our own rows — it creates, edits and reassigns no Kanban task, and it starts nothing.",
   "import.blocked": "the preview has validator errors, so importing would store a plan that cannot start: fix the board or pick another one",
   // ── assign an agent ─────────────────────────────────────────────────────────
-  "assign.title": "Write · assign_agent",
-  "assign.send": "Send assign_agent",
-  "assign.ack": "I understand this records “{agent}” as the agent for node “{node}”. It writes our own row only — no Kanban task is created, nothing is started, and no permission is granted.",
+  "assign.title": "Assign a bot",
+  "assign.send": "Assign",
+  "assign.ack": "This records “{agent}” as the agent for node “{node}”. It writes our own row only — no Kanban task is created, nothing is started, and no permission is granted.",
   "assign.pick": "pick a profile from the list above: the backend counts that pick as the user choice, and without it there is no evidence of a choice",
   "assign.bound": "this node is already bound to a Kanban task; Hermes has no re-assign tool, so the assignee was fixed at creation",
   "assign.same": "that is already this node’s assignee",
@@ -2148,13 +2202,13 @@ var en = {
   "project.exportFailed": "Export failed: {error}",
   "project.duplicate": "Duplicate",
   "project.copyName": "{name} (copy)",
-  "project.ack.duplicate": "I understand this creates a new project “{to}” with copies of the {count} plan(s) of “{name}”; the copies start as drafts in Manual, without Kanban cards.",
+  "project.ack.duplicate": "This creates a new project “{to}” with copies of the {count} plan(s) of “{name}”; the copies start as drafts in Manual, without Kanban cards.",
   "project.import": "Import",
   "project.importPick": "Import a project from an export file",
   "project.importPreview": "{plans} plan(s) with {revisions} revision(s) from {file}",
   "project.importLeavesOut": "Never carried by a file: Kanban cards (an imported plan starts unbound), autonomy (every plan starts in Manual), events, Needs Attention items and planning runs.",
   "project.importInvalid": "This file cannot be imported: {reason}",
-  "project.ack.import": "I understand this creates project “{to}” with {plans} plan(s) from this file; they start as drafts in Manual, without Kanban cards.",
+  "project.ack.import": "This creates the project “{to}” with {plans} plan(s) from this file; they start as drafts in Manual, without Kanban cards.",
   "project.importClose": "Close",
   "project.search": "Search projects",
   "project.searchPlaceholder": "Search by name, goal or id",
@@ -2162,7 +2216,7 @@ var en = {
   "project.searchNone": "No project matches “{query}”.",
   "project.name": "Name",
   "project.goal": "What should be built? (a sentence or two is enough; the planner reads it)",
-  "project.ack.createAndPlan": "I understand this opens a project in this plugin’s own database and — because “Plan automatically” is on in Settings — immediately starts a Hermes agent session that plans it on my configured model, which may cost tokens.",
+  "project.ack.createAndPlan": "This opens a project in this plugin’s own database and — because “Plan automatically” is on in Settings — immediately starts a Hermes agent session that plans it on your configured model, which may cost tokens.",
   "skew.backendBehind": "Updated, but not active yet: this pane is v{pane}, while the gateway still runs backend v{backend}. Restart the gateway (`hermes gateway restart`) and reload this tab; until then, anything newer than v{backend} — settings, planning, project progress — is unavailable or shown as unknown.",
   "skew.paneBehind": "This pane (v{pane}) is older than the backend the gateway runs (v{backend}). Reload this tab so the app picks up the installed pane.",
   "scope.profile": "profile: {profile}",
@@ -2178,15 +2232,43 @@ var en = {
   "control.alreadyPaused": "this workflow is already paused",
   "control.alreadyRunning": "this workflow is not paused",
   "confirm.sending": "sending…",
-  "confirm.tickFirst": "tick the line above first",
+  "emergency.do.stop": "Stop all plans",
+  "emergency.do.resume": "Resume the stopped plans",
+  "advisor.job.create": "Create the scheduled check",
+  "project.importDo": "Import project",
+  "project.createDo": "Create project",
+  "project.createAndPlanDo": "Create and plan",
+  "project.confirm.archive": "Archive “{name}”?",
+  "project.confirm.restore": "Put “{name}” back into the list?",
+  "project.confirm.delete": "Delete the project “{name}”?",
+  "settings.resetDo": "Reset",
+  "verdict.save": "Save verdict",
+  "task.createDo": "Create card",
+  "handoff.do.comment": "Post comment",
+  "handoff.do.link": "Link cards",
+  "handoff.do.review": "Send to review",
+  "handoff.do.unblock": "Unblock",
+  "pause.effect.pause": "The orchestrator stops creating or changing Kanban work for “{name}”. Hermes’ dispatcher is NOT stopped: cards that are already ready keep being handed to workers.",
+  "pause.effect.resume": "The orchestrator may create and change Kanban work for “{name}” again. The status goes back to running (or validated if no revision exists); it does not guess what the status was before the pause — the board is the truth about the work.",
+  "retry.do": "Try again",
+  "attention.replyDo": "Send answer",
+  "template.confirmDelete": "Delete the template “{name}”?",
+  "confirm.delete": "Delete",
+  "template.saveDo": "Save template",
+  "confirm.title": "{action}?",
+  "confirm.cancel": "Cancel",
+  "view.label": "View",
+  "view.hint": "Simple shows what you need to plan and follow work; Expert adds versions, the event log, revision hashes, the board import, sessions and the JSON editor.",
+  "view.simple": "Simple",
+  "view.expert": "Expert",
+  "task.section": "Create the card for this step",
+  "handoff.section": "Work on the card",
   "log.pause": "Hold",
   "log.pauseHint": "Stop reading new events until you go live again",
   "log.resume": "Go live",
   "log.resumeHint": "Read new events again",
   "status.readFailed": "Status read failed — {error}",
-  "pane.intro": "Plan and follow work that several agents do together. A project holds plans; a plan is a workflow graph whose task nodes become Kanban tasks. Every write here — creating a project or a task, handing work over, answering a Needs Attention item, pausing, resuming, finishing, changing a setting, starting a planning agent — needs a ticked line that says what it does. Nothing is dispatched behind your back: Hermes’ own dispatcher decides when a task runs. The badges above say where each view reads from.",
-  "send.verb": "Send {verb}",
-  "write.title": "Write · {verb}",
+  "pane.intro": "Plan and follow work that several agents do together. A project holds plans; a plan is a workflow graph whose steps become Kanban cards. Before anything is written — a project or a card, a handover, an answer, a pause, a resume, finishing a plan, a setting, a planning agent — a small window says what will happen and waits for your OK. Nothing is dispatched behind your back: Hermes’ own dispatcher decides when a card runs. The Expert view (top right) shows where each view reads from.",
   "row.transport": "transport",
   "row.policy": "policy",
   "row.tasks": "task(s)",
@@ -2309,7 +2391,7 @@ var en = {
   "task.createBlurb": "Creates one Kanban task on the board this workflow is pinned to ({workflow}). Hermes has no re-assign tool, so the assignee you pick here is fixed at creation.",
   "task.assigneeFromList": "Assignee (from the agent list)",
   "task.assigneeLoading": "Assignee (agent list not loaded yet)",
-  "task.createAck": "I understand this creates a real Kanban task on the board for node “{node}”, assigned to {assignee} — fixed at creation, because Hermes cannot re-assign — and that Hermes’ dispatcher, not this plugin, decides when it runs.",
+  "task.createAck": "This creates a real Kanban task on the board for node “{node}”, assigned to {assignee} — fixed at creation, because Hermes cannot re-assign. Hermes’ dispatcher, not this plugin, decides when it runs.",
   "handoff.kind.comment": "comment",
   "handoff.kind.link": "link",
   "handoff.kind.review": "review",
@@ -2330,11 +2412,11 @@ var en = {
   "handoff.parentLabel": "Parent task (incoming edges of this node in revision {revision})",
   "handoff.unboundParents": "This node has incoming edges from {nodes}, but none of those nodes is bound to a Kanban task of this workflow, so there is nothing to link against. Create or import that parent first.",
   "handoff.targetFallback": "the task bound to {node}",
-  "handoff.ack.comment": "I understand this posts the text above as a comment on Kanban task {target} — visible to whoever reads that task, and it cannot be taken back from here.",
-  "handoff.ack.link": "I understand this links Kanban task {parent} as the PARENT of {target}, so the board holds {target} back until it is done — a dependency other work now waits on.",
-  "handoff.ack.review": "I understand this moves Kanban task {target} to review, which is a write another profile can see.",
-  "handoff.ack.reviewTo": "I understand this moves Kanban task {target} to review and reassigns it to {reviewer}, which is a write another profile can see.",
-  "handoff.ack.unblock": "I understand this unblocks Kanban task {target} on the board, making it eligible for Hermes’ dispatcher.",
+  "handoff.ack.comment": "The text above is posted as a comment on Kanban task {target} — visible to whoever reads that task, and it cannot be taken back from here.",
+  "handoff.ack.link": "This links Kanban task {parent} as the PARENT of {target}, so the board holds {target} back until it is done — a dependency other work now waits on.",
+  "handoff.ack.review": "This moves Kanban task {target} to review, which is a write another profile can see.",
+  "handoff.ack.reviewTo": "This moves Kanban task {target} to review and reassigns it to {reviewer}, which is a write another profile can see.",
+  "handoff.ack.unblock": "This unblocks Kanban task {target} on the board, making it eligible for Hermes’ dispatcher.",
   "sessions.focusedMark": "(focused)",
   "sessions.thisMark": "(this)",
   "sessions.ids": "{count} session ids",
@@ -2346,12 +2428,12 @@ var en = {
   "question.title": "A worker asks · {step}",
   "question.onCard": "The question is on card {task} — its worker ran in a bot without this plugin, so only the card has the words.",
   "question.answerLabel": "Your answer — goes to card {task}",
-  "question.ack": "I understand this posts my answer as a comment on card {task} and lets the card continue, so {agent} reads it and goes on.",
-  "attention.replyAckContinue": "I understand this posts my reply as a comment on card {task} and lets the card continue — it waits for a person until then (item #{id}).",
+  "question.ack": "Your answer is posted as a comment on card {task} and the card continues, so {agent} reads it and goes on.",
+  "attention.replyAckContinue": "Your reply is posted as a comment on card {task} and the card continues — it waits for a person until then (item #{id}).",
   "next.question": "{step} asks you something — answer in Needs Attention",
   "notify.question": "A worker asks you something",
   "notify.questionOnCard": "the question is on the card",
-  "attention.replyAck": "I understand this posts the text above as a comment on Kanban task {task} and marks attention item #{id} resolved. The host — not this plugin — decides which worker reads that comment, and it appears under the host’s identity.",
+  "attention.replyAck": "The text above is posted as a comment on Kanban task {task} and attention item #{id} is marked resolved. The host — not this plugin — decides which worker reads that comment, and it appears under the host’s identity.",
   "attention.filter.open": "open",
   "attention.filter.resolved": "resolved",
   "attention.filter.dismissed": "dismissed",
@@ -2477,9 +2559,8 @@ var en = {
   "agent.openFailed": "Could not open the session: {error}",
   "project.showPlan": "Show plan: {title} ({done}/{planned})",
   "plan.button": "Plan & build",
-  "plan.send": "Send project_plan_start",
   "plan.running": "Handing the brief to a new agent session…",
-  "plan.ack": "I understand this opens a new Hermes agent session in this profile and sends it the brief for “{name}”. It runs on my configured model and may cost tokens. The agent plans with the orchestrator tools; whether it may also start tasks or repair problems on its own is decided by the project’s autonomy (Settings tab), and the policy enforces it.",
+  "plan.ack": "This opens a new Hermes agent session in this profile and sends it the brief for “{name}”. It runs on your configured model and may cost tokens. The agent plans with the orchestrator tools; whether it may also start tasks or repair problems on its own is decided by the project’s autonomy (Settings tab), and the policy enforces it.",
   "plan.ok": "The brief went to session {session}. The agent is planning now: its plan appears under this project and in the Graph tab, and its questions appear in that session.",
   "plan.failed": "Planning did not start (step: {stage}): {error}",
   "plan.needsGoal": "add a description first: the planner needs to know what to build",
@@ -2490,23 +2571,23 @@ var en = {
   "project.delete": "Delete",
   "project.close": "Close",
   "project.nameRequired": "a project needs a name",
-  "project.ack.create": "I understand this opens a project in this plugin’s own database. It holds plans; it creates no Kanban task and touches no repository.",
-  "project.ack.archive": "I understand this only hides “{name}” from the list. Nothing is deleted — its {count} plans stay exactly where they are.",
-  "project.ack.restore": "I understand this puts “{name}” back into the list.",
-  "project.ack.delete": "I understand this removes the project “{name}” from this plugin’s database, together with its project-only settings and its planning records. Its plans are NOT deleted — they are kept and merely unlinked. No Kanban task, no file, no Hermes session and no agent profile is touched.",
-  "project.ack.rename": "I understand this renames the project “{name}” to “{to}”. Only its name changes; its plans, their revisions and every Kanban task stay exactly as they are.",
+  "project.ack.create": "This opens a project in this plugin’s own database. It holds plans; it creates no Kanban task and touches no repository.",
+  "project.ack.archive": "This only hides “{name}” from the list. Nothing is deleted — its {count} plans stay exactly where they are.",
+  "project.ack.restore": "This puts “{name}” back into the list.",
+  "project.ack.delete": "The project “{name}” is removed from this plugin’s database, together with its project-only settings and its planning records. Its plans are NOT deleted — they are kept and merely unlinked. No Kanban task, no file, no Hermes session and no agent profile is touched.",
+  "project.ack.rename": "This renames the project “{name}” to “{to}”. Only its name changes; its plans, their revisions and every Kanban task stay exactly as they are.",
   "project.renameSame": "that is already the project’s name",
   "project.link": "Link plan",
   "project.unlink": "Unlink",
   "project.pickWorkflow": "plan to link",
   "project.noWorkflows": "no plan exists yet — create one in the Graph tab first, then file it here",
-  "project.ack.link": "I understand this files “{plan}” under “{project}”. It changes one link row; the plan and every Kanban task stay exactly as they are.",
-  "project.ack.unlink": "I understand this takes “{plan}” out of “{project}”. The plan itself is untouched — only the link goes.",
+  "project.ack.link": "This files “{plan}” under “{project}”. It changes one link row; the plan and every Kanban task stay exactly as they are.",
+  "project.ack.unlink": "This takes “{plan}” out of “{project}”. The plan itself is untouched — only the link goes.",
   // ── completing a workflow ───────────────────────────────────────────────────
   "complete.noWorkflow": "no workflow selected — completing is per workflow",
   "complete.status": "status (re-read): {status}",
   "complete.alreadyDone": "this workflow already reads completed",
-  "complete.send": "Send workflow_complete",
+  "complete.send": "Complete the plan",
   "verdict.title": "Is the result right?",
   "verdict.none": "No verdict yet. Nothing here counts the plan as checked until a person says so.",
   "verdict.nowAccepted": "Accepted by {who} for revision {rev} ({at}).",
@@ -2516,8 +2597,8 @@ var en = {
   "verdict.note": "What has to change",
   "verdict.notePlaceholder": "What is missing or wrong in the result?",
   "verdict.needNote": "Say what has to change first.",
-  "verdict.ackAccept": "I understand that this records, as my statement, that the result of this revision is right. It runs no check of its own.",
-  "verdict.ackChanges": "I understand that this records, as my statement, that the result needs the changes I wrote. Nothing is restarted by it.",
+  "verdict.ackAccept": "This records, as your statement, that the result of this revision is right. It runs no check of its own.",
+  "verdict.ackChanges": "This records, as your statement, that the result needs the changes you wrote. Nothing is restarted by it.",
   "report.title": "Closing report",
   "report.goal": "Goal: {goal}",
   "report.done": "{done}/{total} steps done",
@@ -2533,7 +2614,7 @@ var en = {
   "report.card": "Card",
   "report.note": "Verdict note: {note}",
   "report.basis": "Built from this plugin’s records and one read of the board; the workers’ own output is on their cards.",
-  "complete.ack": "I understand this marks “{name}” completed in this plugin’s own status column. Kanban stays the truth about the work: every bound card the last board read still shows unfinished is reported back as a gap, not hidden.",
+  "complete.ack": "This marks “{name}” completed in this plugin’s own status column. Kanban stays the truth about the work: every bound card the last board read still shows unfinished is reported back as a gap, not hidden.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}: reading…",
   "read.failed": "{label}: read failed — {error}",
@@ -2713,11 +2794,11 @@ var en = {
   "settings.empty": "(empty)",
   "settings.change": "Change",
   "settings.reset": "Reset to {fallback}",
-  "settings.send": "Send settings_set",
+  "settings.send": "Save",
   "settings.unchanged": "that is already the value in force",
   "settings.tooLong": "limited to {max} characters",
-  "settings.ack.set": "I understand this changes “{label}” for {scope} from “{from}” to “{to}”. It changes what the orchestrator may do without asking me again in orchestrator projects only.",
-  "settings.ack.reset": "I understand this removes the stored “{label}” for {scope}; it then falls back to {fallback}.",
+  "settings.ack.set": "This changes “{label}” for {scope} from “{from}” to “{to}”. It changes what the orchestrator may do without asking you again, in orchestrator projects only.",
+  "settings.ack.reset": "This removes the stored “{label}” for {scope}; it then falls back to {fallback}.",
   "settings.key.default_autonomy.label": "Autonomy for new plans",
   "settings.key.default_autonomy.summary": "Manual: the agent draws the plan, starting tasks needs your click. Assisted: it may start tasks and reports so you can veto. Autonomous: it acts within the policy limits.",
   "settings.key.auto_plan_on_create.label": "Plan automatically when a project is created",
@@ -2752,21 +2833,21 @@ var es = {
   "advisor.budget": "Recuperaciones automáticas en este plan: {used} de {cap} · modo {mode}",
   "advisor.run": "Comprobar ahora",
   "advisor.runHint": "Ejecutar el asesor una vez, ahora",
-  "advisor.runAck": "Entiendo que esto vuelve a leer ahora el tablero de este plan, abre elementos en Necesita atención para lo que encuentre y vuelve a intentar un paso detenido donde el plan permite reintentos automáticos.",
-  "advisor.runAckAll": "Entiendo que esto vuelve a leer ahora el tablero de cada plan, abre elementos en Necesita atención para lo que encuentre y vuelve a intentar un paso detenido donde su plan permite reintentos automáticos.",
+  "advisor.runAck": "Esto vuelve a leer ahora el tablero de este plan, abre elementos en Necesita atención para lo que encuentre y vuelve a intentar un paso detenido donde el plan permite reintentos automáticos.",
+  "advisor.runAckAll": "Esto vuelve a leer ahora el tablero de cada plan, abre elementos en Necesita atención para lo que encuentre y vuelve a intentar un paso detenido donde su plan permite reintentos automáticos.",
   "advisor.recovered": "{node}: reintentado — {reason}",
   "advisor.held": "{node}: pendiente de tu decisión — {reason}",
   "advisor.job.button": "Programar",
   "advisor.job.hint": "Dejar que Hermes ejecute esta comprobación de forma programada",
   "advisor.job.what": "Hermes puede ejecutar la misma comprobación de forma programada, como la tarea {name} ({schedule}). Cada ejecución es un turno de agente, así que usa tu modelo. Permanece desactivada hasta que la actives; la eliminas de nuevo en Rutinas dentro de Hermes.",
   "advisor.job.unavailable": "Este Hermes no ofrece a los plugins ninguna forma de programar una tarea: {detail}",
-  "advisor.job.ack": "Entiendo que esto crea la tarea programada {name} en Hermes ({schedule}, un turno de agente cada vez).",
+  "advisor.job.ack": "Esto crea la tarea programada {name} en Hermes ({schedule}, un turno de agente cada vez).",
   "action.pauseFinished": "Este plan está {status}: no queda nada en él que pausar",
   "direction.label": "Flujo {arrow}",
   "direction.toRight": "El plan fluye de arriba abajo — mostrarlo de izquierda a derecha",
   "direction.toDown": "El plan fluye de izquierda a derecha — mostrarlo de arriba abajo",
   "retry.what": "Hermes dejó de intentar la tarjeta {task} tras fallos repetidos. Reintentarla pone a cero su contador de fallos, así el despachador le da nuevos intentos.",
-  "retry.ack": "Entiendo que esto desbloquea la tarjeta {task} para que el paso {node} se intente de nuevo; cuenta contra el presupuesto de recuperación de este plan.",
+  "retry.ack": "Esto desbloquea la tarjeta {task} para que el paso {node} se intente de nuevo; cuenta contra el presupuesto de recuperación de este plan.",
   "replay.boardGap": "No se pudieron leer los intentos del tablero ({gap}); esto muestra solo el registro de este plugin.",
   "view.col.started": "Inicio",
   "view.col.duration": "Duración",
@@ -2774,7 +2855,7 @@ var es = {
   "view.timesBasis": "Inicio y Duración vienen del tablero: desde la primera toma de la tarjeta hasta su finalización, reintentos incluidos. Un paso sin tarjeta no tiene ninguno.",
   "backup.button": "Hacer copia ahora",
   "backup.hint": "Copiar ahora la base de datos del plugin a su carpeta de copias de seguridad",
-  "backup.ack": "Entiendo que esto copia la base de datos del plugin en backups/ dentro de {dir}; se conservan las cinco copias más recientes. Restaurar es copiar un archivo con el gateway detenido (README).",
+  "backup.ack": "Esto copia la base de datos del plugin en backups/ dentro de {dir}; se conservan las cinco copias más recientes. Restaurar es copiar un archivo con el gateway detenido (README).",
   "view.group": "Mostrar el plan como",
   "view.graph": "Grafo",
   "view.list": "Lista",
@@ -2793,13 +2874,13 @@ var es = {
   "template.name": "Nombre de la plantilla",
   "template.description": "Para qué sirve (opcional)",
   "template.nameRequired": "Primero ponle un nombre a la plantilla",
-  "template.ack.save": "Entiendo que esto guarda el grafo del plan como la plantilla “{name}” (un archivo en la carpeta de datos del plugin).",
+  "template.ack.save": "Esto guarda el grafo del plan como la plantilla “{name}” (un archivo en la carpeta de datos del plugin).",
   "template.pick": "Empezar desde una plantilla",
   "template.none": "— ninguna: escribe el grafo tú mismo —",
   "template.builtin": "{name} (integrada)",
   "template.noDescription": "Sin descripción.",
   "template.delete": "Eliminar esta plantilla",
-  "template.ack.delete": "Entiendo que esto elimina la plantilla “{name}” definitivamente; los planes creados a partir de ella quedan como están.",
+  "template.ack.delete": "La plantilla “{name}” se elimina definitivamente. Los planes creados a partir de ella quedan como están.",
   "first.title": "Primeros pasos",
   "first.count": "{done} de {of} listos",
   "first.intro": "Lo que el orquestador necesita antes de poder planificar y construir — leído de este bot, nada que rellenar dos veces. La flecha marca lo siguiente.",
@@ -2897,8 +2978,8 @@ var es = {
   "emergency.hint": "Pausar todos los planes abiertos a la vez — solo nuestros próximos pasos; Hermes sigue despachando lo que está listo",
   "emergency.title": "Parada de emergencia",
   "emergency.scope": "Esto impide que el orquestador cree o cambie trabajo de Kanban para todos los planes abiertos a la vez. No impide que el despachador de Hermes inicie tarjetas que ya están listas, y los trabajadores en ejecución terminan su turno actual — para detener uno ahora, abre su sesión desde el inspector de nodos y detenlo allí.",
-  "emergency.ack.stop": "Entiendo que esto pausa ahora los {count} plan(es) abierto(s), y que no detiene las tarjetas listas ni los trabajadores en ejecución.",
-  "emergency.ack.resume": "Entiendo que esto reanuda los {count} plan(es) que pausó la parada de emergencia, cada uno al estado que tenía; los planes que pausé yo mismo siguen pausados.",
+  "emergency.ack.stop": "Esto pausa ahora los {count} plan(es) abierto(s). No detiene las tarjetas listas ni los trabajadores en ejecución.",
+  "emergency.ack.resume": "Esto reanuda los {count} plan(es) que pausó la parada de emergencia, cada uno al estado que tenía; los planes que pausaste tú mismo siguen pausados.",
   // ── tabs ────────────────────────────────────────────────────────────────────
   "tab.graph": "Flujo de trabajo",
   "tab.board": "Tablero e importación",
@@ -2948,7 +3029,7 @@ var es = {
   "step.instructNoCard": "No hay tarjeta donde escribir hasta que se inicie el paso.",
   "step.instructPlaceholder": "¿Qué debe hacer o saber el worker?",
   "step.instructEmpty": "Escribe primero la instrucción.",
-  "step.instructAck": "Entiendo que esto añade mi texto como comentario a la tarjeta {task}, donde {agent} lo lee en su próximo turno; no detiene ni reinicia el paso.",
+  "step.instructAck": "Tu texto se añade como comentario a la tarjeta {task}, donde {agent} lo lee en su próximo turno; no detiene ni reinicia el paso.",
   "step.details": "Detalles técnicos",
   "inspector.noNode": "Ningún nodo seleccionado. Haz clic en un nodo del grafo para ver qué está haciendo.",
   "inspector.assignee": "Asignado",
@@ -3001,8 +3082,8 @@ var es = {
   "policy.current": "autonomía vigente (releída): {mode}",
   "policy.noWorkflow": "ningún flujo de trabajo seleccionado — la autonomía es por flujo de trabajo",
   "policy.noChange": "cambia primero el modo o un límite; enviar lo que ya está vigente solo escribiría una fila de auditoría",
-  "policy.send": "Enviar policy_set ({mode})",
-  "policy.ack": "Entiendo que esto cambia lo que {plugin} puede hacer sin volver a preguntarme: de “{from}” a “{to}”. No puede conceder permisos que el propio Hermes niega, y nunca deja que un agente aumente su propia autonomía.",
+  "policy.send": "Aplicar",
+  "policy.ack": "Esto cambia lo que {plugin} puede hacer sin volver a preguntarte: de “{from}” a “{to}”. No puede conceder permisos que el propio Hermes niega, y nunca deja que un agente aumente su propia autonomía.",
   "policy.mode.manual": "Manual — preguntar antes de cada paso",
   "policy.mode.assisted": "Asistido — actuar y luego informar para que pueda vetar",
   "policy.mode.autonomous": "Autónomo — actuar dentro de los límites de arriba",
@@ -3038,19 +3119,19 @@ var es = {
   "create.title": "Título (opcional)",
   "create.graph": "Plan como JSON — nodos y aristas",
   "create.noKey": "se necesita una clave: es como se vuelve a encontrar este flujo de trabajo",
-  "create.send": "Enviar define_workflow",
-  "create.ack": "Entiendo que esto guarda un plan en la propia base de datos de este plugin. No crea ninguna tarea de Kanban, no inicia ningún agente y no toca ningún repositorio — crear las tareas es un paso aparte, confirmado por separado.",
+  "create.send": "Guardar el plan",
+  "create.ack": "Esto guarda un plan en la propia base de datos de este plugin. No crea ninguna tarea de Kanban, no inicia ningún agente y no toca ningún repositorio — crear las tareas es un paso aparte, confirmado por separado.",
   "create.invalid": "El plan no se envió: {error}",
   "create.none": "Aún no existe ningún flujo de trabajo en la propia base de datos de este plugin. Aquí no se finge nada: el grafo, el inspector y el informe de validación quedan vacíos hasta que se guarde una revisión.",
   "create.close": "Cerrar",
   // ── import a board ──────────────────────────────────────────────────────────
-  "import.send": "Enviar import_board",
-  "import.ack": "Entiendo que esto adopta el tablero que estoy viendo como flujo de trabajo de este plugin. Lee ese tablero en solo lectura y escribe solo nuestras propias filas — no crea, edita ni reasigna ninguna tarea de Kanban, y no inicia nada.",
+  "import.send": "Adoptar este tablero como plan",
+  "import.ack": "Esto adopta el tablero que estás viendo como flujo de trabajo de este plugin. Lee ese tablero en solo lectura y escribe solo nuestras propias filas — no crea, edita ni reasigna ninguna tarea de Kanban, y no inicia nada.",
   "import.blocked": "la vista previa tiene errores del validador, así que importar guardaría un plan que no puede iniciarse: corrige el tablero o elige otro",
   // ── assign an agent ─────────────────────────────────────────────────────────
-  "assign.title": "Escritura · assign_agent",
-  "assign.send": "Enviar assign_agent",
-  "assign.ack": "Entiendo que esto registra “{agent}” como el agente del nodo “{node}”. Solo escribe nuestra propia fila — no se crea ninguna tarea de Kanban, no se inicia nada y no se concede ningún permiso.",
+  "assign.title": "Asignar un bot",
+  "assign.send": "Asignar",
+  "assign.ack": "Esto registra “{agent}” como el agente del nodo “{node}”. Solo escribe nuestra propia fila — no se crea ninguna tarea de Kanban, no se inicia nada y no se concede ningún permiso.",
   "assign.pick": "elige un perfil de la lista de arriba: el backend cuenta esa elección como la elección del usuario, y sin ella no hay prueba de una elección",
   "assign.bound": "este nodo ya está vinculado a una tarea de Kanban; Hermes no tiene herramienta de reasignación, así que el asignado se fijó al crearla",
   "assign.same": "ese ya es el asignado de este nodo",
@@ -3067,13 +3148,13 @@ var es = {
   "project.exportFailed": "Falló la exportación: {error}",
   "project.duplicate": "Duplicar",
   "project.copyName": "{name} (copia)",
-  "project.ack.duplicate": "Entiendo que esto crea un proyecto nuevo “{to}” con copias de los {count} plan(es) de “{name}”; las copias empiezan como borradores en Manual, sin tarjetas de Kanban.",
+  "project.ack.duplicate": "Esto crea un proyecto nuevo “{to}” con copias de los {count} plan(es) de “{name}”; las copias empiezan como borradores en Manual, sin tarjetas de Kanban.",
   "project.import": "Importar",
   "project.importPick": "Importar un proyecto desde un archivo de exportación",
   "project.importPreview": "{plans} plan(es) con {revisions} revisión(es) de {file}",
   "project.importLeavesOut": "Nunca viajan en un archivo: tarjetas de Kanban (un plan importado empieza sin vincular), autonomía (todo plan empieza en Manual), eventos, elementos de Necesita atención y ejecuciones de planificación.",
   "project.importInvalid": "Este archivo no se puede importar: {reason}",
-  "project.ack.import": "Entiendo que esto crea el proyecto “{to}” con {plans} plan(es) de este archivo; empiezan como borradores en Manual, sin tarjetas de Kanban.",
+  "project.ack.import": "Esto crea el proyecto “{to}” con {plans} plan(es) de este archivo; empiezan como borradores en Manual, sin tarjetas de Kanban.",
   "project.importClose": "Cerrar",
   "project.search": "Buscar proyectos",
   "project.searchPlaceholder": "Buscar por nombre, objetivo o id",
@@ -3081,7 +3162,7 @@ var es = {
   "project.searchNone": "Ningún proyecto coincide con “{query}”.",
   "project.name": "Nombre",
   "project.goal": "¿Qué debe construirse? (basta con una o dos frases; el planificador lo lee)",
-  "project.ack.createAndPlan": "Entiendo que esto abre un proyecto en la propia base de datos de este plugin y — porque “Planificar automáticamente” está activado en Configuración — inicia de inmediato una sesión de agente de Hermes que lo planifica con mi modelo configurado, lo que puede costar tokens.",
+  "project.ack.createAndPlan": "Esto abre un proyecto en la propia base de datos de este plugin y — porque “Planificar automáticamente” está activado en Configuración — inicia de inmediato una sesión de agente de Hermes que lo planifica con tu modelo configurado, lo que puede costar tokens.",
   "skew.backendBehind": "Actualizado, pero aún no activo: este panel es v{pane}, mientras el gateway sigue ejecutando el backend v{backend}. Reinicia el gateway (`hermes gateway restart`) y recarga esta pestaña; hasta entonces, todo lo más nuevo que v{backend} — configuración, planificación, progreso del proyecto — no está disponible o aparece como desconocido.",
   "skew.paneBehind": "Este panel (v{pane}) es más antiguo que el backend que ejecuta el gateway (v{backend}). Recarga esta pestaña para que la app cargue el panel instalado.",
   "scope.profile": "perfil: {profile}",
@@ -3097,15 +3178,43 @@ var es = {
   "control.alreadyPaused": "este flujo de trabajo ya está en pausa",
   "control.alreadyRunning": "este flujo de trabajo no está en pausa",
   "confirm.sending": "enviando…",
-  "confirm.tickFirst": "marca primero la línea de arriba",
+  "emergency.do.stop": "Detener todos los planes",
+  "emergency.do.resume": "Reanudar los planes detenidos",
+  "advisor.job.create": "Crear la comprobación programada",
+  "project.importDo": "Importar proyecto",
+  "project.createDo": "Crear proyecto",
+  "project.createAndPlanDo": "Crear y planificar",
+  "project.confirm.archive": "¿Archivar “{name}”?",
+  "project.confirm.restore": "¿Volver a poner “{name}” en la lista?",
+  "project.confirm.delete": "¿Eliminar el proyecto “{name}”?",
+  "settings.resetDo": "Restablecer",
+  "verdict.save": "Guardar veredicto",
+  "task.createDo": "Crear tarjeta",
+  "handoff.do.comment": "Publicar comentario",
+  "handoff.do.link": "Vincular tarjetas",
+  "handoff.do.review": "Enviar a revisión",
+  "handoff.do.unblock": "Desbloquear",
+  "pause.effect.pause": "El orquestador deja de crear o cambiar trabajo de Kanban para “{name}”. El despachador de Hermes NO se detiene: las tarjetas que ya están listas se siguen entregando a los trabajadores.",
+  "pause.effect.resume": "El orquestador puede volver a crear y cambiar trabajo de Kanban para “{name}”. El estado vuelve a en ejecución (o validado si no hay revisión); no adivina cuál era el estado antes de la pausa — el tablero es la verdad sobre el trabajo.",
+  "retry.do": "Reintentar",
+  "attention.replyDo": "Enviar respuesta",
+  "template.confirmDelete": "¿Eliminar la plantilla “{name}”?",
+  "confirm.delete": "Eliminar",
+  "template.saveDo": "Guardar plantilla",
+  "confirm.title": "¿{action}?",
+  "confirm.cancel": "Cancelar",
+  "view.label": "Vista",
+  "view.hint": "Simple muestra lo que necesitas para planificar y seguir el trabajo; Experto añade versiones, el registro de eventos, los hashes de revisión, la importación del tablero, las sesiones y el editor JSON.",
+  "view.simple": "Simple",
+  "view.expert": "Experto",
+  "task.section": "Crear la tarjeta de este paso",
+  "handoff.section": "Trabajar con la tarjeta",
   "log.pause": "Detener",
   "log.pauseHint": "Dejar de leer eventos nuevos hasta que vuelvas a ponerlo en vivo",
   "log.resume": "En vivo",
   "log.resumeHint": "Volver a leer eventos nuevos",
   "status.readFailed": "Falló la lectura del estado — {error}",
-  "pane.intro": "Planifica y sigue el trabajo que varios agentes hacen juntos. Un proyecto contiene planes; un plan es un grafo de flujo de trabajo cuyos nodos de tarea se convierten en tareas de Kanban. Cada escritura aquí — crear un proyecto o una tarea, traspasar trabajo, responder a un elemento de Necesita atención, pausar, reanudar, finalizar, cambiar un ajuste, iniciar un agente de planificación — necesita una línea marcada que diga lo que hace. Nada se despacha a tus espaldas: el propio despachador de Hermes decide cuándo se ejecuta una tarea. Las insignias de arriba dicen de dónde lee cada vista.",
-  "send.verb": "Enviar {verb}",
-  "write.title": "Escritura · {verb}",
+  "pane.intro": "Planifica y sigue el trabajo que varios agentes hacen juntos. Un proyecto contiene planes; un plan es un grafo de flujo de trabajo cuyos pasos se convierten en tarjetas de Kanban. Antes de escribir nada — un proyecto o una tarjeta, un traspaso, una respuesta, una pausa, una reanudación, finalizar un plan, un ajuste, un agente de planificación — una pequeña ventana dice lo que va a pasar y espera tu OK. Nada se despacha a tus espaldas: el propio despachador de Hermes decide cuándo se ejecuta una tarjeta. La vista Experto (arriba a la derecha) muestra de dónde lee cada vista.",
   "row.transport": "transporte",
   "row.policy": "política",
   "row.tasks": "tarea(s)",
@@ -3228,7 +3337,7 @@ var es = {
   "task.createBlurb": "Crea una tarea de Kanban en el tablero al que está fijado este flujo de trabajo ({workflow}). Hermes no tiene herramienta de reasignación, así que el asignado que elijas aquí queda fijado al crearla.",
   "task.assigneeFromList": "Asignado (de la lista de agentes)",
   "task.assigneeLoading": "Asignado (la lista de agentes aún no se ha cargado)",
-  "task.createAck": "Entiendo que esto crea una tarea real de Kanban en el tablero para el nodo “{node}”, asignada a {assignee} — fijado al crearla, porque Hermes no puede reasignar — y que es el despachador de Hermes, no este plugin, quien decide cuándo se ejecuta.",
+  "task.createAck": "Esto crea una tarea real de Kanban en el tablero para el nodo “{node}”, asignada a {assignee} — fijado al crearla, porque Hermes no puede reasignar. Es el despachador de Hermes, no este plugin, quien decide cuándo se ejecuta.",
   "handoff.kind.comment": "comentario",
   "handoff.kind.link": "vínculo",
   "handoff.kind.review": "revisión",
@@ -3249,11 +3358,11 @@ var es = {
   "handoff.parentLabel": "Tarea padre (aristas entrantes de este nodo en la revisión {revision})",
   "handoff.unboundParents": "Este nodo tiene aristas entrantes desde {nodes}, pero ninguno de esos nodos está vinculado a una tarea de Kanban de este flujo de trabajo, así que no hay nada con lo que vincular. Crea o importa primero ese padre.",
   "handoff.targetFallback": "la tarea vinculada a {node}",
-  "handoff.ack.comment": "Entiendo que esto publica el texto de arriba como comentario en la tarea de Kanban {target} — visible para quien lea esa tarea, y no se puede retirar desde aquí.",
-  "handoff.ack.link": "Entiendo que esto vincula la tarea de Kanban {parent} como PADRE de {target}, así que el tablero retiene {target} hasta que aquella esté hecha — una dependencia de la que ahora depende otro trabajo.",
-  "handoff.ack.review": "Entiendo que esto mueve la tarea de Kanban {target} a revisión, una escritura que otro perfil puede ver.",
-  "handoff.ack.reviewTo": "Entiendo que esto mueve la tarea de Kanban {target} a revisión y la reasigna a {reviewer}, una escritura que otro perfil puede ver.",
-  "handoff.ack.unblock": "Entiendo que esto desbloquea la tarea de Kanban {target} en el tablero, haciéndola elegible para el despachador de Hermes.",
+  "handoff.ack.comment": "El texto de arriba se publica como comentario en la tarea de Kanban {target} — visible para quien lea esa tarea, y no se puede retirar desde aquí.",
+  "handoff.ack.link": "Esto vincula la tarea de Kanban {parent} como PADRE de {target}, así que el tablero retiene {target} hasta que aquella esté hecha — una dependencia de la que ahora depende otro trabajo.",
+  "handoff.ack.review": "Esto mueve la tarea de Kanban {target} a revisión, una escritura que otro perfil puede ver.",
+  "handoff.ack.reviewTo": "Esto mueve la tarea de Kanban {target} a revisión y la reasigna a {reviewer}, una escritura que otro perfil puede ver.",
+  "handoff.ack.unblock": "Esto desbloquea la tarea de Kanban {target} en el tablero, haciéndola elegible para el despachador de Hermes.",
   "sessions.focusedMark": "(con foco)",
   "sessions.thisMark": "(esta)",
   "sessions.ids": "{count} ids de sesión",
@@ -3265,12 +3374,12 @@ var es = {
   "question.title": "Un worker pregunta · {step}",
   "question.onCard": "La pregunta está en la tarjeta {task}: su worker se ejecutó en un bot sin este plugin, así que solo la tarjeta tiene el texto.",
   "question.answerLabel": "Tu respuesta — va a la tarjeta {task}",
-  "question.ack": "Entiendo que mi respuesta se publica como comentario en la tarjeta {task} y que la tarjeta continúa, para que {agent} la lea y siga.",
-  "attention.replyAckContinue": "Entiendo que mi respuesta se publica como comentario en la tarjeta {task} y que la tarjeta continúa; hasta entonces espera a una persona (elemento #{id}).",
+  "question.ack": "Tu respuesta se publica como comentario en la tarjeta {task} y la tarjeta continúa, para que {agent} la lea y siga.",
+  "attention.replyAckContinue": "Tu respuesta se publica como comentario en la tarjeta {task} y la tarjeta continúa; hasta entonces espera a una persona (elemento #{id}).",
   "next.question": "{step} te pregunta algo: responde en Needs Attention",
   "notify.question": "Un worker te pregunta algo",
   "notify.questionOnCard": "la pregunta está en la tarjeta",
-  "attention.replyAck": "Entiendo que esto publica el texto de arriba como comentario en la tarea de Kanban {task} y marca como resuelto el elemento de atención #{id}. El host — no este plugin — decide qué trabajador lee ese comentario, y aparece bajo la identidad del host.",
+  "attention.replyAck": "El texto de arriba se publica como comentario en la tarea de Kanban {task} y el elemento de atención #{id} se marca como resuelto. El host — no este plugin — decide qué trabajador lee ese comentario, y aparece bajo la identidad del host.",
   "attention.filter.open": "abiertos",
   "attention.filter.resolved": "resueltos",
   "attention.filter.dismissed": "descartados",
@@ -3396,9 +3505,8 @@ var es = {
   "agent.openFailed": "No se pudo abrir la sesión: {error}",
   "project.showPlan": "Mostrar plan: {title} ({done}/{planned})",
   "plan.button": "Planificar y construir",
-  "plan.send": "Enviar project_plan_start",
   "plan.running": "Entregando las instrucciones a una nueva sesión de agente…",
-  "plan.ack": "Entiendo que esto abre una nueva sesión de agente de Hermes en este perfil y le envía las instrucciones para “{name}”. Se ejecuta con mi modelo configurado y puede costar tokens. El agente planifica con las herramientas del orquestador; si también puede iniciar tareas o reparar problemas por su cuenta lo decide la autonomía del proyecto (pestaña Configuración), y la política lo hace cumplir.",
+  "plan.ack": "Esto abre una nueva sesión de agente de Hermes en este perfil y le envía las instrucciones para “{name}”. Se ejecuta con tu modelo configurado y puede costar tokens. El agente planifica con las herramientas del orquestador; si también puede iniciar tareas o reparar problemas por su cuenta lo decide la autonomía del proyecto (pestaña Configuración), y la política lo hace cumplir.",
   "plan.ok": "Las instrucciones fueron a la sesión {session}. El agente está planificando: su plan aparece bajo este proyecto y en la pestaña Grafo, y sus preguntas aparecen en esa sesión.",
   "plan.failed": "La planificación no se inició (paso: {stage}): {error}",
   "plan.needsGoal": "añade primero una descripción: el planificador necesita saber qué construir",
@@ -3409,23 +3517,23 @@ var es = {
   "project.delete": "Eliminar",
   "project.close": "Cerrar",
   "project.nameRequired": "un proyecto necesita un nombre",
-  "project.ack.create": "Entiendo que esto abre un proyecto en la propia base de datos de este plugin. Contiene planes; no crea ninguna tarea de Kanban y no toca ningún repositorio.",
-  "project.ack.archive": "Entiendo que esto solo oculta “{name}” de la lista. No se elimina nada — sus {count} planes se quedan exactamente donde están.",
-  "project.ack.restore": "Entiendo que esto vuelve a poner “{name}” en la lista.",
-  "project.ack.delete": "Entiendo que esto quita el proyecto “{name}” de la base de datos de este plugin, junto con sus ajustes propios del proyecto y sus registros de planificación. Sus planes NO se eliminan — se conservan y solo se desvinculan. No se toca ninguna tarea de Kanban, ningún archivo, ninguna sesión de Hermes ni ningún perfil de agente.",
-  "project.ack.rename": "Entiendo que esto cambia el nombre del proyecto “{name}” a “{to}”. Solo cambia su nombre; sus planes, sus revisiones y todas las tareas de Kanban se quedan exactamente como están.",
+  "project.ack.create": "Esto abre un proyecto en la propia base de datos de este plugin. Contiene planes; no crea ninguna tarea de Kanban y no toca ningún repositorio.",
+  "project.ack.archive": "Esto solo oculta “{name}” de la lista. No se elimina nada — sus {count} planes se quedan exactamente donde están.",
+  "project.ack.restore": "Esto vuelve a poner “{name}” en la lista.",
+  "project.ack.delete": "El proyecto “{name}” se quita de la base de datos de este plugin, junto con sus ajustes propios del proyecto y sus registros de planificación. Sus planes NO se eliminan — se conservan y solo se desvinculan. No se toca ninguna tarea de Kanban, ningún archivo, ninguna sesión de Hermes ni ningún perfil de agente.",
+  "project.ack.rename": "Esto cambia el nombre del proyecto “{name}” a “{to}”. Solo cambia su nombre; sus planes, sus revisiones y todas las tareas de Kanban se quedan exactamente como están.",
   "project.renameSame": "ese ya es el nombre del proyecto",
   "project.link": "Vincular plan",
   "project.unlink": "Desvincular",
   "project.pickWorkflow": "plan que vincular",
   "project.noWorkflows": "aún no existe ningún plan — crea uno primero en la pestaña Grafo y luego archívalo aquí",
-  "project.ack.link": "Entiendo que esto archiva “{plan}” bajo “{project}”. Cambia una fila de vínculo; el plan y todas las tareas de Kanban se quedan exactamente como están.",
-  "project.ack.unlink": "Entiendo que esto saca “{plan}” de “{project}”. El plan en sí no se toca — solo desaparece el vínculo.",
+  "project.ack.link": "Esto archiva “{plan}” bajo “{project}”. Cambia una fila de vínculo; el plan y todas las tareas de Kanban se quedan exactamente como están.",
+  "project.ack.unlink": "Esto saca “{plan}” de “{project}”. El plan en sí no se toca — solo desaparece el vínculo.",
   // ── completing a workflow ───────────────────────────────────────────────────
   "complete.noWorkflow": "ningún flujo de trabajo seleccionado — finalizar es por flujo de trabajo",
   "complete.status": "estado (releído): {status}",
   "complete.alreadyDone": "este flujo de trabajo ya figura como completado",
-  "complete.send": "Enviar workflow_complete",
+  "complete.send": "Completar el plan",
   "verdict.title": "¿Es correcto el resultado?",
   "verdict.none": "Aún no hay veredicto. Nada aquí da el plan por revisado hasta que una persona lo diga.",
   "verdict.nowAccepted": "Aceptado por {who} para la revisión {rev} ({at}).",
@@ -3435,8 +3543,8 @@ var es = {
   "verdict.note": "Qué debe cambiar",
   "verdict.notePlaceholder": "¿Qué falta o está mal en el resultado?",
   "verdict.needNote": "Indica primero qué debe cambiar.",
-  "verdict.ackAccept": "Entiendo que esto registra, como afirmación mía, que el resultado de esta revisión es correcto. No ejecuta ninguna comprobación propia.",
-  "verdict.ackChanges": "Entiendo que esto registra, como afirmación mía, que el resultado necesita los cambios que escribí. No se reinicia nada.",
+  "verdict.ackAccept": "Esto registra, como afirmación tuya, que el resultado de esta revisión es correcto. No ejecuta ninguna comprobación propia.",
+  "verdict.ackChanges": "Esto registra, como afirmación tuya, que el resultado necesita los cambios que escribiste. No se reinicia nada.",
   "report.title": "Informe de cierre",
   "report.goal": "Objetivo: {goal}",
   "report.done": "{done}/{total} pasos hechos",
@@ -3452,7 +3560,7 @@ var es = {
   "report.card": "Tarjeta",
   "report.note": "Nota del veredicto: {note}",
   "report.basis": "Hecho con los registros de este plugin y una lectura del tablero; el trabajo de los workers está en sus tarjetas.",
-  "complete.ack": "Entiendo que esto marca “{name}” como completado en la propia columna de estado de este plugin. Kanban sigue siendo la verdad sobre el trabajo: cada tarjeta vinculada que la última lectura del tablero aún muestra sin terminar se informa como un hueco, no se oculta.",
+  "complete.ack": "Esto marca “{name}” como completado en la propia columna de estado de este plugin. Kanban sigue siendo la verdad sobre el trabajo: cada tarjeta vinculada que la última lectura del tablero aún muestra sin terminar se informa como un hueco, no se oculta.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}: leyendo…",
   "read.failed": "{label}: falló la lectura — {error}",
@@ -3632,11 +3740,11 @@ var es = {
   "settings.empty": "(vacío)",
   "settings.change": "Cambiar",
   "settings.reset": "Restablecer a {fallback}",
-  "settings.send": "Enviar settings_set",
+  "settings.send": "Guardar",
   "settings.unchanged": "ese ya es el valor vigente",
   "settings.tooLong": "limitado a {max} caracteres",
-  "settings.ack.set": "Entiendo que esto cambia “{label}” para {scope} de “{from}” a “{to}”. Cambia lo que el orquestador puede hacer sin volver a preguntarme, solo en los proyectos del orquestador.",
-  "settings.ack.reset": "Entiendo que esto quita el valor guardado de “{label}” para {scope}; después vuelve a {fallback}.",
+  "settings.ack.set": "Esto cambia “{label}” para {scope} de “{from}” a “{to}”. Cambia lo que el orquestador puede hacer sin volver a preguntarte, solo en los proyectos del orquestador.",
+  "settings.ack.reset": "Esto quita el valor guardado de “{label}” para {scope}; después vuelve a {fallback}.",
   "settings.key.default_autonomy.label": "Autonomía para planes nuevos",
   "settings.key.default_autonomy.summary": "Manual: el agente dibuja el plan, iniciar tareas necesita tu clic. Asistido: puede iniciar tareas e informa para que puedas vetar. Autónomo: actúa dentro de los límites de la política.",
   "settings.key.auto_plan_on_create.label": "Planificar automáticamente al crear un proyecto",
@@ -3671,21 +3779,21 @@ var fr = {
   "advisor.budget": "Récupérations automatiques dans ce plan : {used} sur {cap} · mode {mode}",
   "advisor.run": "Vérifier maintenant",
   "advisor.runHint": "Lancer le conseiller une fois, maintenant",
-  "advisor.runAck": "Je comprends que cela relit maintenant le tableau de ce plan, ouvre des éléments À traiter pour ce qui est trouvé et relance une étape arrêtée là où le plan autorise les nouvelles tentatives automatiques.",
-  "advisor.runAckAll": "Je comprends que cela relit maintenant le tableau de chaque plan, ouvre des éléments À traiter pour ce qui est trouvé et relance une étape arrêtée là où son plan autorise les nouvelles tentatives automatiques.",
+  "advisor.runAck": "Cela relit maintenant le tableau de ce plan, ouvre des éléments À traiter pour ce qui est trouvé et relance une étape arrêtée là où le plan autorise les nouvelles tentatives automatiques.",
+  "advisor.runAckAll": "Cela relit maintenant le tableau de chaque plan, ouvre des éléments À traiter pour ce qui est trouvé et relance une étape arrêtée là où son plan autorise les nouvelles tentatives automatiques.",
   "advisor.recovered": "{node} : relancée — {reason}",
   "advisor.held": "{node} : laissée à votre décision — {reason}",
   "advisor.job.button": "Planifier",
   "advisor.job.hint": "Laisser Hermes exécuter cette vérification selon un calendrier",
   "advisor.job.what": "Hermes peut exécuter la même vérification selon un calendrier, sous la forme de la tâche {name} ({schedule}). Chaque exécution est un tour d’agent et utilise donc votre modèle. Elle reste désactivée tant que vous ne l’activez pas ; vous la supprimez dans Routines dans Hermes.",
   "advisor.job.unavailable": "Cette version de Hermes ne permet pas aux plugins de planifier une tâche : {detail}",
-  "advisor.job.ack": "Je comprends que cela crée la tâche planifiée {name} dans Hermes ({schedule}, un tour d’agent à chaque fois).",
+  "advisor.job.ack": "Cela crée la tâche planifiée {name} dans Hermes ({schedule}, un tour d’agent à chaque fois).",
   "action.pauseFinished": "Ce plan est {status} : il ne reste rien à mettre en pause",
   "direction.label": "Sens {arrow}",
   "direction.toRight": "Le plan s’écoule de haut en bas — l’afficher de gauche à droite",
   "direction.toDown": "Le plan s’écoule de gauche à droite — l’afficher de haut en bas",
   "retry.what": "Hermes a cessé d’essayer la carte {task} après des échecs répétés. Réessayer remet son compteur d’échecs à zéro, et le dispatcher lui accorde de nouvelles tentatives.",
-  "retry.ack": "Je comprends que cela débloque la carte {task} afin que l’étape {node} soit réessayée ; cela compte dans le budget de reprise de ce plan.",
+  "retry.ack": "Cela débloque la carte {task} afin que l’étape {node} soit réessayée ; cela compte dans le budget de reprise de ce plan.",
   "replay.boardGap": "Les tentatives du tableau n’ont pas pu être lues ({gap}) ; seul le journal de ce plugin est affiché.",
   "view.col.started": "Début",
   "view.col.duration": "Durée",
@@ -3693,7 +3801,7 @@ var fr = {
   "view.timesBasis": "Début et Durée viennent du tableau : de la première prise en charge de la carte à son achèvement, nouvelles tentatives comprises. Une étape sans carte n’en a pas.",
   "backup.button": "Sauvegarder maintenant",
   "backup.hint": "Copier maintenant la base de données du plugin dans son dossier de sauvegardes",
-  "backup.ack": "Je comprends que cela copie la base de données du plugin dans backups/ sous {dir} ; les cinq copies les plus récentes sont conservées. La restauration est une copie de fichier, gateway arrêté (README).",
+  "backup.ack": "Cela copie la base de données du plugin dans backups/ sous {dir} ; les cinq copies les plus récentes sont conservées. La restauration est une copie de fichier, gateway arrêté (README).",
   "view.group": "Afficher le plan en",
   "view.graph": "Graphe",
   "view.list": "Liste",
@@ -3712,13 +3820,13 @@ var fr = {
   "template.name": "Nom du modèle",
   "template.description": "À quoi il sert (facultatif)",
   "template.nameRequired": "Nommez d’abord le modèle",
-  "template.ack.save": "Je comprends que cela enregistre le graphe du plan comme modèle « {name} » (un fichier dans le dossier de données du plugin).",
+  "template.ack.save": "Cela enregistre le graphe du plan comme modèle « {name} » (un fichier dans le dossier de données du plugin).",
   "template.pick": "Partir d’un modèle",
   "template.none": "— aucun : écrire le graphe soi-même —",
   "template.builtin": "{name} (intégré)",
   "template.noDescription": "Aucune description.",
   "template.delete": "Supprimer ce modèle",
-  "template.ack.delete": "Je comprends que cela supprime définitivement le modèle « {name} » ; les plans créés à partir de lui restent tels quels.",
+  "template.ack.delete": "Le modèle « {name} » est supprimé définitivement. Les plans créés à partir de lui restent tels quels.",
   "first.title": "Premiers pas",
   "first.count": "{done} sur {of} en place",
   "first.intro": "Ce dont l’orchestrateur a besoin avant de pouvoir planifier et construire — lu depuis ce bot, rien à saisir deux fois. La flèche indique la suite.",
@@ -3816,8 +3924,8 @@ var fr = {
   "emergency.hint": "Mettre en pause tous les plans ouverts d’un coup — uniquement nos prochaines étapes ; Hermes continue de dispatcher ce qui est prêt",
   "emergency.title": "Arrêt d’urgence",
   "emergency.scope": "Cela empêche l’orchestrateur de créer ou modifier du travail Kanban pour tous les plans ouverts d’un coup. Cela n’empêche pas le dispatcher de Hermes de démarrer des cartes déjà prêtes, et les workers en cours terminent leur tour actuel — pour en arrêter un tout de suite, ouvrez sa session depuis l’inspecteur de nœud et arrêtez-la là.",
-  "emergency.ack.stop": "Je comprends que cela met maintenant en pause les {count} plan(s) ouvert(s), et que les cartes prêtes et les workers en cours ne sont pas arrêtés par cette action.",
-  "emergency.ack.resume": "Je comprends que cela reprend les {count} plan(s) mis en pause par l’arrêt d’urgence, chacun dans le statut qu’il avait ; les plans que j’ai moi-même mis en pause restent en pause.",
+  "emergency.ack.stop": "Cela met maintenant en pause les {count} plan(s) ouvert(s). Les cartes prêtes et les workers en cours ne sont pas arrêtés par cette action.",
+  "emergency.ack.resume": "Cela reprend les {count} plan(s) mis en pause par l’arrêt d’urgence, chacun dans le statut qu’il avait ; les plans que vous avez vous-même mis en pause restent en pause.",
   // ── tabs ────────────────────────────────────────────────────────────────────
   "tab.graph": "Workflow",
   "tab.board": "Tableau et import",
@@ -3867,7 +3975,7 @@ var fr = {
   "step.instructNoCard": "Il n’y a pas de carte où écrire tant que l’étape n’est pas lancée.",
   "step.instructPlaceholder": "Que doit faire ou savoir le worker ?",
   "step.instructEmpty": "Écrivez d’abord l’instruction.",
-  "step.instructAck": "Je comprends que cela ajoute mon texte en commentaire à la carte {task}, où {agent} le lit à son prochain tour ; l’étape n’est ni arrêtée ni relancée.",
+  "step.instructAck": "Votre texte est ajouté en commentaire à la carte {task}, où {agent} le lit à son prochain tour ; l’étape n’est ni arrêtée ni relancée.",
   "step.details": "Détails techniques",
   "inspector.noNode": "Aucun nœud sélectionné. Cliquez sur un nœud du graphe pour voir ce qu’il fait.",
   "inspector.assignee": "Assigné",
@@ -3920,8 +4028,8 @@ var fr = {
   "policy.current": "autonomie en vigueur (relue) : {mode}",
   "policy.noWorkflow": "aucun workflow sélectionné — l’autonomie se règle par workflow",
   "policy.noChange": "modifiez d’abord le mode ou une limite ; envoyer ce qui est déjà en vigueur n’écrirait qu’une ligne d’audit",
-  "policy.send": "Envoyer policy_set ({mode})",
-  "policy.ack": "Je comprends que cela modifie ce que {plugin} peut faire sans me redemander : de « {from} » à « {to} ». Cela ne peut pas accorder des permissions que Hermes lui-même refuse, et ne permet jamais à un agent d’augmenter sa propre autonomie.",
+  "policy.send": "Appliquer",
+  "policy.ack": "Cela modifie ce que {plugin} peut faire sans vous redemander : de « {from} » à « {to} ». Cela ne peut pas accorder des permissions que Hermes lui-même refuse, et ne permet jamais à un agent d’augmenter sa propre autonomie.",
   "policy.mode.manual": "Manuel — demander avant chaque étape",
   "policy.mode.assisted": "Assisté — agir, puis rendre compte pour que je puisse opposer un veto",
   "policy.mode.autonomous": "Autonome — agir dans les limites ci-dessus",
@@ -3957,19 +4065,19 @@ var fr = {
   "create.title": "Titre (facultatif)",
   "create.graph": "Plan en JSON — nœuds et arêtes",
   "create.noKey": "une clé est requise : c’est ainsi que ce workflow est retrouvé",
-  "create.send": "Envoyer define_workflow",
-  "create.ack": "Je comprends que cela enregistre un plan dans la propre base de données de ce plugin. Cela ne crée aucune tâche Kanban, ne démarre aucun agent et ne touche à aucun dépôt — la création des tâches est une étape distincte, confirmée séparément.",
+  "create.send": "Enregistrer le plan",
+  "create.ack": "Cela enregistre un plan dans la propre base de données de ce plugin. Cela ne crée aucune tâche Kanban, ne démarre aucun agent et ne touche à aucun dépôt — la création des tâches est une étape distincte, confirmée séparément.",
   "create.invalid": "Le plan n’a pas été envoyé : {error}",
   "create.none": "Aucun workflow n’existe encore dans la propre base de données de ce plugin. Rien n’est simulé ici : le graphe, l’inspecteur et le rapport de validation restent vides tant qu’aucune révision n’est enregistrée.",
   "create.close": "Fermer",
   // ── import a board ──────────────────────────────────────────────────────────
-  "import.send": "Envoyer import_board",
-  "import.ack": "Je comprends que cela adopte le tableau que je regarde comme workflow de ce plugin. Ce tableau est lu en lecture seule et seules nos propres lignes sont écrites — aucune tâche Kanban n’est créée, modifiée ni réassignée, et rien n’est démarré.",
+  "import.send": "Adopter ce tableau comme plan",
+  "import.ack": "Cela adopte le tableau que vous regardez comme workflow de ce plugin. Ce tableau est lu en lecture seule et seules nos propres lignes sont écrites — aucune tâche Kanban n’est créée, modifiée ni réassignée, et rien n’est démarré.",
   "import.blocked": "l’aperçu contient des erreurs du validateur : importer enregistrerait un plan qui ne peut pas démarrer ; corrigez le tableau ou choisissez-en un autre",
   // ── assign an agent ─────────────────────────────────────────────────────────
-  "assign.title": "Écriture · assign_agent",
-  "assign.send": "Envoyer assign_agent",
-  "assign.ack": "Je comprends que cela enregistre « {agent} » comme agent du nœud « {node} ». Seule notre propre ligne est écrite — aucune tâche Kanban n’est créée, rien n’est démarré et aucune permission n’est accordée.",
+  "assign.title": "Assigner un bot",
+  "assign.send": "Assigner",
+  "assign.ack": "Cela enregistre « {agent} » comme agent du nœud « {node} ». Seule notre propre ligne est écrite — aucune tâche Kanban n’est créée, rien n’est démarré et aucune permission n’est accordée.",
   "assign.pick": "choisissez un profil dans la liste ci-dessus : le backend compte ce choix comme celui de l’utilisateur, et sans lui il n’y a aucune preuve d’un choix",
   "assign.bound": "ce nœud est déjà lié à une tâche Kanban ; Hermes n’a pas d’outil de réassignation, l’assigné a donc été fixé à la création",
   "assign.same": "c’est déjà l’assigné de ce nœud",
@@ -3986,13 +4094,13 @@ var fr = {
   "project.exportFailed": "Échec de l’export : {error}",
   "project.duplicate": "Dupliquer",
   "project.copyName": "{name} (copie)",
-  "project.ack.duplicate": "Je comprends que cela crée un nouveau projet « {to} » avec des copies des {count} plan(s) de « {name} » ; les copies démarrent comme brouillons en mode Manuel, sans cartes Kanban.",
+  "project.ack.duplicate": "Cela crée un nouveau projet « {to} » avec des copies des {count} plan(s) de « {name} » ; les copies démarrent comme brouillons en mode Manuel, sans cartes Kanban.",
   "project.import": "Importer",
   "project.importPick": "Importer un projet depuis un fichier d’export",
   "project.importPreview": "{plans} plan(s) avec {revisions} révision(s) depuis {file}",
   "project.importLeavesOut": "Jamais transportés par un fichier : cartes Kanban (un plan importé démarre non lié), autonomie (chaque plan démarre en mode Manuel), événements, éléments « À traiter » et exécutions de planification.",
   "project.importInvalid": "Ce fichier ne peut pas être importé : {reason}",
-  "project.ack.import": "Je comprends que cela crée le projet « {to} » avec {plans} plan(s) issus de ce fichier ; ils démarrent comme brouillons en mode Manuel, sans cartes Kanban.",
+  "project.ack.import": "Cela crée le projet « {to} » avec {plans} plan(s) issus de ce fichier ; ils démarrent comme brouillons en mode Manuel, sans cartes Kanban.",
   "project.importClose": "Fermer",
   "project.search": "Rechercher des projets",
   "project.searchPlaceholder": "Rechercher par nom, objectif ou id",
@@ -4000,7 +4108,7 @@ var fr = {
   "project.searchNone": "Aucun projet ne correspond à « {query} ».",
   "project.name": "Nom",
   "project.goal": "Que faut-il construire ? (une ou deux phrases suffisent ; le planificateur les lit)",
-  "project.ack.createAndPlan": "Je comprends que cela ouvre un projet dans la propre base de données de ce plugin et — parce que « Planifier automatiquement » est activé dans Paramètres — démarre immédiatement une session d’agent Hermes qui le planifie avec mon modèle configuré, ce qui peut consommer des tokens.",
+  "project.ack.createAndPlan": "Cela ouvre un projet dans la propre base de données de ce plugin et — parce que « Planifier automatiquement » est activé dans Paramètres — démarre immédiatement une session d’agent Hermes qui le planifie avec votre modèle configuré, ce qui peut consommer des tokens.",
   "skew.backendBehind": "Mis à jour, mais pas encore actif : ce panneau est en v{pane}, alors que le gateway exécute encore le backend v{backend}. Redémarrez le gateway (`hermes gateway restart`) et rechargez cet onglet ; d’ici là, tout ce qui est plus récent que v{backend} — paramètres, planification, progression des projets — est indisponible ou affiché comme inconnu.",
   "skew.paneBehind": "Ce panneau (v{pane}) est plus ancien que le backend exécuté par le gateway (v{backend}). Rechargez cet onglet pour que l’application charge le panneau installé.",
   "scope.profile": "profil : {profile}",
@@ -4016,15 +4124,43 @@ var fr = {
   "control.alreadyPaused": "ce workflow est déjà en pause",
   "control.alreadyRunning": "ce workflow n’est pas en pause",
   "confirm.sending": "envoi…",
-  "confirm.tickFirst": "cochez d’abord la ligne ci-dessus",
+  "emergency.do.stop": "Arrêter tous les plans",
+  "emergency.do.resume": "Reprendre les plans arrêtés",
+  "advisor.job.create": "Créer la vérification planifiée",
+  "project.importDo": "Importer le projet",
+  "project.createDo": "Créer le projet",
+  "project.createAndPlanDo": "Créer et planifier",
+  "project.confirm.archive": "Archiver « {name} » ?",
+  "project.confirm.restore": "Remettre « {name} » dans la liste ?",
+  "project.confirm.delete": "Supprimer le projet « {name} » ?",
+  "settings.resetDo": "Réinitialiser",
+  "verdict.save": "Enregistrer le verdict",
+  "task.createDo": "Créer la carte",
+  "handoff.do.comment": "Publier le commentaire",
+  "handoff.do.link": "Lier les cartes",
+  "handoff.do.review": "Envoyer en revue",
+  "handoff.do.unblock": "Débloquer",
+  "pause.effect.pause": "L’orchestrateur cesse de créer ou de modifier du travail Kanban pour « {name} ». Le dispatcher de Hermes n’est PAS arrêté : les cartes déjà prêtes continuent d’être confiées aux workers.",
+  "pause.effect.resume": "L’orchestrateur peut de nouveau créer et modifier du travail Kanban pour « {name} ». Le statut revient à « en cours » (ou « validé » s’il n’existe aucune révision) ; il ne devine pas quel était le statut avant la pause — le tableau fait foi sur le travail.",
+  "retry.do": "Réessayer",
+  "attention.replyDo": "Envoyer la réponse",
+  "template.confirmDelete": "Supprimer le modèle « {name} » ?",
+  "confirm.delete": "Supprimer",
+  "template.saveDo": "Enregistrer le modèle",
+  "confirm.title": "{action} ?",
+  "confirm.cancel": "Annuler",
+  "view.label": "Vue",
+  "view.hint": "Simple affiche ce qu’il vous faut pour planifier et suivre le travail ; Expert ajoute les versions, le journal des événements, les hashs de révision, l’import de tableau, les sessions et l’éditeur JSON.",
+  "view.simple": "Simple",
+  "view.expert": "Expert",
+  "task.section": "Créer la carte de cette étape",
+  "handoff.section": "Travailler sur la carte",
   "log.pause": "Figer",
   "log.pauseHint": "Ne plus lire de nouveaux événements jusqu’à ce que vous repassiez en direct",
   "log.resume": "Passer en direct",
   "log.resumeHint": "Lire à nouveau les nouveaux événements",
   "status.readFailed": "Échec de la lecture du statut — {error}",
-  "pane.intro": "Planifiez et suivez le travail que plusieurs agents font ensemble. Un projet contient des plans ; un plan est un graphe de workflow dont les nœuds de tâche deviennent des tâches Kanban. Chaque écriture ici — créer un projet ou une tâche, transmettre du travail, répondre à un élément « À traiter », mettre en pause, reprendre, terminer, modifier un paramètre, démarrer un agent de planification — nécessite de cocher une ligne qui dit ce qu’elle fait. Rien n’est dispatché dans votre dos : c’est le dispatcher de Hermes qui décide quand une tâche s’exécute. Les badges ci-dessus indiquent d’où chaque vue lit.",
-  "send.verb": "Envoyer {verb}",
-  "write.title": "Écriture · {verb}",
+  "pane.intro": "Planifiez et suivez le travail que plusieurs agents font ensemble. Un projet contient des plans ; un plan est un graphe de workflow dont les étapes deviennent des cartes Kanban. Avant toute écriture — un projet ou une carte, une transmission, une réponse, une pause, une reprise, la clôture d’un plan, un paramètre, un agent de planification — une petite fenêtre indique ce qui va se passer et attend votre accord. Rien n’est dispatché dans votre dos : c’est le dispatcher de Hermes qui décide quand une carte s’exécute. La vue Expert (en haut à droite) indique d’où chaque vue lit.",
   "row.transport": "transport",
   "row.policy": "politique",
   "row.tasks": "tâche(s)",
@@ -4147,7 +4283,7 @@ var fr = {
   "task.createBlurb": "Crée une tâche Kanban sur le tableau auquel ce workflow est rattaché ({workflow}). Hermes n’a pas d’outil de réassignation : l’assigné choisi ici est fixé à la création.",
   "task.assigneeFromList": "Assigné (depuis la liste des agents)",
   "task.assigneeLoading": "Assigné (liste des agents pas encore chargée)",
-  "task.createAck": "Je comprends que cela crée une vraie tâche Kanban sur le tableau pour le nœud « {node} », assignée à {assignee} — fixé à la création, car Hermes ne peut pas réassigner — et que c’est le dispatcher de Hermes, et non ce plugin, qui décide quand elle s’exécute.",
+  "task.createAck": "Cela crée une vraie tâche Kanban sur le tableau pour le nœud « {node} », assignée à {assignee} — fixé à la création, car Hermes ne peut pas réassigner. C’est le dispatcher de Hermes, et non ce plugin, qui décide quand elle s’exécute.",
   "handoff.kind.comment": "commentaire",
   "handoff.kind.link": "lien",
   "handoff.kind.review": "revue",
@@ -4168,11 +4304,11 @@ var fr = {
   "handoff.parentLabel": "Tâche parente (arêtes entrantes de ce nœud dans la révision {revision})",
   "handoff.unboundParents": "Ce nœud a des arêtes entrantes depuis {nodes}, mais aucun de ces nœuds n’est lié à une tâche Kanban de ce workflow : il n’y a donc rien à quoi le lier. Créez ou importez d’abord ce parent.",
   "handoff.targetFallback": "la tâche liée à {node}",
-  "handoff.ack.comment": "Je comprends que cela publie le texte ci-dessus comme commentaire sur la tâche Kanban {target} — visible par quiconque lit cette tâche, et cela ne peut pas être annulé d’ici.",
-  "handoff.ack.link": "Je comprends que cela lie la tâche Kanban {parent} comme PARENT de {target} : le tableau retient donc {target} jusqu’à ce qu’elle soit terminée — une dépendance dont d’autres travaux dépendent désormais.",
-  "handoff.ack.review": "Je comprends que cela passe la tâche Kanban {target} en revue, une écriture visible par un autre profil.",
-  "handoff.ack.reviewTo": "Je comprends que cela passe la tâche Kanban {target} en revue et la réassigne à {reviewer}, une écriture visible par un autre profil.",
-  "handoff.ack.unblock": "Je comprends que cela débloque la tâche Kanban {target} sur le tableau, la rendant éligible pour le dispatcher de Hermes.",
+  "handoff.ack.comment": "Le texte ci-dessus est publié comme commentaire sur la tâche Kanban {target} — visible par quiconque lit cette tâche, et cela ne peut pas être annulé d’ici.",
+  "handoff.ack.link": "Cela lie la tâche Kanban {parent} comme PARENT de {target} : le tableau retient donc {target} jusqu’à ce qu’elle soit terminée — une dépendance dont d’autres travaux dépendent désormais.",
+  "handoff.ack.review": "Cela passe la tâche Kanban {target} en revue, une écriture visible par un autre profil.",
+  "handoff.ack.reviewTo": "Cela passe la tâche Kanban {target} en revue et la réassigne à {reviewer}, une écriture visible par un autre profil.",
+  "handoff.ack.unblock": "Cela débloque la tâche Kanban {target} sur le tableau, la rendant éligible pour le dispatcher de Hermes.",
   "sessions.focusedMark": "(au premier plan)",
   "sessions.thisMark": "(celle-ci)",
   "sessions.ids": "{count} ids de session",
@@ -4184,12 +4320,12 @@ var fr = {
   "question.title": "Un worker demande · {step}",
   "question.onCard": "La question est sur la carte {task} — son worker s’est exécuté dans un bot sans ce plugin, seule la carte en a le texte.",
   "question.answerLabel": "Votre réponse — va sur la carte {task}",
-  "question.ack": "Je comprends que ma réponse est publiée en commentaire sur la carte {task} et que la carte reprend, pour que {agent} la lise et continue.",
-  "attention.replyAckContinue": "Je comprends que ma réponse est publiée en commentaire sur la carte {task} et que la carte reprend — jusque-là elle attend une personne (élément #{id}).",
+  "question.ack": "Votre réponse est publiée en commentaire sur la carte {task} et la carte reprend, pour que {agent} la lise et continue.",
+  "attention.replyAckContinue": "Votre réponse est publiée en commentaire sur la carte {task} et la carte reprend — jusque-là elle attend une personne (élément #{id}).",
   "next.question": "{step} vous pose une question — répondez dans Needs Attention",
   "notify.question": "Un worker vous pose une question",
   "notify.questionOnCard": "la question est sur la carte",
-  "attention.replyAck": "Je comprends que cela publie le texte ci-dessus comme commentaire sur la tâche Kanban {task} et marque l’élément à traiter n°{id} comme résolu. C’est l’hôte — et non ce plugin — qui décide quel worker lit ce commentaire, et il apparaît sous l’identité de l’hôte.",
+  "attention.replyAck": "Le texte ci-dessus est publié comme commentaire sur la tâche Kanban {task} et l’élément à traiter n°{id} est marqué comme résolu. C’est l’hôte — et non ce plugin — qui décide quel worker lit ce commentaire, et il apparaît sous l’identité de l’hôte.",
   "attention.filter.open": "ouverts",
   "attention.filter.resolved": "résolus",
   "attention.filter.dismissed": "écartés",
@@ -4315,9 +4451,8 @@ var fr = {
   "agent.openFailed": "Impossible d’ouvrir la session : {error}",
   "project.showPlan": "Afficher le plan : {title} ({done}/{planned})",
   "plan.button": "Planifier et construire",
-  "plan.send": "Envoyer project_plan_start",
   "plan.running": "Transmission du brief à une nouvelle session d’agent…",
-  "plan.ack": "Je comprends que cela ouvre une nouvelle session d’agent Hermes dans ce profil et lui envoie le brief pour « {name} ». Elle s’exécute sur mon modèle configuré et peut consommer des tokens. L’agent planifie avec les outils de l’orchestrateur ; s’il peut aussi démarrer des tâches ou réparer des problèmes de lui-même dépend de l’autonomie du projet (onglet Paramètres), et la politique l’applique.",
+  "plan.ack": "Cela ouvre une nouvelle session d’agent Hermes dans ce profil et lui envoie le brief pour « {name} ». Elle s’exécute sur votre modèle configuré et peut consommer des tokens. L’agent planifie avec les outils de l’orchestrateur ; s’il peut aussi démarrer des tâches ou réparer des problèmes de lui-même dépend de l’autonomie du projet (onglet Paramètres), et la politique l’applique.",
   "plan.ok": "Le brief a été envoyé à la session {session}. L’agent planifie maintenant : son plan apparaît sous ce projet et dans l’onglet Graphe, et ses questions apparaissent dans cette session.",
   "plan.failed": "La planification n’a pas démarré (étape : {stage}) : {error}",
   "plan.needsGoal": "ajoutez d’abord une description : le planificateur doit savoir quoi construire",
@@ -4328,23 +4463,23 @@ var fr = {
   "project.delete": "Supprimer",
   "project.close": "Fermer",
   "project.nameRequired": "un projet a besoin d’un nom",
-  "project.ack.create": "Je comprends que cela ouvre un projet dans la propre base de données de ce plugin. Il contient des plans ; cela ne crée aucune tâche Kanban et ne touche à aucun dépôt.",
-  "project.ack.archive": "Je comprends que cela masque seulement « {name} » de la liste. Rien n’est supprimé — ses {count} plans restent exactement où ils sont.",
-  "project.ack.restore": "Je comprends que cela remet « {name} » dans la liste.",
-  "project.ack.delete": "Je comprends que cela retire le projet « {name} » de la base de données de ce plugin, avec ses paramètres propres au projet et ses enregistrements de planification. Ses plans ne sont PAS supprimés — ils sont conservés et simplement détachés. Aucune tâche Kanban, aucun fichier, aucune session Hermes et aucun profil d’agent n’est touché.",
-  "project.ack.rename": "Je comprends que cela renomme le projet « {name} » en « {to} ». Seul son nom change ; ses plans, leurs révisions et chaque tâche Kanban restent exactement tels quels.",
+  "project.ack.create": "Cela ouvre un projet dans la propre base de données de ce plugin. Il contient des plans ; cela ne crée aucune tâche Kanban et ne touche à aucun dépôt.",
+  "project.ack.archive": "Cela masque seulement « {name} » de la liste. Rien n’est supprimé — ses {count} plans restent exactement où ils sont.",
+  "project.ack.restore": "Cela remet « {name} » dans la liste.",
+  "project.ack.delete": "Le projet « {name} » est retiré de la base de données de ce plugin, avec ses paramètres propres au projet et ses enregistrements de planification. Ses plans ne sont PAS supprimés — ils sont conservés et simplement détachés. Aucune tâche Kanban, aucun fichier, aucune session Hermes et aucun profil d’agent n’est touché.",
+  "project.ack.rename": "Cela renomme le projet « {name} » en « {to} ». Seul son nom change ; ses plans, leurs révisions et chaque tâche Kanban restent exactement tels quels.",
   "project.renameSame": "c’est déjà le nom du projet",
   "project.link": "Lier un plan",
   "project.unlink": "Détacher",
   "project.pickWorkflow": "plan à lier",
   "project.noWorkflows": "aucun plan n’existe encore — créez-en d’abord un dans l’onglet Graphe, puis classez-le ici",
-  "project.ack.link": "Je comprends que cela classe « {plan} » sous « {project} ». Cela modifie une ligne de liaison ; le plan et chaque tâche Kanban restent exactement tels quels.",
-  "project.ack.unlink": "Je comprends que cela retire « {plan} » de « {project} ». Le plan lui-même n’est pas touché — seule la liaison disparaît.",
+  "project.ack.link": "Cela classe « {plan} » sous « {project} ». Cela modifie une ligne de liaison ; le plan et chaque tâche Kanban restent exactement tels quels.",
+  "project.ack.unlink": "Cela retire « {plan} » de « {project} ». Le plan lui-même n’est pas touché — seule la liaison disparaît.",
   // ── completing a workflow ───────────────────────────────────────────────────
   "complete.noWorkflow": "aucun workflow sélectionné — la clôture se fait par workflow",
   "complete.status": "statut (relu) : {status}",
   "complete.alreadyDone": "ce workflow est déjà indiqué comme terminé",
-  "complete.send": "Envoyer workflow_complete",
+  "complete.send": "Terminer le plan",
   "verdict.title": "Le résultat est-il bon ?",
   "verdict.none": "Pas encore de verdict. Rien ici ne considère le plan comme vérifié tant qu’une personne ne l’a pas dit.",
   "verdict.nowAccepted": "Validé par {who} pour la révision {rev} ({at}).",
@@ -4354,8 +4489,8 @@ var fr = {
   "verdict.note": "Ce qui doit changer",
   "verdict.notePlaceholder": "Qu’est-ce qui manque ou ne va pas dans le résultat ?",
   "verdict.needNote": "Indiquez d’abord ce qui doit changer.",
-  "verdict.ackAccept": "Je comprends que cela enregistre, comme ma déclaration, que le résultat de cette révision est correct. Aucune vérification propre n’est effectuée.",
-  "verdict.ackChanges": "Je comprends que cela enregistre, comme ma déclaration, que le résultat nécessite les modifications indiquées. Rien n’est relancé.",
+  "verdict.ackAccept": "Cela enregistre, comme votre déclaration, que le résultat de cette révision est correct. Aucune vérification propre n’est effectuée.",
+  "verdict.ackChanges": "Cela enregistre, comme votre déclaration, que le résultat nécessite les modifications que vous avez indiquées. Rien n’est relancé.",
   "report.title": "Rapport de clôture",
   "report.goal": "Objectif : {goal}",
   "report.done": "{done}/{total} étapes terminées",
@@ -4371,7 +4506,7 @@ var fr = {
   "report.card": "Carte",
   "report.note": "Note du verdict : {note}",
   "report.basis": "Établi à partir des enregistrements du plugin et d’une lecture du tableau ; le travail des workers se trouve sur leurs cartes.",
-  "complete.ack": "Je comprends que cela marque « {name} » comme terminé dans la propre colonne de statut de ce plugin. Kanban reste la référence sur le travail : chaque carte liée que la dernière lecture du tableau montre encore inachevée est signalée comme lacune, pas masquée.",
+  "complete.ack": "Cela marque « {name} » comme terminé dans la propre colonne de statut de ce plugin. Kanban reste la référence sur le travail : chaque carte liée que la dernière lecture du tableau montre encore inachevée est signalée comme lacune, pas masquée.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label} : lecture…",
   "read.failed": "{label} : échec de la lecture — {error}",
@@ -4551,11 +4686,11 @@ var fr = {
   "settings.empty": "(vide)",
   "settings.change": "Modifier",
   "settings.reset": "Réinitialiser à {fallback}",
-  "settings.send": "Envoyer settings_set",
+  "settings.send": "Enregistrer",
   "settings.unchanged": "c’est déjà la valeur en vigueur",
   "settings.tooLong": "limité à {max} caractères",
-  "settings.ack.set": "Je comprends que cela modifie « {label} » pour {scope} de « {from} » à « {to} ». Cela modifie ce que l’orchestrateur peut faire sans me redemander, uniquement dans les projets de l’orchestrateur.",
-  "settings.ack.reset": "Je comprends que cela supprime la valeur enregistrée de « {label} » pour {scope} ; elle revient alors à {fallback}.",
+  "settings.ack.set": "Cela modifie « {label} » pour {scope} de « {from} » à « {to} ». Cela modifie ce que l’orchestrateur peut faire sans vous redemander, uniquement dans les projets de l’orchestrateur.",
+  "settings.ack.reset": "Cela supprime la valeur enregistrée de « {label} » pour {scope} ; elle revient alors à {fallback}.",
   "settings.key.default_autonomy.label": "Autonomie des nouveaux plans",
   "settings.key.default_autonomy.summary": "Manuel : l’agent dessine le plan, démarrer des tâches nécessite votre clic. Assisté : il peut démarrer des tâches et rend compte pour que vous puissiez opposer un veto. Autonome : il agit dans les limites de la politique.",
   "settings.key.auto_plan_on_create.label": "Planifier automatiquement à la création d’un projet",
@@ -4590,21 +4725,21 @@ var ja = {
   "advisor.budget": "このプランの自動復旧：{cap} 回中 {used} 回 · モード {mode}",
   "advisor.run": "今すぐチェック",
   "advisor.runHint": "アドバイザーを今すぐ 1 回実行する",
-  "advisor.runAck": "これによりこのプランのボードを今すぐ再読み込みし、見つかったものについて「要対応」の項目を開き、プランが自動再試行を許可している場合は停止したステップを再試行することを理解しました。",
-  "advisor.runAckAll": "これによりすべてのプランのボードを今すぐ再読み込みし、見つかったものについて「要対応」の項目を開き、各プランが自動再試行を許可している場合は停止したステップを再試行することを理解しました。",
+  "advisor.runAck": "このプランのボードを今すぐ再読み込みし、見つかったものについて「要対応」の項目を開き、プランが自動再試行を許可している場合は停止したステップを再試行します。",
+  "advisor.runAckAll": "すべてのプランのボードを今すぐ再読み込みし、見つかったものについて「要対応」の項目を開き、各プランが自動再試行を許可している場合は停止したステップを再試行します。",
   "advisor.recovered": "{node}：再試行しました — {reason}",
   "advisor.held": "{node}：あなたの判断に委ねます — {reason}",
   "advisor.job.button": "スケジュール実行",
   "advisor.job.hint": "このチェックを Hermes にスケジュール実行させる",
   "advisor.job.what": "Hermes は同じチェックをジョブ {name}（{schedule}）としてスケジュール実行できます。実行のたびにエージェントが 1 ターン動くため、あなたのモデルを使用します。オンにするまではオフのままで、Hermes の「ルーティン」から削除できます。",
   "advisor.job.unavailable": "この Hermes にはプラグインがジョブをスケジュールする方法がありません：{detail}",
-  "advisor.job.ack": "これにより Hermes にスケジュールジョブ {name}（{schedule}、毎回エージェント 1 ターン）が作成されることを理解しました。",
+  "advisor.job.ack": "Hermes にスケジュールジョブ {name}（{schedule}、毎回エージェント 1 ターン）を作成します。",
   "action.pauseFinished": "このプランは {status} です。一時停止できるものは残っていません",
   "direction.label": "流れ {arrow}",
   "direction.toRight": "プランは上から下に流れています — 左から右に表示",
   "direction.toDown": "プランは左から右に流れています — 上から下に表示",
   "retry.what": "Hermes は失敗が繰り返されたため、カード {task} の試行をやめました。再試行すると失敗カウンターがリセットされ、ディスパッチャーが新たに試行します。",
-  "retry.ack": "これによりカード {task} のブロックが解除され、ステップ {node} が再試行されること、またこのプランの回復予算に計上されることを理解しました。",
+  "retry.ack": "カード {task} のブロックを解除し、ステップ {node} を再試行します。このプランの回復予算に計上されます。",
   "replay.boardGap": "ボードの試行記録を読み取れませんでした（{gap}）。このプラグインのログのみを表示しています。",
   "view.col.started": "開始",
   "view.col.duration": "所要時間",
@@ -4612,7 +4747,7 @@ var ja = {
   "view.timesBasis": "開始と所要時間はボードから取得しています：カードの最初の取得から完了まで（再試行を含む）。カードのないステップにはありません。",
   "backup.button": "今すぐバックアップ",
   "backup.hint": "プラグインのデータベースを今すぐ backups フォルダーにコピーします",
-  "backup.ack": "これによりプラグインのデータベースが {dir} 配下の backups/ にコピーされ、最新の 5 つのコピーが保持されることを理解しました。復元はゲートウェイを停止した状態でのファイルコピーです（README）。",
+  "backup.ack": "プラグインのデータベースを {dir} 配下の backups/ にコピーします。最新の 5 つのコピーが保持されます。復元はゲートウェイを停止した状態でのファイルコピーです（README）。",
   "view.group": "プランの表示形式",
   "view.graph": "グラフ",
   "view.list": "リスト",
@@ -4631,13 +4766,13 @@ var ja = {
   "template.name": "テンプレート名",
   "template.description": "用途（任意）",
   "template.nameRequired": "先にテンプレートに名前を付けてください",
-  "template.ack.save": "これによりプランのグラフがテンプレート「{name}」（プラグインのデータフォルダー内のファイル）として保存されることを理解しました。",
+  "template.ack.save": "プランのグラフをテンプレート「{name}」（プラグインのデータフォルダー内のファイル）として保存します。",
   "template.pick": "テンプレートから開始",
   "template.none": "— なし：グラフを自分で書く —",
   "template.builtin": "{name}（組み込み）",
   "template.noDescription": "説明はありません。",
   "template.delete": "このテンプレートを削除",
-  "template.ack.delete": "これによりテンプレート「{name}」が完全に削除されることを理解しました。このテンプレートから作成したプランはそのまま残ります。",
+  "template.ack.delete": "テンプレート「{name}」は完全に削除されます。このテンプレートから作成したプランはそのまま残ります。",
   "first.title": "最初のステップ",
   "first.count": "{of} 件中 {done} 件完了",
   "first.intro": "オーケストレーターが計画と構築を行う前に必要なもの — このボットから読み取るため、二度入力する必要はありません。矢印は次に行うことを示します。",
@@ -4735,8 +4870,8 @@ var ja = {
   "emergency.hint": "開いているすべてのプランを一度に一時停止します — 止まるのは私たちの次のステップのみで、Hermes は準備済みのものをディスパッチし続けます",
   "emergency.title": "緊急停止",
   "emergency.scope": "これにより、オーケストレーターは開いているすべてのプランについて Kanban の作業を作成・変更しなくなります。既に準備済みのカードを Hermes のディスパッチャーが開始することは止められず、実行中のワーカーは現在のターンを終えます — 今すぐ止めるには、ノードインスペクターからそのセッションを開いてそこで停止してください。",
-  "emergency.ack.stop": "これにより開いている {count} 件のプランすべてが今すぐ一時停止されること、また準備済みのカードと実行中のワーカーはこれでは停止されないことを理解しました。",
-  "emergency.ack.resume": "これにより緊急停止で一時停止された {count} 件のプランがそれぞれ元のステータスで再開されること、また自分で一時停止したプランは一時停止のままであることを理解しました。",
+  "emergency.ack.stop": "開いている {count} 件のプランすべてを今すぐ一時停止します。準備済みのカードと実行中のワーカーはこれでは停止されません。",
+  "emergency.ack.resume": "緊急停止で一時停止された {count} 件のプランを、それぞれ元のステータスで再開します。自分で一時停止したプランは一時停止のままです。",
   // ── tabs ────────────────────────────────────────────────────────────────────
   "tab.graph": "ワークフロー",
   "tab.board": "ボードとインポート",
@@ -4786,7 +4921,7 @@ var ja = {
   "step.instructNoCard": "ステップが開始されるまで書き込むカードはありません。",
   "step.instructPlaceholder": "ワーカーに何をしてほしいか、何を伝えるか",
   "step.instructEmpty": "先に指示を書いてください。",
-  "step.instructAck": "これによりテキストがカード {task} にコメントとして追加され、{agent} が次のターンで読むことを理解しました。ステップは停止も再開もされません。",
+  "step.instructAck": "テキストはカード {task} にコメントとして追加され、{agent} が次のターンで読みます。ステップは停止も再開もされません。",
   "step.details": "技術的な詳細",
   "inspector.noNode": "ノードが選択されていません。グラフ内のノードをクリックすると、その動作が表示されます。",
   "inspector.assignee": "担当者",
@@ -4839,8 +4974,8 @@ var ja = {
   "policy.current": "有効な自律性（再読み取り）：{mode}",
   "policy.noWorkflow": "ワークフローが選択されていません — 自律性はワークフローごとです",
   "policy.noChange": "まずモードか上限を変更してください。現在の設定をそのまま送っても監査行が書かれるだけです",
-  "policy.send": "policy_set を送信（{mode}）",
-  "policy.ack": "これにより {plugin} が再確認なしに行えることが「{from}」から「{to}」に変わることを理解しました。Hermes 自体が許可しない権限を与えることはできず、エージェントが自身の自律性を引き上げることも決してできません。",
+  "policy.send": "適用",
+  "policy.ack": "{plugin} が再確認なしに行えることを「{from}」から「{to}」に変更します。Hermes 自体が許可しない権限を与えることはできず、エージェントが自身の自律性を引き上げることも決してできません。",
   "policy.mode.manual": "手動 — すべてのステップの前に確認",
   "policy.mode.assisted": "支援 — 実行後に報告し、私が拒否できる",
   "policy.mode.autonomous": "自律 — 上記の制限内で実行",
@@ -4876,19 +5011,19 @@ var ja = {
   "create.title": "タイトル（任意）",
   "create.graph": "JSON 形式のプラン — ノードとエッジ",
   "create.noKey": "キーが必要です：このワークフローを再度見つけるための手段です",
-  "create.send": "define_workflow を送信",
-  "create.ack": "これによりこのプラグイン自身のデータベースにプランが保存されることを理解しました。Kanban タスクは作成されず、エージェントも開始されず、リポジトリにも触れません — タスクの作成は別途確認する別のステップです。",
+  "create.send": "プランを保存",
+  "create.ack": "このプラグイン自身のデータベースにプランを保存します。Kanban タスクは作成されず、エージェントも開始されず、リポジトリにも触れません — タスクの作成は別途確認する別のステップです。",
   "create.invalid": "プランは送信されませんでした：{error}",
   "create.none": "このプラグイン自身のデータベースにはまだワークフローがありません。ここには何も偽装されていません：リビジョンが保存されるまで、グラフ、インスペクター、検証レポートは空のままです。",
   "create.close": "閉じる",
   // ── import a board ──────────────────────────────────────────────────────────
-  "import.send": "import_board を送信",
-  "import.ack": "これにより表示中のボードがこのプラグインのワークフローとして取り込まれることを理解しました。そのボードは読み取り専用で読み取られ、書き込まれるのは私たち自身の行のみです — Kanban タスクの作成・編集・再割り当ては行われず、何も開始されません。",
+  "import.send": "このボードをプランとして取り込む",
+  "import.ack": "表示中のボードをこのプラグインのワークフローとして取り込みます。そのボードは読み取り専用で読み取られ、書き込まれるのはこのプラグイン自身の行のみです — Kanban タスクの作成・編集・再割り当ては行われず、何も開始されません。",
   "import.blocked": "プレビューにバリデーターのエラーがあるため、インポートすると開始できないプランが保存されます：ボードを修正するか別のボードを選んでください",
   // ── assign an agent ─────────────────────────────────────────────────────────
-  "assign.title": "書き込み · assign_agent",
-  "assign.send": "assign_agent を送信",
-  "assign.ack": "これにより「{agent}」がノード「{node}」のエージェントとして記録されることを理解しました。書き込まれるのは私たち自身の行のみです — Kanban タスクは作成されず、何も開始されず、権限も付与されません。",
+  "assign.title": "ボットを割り当て",
+  "assign.send": "割り当て",
+  "assign.ack": "「{agent}」をノード「{node}」のエージェントとして記録します。書き込まれるのはこのプラグイン自身の行のみです — Kanban タスクは作成されず、何も開始されず、権限も付与されません。",
   "assign.pick": "上の一覧からプロファイルを選んでください：バックエンドはその選択をユーザーの選択として扱い、選択がなければ選択の証拠がありません",
   "assign.bound": "このノードは既に Kanban タスクに紐付いています。Hermes には再割り当てツールがないため、担当者は作成時に確定しています",
   "assign.same": "それは既にこのノードの担当者です",
@@ -4905,13 +5040,13 @@ var ja = {
   "project.exportFailed": "エクスポートに失敗しました：{error}",
   "project.duplicate": "複製",
   "project.copyName": "{name}（コピー）",
-  "project.ack.duplicate": "これにより「{name}」の {count} 件のプランのコピーを含む新しいプロジェクト「{to}」が作成されることを理解しました。コピーは Kanban カードなしの、手動モードの下書きとして始まります。",
+  "project.ack.duplicate": "「{name}」の {count} 件のプランのコピーを含む新しいプロジェクト「{to}」を作成します。コピーは Kanban カードなしの、手動モードの下書きとして始まります。",
   "project.import": "インポート",
   "project.importPick": "エクスポートファイルからプロジェクトをインポート",
   "project.importPreview": "{file} から {plans} 件のプラン（{revisions} 件のリビジョン）",
   "project.importLeavesOut": "ファイルに決して含まれないもの：Kanban カード（インポートしたプランは紐付けなしで始まります）、自律性（すべてのプランは手動で始まります）、イベント、要対応の項目、計画の実行記録。",
   "project.importInvalid": "このファイルはインポートできません：{reason}",
-  "project.ack.import": "これによりこのファイルの {plans} 件のプランを含むプロジェクト「{to}」が作成されることを理解しました。プランは Kanban カードなしの、手動モードの下書きとして始まります。",
+  "project.ack.import": "このファイルの {plans} 件のプランを含むプロジェクト「{to}」を作成します。プランは Kanban カードなしの、手動モードの下書きとして始まります。",
   "project.importClose": "閉じる",
   "project.search": "プロジェクトを検索",
   "project.searchPlaceholder": "名前、目標、ID で検索",
@@ -4919,7 +5054,7 @@ var ja = {
   "project.searchNone": "「{query}」に一致するプロジェクトはありません。",
   "project.name": "名前",
   "project.goal": "何を構築しますか？（1〜2 文で十分です。プランナーが読みます）",
-  "project.ack.createAndPlan": "これによりこのプラグイン自身のデータベースにプロジェクトが作成され、— 設定で「自動で計画」がオンのため — 設定済みのモデルでそれを計画する Hermes エージェントセッションが直ちに開始されること、またトークンを消費する可能性があることを理解しました。",
+  "project.ack.createAndPlan": "このプラグイン自身のデータベースにプロジェクトを作成し、— 設定で「自動で計画」がオンのため — 設定済みのモデルでそれを計画する Hermes エージェントセッションを直ちに開始します。トークンを消費する可能性があります。",
   "skew.backendBehind": "更新済みですが、まだ有効ではありません：このペインは v{pane} ですが、ゲートウェイはまだバックエンド v{backend} を実行しています。ゲートウェイを再起動し（`hermes gateway restart`）、このタブを再読み込みしてください。それまでは v{backend} より新しいもの — 設定、計画、プロジェクトの進捗 — は利用できないか、不明と表示されます。",
   "skew.paneBehind": "このペイン（v{pane}）はゲートウェイが実行しているバックエンド（v{backend}）より古いです。アプリがインストール済みのペインを読み込むよう、このタブを再読み込みしてください。",
   "scope.profile": "プロファイル：{profile}",
@@ -4935,15 +5070,43 @@ var ja = {
   "control.alreadyPaused": "このワークフローは既に一時停止中です",
   "control.alreadyRunning": "このワークフローは一時停止していません",
   "confirm.sending": "送信中…",
-  "confirm.tickFirst": "先に上の行にチェックを入れてください",
+  "emergency.do.stop": "すべてのプランを停止",
+  "emergency.do.resume": "停止したプランを再開",
+  "advisor.job.create": "スケジュールチェックを作成",
+  "project.importDo": "プロジェクトをインポート",
+  "project.createDo": "プロジェクトを作成",
+  "project.createAndPlanDo": "作成して計画",
+  "project.confirm.archive": "「{name}」をアーカイブしますか？",
+  "project.confirm.restore": "「{name}」を一覧に戻しますか？",
+  "project.confirm.delete": "プロジェクト「{name}」を削除しますか？",
+  "settings.resetDo": "リセット",
+  "verdict.save": "判定を保存",
+  "task.createDo": "カードを作成",
+  "handoff.do.comment": "コメントを投稿",
+  "handoff.do.link": "カードをリンク",
+  "handoff.do.review": "レビューに回す",
+  "handoff.do.unblock": "ブロックを解除",
+  "pause.effect.pause": "オーケストレーターは「{name}」の Kanban 作業の作成・変更を停止します。Hermes のディスパッチャーは停止されません：すでに準備済みのカードは引き続きワーカーに渡されます。",
+  "pause.effect.resume": "オーケストレーターは「{name}」の Kanban 作業を再び作成・変更できるようになります。ステータスは実行中（リビジョンがない場合は検証済み）に戻ります。一時停止前のステータスを推測することはありません — 作業についての真実はボードです。",
+  "retry.do": "再試行",
+  "attention.replyDo": "回答を送信",
+  "template.confirmDelete": "テンプレート「{name}」を削除しますか？",
+  "confirm.delete": "削除",
+  "template.saveDo": "テンプレートを保存",
+  "confirm.title": "{action}しますか？",
+  "confirm.cancel": "キャンセル",
+  "view.label": "表示",
+  "view.hint": "シンプルでは作業の計画と追跡に必要なものを表示します。エキスパートではさらにバージョン、イベントログ、リビジョンハッシュ、ボードのインポート、セッション、JSON エディターを表示します。",
+  "view.simple": "シンプル",
+  "view.expert": "エキスパート",
+  "task.section": "このステップのカードを作成",
+  "handoff.section": "カードで作業する",
   "log.pause": "保留",
   "log.pauseHint": "ライブに戻るまで新しいイベントの読み取りを停止します",
   "log.resume": "ライブに戻る",
   "log.resumeHint": "新しいイベントの読み取りを再開します",
   "status.readFailed": "ステータスの読み取りに失敗しました — {error}",
-  "pane.intro": "複数のエージェントが協力して行う作業を計画し、追跡します。プロジェクトはプランを保持し、プランはワークフローグラフで、そのタスクノードが Kanban タスクになります。ここでのすべての書き込み — プロジェクトやタスクの作成、作業の引き継ぎ、要対応の項目への回答、一時停止、再開、完了、設定の変更、計画エージェントの開始 — には、その内容を説明する行へのチェックが必要です。あなたの知らないところで何かがディスパッチされることはありません：タスクをいつ実行するかは Hermes 自身のディスパッチャーが決めます。上のバッジは各ビューの読み取り元を示します。",
-  "send.verb": "{verb} を送信",
-  "write.title": "書き込み · {verb}",
+  "pane.intro": "複数のエージェントが協力して行う作業を計画し、追跡します。プロジェクトはプランを保持し、プランはワークフローグラフで、そのステップが Kanban カードになります。何かを書き込む前に — プロジェクトやカード、引き継ぎ、回答、一時停止、再開、プランの完了、設定、計画エージェント — 小さなウィンドウが何が起こるかを示し、あなたの OK を待ちます。あなたの知らないところで何かがディスパッチされることはありません：カードをいつ実行するかは Hermes 自身のディスパッチャーが決めます。エキスパート表示（右上）では各ビューの読み取り元を確認できます。",
   "row.transport": "トランスポート",
   "row.policy": "ポリシー",
   "row.tasks": "タスク",
@@ -5066,7 +5229,7 @@ var ja = {
   "task.createBlurb": "このワークフローが固定されているボード（{workflow}）に Kanban タスクを 1 つ作成します。Hermes には再割り当てツールがないため、ここで選んだ担当者は作成時に確定します。",
   "task.assigneeFromList": "担当者（エージェント一覧から）",
   "task.assigneeLoading": "担当者（エージェント一覧は未読み込み）",
-  "task.createAck": "これによりノード「{node}」のために実際の Kanban タスクがボード上に作成され、{assignee} に割り当てられること — Hermes は再割り当てできないため作成時に確定すること — また、いつ実行するかを決めるのはこのプラグインではなく Hermes のディスパッチャーであることを理解しました。",
+  "task.createAck": "ノード「{node}」のために実際の Kanban タスクをボード上に作成し、{assignee} に割り当てます — Hermes は再割り当てできないため、作成時に確定します。いつ実行するかを決めるのはこのプラグインではなく Hermes のディスパッチャーです。",
   "handoff.kind.comment": "コメント",
   "handoff.kind.link": "リンク",
   "handoff.kind.review": "レビュー",
@@ -5087,11 +5250,11 @@ var ja = {
   "handoff.parentLabel": "親タスク（リビジョン {revision} におけるこのノードの入力エッジ）",
   "handoff.unboundParents": "このノードには {nodes} からの入力エッジがありますが、そのいずれもこのワークフローの Kanban タスクに紐付いていないため、リンク先がありません。先にその親を作成またはインポートしてください。",
   "handoff.targetFallback": "{node} に紐付いたタスク",
-  "handoff.ack.comment": "これにより上の本文が Kanban タスク {target} にコメントとして投稿されること — そのタスクを読む人すべてに見え、ここからは取り消せないこと — を理解しました。",
-  "handoff.ack.link": "これにより Kanban タスク {parent} が {target} の「親」としてリンクされ、親が完了するまでボードが {target} を保留すること — 他の作業が待つことになる依存関係であること — を理解しました。",
-  "handoff.ack.review": "これにより Kanban タスク {target} がレビューに移されること、またこれは他のプロファイルからも見える書き込みであることを理解しました。",
-  "handoff.ack.reviewTo": "これにより Kanban タスク {target} がレビューに移されて {reviewer} に再割り当てされること、またこれは他のプロファイルからも見える書き込みであることを理解しました。",
-  "handoff.ack.unblock": "これによりボード上の Kanban タスク {target} のブロックが解除され、Hermes のディスパッチャーの対象になることを理解しました。",
+  "handoff.ack.comment": "上の本文が Kanban タスク {target} にコメントとして投稿されます — そのタスクを読む人すべてに見え、ここからは取り消せません。",
+  "handoff.ack.link": "Kanban タスク {parent} を {target} の「親」としてリンクします。親が完了するまでボードは {target} を保留します — 他の作業が待つことになる依存関係です。",
+  "handoff.ack.review": "Kanban タスク {target} をレビューに移します。これは他のプロファイルからも見える書き込みです。",
+  "handoff.ack.reviewTo": "Kanban タスク {target} をレビューに移し、{reviewer} に再割り当てします。これは他のプロファイルからも見える書き込みです。",
+  "handoff.ack.unblock": "ボード上の Kanban タスク {target} のブロックを解除し、Hermes のディスパッチャーの対象にします。",
   "sessions.focusedMark": "（フォーカス中）",
   "sessions.thisMark": "（このセッション）",
   "sessions.ids": "{count} 件のセッション ID",
@@ -5103,12 +5266,12 @@ var ja = {
   "question.title": "worker からの質問 · {step}",
   "question.onCard": "質問はカード {task} にあります。その worker はこのプラグインのないボットで動いたため、文面はカードにだけあります。",
   "question.answerLabel": "あなたの回答 — カード {task} に送られます",
-  "question.ack": "回答がカード {task} にコメントとして書き込まれ、カードが再開して {agent} が読んで続けることを理解しています。",
-  "attention.replyAckContinue": "返信がカード {task} にコメントとして書き込まれ、カードが再開することを理解しています。それまではカードは人を待っています（項目 #{id}）。",
+  "question.ack": "回答はカード {task} にコメントとして書き込まれ、カードが再開して {agent} が読んで続けます。",
+  "attention.replyAckContinue": "返信はカード {task} にコメントとして書き込まれ、カードが再開します。それまではカードは人を待っています（項目 #{id}）。",
   "next.question": "{step} から質問があります — Needs Attention で回答してください",
   "notify.question": "worker から質問があります",
   "notify.questionOnCard": "質問はカードにあります",
-  "attention.replyAck": "これにより上の本文が Kanban タスク {task} にコメントとして投稿され、要対応項目 #{id} が解決済みになることを理解しました。そのコメントをどのワーカーが読むかはこのプラグインではなくホストが決め、コメントはホストの名義で表示されます。",
+  "attention.replyAck": "上の本文が Kanban タスク {task} にコメントとして投稿され、要対応項目 #{id} が解決済みになります。そのコメントをどのワーカーが読むかはこのプラグインではなくホストが決め、コメントはホストの名義で表示されます。",
   "attention.filter.open": "未解決",
   "attention.filter.resolved": "解決済み",
   "attention.filter.dismissed": "却下済み",
@@ -5234,9 +5397,8 @@ var ja = {
   "agent.openFailed": "セッションを開けませんでした：{error}",
   "project.showPlan": "プランを表示：{title}（{done}/{planned}）",
   "plan.button": "計画して構築",
-  "plan.send": "project_plan_start を送信",
   "plan.running": "新しいエージェントセッションに指示書を渡しています…",
-  "plan.ack": "これによりこのプロファイルで新しい Hermes エージェントセッションが開かれ、「{name}」の指示書が送信されることを理解しました。設定済みのモデルで実行され、トークンを消費する可能性があります。エージェントはオーケストレーターのツールで計画します。タスクの開始や問題の修復も自ら行えるかどうかはプロジェクトの自律性（設定タブ）で決まり、ポリシーがそれを強制します。",
+  "plan.ack": "このプロファイルで新しい Hermes エージェントセッションを開き、「{name}」の指示書を送信します。設定済みのモデルで実行され、トークンを消費する可能性があります。エージェントはオーケストレーターのツールで計画します。タスクの開始や問題の修復も自ら行えるかどうかはプロジェクトの自律性（設定タブ）で決まり、ポリシーがそれを強制します。",
   "plan.ok": "指示書はセッション {session} に送られました。エージェントが計画中です：プランはこのプロジェクトの下とグラフタブに表示され、質問はそのセッションに表示されます。",
   "plan.failed": "計画は開始されませんでした（ステップ：{stage}）：{error}",
   "plan.needsGoal": "先に説明を追加してください：プランナーは何を構築するかを知る必要があります",
@@ -5247,23 +5409,23 @@ var ja = {
   "project.delete": "削除",
   "project.close": "閉じる",
   "project.nameRequired": "プロジェクトには名前が必要です",
-  "project.ack.create": "これによりこのプラグイン自身のデータベースにプロジェクトが作成されることを理解しました。プロジェクトはプランを保持するもので、Kanban タスクを作成せず、リポジトリにも触れません。",
-  "project.ack.archive": "これにより「{name}」が一覧から非表示になるだけであることを理解しました。何も削除されません — その {count} 件のプランはそのままの場所に残ります。",
-  "project.ack.restore": "これにより「{name}」が一覧に戻ることを理解しました。",
-  "project.ack.delete": "これによりプロジェクト「{name}」が、そのプロジェクト専用の設定と計画の記録とともに、このプラグインのデータベースから削除されることを理解しました。プランは削除されません — 保持され、リンクが外れるだけです。Kanban タスク、ファイル、Hermes セッション、エージェントプロファイルには一切触れません。",
-  "project.ack.rename": "これによりプロジェクト「{name}」の名前が「{to}」に変更されることを理解しました。変わるのは名前だけで、プラン、そのリビジョン、すべての Kanban タスクはそのままです。",
+  "project.ack.create": "このプラグイン自身のデータベースにプロジェクトを作成します。プロジェクトはプランを保持するもので、Kanban タスクを作成せず、リポジトリにも触れません。",
+  "project.ack.archive": "「{name}」を一覧から非表示にするだけです。何も削除されません — その {count} 件のプランはそのままの場所に残ります。",
+  "project.ack.restore": "「{name}」を一覧に戻します。",
+  "project.ack.delete": "プロジェクト「{name}」を、そのプロジェクト専用の設定と計画の記録とともに、このプラグインのデータベースから削除します。プランは削除されません — 保持され、リンクが外れるだけです。Kanban タスク、ファイル、Hermes セッション、エージェントプロファイルには一切触れません。",
+  "project.ack.rename": "プロジェクト「{name}」の名前を「{to}」に変更します。変わるのは名前だけで、プラン、そのリビジョン、すべての Kanban タスクはそのままです。",
   "project.renameSame": "それは既にプロジェクトの名前です",
   "project.link": "プランをリンク",
   "project.unlink": "リンク解除",
   "project.pickWorkflow": "リンクするプラン",
   "project.noWorkflows": "プランはまだありません — 先にグラフタブで作成し、ここに登録してください",
-  "project.ack.link": "これにより「{plan}」が「{project}」の下に登録されることを理解しました。変わるのはリンク行 1 つだけで、プランとすべての Kanban タスクはそのままです。",
-  "project.ack.unlink": "これにより「{plan}」が「{project}」から外されることを理解しました。プラン自体には触れません — 外れるのはリンクだけです。",
+  "project.ack.link": "「{plan}」を「{project}」の下に登録します。変わるのはリンク行 1 つだけで、プランとすべての Kanban タスクはそのままです。",
+  "project.ack.unlink": "「{plan}」を「{project}」から外します。プラン自体には触れません — 外れるのはリンクだけです。",
   // ── completing a workflow ───────────────────────────────────────────────────
   "complete.noWorkflow": "ワークフローが選択されていません — 完了はワークフローごとです",
   "complete.status": "ステータス（再読み取り）：{status}",
   "complete.alreadyDone": "このワークフローは既に completed です",
-  "complete.send": "workflow_complete を送信",
+  "complete.send": "プランを完了",
   "verdict.title": "結果は正しいですか？",
   "verdict.none": "まだ判定はありません。人が判断するまで、ここではプランを確認済みとはみなしません。",
   "verdict.nowAccepted": "{who} がリビジョン {rev} を承認（{at}）。",
@@ -5273,8 +5435,8 @@ var ja = {
   "verdict.note": "変更すべき点",
   "verdict.notePlaceholder": "結果に何が足りない、または誤っていますか？",
   "verdict.needNote": "先に変更すべき点を書いてください。",
-  "verdict.ackAccept": "これは、このリビジョンの結果が正しいという私の判断として記録されることを理解しました。独自のチェックは行いません。",
-  "verdict.ackChanges": "これは、結果に私が書いた変更が必要だという私の判断として記録されることを理解しました。何も再開されません。",
+  "verdict.ackAccept": "このリビジョンの結果が正しいというあなたの判断として記録します。独自のチェックは行いません。",
+  "verdict.ackChanges": "結果にあなたが書いた変更が必要だというあなたの判断として記録します。これにより何も再開されません。",
   "report.title": "完了レポート",
   "report.goal": "目標：{goal}",
   "report.done": "{done}/{total} ステップ完了",
@@ -5290,7 +5452,7 @@ var ja = {
   "report.card": "カード",
   "report.note": "判定メモ：{note}",
   "report.basis": "このプラグインの記録とボードの 1 回の読み取りから作成。ワーカーの成果は各カードにあります。",
-  "complete.ack": "これにより「{name}」がこのプラグイン自身のステータス列で完了とマークされることを理解しました。作業についての真実は引き続き Kanban です：直近のボード読み取りでまだ未完了と表示されている紐付いたカードはすべて、隠されずにギャップとして報告されます。",
+  "complete.ack": "「{name}」をこのプラグイン自身のステータス列で完了としてマークします。作業についての真実は引き続き Kanban です：直近のボード読み取りでまだ未完了と表示されている紐付いたカードはすべて、隠されずにギャップとして報告されます。",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}：読み取り中…",
   "read.failed": "{label}：読み取りに失敗しました — {error}",
@@ -5470,11 +5632,11 @@ var ja = {
   "settings.empty": "（空）",
   "settings.change": "変更",
   "settings.reset": "{fallback} にリセット",
-  "settings.send": "settings_set を送信",
+  "settings.send": "保存",
   "settings.unchanged": "それは既に有効な値です",
   "settings.tooLong": "{max} 文字まで",
-  "settings.ack.set": "これにより {scope} の「{label}」が「{from}」から「{to}」に変わることを理解しました。これはオーケストレーターのプロジェクトにおいてのみ、オーケストレーターが再確認なしに行えることを変更します。",
-  "settings.ack.reset": "これにより {scope} の保存済みの「{label}」が削除され、{fallback} に戻ることを理解しました。",
+  "settings.ack.set": "{scope} の「{label}」を「{from}」から「{to}」に変更します。これはオーケストレーターのプロジェクトにおいてのみ、オーケストレーターが再確認なしに行えることを変更します。",
+  "settings.ack.reset": "{scope} の保存済みの「{label}」を削除します。その後は {fallback} に戻ります。",
   "settings.key.default_autonomy.label": "新しいプランの自律性",
   "settings.key.default_autonomy.summary": "手動：エージェントがプランを描き、タスクの開始にはあなたのクリックが必要です。支援：タスクを開始でき、あなたが拒否できるよう報告します。自律：ポリシーの制限内で実行します。",
   "settings.key.auto_plan_on_create.label": "プロジェクト作成時に自動で計画",
@@ -5509,21 +5671,21 @@ var ru = {
   "advisor.budget": "Автоматических восстановлений в этом плане: {used} из {cap} · режим {mode}",
   "advisor.run": "Проверить сейчас",
   "advisor.runHint": "Запустить советника один раз, сейчас",
-  "advisor.runAck": "Я понимаю, что это сейчас заново читает доску этого плана, открывает элементы «Требует внимания» для найденного и повторно запускает остановленный шаг там, где план разрешает автоматические повторы.",
-  "advisor.runAckAll": "Я понимаю, что это сейчас заново читает доску каждого плана, открывает элементы «Требует внимания» для найденного и повторно запускает остановленный шаг там, где его план разрешает автоматические повторы.",
+  "advisor.runAck": "Это сейчас заново читает доску этого плана, открывает элементы «Требует внимания» для найденного и повторно запускает остановленный шаг там, где план разрешает автоматические повторы.",
+  "advisor.runAckAll": "Это сейчас заново читает доску каждого плана, открывает элементы «Требует внимания» для найденного и повторно запускает остановленный шаг там, где его план разрешает автоматические повторы.",
   "advisor.recovered": "{node}: запущен повторно — {reason}",
   "advisor.held": "{node}: оставлено вам — {reason}",
   "advisor.job.button": "По расписанию",
   "advisor.job.hint": "Пусть Hermes выполняет эту проверку по расписанию",
   "advisor.job.what": "Hermes может выполнять ту же проверку по расписанию — как задание {name} ({schedule}). Каждый запуск — это один ход агента, поэтому он использует вашу модель. Задание выключено, пока вы его не включите; удалить его можно в разделе «Рутины» в Hermes.",
   "advisor.job.unavailable": "Эта версия Hermes не позволяет плагинам планировать задания: {detail}",
-  "advisor.job.ack": "Я понимаю, что это создаёт в Hermes задание по расписанию {name} ({schedule}, каждый раз один ход агента).",
+  "advisor.job.ack": "Это создаёт в Hermes задание по расписанию {name} ({schedule}, каждый раз один ход агента).",
   "action.pauseFinished": "Этот план в состоянии {status}: в нём больше нечего приостанавливать",
   "direction.label": "Поток {arrow}",
   "direction.toRight": "План идёт сверху вниз — показать слева направо",
   "direction.toDown": "План идёт слева направо — показать сверху вниз",
   "retry.what": "Hermes перестал пытаться выполнить карточку {task} после повторных сбоев. Повторная попытка сбрасывает её счётчик сбоев, и диспетчер даёт ей новые попытки.",
-  "retry.ack": "Я понимаю, что это разблокирует карточку {task}, и шаг {node} будет выполнен снова; это расходует бюджет восстановления этого плана.",
+  "retry.ack": "Это разблокирует карточку {task}, и шаг {node} будет выполнен снова; это расходует бюджет восстановления этого плана.",
   "replay.boardGap": "Попытки с доски прочитать не удалось ({gap}); здесь показан только журнал этого плагина.",
   "view.col.started": "Начало",
   "view.col.duration": "Длительность",
@@ -5531,7 +5693,7 @@ var ru = {
   "view.timesBasis": "Начало и длительность берутся с доски: от первого захвата карточки до её завершения, включая повторы. У шага без карточки их нет.",
   "backup.button": "Создать резервную копию",
   "backup.hint": "Скопировать базу данных плагина в её папку резервных копий сейчас",
-  "backup.ack": "Я понимаю, что это копирует базу данных плагина в backups/ в {dir}; хранятся пять последних копий. Восстановление — это копирование файла при остановленном шлюзе (README).",
+  "backup.ack": "Это копирует базу данных плагина в backups/ в {dir}; хранятся пять последних копий. Восстановление — это копирование файла при остановленном шлюзе (README).",
   "view.group": "Показать план как",
   "view.graph": "Граф",
   "view.list": "Список",
@@ -5550,13 +5712,13 @@ var ru = {
   "template.name": "Название шаблона",
   "template.description": "Для чего он (необязательно)",
   "template.nameRequired": "Сначала дайте шаблону название",
-  "template.ack.save": "Я понимаю, что это сохраняет граф плана как шаблон «{name}» (файл в папке данных плагина).",
+  "template.ack.save": "Это сохраняет граф плана как шаблон «{name}» (файл в папке данных плагина).",
   "template.pick": "Начать с шаблона",
   "template.none": "— нет: написать граф самостоятельно —",
   "template.builtin": "{name} (встроенный)",
   "template.noDescription": "Нет описания.",
   "template.delete": "Удалить этот шаблон",
-  "template.ack.delete": "Я понимаю, что это окончательно удаляет шаблон «{name}»; планы, созданные из него, остаются как есть.",
+  "template.ack.delete": "Шаблон «{name}» будет удалён окончательно. Планы, созданные из него, останутся как есть.",
   "first.title": "Первые шаги",
   "first.count": "Готово: {done} из {of}",
   "first.intro": "Что нужно оркестратору, прежде чем он сможет планировать и строить, — прочитано из этого бота, ничего не нужно вводить дважды. Стрелка отмечает следующий шаг.",
@@ -5654,8 +5816,8 @@ var ru = {
   "emergency.hint": "Приостановить все открытые планы сразу — только наши следующие шаги; Hermes продолжает запускать то, что готово",
   "emergency.title": "Аварийная остановка",
   "emergency.scope": "Это запрещает оркестратору создавать или изменять работу в Kanban сразу для всех открытых планов. Это не мешает диспетчеру Hermes запускать уже готовые карточки, а работающие исполнители завершают свой текущий ход — чтобы остановить одного сейчас, откройте его сеанс из инспектора узла и остановите его там.",
-  "emergency.ack.stop": "Я понимаю, что это сейчас приостанавливает все открытые планы (всего: {count}) и что готовые карточки и работающие исполнители этим не останавливаются.",
-  "emergency.ack.resume": "Я понимаю, что это возобновляет планы, приостановленные аварийной остановкой (всего: {count}), каждый — в прежнем статусе; планы, которые я приостановил сам, остаются приостановленными.",
+  "emergency.ack.stop": "Это сейчас приостанавливает все открытые планы (всего: {count}). Готовые карточки и работающие исполнители этим не останавливаются.",
+  "emergency.ack.resume": "Это возобновляет планы, приостановленные аварийной остановкой (всего: {count}), каждый — в прежнем статусе; планы, которые вы приостановили сами, остаются приостановленными.",
   // ── tabs ────────────────────────────────────────────────────────────────────
   "tab.graph": "Рабочий процесс",
   "tab.board": "Доска и импорт",
@@ -5705,7 +5867,7 @@ var ru = {
   "step.instructNoCard": "Пока шаг не запущен, писать некуда.",
   "step.instructPlaceholder": "Что исполнитель должен сделать или знать?",
   "step.instructEmpty": "Сначала напишите указание.",
-  "step.instructAck": "Я понимаю, что мой текст будет добавлен комментарием к карточке {task}, где {agent} прочтёт его на следующем ходе; шаг не останавливается и не перезапускается.",
+  "step.instructAck": "Ваш текст будет добавлен комментарием к карточке {task}, где {agent} прочтёт его на следующем ходе; шаг не останавливается и не перезапускается.",
   "step.details": "Технические подробности",
   "inspector.noNode": "Узел не выбран. Нажмите на узел в графе, чтобы увидеть, что он делает.",
   "inspector.assignee": "Исполнитель",
@@ -5758,8 +5920,8 @@ var ru = {
   "policy.current": "действующая автономия (перечитано): {mode}",
   "policy.noWorkflow": "рабочий процесс не выбран — автономия задаётся для каждого рабочего процесса",
   "policy.noChange": "сначала измените режим или лимит; отправка уже действующих значений лишь добавит строку аудита",
-  "policy.send": "Отправить policy_set ({mode})",
-  "policy.ack": "Я понимаю, что это меняет то, что {plugin} может делать, не спрашивая меня снова: с «{from}» на «{to}». Это не может дать разрешений, которые не даёт сам Hermes, и никогда не позволяет агенту повысить собственную автономию.",
+  "policy.send": "Применить",
+  "policy.ack": "Это меняет то, что {plugin} может делать, не спрашивая вас снова: с «{from}» на «{to}». Это не может дать разрешений, которые не даёт сам Hermes, и никогда не позволяет агенту повысить собственную автономию.",
   "policy.mode.manual": "Вручную — спрашивать перед каждым шагом",
   "policy.mode.assisted": "С помощью — действовать, затем сообщать, чтобы я мог наложить вето",
   "policy.mode.autonomous": "Автономно — действовать в пределах ограничений выше",
@@ -5795,19 +5957,19 @@ var ru = {
   "create.title": "Название (необязательно)",
   "create.graph": "План в формате JSON — узлы и рёбра",
   "create.noKey": "нужен ключ: по нему этот рабочий процесс находится снова",
-  "create.send": "Отправить define_workflow",
-  "create.ack": "Я понимаю, что это сохраняет план в собственной базе данных этого плагина. Это не создаёт задачу Kanban, не запускает агента и не затрагивает репозиторий — создание задач является отдельным, отдельно подтверждаемым шагом.",
+  "create.send": "Сохранить план",
+  "create.ack": "Это сохраняет план в собственной базе данных этого плагина. Это не создаёт задачу Kanban, не запускает агента и не затрагивает репозиторий — создание задач является отдельным, отдельно подтверждаемым шагом.",
   "create.invalid": "План не отправлен: {error}",
   "create.none": "В собственной базе данных этого плагина пока нет рабочих процессов. Здесь ничего не подделано: граф, инспектор и отчёт проверки остаются пустыми, пока не сохранена ревизия.",
   "create.close": "Закрыть",
   // ── import a board ──────────────────────────────────────────────────────────
-  "import.send": "Отправить import_board",
-  "import.ack": "Я понимаю, что это принимает просматриваемую доску как рабочий процесс этого плагина. Доска читается только для чтения, а записываются только наши собственные строки — никакая задача Kanban не создаётся, не изменяется и не переназначается, и ничего не запускается.",
+  "import.send": "Принять эту доску как план",
+  "import.ack": "Это принимает доску, которую вы просматриваете, как рабочий процесс этого плагина. Доска читается только для чтения, а записываются только наши собственные строки — никакая задача Kanban не создаётся, не изменяется и не переназначается, и ничего не запускается.",
   "import.blocked": "в предпросмотре есть ошибки проверки, поэтому импорт сохранил бы план, который не может стартовать: исправьте доску или выберите другую",
   // ── assign an agent ─────────────────────────────────────────────────────────
-  "assign.title": "Запись · assign_agent",
-  "assign.send": "Отправить assign_agent",
-  "assign.ack": "Я понимаю, что это записывает «{agent}» как агента для узла «{node}». Записывается только наша собственная строка — задача Kanban не создаётся, ничего не запускается и никаких разрешений не выдаётся.",
+  "assign.title": "Назначить бота",
+  "assign.send": "Назначить",
+  "assign.ack": "Это записывает «{agent}» как агента для узла «{node}». Записывается только наша собственная строка — задача Kanban не создаётся, ничего не запускается и никаких разрешений не выдаётся.",
   "assign.pick": "выберите профиль из списка выше: бэкенд считает этот выбор выбором пользователя, а без него нет подтверждения выбора",
   "assign.bound": "этот узел уже привязан к задаче Kanban; в Hermes нет инструмента переназначения, поэтому исполнитель был зафиксирован при создании",
   "assign.same": "это уже исполнитель этого узла",
@@ -5824,13 +5986,13 @@ var ru = {
   "project.exportFailed": "Ошибка экспорта: {error}",
   "project.duplicate": "Дублировать",
   "project.copyName": "{name} (копия)",
-  "project.ack.duplicate": "Я понимаю, что это создаёт новый проект «{to}» с копиями планов проекта «{name}» (всего: {count}); копии начинают как черновики в режиме «Вручную», без карточек Kanban.",
+  "project.ack.duplicate": "Это создаёт новый проект «{to}» с копиями планов проекта «{name}» (всего: {count}); копии начинают как черновики в режиме «Вручную», без карточек Kanban.",
   "project.import": "Импорт",
   "project.importPick": "Импортировать проект из файла экспорта",
   "project.importPreview": "Планов: {plans}, ревизий: {revisions} — из {file}",
   "project.importLeavesOut": "Файл никогда не переносит: карточки Kanban (импортированный план начинает без привязки), автономию (каждый план начинает в режиме «Вручную»), события, элементы «Требует внимания» и запуски планирования.",
   "project.importInvalid": "Этот файл нельзя импортировать: {reason}",
-  "project.ack.import": "Я понимаю, что это создаёт проект «{to}» с планами из этого файла (всего: {plans}); они начинают как черновики в режиме «Вручную», без карточек Kanban.",
+  "project.ack.import": "Это создаёт проект «{to}» с планами из этого файла (всего: {plans}); они начинают как черновики в режиме «Вручную», без карточек Kanban.",
   "project.importClose": "Закрыть",
   "project.search": "Поиск проектов",
   "project.searchPlaceholder": "Поиск по названию, цели или id",
@@ -5838,7 +6000,7 @@ var ru = {
   "project.searchNone": "Нет проектов, соответствующих «{query}».",
   "project.name": "Название",
   "project.goal": "Что нужно построить? (достаточно одного-двух предложений; планировщик это прочитает)",
-  "project.ack.createAndPlan": "Я понимаю, что это открывает проект в собственной базе данных этого плагина и — поскольку в Настройках включено «Планировать автоматически» — сразу запускает сеанс агента Hermes, который планирует его на моей настроенной модели, что может расходовать токены.",
+  "project.ack.createAndPlan": "Это открывает проект в собственной базе данных этого плагина и — поскольку в Настройках включено «Планировать автоматически» — сразу запускает сеанс агента Hermes, который планирует его на вашей настроенной модели, что может расходовать токены.",
   "skew.backendBehind": "Обновлено, но ещё не активно: эта панель v{pane}, а шлюз всё ещё запускает бэкенд v{backend}. Перезапустите шлюз (`hermes gateway restart`) и обновите эту вкладку; до тех пор всё, что новее v{backend}, — настройки, планирование, прогресс проекта — недоступно или показано как неизвестное.",
   "skew.paneBehind": "Эта панель (v{pane}) старее бэкенда, который запускает шлюз (v{backend}). Обновите эту вкладку, чтобы приложение подхватило установленную панель.",
   "scope.profile": "профиль: {profile}",
@@ -5854,15 +6016,43 @@ var ru = {
   "control.alreadyPaused": "этот рабочий процесс уже приостановлен",
   "control.alreadyRunning": "этот рабочий процесс не приостановлен",
   "confirm.sending": "отправка…",
-  "confirm.tickFirst": "сначала отметьте строку выше",
+  "emergency.do.stop": "Остановить все планы",
+  "emergency.do.resume": "Возобновить остановленные планы",
+  "advisor.job.create": "Создать проверку по расписанию",
+  "project.importDo": "Импортировать проект",
+  "project.createDo": "Создать проект",
+  "project.createAndPlanDo": "Создать и спланировать",
+  "project.confirm.archive": "Архивировать «{name}»?",
+  "project.confirm.restore": "Вернуть «{name}» в список?",
+  "project.confirm.delete": "Удалить проект «{name}»?",
+  "settings.resetDo": "Сбросить",
+  "verdict.save": "Сохранить вердикт",
+  "task.createDo": "Создать карточку",
+  "handoff.do.comment": "Опубликовать комментарий",
+  "handoff.do.link": "Связать карточки",
+  "handoff.do.review": "Отправить на ревью",
+  "handoff.do.unblock": "Разблокировать",
+  "pause.effect.pause": "Оркестратор перестаёт создавать и изменять работу в Kanban для «{name}». Диспетчер Hermes НЕ останавливается: уже готовые карточки по-прежнему передаются исполнителям.",
+  "pause.effect.resume": "Оркестратор снова может создавать и изменять работу в Kanban для «{name}». Статус возвращается к «выполняется» (или «проверен», если ревизии нет); он не угадывает, каким был статус до паузы, — источник правды о работе — доска.",
+  "retry.do": "Повторить",
+  "attention.replyDo": "Отправить ответ",
+  "template.confirmDelete": "Удалить шаблон «{name}»?",
+  "confirm.delete": "Удалить",
+  "template.saveDo": "Сохранить шаблон",
+  "confirm.title": "{action}?",
+  "confirm.cancel": "Отмена",
+  "view.label": "Вид",
+  "view.hint": "Простой вид показывает то, что нужно для планирования и отслеживания работы; Экспертный добавляет версии, журнал событий, хеши ревизий, импорт доски, сеансы и редактор JSON.",
+  "view.simple": "Простой",
+  "view.expert": "Экспертный",
+  "task.section": "Создать карточку для этого шага",
+  "handoff.section": "Работа с карточкой",
   "log.pause": "Задержать",
   "log.pauseHint": "Не читать новые события, пока вы снова не включите реальное время",
   "log.resume": "В реальном времени",
   "log.resumeHint": "Снова читать новые события",
   "status.readFailed": "Не удалось прочитать статус — {error}",
-  "pane.intro": "Планируйте и отслеживайте работу, которую несколько агентов выполняют вместе. Проект содержит планы; план — это граф рабочего процесса, узлы-задачи которого становятся задачами Kanban. Любая запись здесь — создание проекта или задачи, передача работы, ответ на элемент «Требует внимания», пауза, возобновление, завершение, изменение настройки, запуск агента планирования — требует отмеченной строки, описывающей, что она делает. Ничего не запускается за вашей спиной: когда выполняется задача, решает собственный диспетчер Hermes. Значки выше показывают, откуда читает каждое представление.",
-  "send.verb": "Отправить {verb}",
-  "write.title": "Запись · {verb}",
+  "pane.intro": "Планируйте и отслеживайте работу, которую несколько агентов выполняют вместе. Проект содержит планы; план — это граф рабочего процесса, шаги которого становятся карточками Kanban. Перед любой записью — проекта или карточки, передачи работы, ответа, паузы, возобновления, завершения плана, настройки, агента планирования — небольшое окно сообщает, что произойдёт, и ждёт вашего подтверждения. Ничего не запускается за вашей спиной: когда выполняется карточка, решает собственный диспетчер Hermes. Экспертный вид (вверху справа) показывает, откуда читает каждое представление.",
   "row.transport": "транспорт",
   "row.policy": "политика",
   "row.tasks": "задачи",
@@ -5985,7 +6175,7 @@ var ru = {
   "task.createBlurb": "Создаёт одну задачу Kanban на доске, к которой закреплён этот рабочий процесс ({workflow}). В Hermes нет инструмента переназначения, поэтому выбранный здесь исполнитель фиксируется при создании.",
   "task.assigneeFromList": "Исполнитель (из списка агентов)",
   "task.assigneeLoading": "Исполнитель (список агентов ещё не загружен)",
-  "task.createAck": "Я понимаю, что это создаёт на доске реальную задачу Kanban для узла «{node}», назначенную {assignee}, — фиксированно при создании, поскольку Hermes не умеет переназначать, — и что когда она выполняется, решает диспетчер Hermes, а не этот плагин.",
+  "task.createAck": "Это создаёт на доске реальную задачу Kanban для узла «{node}», назначенную {assignee}, — фиксированно при создании, поскольку Hermes не умеет переназначать. Когда она выполняется, решает диспетчер Hermes, а не этот плагин.",
   "handoff.kind.comment": "комментарий",
   "handoff.kind.link": "связь",
   "handoff.kind.review": "ревью",
@@ -6006,11 +6196,11 @@ var ru = {
   "handoff.parentLabel": "Родительская задача (входящие рёбра этого узла в ревизии {revision})",
   "handoff.unboundParents": "У этого узла есть входящие рёбра от {nodes}, но ни один из этих узлов не привязан к задаче Kanban этого рабочего процесса, поэтому связывать не с чем. Сначала создайте или импортируйте этого родителя.",
   "handoff.targetFallback": "задача, привязанная к {node}",
-  "handoff.ack.comment": "Я понимаю, что это публикует текст выше как комментарий к задаче Kanban {target} — его увидит любой, кто читает эту задачу, и отсюда его нельзя отозвать.",
-  "handoff.ack.link": "Я понимаю, что это связывает задачу Kanban {parent} как РОДИТЕЛЯ {target}, поэтому доска удерживает {target}, пока она не выполнена, — зависимость, которую теперь ждёт другая работа.",
-  "handoff.ack.review": "Я понимаю, что это переводит задачу Kanban {target} на ревью, а это запись, которую видит другой профиль.",
-  "handoff.ack.reviewTo": "Я понимаю, что это переводит задачу Kanban {target} на ревью и переназначает её {reviewer}, а это запись, которую видит другой профиль.",
-  "handoff.ack.unblock": "Я понимаю, что это разблокирует задачу Kanban {target} на доске, делая её доступной для диспетчера Hermes.",
+  "handoff.ack.comment": "Текст выше будет опубликован как комментарий к задаче Kanban {target} — его увидит любой, кто читает эту задачу, и отсюда его нельзя отозвать.",
+  "handoff.ack.link": "Это связывает задачу Kanban {parent} как РОДИТЕЛЯ {target}, поэтому доска удерживает {target}, пока она не выполнена, — зависимость, которую теперь ждёт другая работа.",
+  "handoff.ack.review": "Это переводит задачу Kanban {target} на ревью, а это запись, которую видит другой профиль.",
+  "handoff.ack.reviewTo": "Это переводит задачу Kanban {target} на ревью и переназначает её {reviewer}, а это запись, которую видит другой профиль.",
+  "handoff.ack.unblock": "Это разблокирует задачу Kanban {target} на доске, делая её доступной для диспетчера Hermes.",
   "sessions.focusedMark": "(в фокусе)",
   "sessions.thisMark": "(этот)",
   "sessions.ids": "id сеансов: {count}",
@@ -6022,12 +6212,12 @@ var ru = {
   "question.title": "Worker спрашивает · {step}",
   "question.onCard": "Вопрос на карточке {task}: её worker работал в боте без этого плагина, поэтому текст есть только на карточке.",
   "question.answerLabel": "Ваш ответ — уйдёт на карточку {task}",
-  "question.ack": "Я понимаю, что мой ответ будет опубликован комментарием на карточке {task} и карточка продолжит работу, чтобы {agent} прочитал его и продолжил.",
-  "attention.replyAckContinue": "Я понимаю, что мой ответ будет опубликован комментарием на карточке {task} и карточка продолжит работу — до этого она ждёт человека (элемент #{id}).",
+  "question.ack": "Ваш ответ будет опубликован комментарием на карточке {task}, и карточка продолжит работу, чтобы {agent} прочитал его и продолжил.",
+  "attention.replyAckContinue": "Ваш ответ будет опубликован комментарием на карточке {task}, и карточка продолжит работу — до этого она ждёт человека (элемент #{id}).",
   "next.question": "{step} задаёт вам вопрос — ответьте в Needs Attention",
   "notify.question": "Worker задаёт вам вопрос",
   "notify.questionOnCard": "вопрос на карточке",
-  "attention.replyAck": "Я понимаю, что это публикует текст выше как комментарий к задаче Kanban {task} и отмечает элемент внимания #{id} решённым. Какой исполнитель прочитает этот комментарий, решает хост, а не этот плагин, и комментарий появляется от имени хоста.",
+  "attention.replyAck": "Текст выше будет опубликован как комментарий к задаче Kanban {task}, а элемент внимания #{id} будет отмечен решённым. Какой исполнитель прочитает этот комментарий, решает хост, а не этот плагин, и комментарий появляется от имени хоста.",
   "attention.filter.open": "открытые",
   "attention.filter.resolved": "решённые",
   "attention.filter.dismissed": "отклонённые",
@@ -6153,9 +6343,8 @@ var ru = {
   "agent.openFailed": "Не удалось открыть сеанс: {error}",
   "project.showPlan": "Показать план: {title} ({done}/{planned})",
   "plan.button": "Спланировать и построить",
-  "plan.send": "Отправить project_plan_start",
   "plan.running": "Передача брифа новому сеансу агента…",
-  "plan.ack": "Я понимаю, что это открывает новый сеанс агента Hermes в этом профиле и отправляет ему бриф для «{name}». Он работает на моей настроенной модели и может расходовать токены. Агент планирует с помощью инструментов оркестратора; может ли он также сам запускать задачи или исправлять проблемы, решает автономия проекта (вкладка «Настройки»), и политика это обеспечивает.",
+  "plan.ack": "Это открывает новый сеанс агента Hermes в этом профиле и отправляет ему бриф для «{name}». Он работает на вашей настроенной модели и может расходовать токены. Агент планирует с помощью инструментов оркестратора; может ли он также сам запускать задачи или исправлять проблемы, решает автономия проекта (вкладка «Настройки»), и политика это обеспечивает.",
   "plan.ok": "Бриф ушёл в сеанс {session}. Агент сейчас планирует: его план появится под этим проектом и на вкладке «Граф», а его вопросы — в том сеансе.",
   "plan.failed": "Планирование не началось (этап: {stage}): {error}",
   "plan.needsGoal": "сначала добавьте описание: планировщику нужно знать, что строить",
@@ -6166,23 +6355,23 @@ var ru = {
   "project.delete": "Удалить",
   "project.close": "Закрыть",
   "project.nameRequired": "проекту нужно название",
-  "project.ack.create": "Я понимаю, что это открывает проект в собственной базе данных этого плагина. Он содержит планы; он не создаёт задач Kanban и не затрагивает репозиторий.",
-  "project.ack.archive": "Я понимаю, что это только скрывает «{name}» из списка. Ничего не удаляется — его планы (всего: {count}) остаются точно там, где они есть.",
-  "project.ack.restore": "Я понимаю, что это возвращает «{name}» в список.",
-  "project.ack.delete": "Я понимаю, что это удаляет проект «{name}» из базы данных этого плагина вместе с его собственными настройками проекта и записями планирования. Его планы НЕ удаляются — они сохраняются и лишь отвязываются. Никакая задача Kanban, файл, сеанс Hermes или профиль агента не затрагиваются.",
-  "project.ack.rename": "Я понимаю, что это переименовывает проект «{name}» в «{to}». Меняется только его название; его планы, их ревизии и все задачи Kanban остаются точно такими, как есть.",
+  "project.ack.create": "Это открывает проект в собственной базе данных этого плагина. Он содержит планы; он не создаёт задач Kanban и не затрагивает репозиторий.",
+  "project.ack.archive": "Это только скрывает «{name}» из списка. Ничего не удаляется — его планы (всего: {count}) остаются точно там, где они есть.",
+  "project.ack.restore": "Это возвращает «{name}» в список.",
+  "project.ack.delete": "Проект «{name}» будет удалён из базы данных этого плагина вместе с его собственными настройками проекта и записями планирования. Его планы НЕ удаляются — они сохраняются и лишь отвязываются. Никакая задача Kanban, файл, сеанс Hermes или профиль агента не затрагиваются.",
+  "project.ack.rename": "Это переименовывает проект «{name}» в «{to}». Меняется только его название; его планы, их ревизии и все задачи Kanban остаются точно такими, как есть.",
   "project.renameSame": "это уже название проекта",
   "project.link": "Связать план",
   "project.unlink": "Отвязать",
   "project.pickWorkflow": "план для связи",
   "project.noWorkflows": "планов пока нет — сначала создайте план на вкладке «Граф», затем добавьте его сюда",
-  "project.ack.link": "Я понимаю, что это помещает «{plan}» в «{project}». Меняется одна строка связи; план и все задачи Kanban остаются точно такими, как есть.",
-  "project.ack.unlink": "Я понимаю, что это убирает «{plan}» из «{project}». Сам план не затрагивается — удаляется только связь.",
+  "project.ack.link": "Это помещает «{plan}» в «{project}». Меняется одна строка связи; план и все задачи Kanban остаются точно такими, как есть.",
+  "project.ack.unlink": "Это убирает «{plan}» из «{project}». Сам план не затрагивается — удаляется только связь.",
   // ── completing a workflow ───────────────────────────────────────────────────
   "complete.noWorkflow": "рабочий процесс не выбран — завершение выполняется для каждого рабочего процесса",
   "complete.status": "статус (перечитано): {status}",
   "complete.alreadyDone": "этот рабочий процесс уже значится завершённым",
-  "complete.send": "Отправить workflow_complete",
+  "complete.send": "Завершить план",
   "verdict.title": "Результат верный?",
   "verdict.none": "Вердикта пока нет. План не считается проверенным, пока это не скажет человек.",
   "verdict.nowAccepted": "Принято пользователем {who} для ревизии {rev} ({at}).",
@@ -6192,8 +6381,8 @@ var ru = {
   "verdict.note": "Что нужно изменить",
   "verdict.notePlaceholder": "Чего не хватает или что не так в результате?",
   "verdict.needNote": "Сначала укажите, что нужно изменить.",
-  "verdict.ackAccept": "Я понимаю, что это фиксирует как моё заявление, что результат этой ревизии верен. Собственной проверки не выполняется.",
-  "verdict.ackChanges": "Я понимаю, что это фиксирует как моё заявление, что результату нужны описанные изменения. Ничего не перезапускается.",
+  "verdict.ackAccept": "Это фиксирует как ваше заявление, что результат этой ревизии верен. Собственной проверки не выполняется.",
+  "verdict.ackChanges": "Это фиксирует как ваше заявление, что результату нужны описанные вами изменения. Ничего не перезапускается.",
   "report.title": "Итоговый отчёт",
   "report.goal": "Цель: {goal}",
   "report.done": "выполнено шагов: {done}/{total}",
@@ -6209,7 +6398,7 @@ var ru = {
   "report.card": "Карточка",
   "report.note": "Комментарий к вердикту: {note}",
   "report.basis": "Составлено по записям плагина и одному чтению доски; результаты исполнителей — в их карточках.",
-  "complete.ack": "Я понимаю, что это отмечает «{name}» завершённым в собственной колонке статуса этого плагина. Источником правды о работе остаётся Kanban: каждая привязанная карточка, которая по последнему чтению доски ещё не завершена, указывается как пробел, а не скрывается.",
+  "complete.ack": "Это отмечает «{name}» завершённым в собственной колонке статуса этого плагина. Источником правды о работе остаётся Kanban: каждая привязанная карточка, которая по последнему чтению доски ещё не завершена, указывается как пробел, а не скрывается.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}: чтение…",
   "read.failed": "{label}: ошибка чтения — {error}",
@@ -6389,11 +6578,11 @@ var ru = {
   "settings.empty": "(пусто)",
   "settings.change": "Изменить",
   "settings.reset": "Сбросить на {fallback}",
-  "settings.send": "Отправить settings_set",
+  "settings.send": "Сохранить",
   "settings.unchanged": "это уже действующее значение",
   "settings.tooLong": "не более {max} символов",
-  "settings.ack.set": "Я понимаю, что это меняет «{label}» для {scope} с «{from}» на «{to}». Это меняет то, что оркестратор может делать, не спрашивая меня снова, только в проектах оркестратора.",
-  "settings.ack.reset": "Я понимаю, что это удаляет сохранённое значение «{label}» для {scope}; после этого используется {fallback}.",
+  "settings.ack.set": "Это меняет «{label}» для {scope} с «{from}» на «{to}». Это меняет то, что оркестратор может делать, не спрашивая вас снова, только в проектах оркестратора.",
+  "settings.ack.reset": "Это удаляет сохранённое значение «{label}» для {scope}; после этого используется {fallback}.",
   "settings.key.default_autonomy.label": "Автономия для новых планов",
   "settings.key.default_autonomy.summary": "Вручную: агент составляет план, запуск задач требует вашего клика. С помощью: он может запускать задачи и сообщает, чтобы вы могли наложить вето. Автономно: он действует в пределах ограничений политики.",
   "settings.key.auto_plan_on_create.label": "Планировать автоматически при создании проекта",
@@ -6428,21 +6617,21 @@ var zh = {
   "advisor.budget": "此计划的自动恢复：{used} / {cap} · 模式 {mode}",
   "advisor.run": "立即检查",
   "advisor.runHint": "立即运行一次顾问",
-  "advisor.runAck": "我了解这会立即重新读取此计划的看板，为发现的问题打开“需要处理”项，并在计划允许自动重试的地方重试已停止的步骤。",
-  "advisor.runAckAll": "我了解这会立即重新读取每个计划的看板，为发现的问题打开“需要处理”项，并在其计划允许自动重试的地方重试已停止的步骤。",
+  "advisor.runAck": "这会立即重新读取此计划的看板，为发现的问题打开“需要处理”项，并在计划允许自动重试的地方重试已停止的步骤。",
+  "advisor.runAckAll": "这会立即重新读取每个计划的看板，为发现的问题打开“需要处理”项，并在其计划允许自动重试的地方重试已停止的步骤。",
   "advisor.recovered": "{node}：已重试 — {reason}",
   "advisor.held": "{node}：留给你决定 — {reason}",
   "advisor.job.button": "定时运行",
   "advisor.job.hint": "让 Hermes 定时运行此检查",
   "advisor.job.what": "Hermes 可以将同样的检查作为任务 {name}（{schedule}）定时运行。每次运行都是一次智能体回合，因此会使用你的模型。在你开启之前它保持关闭；你可以在 Hermes 的“例行任务”中将其删除。",
   "advisor.job.unavailable": "此 Hermes 不为插件提供安排任务的方式：{detail}",
-  "advisor.job.ack": "我了解这会在 Hermes 中创建定时任务 {name}（{schedule}，每次一个智能体回合）。",
+  "advisor.job.ack": "这会在 Hermes 中创建定时任务 {name}（{schedule}，每次一个智能体回合）。",
   "action.pauseFinished": "此计划已是 {status}：其中已没有可暂停的内容",
   "direction.label": "流向 {arrow}",
   "direction.toRight": "计划从上到下排列 — 改为从左到右显示",
   "direction.toDown": "计划从左到右排列 — 改为从上到下显示",
   "retry.what": "卡片 {task} 多次失败后，Hermes 已停止重试。再次尝试会重置其失败计数，调度器会重新给它尝试机会。",
-  "retry.ack": "我了解这会解除卡片 {task} 的阻塞，使步骤 {node} 再次被尝试；这会计入此计划的恢复预算。",
+  "retry.ack": "这会解除卡片 {task} 的阻塞，使步骤 {node} 再次被尝试；这会计入此计划的恢复预算。",
   "replay.boardGap": "无法读取看板的尝试记录（{gap}）；此处仅显示本插件的日志。",
   "view.col.started": "开始于",
   "view.col.duration": "耗时",
@@ -6450,7 +6639,7 @@ var zh = {
   "view.timesBasis": "“开始于”和“耗时”来自看板：从卡片首次被认领到完成，包括重试。没有卡片的步骤则没有这些数据。",
   "backup.button": "立即备份",
   "backup.hint": "立即将插件的数据库复制到其备份文件夹",
-  "backup.ack": "我了解这会将插件的数据库复制到 {dir} 下的 backups/ 中；保留最新的五份副本。恢复方法是在网关停止时复制文件（见 README）。",
+  "backup.ack": "这会将插件的数据库复制到 {dir} 下的 backups/ 中；保留最新的五份副本。恢复方法是在网关停止时复制文件（见 README）。",
   "view.group": "计划显示为",
   "view.graph": "图",
   "view.list": "列表",
@@ -6469,13 +6658,13 @@ var zh = {
   "template.name": "模板名称",
   "template.description": "用途（可选）",
   "template.nameRequired": "请先为模板命名",
-  "template.ack.save": "我了解这会将计划的图保存为模板“{name}”（插件数据文件夹中的一个文件）。",
+  "template.ack.save": "这会将计划的图保存为模板“{name}”（插件数据文件夹中的一个文件）。",
   "template.pick": "从模板开始",
   "template.none": "— 无：自己编写图 —",
   "template.builtin": "{name}（内置）",
   "template.noDescription": "无描述。",
   "template.delete": "删除此模板",
-  "template.ack.delete": "我了解这会永久删除模板“{name}”；基于它创建的计划保持不变。",
+  "template.ack.delete": "模板“{name}”将被永久删除。基于它创建的计划保持不变。",
   "first.title": "入门步骤",
   "first.count": "已就绪 {done} / {of}",
   "first.intro": "编排器在规划和构建之前需要的条件 — 从此机器人读取，无需重复填写。箭头标出下一步。",
@@ -6573,8 +6762,8 @@ var zh = {
   "emergency.hint": "一次暂停所有未结束的计划 — 仅限我们的后续步骤；Hermes 仍会调度已就绪的内容",
   "emergency.title": "紧急停止",
   "emergency.scope": "这会让编排器同时停止为所有未结束的计划创建或更改 Kanban 工作。它不会阻止 Hermes 的调度器启动已就绪的卡片，正在运行的 worker 会完成当前轮次 — 若要立即停止某个 worker，请从节点检查器打开其会话并在那里停止。",
-  "emergency.ack.stop": "我了解这会立即暂停全部 {count} 个未结束的计划，并且已就绪的卡片和正在运行的 worker 不会因此停止。",
-  "emergency.ack.resume": "我了解这会恢复被紧急停止暂停的 {count} 个计划，各自回到原来的状态；我自己暂停的计划保持暂停。",
+  "emergency.ack.stop": "这会立即暂停全部 {count} 个未结束的计划。已就绪的卡片和正在运行的 worker 不会因此停止。",
+  "emergency.ack.resume": "这会恢复被紧急停止暂停的 {count} 个计划，各自回到原来的状态；你自己暂停的计划保持暂停。",
   // ── tabs ────────────────────────────────────────────────────────────────────
   "tab.graph": "工作流",
   "tab.board": "看板与导入",
@@ -6624,7 +6813,7 @@ var zh = {
   "step.instructNoCard": "步骤开始前没有可写入的卡片。",
   "step.instructPlaceholder": "工作者应做什么或了解什么？",
   "step.instructEmpty": "请先写下指令。",
-  "step.instructAck": "我了解这会将我的文字作为评论添加到卡片 {task}，{agent} 会在下一轮读取；不会停止或重新启动该步骤。",
+  "step.instructAck": "你的文字将作为评论添加到卡片 {task}，{agent} 会在下一轮读取；不会停止或重新启动该步骤。",
   "step.details": "技术细节",
   "inspector.noNode": "未选择节点。点击图中的节点以查看其正在做什么。",
   "inspector.assignee": "负责人",
@@ -6677,8 +6866,8 @@ var zh = {
   "policy.current": "生效的自主度（重新读取）：{mode}",
   "policy.noWorkflow": "未选择工作流 — 自主度按工作流设置",
   "policy.noChange": "请先更改模式或某个限制；发送当前已生效的设置只会写入一条审计记录",
-  "policy.send": "发送 policy_set（{mode}）",
-  "policy.ack": "我了解这会更改 {plugin} 无需再次询问我即可执行的操作范围：从“{from}”改为“{to}”。它无法授予 Hermes 本身不给予的权限，也绝不允许智能体提升自己的自主度。",
+  "policy.send": "应用",
+  "policy.ack": "这会更改 {plugin} 无需再次询问你即可执行的操作范围：从“{from}”改为“{to}”。它无法授予 Hermes 本身不给予的权限，也绝不允许智能体提升自己的自主度。",
   "policy.mode.manual": "手动 — 每一步前都询问",
   "policy.mode.assisted": "辅助 — 先执行，再报告以便我否决",
   "policy.mode.autonomous": "自主 — 在上述限制内执行",
@@ -6714,19 +6903,19 @@ var zh = {
   "create.title": "标题（可选）",
   "create.graph": "以 JSON 表示的计划 — 节点和边",
   "create.noKey": "必须填写键：它是再次找到此工作流的方式",
-  "create.send": "发送 define_workflow",
-  "create.ack": "我了解这会在本插件自己的数据库中保存一个计划。它不会创建 Kanban 任务、不会启动智能体，也不会触及任何仓库 — 创建任务是单独的、需单独确认的步骤。",
+  "create.send": "保存计划",
+  "create.ack": "这会在本插件自己的数据库中保存一个计划。它不会创建 Kanban 任务、不会启动智能体，也不会触及任何仓库 — 创建任务是单独的、需单独确认的步骤。",
   "create.invalid": "计划未发送：{error}",
   "create.none": "本插件自己的数据库中尚无工作流。这里没有任何伪造内容：在保存修订版之前，图、检查器和验证报告都保持为空。",
   "create.close": "关闭",
   // ── import a board ──────────────────────────────────────────────────────────
-  "import.send": "发送 import_board",
-  "import.ack": "我了解这会将我正在查看的看板接管为本插件的一个工作流。它以只读方式读取该看板，只写入我们自己的记录 — 不会创建、编辑或重新分配任何 Kanban 任务，也不会启动任何内容。",
+  "import.send": "将此看板接管为计划",
+  "import.ack": "这会将你正在查看的看板接管为本插件的一个工作流。它以只读方式读取该看板，只写入我们自己的记录 — 不会创建、编辑或重新分配任何 Kanban 任务，也不会启动任何内容。",
   "import.blocked": "预览中有验证器错误，导入会保存一个无法启动的计划：请修复看板或选择另一个",
   // ── assign an agent ─────────────────────────────────────────────────────────
-  "assign.title": "写入 · assign_agent",
-  "assign.send": "发送 assign_agent",
-  "assign.ack": "我了解这会将“{agent}”记录为节点“{node}”的智能体。它只写入我们自己的记录 — 不会创建 Kanban 任务、不会启动任何内容，也不会授予任何权限。",
+  "assign.title": "分配机器人",
+  "assign.send": "分配",
+  "assign.ack": "这会将“{agent}”记录为节点“{node}”的智能体。它只写入我们自己的记录 — 不会创建 Kanban 任务、不会启动任何内容，也不会授予任何权限。",
   "assign.pick": "请从上方列表中选择一个配置档案：后端将该选择视为用户的选择，没有它就没有选择的证据",
   "assign.bound": "此节点已绑定到一个 Kanban 任务；Hermes 没有重新分配工具，因此负责人在创建时已固定",
   "assign.same": "这已经是此节点的负责人",
@@ -6743,13 +6932,13 @@ var zh = {
   "project.exportFailed": "导出失败：{error}",
   "project.duplicate": "复制",
   "project.copyName": "{name}（副本）",
-  "project.ack.duplicate": "我了解这会创建一个新项目“{to}”，其中包含“{name}”的 {count} 个计划的副本；副本以“手动”模式下的草稿开始，没有 Kanban 卡片。",
+  "project.ack.duplicate": "这会创建一个新项目“{to}”，其中包含“{name}”的 {count} 个计划的副本；副本以“手动”模式下的草稿开始，没有 Kanban 卡片。",
   "project.import": "导入",
   "project.importPick": "从导出文件导入项目",
   "project.importPreview": "来自 {file} 的 {plans} 个计划，共 {revisions} 个修订版",
   "project.importLeavesOut": "文件从不携带：Kanban 卡片（导入的计划以未绑定状态开始）、自主度（每个计划都以“手动”开始）、事件、“需要处理”事项和规划运行。",
   "project.importInvalid": "此文件无法导入：{reason}",
-  "project.ack.import": "我了解这会根据此文件创建项目“{to}”，包含 {plans} 个计划；它们以“手动”模式下的草稿开始，没有 Kanban 卡片。",
+  "project.ack.import": "这会根据此文件创建项目“{to}”，包含 {plans} 个计划；它们以“手动”模式下的草稿开始，没有 Kanban 卡片。",
   "project.importClose": "关闭",
   "project.search": "搜索项目",
   "project.searchPlaceholder": "按名称、目标或 ID 搜索",
@@ -6757,7 +6946,7 @@ var zh = {
   "project.searchNone": "没有项目匹配“{query}”。",
   "project.name": "名称",
   "project.goal": "要构建什么？（一两句话即可；规划者会阅读它）",
-  "project.ack.createAndPlan": "我了解这会在本插件自己的数据库中创建一个项目，并且 — 由于“设置”中开启了“自动规划” — 会立即启动一个 Hermes 智能体会话，使用我配置的模型对其进行规划，这可能会消耗 token。",
+  "project.ack.createAndPlan": "这会在本插件自己的数据库中创建一个项目，并且 — 由于“设置”中开启了“自动规划” — 会立即启动一个 Hermes 智能体会话，使用你配置的模型对其进行规划，这可能会消耗 token。",
   "skew.backendBehind": "已更新，但尚未生效：此面板为 v{pane}，而网关仍在运行后端 v{backend}。请重启网关（`hermes gateway restart`）并重新加载此标签页；在此之前，任何比 v{backend} 更新的内容 — 设置、规划、项目进度 — 均不可用或显示为未知。",
   "skew.paneBehind": "此面板（v{pane}）比网关运行的后端（v{backend}）旧。请重新加载此标签页，让应用载入已安装的面板。",
   "scope.profile": "配置档案：{profile}",
@@ -6773,15 +6962,43 @@ var zh = {
   "control.alreadyPaused": "此工作流已暂停",
   "control.alreadyRunning": "此工作流未暂停",
   "confirm.sending": "发送中…",
-  "confirm.tickFirst": "请先勾选上面这一行",
+  "emergency.do.stop": "停止所有计划",
+  "emergency.do.resume": "恢复已停止的计划",
+  "advisor.job.create": "创建定时检查",
+  "project.importDo": "导入项目",
+  "project.createDo": "创建项目",
+  "project.createAndPlanDo": "创建并规划",
+  "project.confirm.archive": "归档“{name}”？",
+  "project.confirm.restore": "将“{name}”放回列表？",
+  "project.confirm.delete": "删除项目“{name}”？",
+  "settings.resetDo": "重置",
+  "verdict.save": "保存评定",
+  "task.createDo": "创建卡片",
+  "handoff.do.comment": "发表评论",
+  "handoff.do.link": "链接卡片",
+  "handoff.do.review": "提交审阅",
+  "handoff.do.unblock": "解除阻塞",
+  "pause.effect.pause": "编排器将停止为“{name}”创建或更改 Kanban 工作。Hermes 的调度器不会停止：已就绪的卡片仍会继续交给 worker。",
+  "pause.effect.resume": "编排器可以再次为“{name}”创建和更改 Kanban 工作。状态将回到“运行中”（如果没有修订版则为“已验证”）；它不会猜测暂停前的状态 — 看板才是工作的真实依据。",
+  "retry.do": "重试",
+  "attention.replyDo": "发送回答",
+  "template.confirmDelete": "删除模板“{name}”？",
+  "confirm.delete": "删除",
+  "template.saveDo": "保存模板",
+  "confirm.title": "{action}？",
+  "confirm.cancel": "取消",
+  "view.label": "视图",
+  "view.hint": "简洁视图显示规划和跟进工作所需的内容；专家视图还会显示版本、事件日志、修订哈希、看板导入、会话和 JSON 编辑器。",
+  "view.simple": "简洁",
+  "view.expert": "专家",
+  "task.section": "为此步骤创建卡片",
+  "handoff.section": "处理卡片",
   "log.pause": "保持",
   "log.pauseHint": "停止读取新事件，直到你再次切换为实时",
   "log.resume": "切换为实时",
   "log.resumeHint": "重新读取新事件",
   "status.readFailed": "状态读取失败 — {error}",
-  "pane.intro": "规划并跟进由多个智能体协作完成的工作。项目包含计划；计划是一张工作流图，其中的任务节点会成为 Kanban 任务。这里的每次写入 — 创建项目或任务、移交工作、回复“需要处理”事项、暂停、恢复、完成、更改设置、启动规划智能体 — 都需要勾选一行说明其作用的确认。不会在你背后调度任何内容：由 Hermes 自己的调度器决定任务何时运行。上方的徽标说明每个视图从哪里读取数据。",
-  "send.verb": "发送 {verb}",
-  "write.title": "写入 · {verb}",
+  "pane.intro": "规划并跟进由多个智能体协作完成的工作。项目包含计划；计划是一张工作流图，其中的步骤会成为 Kanban 卡片。在写入任何内容之前 — 项目或卡片、移交、回答、暂停、恢复、完成计划、设置、规划智能体 — 都会弹出一个小窗口说明将发生什么，并等待你确认。不会在你背后调度任何内容：由 Hermes 自己的调度器决定卡片何时运行。专家视图（右上角）会显示每个视图从哪里读取数据。",
   "row.transport": "传输",
   "row.policy": "策略",
   "row.tasks": "任务",
@@ -6904,7 +7121,7 @@ var zh = {
   "task.createBlurb": "在此工作流固定的看板（{workflow}）上创建一个 Kanban 任务。Hermes 没有重新分配工具，因此你在此处选择的负责人在创建时即固定。",
   "task.assigneeFromList": "负责人（来自智能体列表）",
   "task.assigneeLoading": "负责人（智能体列表尚未加载）",
-  "task.createAck": "我了解这会在看板上为节点“{node}”创建一个真实的 Kanban 任务，分配给 {assignee} — 创建时即固定，因为 Hermes 无法重新分配 — 并且由 Hermes 的调度器而非本插件决定它何时运行。",
+  "task.createAck": "这会在看板上为节点“{node}”创建一个真实的 Kanban 任务，分配给 {assignee} — 创建时即固定，因为 Hermes 无法重新分配。由 Hermes 的调度器而非本插件决定它何时运行。",
   "handoff.kind.comment": "评论",
   "handoff.kind.link": "链接",
   "handoff.kind.review": "审阅",
@@ -6925,11 +7142,11 @@ var zh = {
   "handoff.parentLabel": "父任务（修订版 {revision} 中此节点的入边）",
   "handoff.unboundParents": "此节点有来自 {nodes} 的入边，但这些节点都没有绑定到此工作流的 Kanban 任务，因此没有可链接的对象。请先创建或导入该父任务。",
   "handoff.targetFallback": "绑定到 {node} 的任务",
-  "handoff.ack.comment": "我了解这会将上方文本作为评论发布到 Kanban 任务 {target} 上 — 所有阅读该任务的人都能看到，且无法从这里撤回。",
-  "handoff.ack.link": "我了解这会将 Kanban 任务 {parent} 链接为 {target} 的父任务，因此看板会在它完成前一直挂起 {target} — 这是其他工作现在要等待的依赖。",
-  "handoff.ack.review": "我了解这会将 Kanban 任务 {target} 移至审阅，这是其他配置档案可见的写入。",
-  "handoff.ack.reviewTo": "我了解这会将 Kanban 任务 {target} 移至审阅并重新分配给 {reviewer}，这是其他配置档案可见的写入。",
-  "handoff.ack.unblock": "我了解这会在看板上解除 Kanban 任务 {target} 的阻塞，使其可被 Hermes 的调度器调度。",
+  "handoff.ack.comment": "上方文本将作为评论发布到 Kanban 任务 {target} 上 — 所有阅读该任务的人都能看到，且无法从这里撤回。",
+  "handoff.ack.link": "这会将 Kanban 任务 {parent} 链接为 {target} 的父任务，因此看板会在它完成前一直挂起 {target} — 这是其他工作现在要等待的依赖。",
+  "handoff.ack.review": "这会将 Kanban 任务 {target} 移至审阅，这是其他配置档案可见的写入。",
+  "handoff.ack.reviewTo": "这会将 Kanban 任务 {target} 移至审阅并重新分配给 {reviewer}，这是其他配置档案可见的写入。",
+  "handoff.ack.unblock": "这会在看板上解除 Kanban 任务 {target} 的阻塞，使其可被 Hermes 的调度器调度。",
   "sessions.focusedMark": "（聚焦）",
   "sessions.thisMark": "（本会话）",
   "sessions.ids": "{count} 个会话 ID",
@@ -6941,12 +7158,12 @@ var zh = {
   "question.title": "worker 在提问 · {step}",
   "question.onCard": "问题在卡片 {task} 上——它的 worker 在没有此插件的机器人中运行，因此只有卡片上有原文。",
   "question.answerLabel": "你的回答——发送到卡片 {task}",
-  "question.ack": "我理解我的回答会作为评论发布到卡片 {task}，并让卡片继续，以便 {agent} 读取后继续。",
-  "attention.replyAckContinue": "我理解我的回复会作为评论发布到卡片 {task}，并让卡片继续——在此之前它一直在等待人（条目 #{id}）。",
+  "question.ack": "你的回答将作为评论发布到卡片 {task}，卡片随后继续，以便 {agent} 读取后继续。",
+  "attention.replyAckContinue": "你的回复将作为评论发布到卡片 {task}，卡片随后继续 — 在此之前它一直在等待人处理（条目 #{id}）。",
   "next.question": "{step} 在问你问题——请在 Needs Attention 中回答",
   "notify.question": "有 worker 在问你问题",
   "notify.questionOnCard": "问题在卡片上",
-  "attention.replyAck": "我了解这会将上方文本作为评论发布到 Kanban 任务 {task} 上，并将待处理事项 #{id} 标记为已解决。由主机而非本插件决定哪个 worker 阅读该评论，且它以主机的身份显示。",
+  "attention.replyAck": "上方文本将作为评论发布到 Kanban 任务 {task} 上，待处理事项 #{id} 将被标记为已解决。由主机而非本插件决定哪个 worker 阅读该评论，且它以主机的身份显示。",
   "attention.filter.open": "未处理",
   "attention.filter.resolved": "已解决",
   "attention.filter.dismissed": "已忽略",
@@ -7072,9 +7289,8 @@ var zh = {
   "agent.openFailed": "无法打开会话：{error}",
   "project.showPlan": "显示计划：{title}（{done}/{planned}）",
   "plan.button": "规划并构建",
-  "plan.send": "发送 project_plan_start",
   "plan.running": "正在将简报交给新的智能体会话…",
-  "plan.ack": "我了解这会在此配置档案中打开一个新的 Hermes 智能体会话，并向其发送“{name}”的简报。它在我配置的模型上运行，可能会消耗 token。智能体使用编排器工具进行规划；它是否还能自行启动任务或修复问题，由项目的自主度（“设置”标签页）决定，并由策略强制执行。",
+  "plan.ack": "这会在此配置档案中打开一个新的 Hermes 智能体会话，并向其发送“{name}”的简报。它在你配置的模型上运行，可能会消耗 token。智能体使用编排器工具进行规划；它是否还能自行启动任务或修复问题，由项目的自主度（“设置”标签页）决定，并由策略强制执行。",
   "plan.ok": "简报已发送到会话 {session}。智能体正在规划：其计划会显示在此项目下和“图”标签页中，其问题会显示在该会话中。",
   "plan.failed": "规划未启动（步骤：{stage}）：{error}",
   "plan.needsGoal": "请先添加描述：规划者需要知道要构建什么",
@@ -7085,23 +7301,23 @@ var zh = {
   "project.delete": "删除",
   "project.close": "关闭",
   "project.nameRequired": "项目需要名称",
-  "project.ack.create": "我了解这会在本插件自己的数据库中创建一个项目。它包含计划；不会创建 Kanban 任务，也不会触及任何仓库。",
-  "project.ack.archive": "我了解这只会将“{name}”从列表中隐藏。不会删除任何内容 — 它的 {count} 个计划保持原样。",
-  "project.ack.restore": "我了解这会将“{name}”放回列表中。",
-  "project.ack.delete": "我了解这会从本插件的数据库中移除项目“{name}”，连同其仅属于该项目的设置和规划记录。其计划不会被删除 — 它们会被保留，只是解除链接。不会触及任何 Kanban 任务、文件、Hermes 会话或智能体配置档案。",
-  "project.ack.rename": "我了解这会将项目“{name}”重命名为“{to}”。只有名称会改变；其计划、计划的修订版以及每个 Kanban 任务都保持原样。",
+  "project.ack.create": "这会在本插件自己的数据库中创建一个项目。它包含计划；不会创建 Kanban 任务，也不会触及任何仓库。",
+  "project.ack.archive": "这只会将“{name}”从列表中隐藏。不会删除任何内容 — 它的 {count} 个计划保持原样。",
+  "project.ack.restore": "这会将“{name}”放回列表中。",
+  "project.ack.delete": "项目“{name}”将从本插件的数据库中移除，连同其仅属于该项目的设置和规划记录。其计划不会被删除 — 它们会被保留，只是解除链接。不会触及任何 Kanban 任务、文件、Hermes 会话或智能体配置档案。",
+  "project.ack.rename": "这会将项目“{name}”重命名为“{to}”。只有名称会改变；其计划、计划的修订版以及每个 Kanban 任务都保持原样。",
   "project.renameSame": "这已经是项目的名称",
   "project.link": "链接计划",
   "project.unlink": "取消链接",
   "project.pickWorkflow": "要链接的计划",
   "project.noWorkflows": "尚无计划 — 请先在“图”标签页中创建一个，然后归档到这里",
-  "project.ack.link": "我了解这会将“{plan}”归档到“{project}”下。它只更改一条链接记录；计划和每个 Kanban 任务都保持原样。",
-  "project.ack.unlink": "我了解这会将“{plan}”从“{project}”中移出。计划本身不受影响 — 只移除链接。",
+  "project.ack.link": "这会将“{plan}”归档到“{project}”下。它只更改一条链接记录；计划和每个 Kanban 任务都保持原样。",
+  "project.ack.unlink": "这会将“{plan}”从“{project}”中移出。计划本身不受影响 — 只移除链接。",
   // ── completing a workflow ───────────────────────────────────────────────────
   "complete.noWorkflow": "未选择工作流 — 完成按工作流进行",
   "complete.status": "状态（重新读取）：{status}",
   "complete.alreadyDone": "此工作流已显示为已完成",
-  "complete.send": "发送 workflow_complete",
+  "complete.send": "完成计划",
   "verdict.title": "结果正确吗？",
   "verdict.none": "尚无结论。在有人确认之前，这里不会将计划视为已检查。",
   "verdict.nowAccepted": "{who} 已为修订 {rev} 验收（{at}）。",
@@ -7111,8 +7327,8 @@ var zh = {
   "verdict.note": "需要修改的内容",
   "verdict.notePlaceholder": "结果中缺少什么或有什么错误？",
   "verdict.needNote": "请先说明需要修改什么。",
-  "verdict.ackAccept": "我了解这会将“此修订的结果正确”作为我的陈述记录下来。它本身不执行任何检查。",
-  "verdict.ackChanges": "我了解这会将“结果需要我所写的修改”作为我的陈述记录下来。不会重新启动任何内容。",
+  "verdict.ackAccept": "这会将“此修订的结果正确”作为你的陈述记录下来。它本身不执行任何检查。",
+  "verdict.ackChanges": "这会将“结果需要你所写的修改”作为你的陈述记录下来。不会重新启动任何内容。",
   "report.title": "结项报告",
   "report.goal": "目标：{goal}",
   "report.done": "已完成 {done}/{total} 个步骤",
@@ -7128,7 +7344,7 @@ var zh = {
   "report.card": "卡片",
   "report.note": "结论备注：{note}",
   "report.basis": "根据本插件的记录和一次看板读取生成；工作者的产出在其卡片上。",
-  "complete.ack": "我了解这会在本插件自己的状态列中将“{name}”标记为已完成。Kanban 仍是工作的真实依据：上次读取看板时仍显示未完成的每张绑定卡片都会作为缺口报告，而不会被隐藏。",
+  "complete.ack": "这会在本插件自己的状态列中将“{name}”标记为已完成。Kanban 仍是工作的真实依据：上次读取看板时仍显示未完成的每张绑定卡片都会作为缺口报告，而不会被隐藏。",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}：读取中…",
   "read.failed": "{label}：读取失败 — {error}",
@@ -7308,11 +7524,11 @@ var zh = {
   "settings.empty": "（空）",
   "settings.change": "更改",
   "settings.reset": "重置为 {fallback}",
-  "settings.send": "发送 settings_set",
+  "settings.send": "保存",
   "settings.unchanged": "这已经是当前生效的值",
   "settings.tooLong": "最多 {max} 个字符",
-  "settings.ack.set": "我了解这会将 {scope} 的“{label}”从“{from}”更改为“{to}”。它只更改编排器在编排器项目中无需再次询问我即可执行的操作。",
-  "settings.ack.reset": "我了解这会移除 {scope} 已保存的“{label}”；之后将回退为 {fallback}。",
+  "settings.ack.set": "这会将 {scope} 的“{label}”从“{from}”更改为“{to}”。它只更改编排器在编排器项目中无需再次询问你即可执行的操作。",
+  "settings.ack.reset": "这会移除 {scope} 已保存的“{label}”；之后将回退为 {fallback}。",
   "settings.key.default_autonomy.label": "新计划的自主度",
   "settings.key.default_autonomy.summary": "手动：智能体绘制计划，启动任务需要你点击。辅助：它可以启动任务并报告，以便你否决。自主：它在策略限制内行动。",
   "settings.key.auto_plan_on_create.label": "创建项目时自动规划",
@@ -7347,21 +7563,21 @@ var zhHant = {
   "advisor.budget": "此計畫的自動復原：{used} / {cap} · 模式 {mode}",
   "advisor.run": "立即檢查",
   "advisor.runHint": "立即執行一次顧問",
-  "advisor.runAck": "我了解這會立即重新讀取此計畫的看板，為發現的問題開啟「需要處理」項目，並在計畫允許自動重試的地方重試已停止的步驟。",
-  "advisor.runAckAll": "我了解這會立即重新讀取每個計畫的看板，為發現的問題開啟「需要處理」項目，並在其計畫允許自動重試的地方重試已停止的步驟。",
+  "advisor.runAck": "這會立即重新讀取此計畫的看板，為發現的問題開啟「需要處理」項目，並在計畫允許自動重試的地方重試已停止的步驟。",
+  "advisor.runAckAll": "這會立即重新讀取每個計畫的看板，為發現的問題開啟「需要處理」項目，並在其計畫允許自動重試的地方重試已停止的步驟。",
   "advisor.recovered": "{node}：已重試 — {reason}",
   "advisor.held": "{node}：留給你決定 — {reason}",
   "advisor.job.button": "排程執行",
   "advisor.job.hint": "讓 Hermes 依排程執行此檢查",
   "advisor.job.what": "Hermes 可以將同樣的檢查作為工作 {name}（{schedule}）依排程執行。每次執行都是一次代理回合，因此會使用你的模型。在你開啟之前它保持關閉；你可以在 Hermes 的「例行工作」中將其移除。",
   "advisor.job.unavailable": "此 Hermes 不提供外掛排程工作的方式：{detail}",
-  "advisor.job.ack": "我了解這會在 Hermes 中建立排程工作 {name}（{schedule}，每次一個代理回合）。",
+  "advisor.job.ack": "這會在 Hermes 中建立排程工作 {name}（{schedule}，每次一個代理回合）。",
   "action.pauseFinished": "此計畫的狀態為 {status}：其中已沒有可暫停的項目",
   "direction.label": "流向 {arrow}",
   "direction.toRight": "計畫目前由上而下排列——改為由左至右顯示",
   "direction.toDown": "計畫目前由左至右排列——改為由上而下顯示",
   "retry.what": "Hermes 在多次失敗後已停止嘗試卡片 {task}。再試一次會重設其失敗計數，讓調度器給它新的嘗試次數。",
-  "retry.ack": "我了解這會解除卡片 {task} 的封鎖，讓步驟 {node} 再試一次；這會計入此計畫的復原額度。",
+  "retry.ack": "這會解除卡片 {task} 的封鎖，讓步驟 {node} 再試一次；這會計入此計畫的復原額度。",
   "replay.boardGap": "無法讀取看板的嘗試紀錄（{gap}）；此處僅顯示本外掛的日誌。",
   "view.col.started": "開始",
   "view.col.duration": "耗時",
@@ -7369,7 +7585,7 @@ var zhHant = {
   "view.timesBasis": "「開始」與「耗時」取自看板：從卡片首次被認領到完成，包含重試。沒有卡片的步驟則無此資料。",
   "backup.button": "立即備份",
   "backup.hint": "立即將外掛的資料庫複製到其備份資料夾",
-  "backup.ack": "我了解這會將外掛的資料庫複製到 {dir} 下的 backups/；保留最新的五份。還原方式是在閘道停止時複製檔案（見 README）。",
+  "backup.ack": "這會將外掛的資料庫複製到 {dir} 下的 backups/；保留最新的五份。還原方式是在閘道停止時複製檔案（見 README）。",
   "view.group": "計畫顯示方式",
   "view.graph": "圖形",
   "view.list": "清單",
@@ -7388,13 +7604,13 @@ var zhHant = {
   "template.name": "範本名稱",
   "template.description": "用途（選填）",
   "template.nameRequired": "請先為範本命名",
-  "template.ack.save": "我了解這會將計畫的圖形儲存為範本「{name}」（外掛資料資料夾中的一個檔案）。",
+  "template.ack.save": "這會將計畫的圖形儲存為範本「{name}」（外掛資料資料夾中的一個檔案）。",
   "template.pick": "從範本開始",
   "template.none": "— 無：自行撰寫圖形 —",
   "template.builtin": "{name}（內建）",
   "template.noDescription": "沒有說明。",
   "template.delete": "刪除此範本",
-  "template.ack.delete": "我了解這會永久刪除範本「{name}」；以它建立的計畫維持原狀。",
+  "template.ack.delete": "範本「{name}」將被永久刪除。以它建立的計畫維持原狀。",
   "first.title": "入門步驟",
   "first.count": "已完成 {done} / {of}",
   "first.intro": "協調器在能規劃與建置之前所需的項目——從此機器人讀取，無需重複填寫。箭頭標示下一步。",
@@ -7492,8 +7708,8 @@ var zhHant = {
   "emergency.hint": "立即暫停所有開啟中的計畫——僅限我們的下一步；Hermes 仍會繼續調度已就緒的項目",
   "emergency.title": "緊急停止",
   "emergency.scope": "這會立即讓協調器停止為所有開啟中的計畫建立或變更 Kanban 工作。它不會阻止 Hermes 的調度器啟動已就緒的卡片，正在執行的工作者也會完成目前這一輪——若要立即停止某一個，請從節點檢查器開啟其工作階段並在那裡停止。",
-  "emergency.ack.stop": "我了解這會立即暫停全部 {count} 個開啟中的計畫，且已就緒的卡片與正在執行的工作者不會因此停止。",
-  "emergency.ack.resume": "我了解這會恢復被緊急停止暫停的 {count} 個計畫，各自回到原本的狀態；我自己暫停的計畫維持暫停。",
+  "emergency.ack.stop": "這會立即暫停全部 {count} 個開啟中的計畫。已就緒的卡片與正在執行的工作者不會因此停止。",
+  "emergency.ack.resume": "這會恢復被緊急停止暫停的 {count} 個計畫，各自回到原本的狀態；你自己暫停的計畫維持暫停。",
   // ── tabs ────────────────────────────────────────────────────────────────────
   "tab.graph": "工作流程",
   "tab.board": "看板與匯入",
@@ -7543,7 +7759,7 @@ var zhHant = {
   "step.instructNoCard": "步驟開始前沒有可寫入的卡片。",
   "step.instructPlaceholder": "工作者應做什麼或了解什麼？",
   "step.instructEmpty": "請先寫下指示。",
-  "step.instructAck": "我了解這會將我的文字作為留言加到卡片 {task}，{agent} 會在下一輪讀取；不會停止或重新啟動該步驟。",
+  "step.instructAck": "你的文字會作為留言加到卡片 {task}，{agent} 會在下一輪讀取；不會停止或重新啟動該步驟。",
   "step.details": "技術細節",
   "inspector.noNode": "未選擇節點。點擊圖形中的節點即可查看它正在做什麼。",
   "inspector.assignee": "負責人",
@@ -7596,8 +7812,8 @@ var zhHant = {
   "policy.current": "目前生效的自主權（重新讀取）：{mode}",
   "policy.noWorkflow": "未選擇工作流程——自主權是以工作流程為單位",
   "policy.noChange": "請先變更模式或某個限制；傳送目前已生效的設定只會寫入一筆稽核記錄",
-  "policy.send": "送出 policy_set（{mode}）",
-  "policy.ack": "我了解這會變更 {plugin} 無需再次詢問我即可執行的範圍：從「{from}」改為「{to}」。它無法授予 Hermes 本身不給的權限，也絕不允許代理提高自己的自主權。",
+  "policy.send": "套用",
+  "policy.ack": "這會變更 {plugin} 無需再次詢問你即可執行的範圍：從「{from}」改為「{to}」。它無法授予 Hermes 本身不給的權限，也絕不允許代理提高自己的自主權。",
   "policy.mode.manual": "手動——每一步之前都先詢問",
   "policy.mode.assisted": "輔助——先執行，再回報讓我否決",
   "policy.mode.autonomous": "自主——在上述限制內執行",
@@ -7633,19 +7849,19 @@ var zhHant = {
   "create.title": "標題（選填）",
   "create.graph": "以 JSON 表示的計畫——節點與連線",
   "create.noKey": "必須提供鍵值：這是再次找到此工作流程的方式",
-  "create.send": "送出 define_workflow",
-  "create.ack": "我了解這會將計畫儲存在本外掛自己的資料庫中。它不會建立 Kanban 任務、不會啟動代理，也不會動到任何儲存庫——建立任務是另一個需另行確認的步驟。",
+  "create.send": "儲存計畫",
+  "create.ack": "這會將計畫儲存在本外掛自己的資料庫中。它不會建立 Kanban 任務、不會啟動代理，也不會動到任何儲存庫——建立任務是另一個需另行確認的步驟。",
   "create.invalid": "計畫未送出：{error}",
   "create.none": "本外掛自己的資料庫中尚無工作流程。這裡沒有任何偽造內容：在儲存修訂版之前，圖形、檢查器與驗證報告都會保持空白。",
   "create.close": "關閉",
   // ── import a board ──────────────────────────────────────────────────────────
-  "import.send": "送出 import_board",
-  "import.ack": "我了解這會將我正在檢視的看板採用為本外掛的工作流程。它以唯讀方式讀取該看板，只寫入我們自己的資料列——不會建立、編輯或重新指派任何 Kanban 任務，也不會啟動任何項目。",
+  "import.send": "將此看板採用為計畫",
+  "import.ack": "這會將你正在檢視的看板採用為本外掛的工作流程。它以唯讀方式讀取該看板，只寫入我們自己的資料列——不會建立、編輯或重新指派任何 Kanban 任務，也不會啟動任何項目。",
   "import.blocked": "預覽中有驗證錯誤，匯入會儲存一個無法啟動的計畫：請修正看板或選擇其他看板",
   // ── assign an agent ─────────────────────────────────────────────────────────
-  "assign.title": "寫入 · assign_agent",
-  "assign.send": "送出 assign_agent",
-  "assign.ack": "我了解這會將「{agent}」記錄為節點「{node}」的代理。它只寫入我們自己的資料列——不建立 Kanban 任務、不啟動任何項目，也不授予任何權限。",
+  "assign.title": "指派機器人",
+  "assign.send": "指派",
+  "assign.ack": "這會將「{agent}」記錄為節點「{node}」的代理。它只寫入我們自己的資料列——不建立 Kanban 任務、不啟動任何項目，也不授予任何權限。",
   "assign.pick": "請從上方清單選擇設定檔：後端將該選擇視為使用者的選擇，沒有它就沒有做出選擇的證據",
   "assign.bound": "此節點已繫結到 Kanban 任務；Hermes 沒有重新指派工具，因此負責人在建立時就已固定",
   "assign.same": "這已經是此節點的負責人",
@@ -7662,13 +7878,13 @@ var zhHant = {
   "project.exportFailed": "匯出失敗：{error}",
   "project.duplicate": "複製",
   "project.copyName": "{name}（副本）",
-  "project.ack.duplicate": "我了解這會建立新專案「{to}」，其中含有「{name}」的 {count} 個計畫的副本；副本以「手動」模式的草稿開始，不含 Kanban 卡片。",
+  "project.ack.duplicate": "這會建立新專案「{to}」，其中含有「{name}」的 {count} 個計畫的副本；副本以「手動」模式的草稿開始，不含 Kanban 卡片。",
   "project.import": "匯入",
   "project.importPick": "從匯出檔案匯入專案",
   "project.importPreview": "來自 {file} 的 {plans} 個計畫，共 {revisions} 個修訂版",
   "project.importLeavesOut": "檔案絕不會攜帶：Kanban 卡片（匯入的計畫一開始未繫結）、自主權（每個計畫都以「手動」開始）、事件、「需要處理」項目與規劃執行紀錄。",
   "project.importInvalid": "無法匯入此檔案：{reason}",
-  "project.ack.import": "我了解這會以此檔案中的 {plans} 個計畫建立專案「{to}」；它們以「手動」模式的草稿開始，不含 Kanban 卡片。",
+  "project.ack.import": "這會以此檔案中的 {plans} 個計畫建立專案「{to}」；它們以「手動」模式的草稿開始，不含 Kanban 卡片。",
   "project.importClose": "關閉",
   "project.search": "搜尋專案",
   "project.searchPlaceholder": "依名稱、目標或 ID 搜尋",
@@ -7676,7 +7892,7 @@ var zhHant = {
   "project.searchNone": "沒有符合「{query}」的專案。",
   "project.name": "名稱",
   "project.goal": "要建置什麼？（一兩句話就夠了；規劃者會閱讀它）",
-  "project.ack.createAndPlan": "我了解這會在本外掛自己的資料庫中開啟一個專案，並且——因為「設定」中已開啟「自動規劃」——立即啟動一個 Hermes 代理工作階段，以我設定的模型為它進行規劃，這可能會耗用 token。",
+  "project.ack.createAndPlan": "這會在本外掛自己的資料庫中開啟一個專案，並且——因為「設定」中已開啟「自動規劃」——立即啟動一個 Hermes 代理工作階段，以你設定的模型為它進行規劃，這可能會耗用 token。",
   "skew.backendBehind": "已更新，但尚未生效：此面板為 v{pane}，而閘道仍在執行後端 v{backend}。請重新啟動閘道（`hermes gateway restart`）並重新載入此分頁；在此之前，任何比 v{backend} 新的功能——設定、規劃、專案進度——都無法使用或顯示為未知。",
   "skew.paneBehind": "此面板（v{pane}）比閘道執行的後端（v{backend}）舊。請重新載入此分頁，讓應用程式載入已安裝的面板。",
   "scope.profile": "設定檔：{profile}",
@@ -7692,15 +7908,43 @@ var zhHant = {
   "control.alreadyPaused": "此工作流程已暫停",
   "control.alreadyRunning": "此工作流程未暫停",
   "confirm.sending": "傳送中…",
-  "confirm.tickFirst": "請先勾選上方那一行",
+  "emergency.do.stop": "停止所有計畫",
+  "emergency.do.resume": "恢復已停止的計畫",
+  "advisor.job.create": "建立排程檢查",
+  "project.importDo": "匯入專案",
+  "project.createDo": "建立專案",
+  "project.createAndPlanDo": "建立並規劃",
+  "project.confirm.archive": "封存「{name}」？",
+  "project.confirm.restore": "將「{name}」放回清單？",
+  "project.confirm.delete": "刪除專案「{name}」？",
+  "settings.resetDo": "重設",
+  "verdict.save": "儲存判定",
+  "task.createDo": "建立卡片",
+  "handoff.do.comment": "發布留言",
+  "handoff.do.link": "連結卡片",
+  "handoff.do.review": "送交審查",
+  "handoff.do.unblock": "解除封鎖",
+  "pause.effect.pause": "協調器會停止為「{name}」建立或變更 Kanban 工作。Hermes 的調度器「不會」停止：已就緒的卡片仍會繼續交給工作者。",
+  "pause.effect.resume": "協調器可再次為「{name}」建立及變更 Kanban 工作。狀態會回到執行中（若沒有修訂版則回到已驗證）；它不會猜測暫停前的狀態——看板才是工作的真實依據。",
+  "retry.do": "再試一次",
+  "attention.replyDo": "送出回答",
+  "template.confirmDelete": "刪除範本「{name}」？",
+  "confirm.delete": "刪除",
+  "template.saveDo": "儲存範本",
+  "confirm.title": "{action}？",
+  "confirm.cancel": "取消",
+  "view.label": "檢視",
+  "view.hint": "「簡易」顯示規劃與追蹤工作所需的內容；「專家」另外顯示版本、事件記錄、修訂雜湊、看板匯入、工作階段與 JSON 編輯器。",
+  "view.simple": "簡易",
+  "view.expert": "專家",
+  "task.section": "為此步驟建立卡片",
+  "handoff.section": "處理卡片",
   "log.pause": "暫停讀取",
   "log.pauseHint": "在你重新切回即時之前，停止讀取新事件",
   "log.resume": "切回即時",
   "log.resumeHint": "重新讀取新事件",
   "status.readFailed": "狀態讀取失敗——{error}",
-  "pane.intro": "規劃並追蹤由多個代理共同完成的工作。專案存放計畫；計畫是工作流程圖，其中的任務節點會成為 Kanban 任務。這裡的每項寫入——建立專案或任務、交接工作、回覆「需要處理」項目、暫停、恢復、完成、變更設定、啟動規劃代理——都需要勾選一行說明其作用的文字。不會在你背後調度任何工作：由 Hermes 自己的調度器決定任務何時執行。上方的標記說明每個檢視的讀取來源。",
-  "send.verb": "送出 {verb}",
-  "write.title": "寫入 · {verb}",
+  "pane.intro": "規劃並追蹤由多個代理共同完成的工作。專案存放計畫；計畫是工作流程圖，其中的步驟會成為 Kanban 卡片。在寫入任何內容之前——專案或卡片、交接、回答、暫停、恢復、完成計畫、設定、規劃代理——都會有一個小視窗說明將發生什麼，並等待你確認。不會在你背後調度任何工作：由 Hermes 自己的調度器決定卡片何時執行。「專家」檢視（右上角）會顯示每個檢視的讀取來源。",
   "row.transport": "傳輸",
   "row.policy": "政策",
   "row.tasks": "任務",
@@ -7823,7 +8067,7 @@ var zhHant = {
   "task.createBlurb": "在此工作流程所固定的看板（{workflow}）上建立一個 Kanban 任務。Hermes 沒有重新指派工具，因此你在此選擇的負責人在建立時即固定。",
   "task.assigneeFromList": "負責人（來自代理清單）",
   "task.assigneeLoading": "負責人（代理清單尚未載入）",
-  "task.createAck": "我了解這會在看板上為節點「{node}」建立一個真實的 Kanban 任務，指派給 {assignee}——建立時即固定，因為 Hermes 無法重新指派——且由 Hermes 的調度器而非本外掛決定它何時執行。",
+  "task.createAck": "這會在看板上為節點「{node}」建立一個真實的 Kanban 任務，指派給 {assignee}——建立時即固定，因為 Hermes 無法重新指派。由 Hermes 的調度器而非本外掛決定它何時執行。",
   "handoff.kind.comment": "留言",
   "handoff.kind.link": "連結",
   "handoff.kind.review": "審查",
@@ -7844,11 +8088,11 @@ var zhHant = {
   "handoff.parentLabel": "父任務（此節點在修訂版 {revision} 中的傳入連線）",
   "handoff.unboundParents": "此節點有來自 {nodes} 的傳入連線，但這些節點都沒有繫結到此工作流程的 Kanban 任務，因此沒有可連結的對象。請先建立或匯入該父項。",
   "handoff.targetFallback": "繫結到 {node} 的任務",
-  "handoff.ack.comment": "我了解這會將上方文字作為留言發布到 Kanban 任務 {target}——任何閱讀該任務的人都看得到，且無法從這裡撤回。",
-  "handoff.ack.link": "我了解這會將 Kanban 任務 {parent} 連結為 {target} 的「父項」，因此看板會擱置 {target} 直到父項完成——這是其他工作現在要等待的相依關係。",
-  "handoff.ack.review": "我了解這會將 Kanban 任務 {target} 移至審查，這是其他設定檔看得到的寫入。",
-  "handoff.ack.reviewTo": "我了解這會將 Kanban 任務 {target} 移至審查並重新指派給 {reviewer}，這是其他設定檔看得到的寫入。",
-  "handoff.ack.unblock": "我了解這會解除看板上 Kanban 任務 {target} 的封鎖，使其可由 Hermes 的調度器調度。",
+  "handoff.ack.comment": "上方文字會作為留言發布到 Kanban 任務 {target}——任何閱讀該任務的人都看得到，且無法從這裡撤回。",
+  "handoff.ack.link": "這會將 Kanban 任務 {parent} 連結為 {target} 的「父項」，因此看板會擱置 {target} 直到父項完成——這是其他工作現在要等待的相依關係。",
+  "handoff.ack.review": "這會將 Kanban 任務 {target} 移至審查，這是其他設定檔看得到的寫入。",
+  "handoff.ack.reviewTo": "這會將 Kanban 任務 {target} 移至審查並重新指派給 {reviewer}，這是其他設定檔看得到的寫入。",
+  "handoff.ack.unblock": "這會解除看板上 Kanban 任務 {target} 的封鎖，使其可由 Hermes 的調度器調度。",
   "sessions.focusedMark": "（焦點）",
   "sessions.thisMark": "（此項）",
   "sessions.ids": "{count} 個工作階段 ID",
@@ -7860,12 +8104,12 @@ var zhHant = {
   "question.title": "worker 在提問 · {step}",
   "question.onCard": "問題在卡片 {task} 上——它的 worker 在沒有此外掛的機器人中執行，因此只有卡片上有原文。",
   "question.answerLabel": "你的回答——傳送到卡片 {task}",
-  "question.ack": "我理解我的回答會作為留言發布到卡片 {task}，並讓卡片繼續，以便 {agent} 讀取後繼續。",
-  "attention.replyAckContinue": "我理解我的回覆會作為留言發布到卡片 {task}，並讓卡片繼續——在此之前它一直在等待人（項目 #{id}）。",
+  "question.ack": "你的回答會作為留言發布到卡片 {task}，卡片隨即繼續，{agent} 會讀取後繼續進行。",
+  "attention.replyAckContinue": "你的回覆會作為留言發布到卡片 {task}，卡片隨即繼續——在此之前它會一直等待人員處理（項目 #{id}）。",
   "next.question": "{step} 在問你問題——請在 Needs Attention 中回答",
   "notify.question": "有 worker 在問你問題",
   "notify.questionOnCard": "問題在卡片上",
-  "attention.replyAck": "我了解這會將上方文字作為留言發布到 Kanban 任務 {task}，並將需要處理的項目 #{id} 標記為已解決。由主機——而非本外掛——決定哪個工作者會讀到該留言，且它會以主機的身分顯示。",
+  "attention.replyAck": "上方文字會作為留言發布到 Kanban 任務 {task}，需要處理的項目 #{id} 會標記為已解決。由主機——而非本外掛——決定哪個工作者會讀到該留言，且它會以主機的身分顯示。",
   "attention.filter.open": "待處理",
   "attention.filter.resolved": "已解決",
   "attention.filter.dismissed": "已略過",
@@ -7991,9 +8235,8 @@ var zhHant = {
   "agent.openFailed": "無法開啟工作階段：{error}",
   "project.showPlan": "顯示計畫：{title}（{done}/{planned}）",
   "plan.button": "規劃並建置",
-  "plan.send": "送出 project_plan_start",
   "plan.running": "正在將簡報交給新的代理工作階段…",
-  "plan.ack": "我了解這會在此設定檔中開啟一個新的 Hermes 代理工作階段，並傳送「{name}」的簡報給它。它以我設定的模型執行，可能會耗用 token。代理會使用協調器工具進行規劃；它是否也可以自行啟動任務或修復問題，由專案的自主權（「設定」分頁）決定，並由政策強制執行。",
+  "plan.ack": "這會在此設定檔中開啟一個新的 Hermes 代理工作階段，並傳送「{name}」的簡報給它。它以你設定的模型執行，可能會耗用 token。代理會使用協調器工具進行規劃；它是否也可以自行啟動任務或修復問題，由專案的自主權（「設定」分頁）決定，並由政策強制執行。",
   "plan.ok": "簡報已送至工作階段 {session}。代理正在規劃：其計畫會出現在此專案下與「圖形」分頁中，其提問則會出現在該工作階段中。",
   "plan.failed": "規劃未啟動（步驟：{stage}）：{error}",
   "plan.needsGoal": "請先加上描述：規劃者需要知道要建置什麼",
@@ -8004,23 +8247,23 @@ var zhHant = {
   "project.delete": "刪除",
   "project.close": "關閉",
   "project.nameRequired": "專案需要名稱",
-  "project.ack.create": "我了解這會在本外掛自己的資料庫中開啟一個專案。它存放計畫；不會建立 Kanban 任務，也不會動到任何儲存庫。",
-  "project.ack.archive": "我了解這只會將「{name}」從清單中隱藏。不會刪除任何內容——其 {count} 個計畫完全維持原處。",
-  "project.ack.restore": "我了解這會將「{name}」放回清單中。",
-  "project.ack.delete": "我了解這會從本外掛的資料庫中移除專案「{name}」，連同其專案專屬設定與規劃紀錄。其計畫「不會」被刪除——它們會被保留，只是解除連結。不會動到任何 Kanban 任務、檔案、Hermes 工作階段或代理設定檔。",
-  "project.ack.rename": "我了解這會將專案「{name}」重新命名為「{to}」。只有名稱改變；其計畫、計畫的修訂版與每個 Kanban 任務都完全維持原狀。",
+  "project.ack.create": "這會在本外掛自己的資料庫中開啟一個專案。它存放計畫；不會建立 Kanban 任務，也不會動到任何儲存庫。",
+  "project.ack.archive": "這只會將「{name}」從清單中隱藏。不會刪除任何內容——其 {count} 個計畫完全維持原處。",
+  "project.ack.restore": "這會將「{name}」放回清單中。",
+  "project.ack.delete": "專案「{name}」會連同其專案專屬設定與規劃紀錄，從本外掛的資料庫中移除。其計畫「不會」被刪除——它們會被保留，只是解除連結。不會動到任何 Kanban 任務、檔案、Hermes 工作階段或代理設定檔。",
+  "project.ack.rename": "這會將專案「{name}」重新命名為「{to}」。只有名稱改變；其計畫、計畫的修訂版與每個 Kanban 任務都完全維持原狀。",
   "project.renameSame": "這已經是專案的名稱",
   "project.link": "連結計畫",
   "project.unlink": "解除連結",
   "project.pickWorkflow": "要連結的計畫",
   "project.noWorkflows": "尚無計畫——請先在「圖形」分頁中建立一個，再歸檔到這裡",
-  "project.ack.link": "我了解這會將「{plan}」歸檔到「{project}」下。它只變更一列連結資料；計畫與每個 Kanban 任務都完全維持原狀。",
-  "project.ack.unlink": "我了解這會將「{plan}」從「{project}」中移出。計畫本身不受影響——只移除連結。",
+  "project.ack.link": "這會將「{plan}」歸檔到「{project}」下。它只變更一列連結資料；計畫與每個 Kanban 任務都完全維持原狀。",
+  "project.ack.unlink": "這會將「{plan}」從「{project}」中移出。計畫本身不受影響——只移除連結。",
   // ── completing a workflow ───────────────────────────────────────────────────
   "complete.noWorkflow": "未選擇工作流程——完成是以工作流程為單位",
   "complete.status": "狀態（重新讀取）：{status}",
   "complete.alreadyDone": "此工作流程已顯示為已完成",
-  "complete.send": "送出 workflow_complete",
+  "complete.send": "完成計畫",
   "verdict.title": "結果正確嗎？",
   "verdict.none": "尚無結論。在有人確認之前，這裡不會將計畫視為已檢查。",
   "verdict.nowAccepted": "{who} 已為修訂 {rev} 驗收（{at}）。",
@@ -8030,8 +8273,8 @@ var zhHant = {
   "verdict.note": "需要修改的內容",
   "verdict.notePlaceholder": "結果中缺少什麼或有什麼錯誤？",
   "verdict.needNote": "請先說明需要修改什麼。",
-  "verdict.ackAccept": "我了解這會將「此修訂的結果正確」作為我的陳述記錄下來。它本身不執行任何檢查。",
-  "verdict.ackChanges": "我了解這會將「結果需要我所寫的修改」作為我的陳述記錄下來。不會重新啟動任何內容。",
+  "verdict.ackAccept": "這會將「此修訂的結果正確」作為你的陳述記錄下來。它本身不執行任何檢查。",
+  "verdict.ackChanges": "這會將「結果需要你所寫的修改」作為你的陳述記錄下來。不會因此重新啟動任何內容。",
   "report.title": "結案報告",
   "report.goal": "目標：{goal}",
   "report.done": "已完成 {done}/{total} 個步驟",
@@ -8047,7 +8290,7 @@ var zhHant = {
   "report.card": "卡片",
   "report.note": "結論備註：{note}",
   "report.basis": "根據本外掛的記錄和一次看板讀取產生；工作者的產出在其卡片上。",
-  "complete.ack": "我了解這會在本外掛自己的狀態欄中將「{name}」標記為已完成。Kanban 仍是工作的真實依據：上次讀取看板時仍顯示未完成的每張繫結卡片，都會回報為缺口，而不會被隱藏。",
+  "complete.ack": "這會在本外掛自己的狀態欄中將「{name}」標記為已完成。Kanban 仍是工作的真實依據：上次讀取看板時仍顯示未完成的每張繫結卡片，都會回報為缺口，而不會被隱藏。",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}：讀取中…",
   "read.failed": "{label}：讀取失敗——{error}",
@@ -8227,11 +8470,11 @@ var zhHant = {
   "settings.empty": "（空白）",
   "settings.change": "變更",
   "settings.reset": "重設為 {fallback}",
-  "settings.send": "送出 settings_set",
+  "settings.send": "儲存",
   "settings.unchanged": "這已經是目前生效的值",
   "settings.tooLong": "上限為 {max} 個字元",
-  "settings.ack.set": "我了解這會將 {scope} 的「{label}」從「{from}」改為「{to}」。它只會變更協調器在協調器專案中無需再次詢問我即可執行的範圍。",
-  "settings.ack.reset": "我了解這會移除 {scope} 已儲存的「{label}」；之後將改用 {fallback}。",
+  "settings.ack.set": "這會將 {scope} 的「{label}」從「{from}」改為「{to}」。它會變更協調器在協調器專案中無需再次詢問你即可執行的範圍。",
+  "settings.ack.reset": "這會移除 {scope} 已儲存的「{label}」；之後將改用 {fallback}。",
   "settings.key.default_autonomy.label": "新計畫的自主權",
   "settings.key.default_autonomy.summary": "手動：代理繪製計畫，啟動任務需要你點擊。輔助：它可以啟動任務並回報，讓你否決。自主：它在政策限制內行動。",
   "settings.key.auto_plan_on_create.label": "建立專案時自動規劃",
@@ -8901,8 +9144,8 @@ function nextCursor(payload, current) {
 }
 
 // src/app/studio.tsx
-import { Button as Button13, host as host8, pluginSettingsHref, Tabs, TabsList, TabsTrigger, useValue as useValue2 } from "@hermes/plugin-sdk";
-import { useEffect as useEffect9, useMemo as useMemo5, useRef as useRef5, useState as useState13, useSyncExternalStore as useSyncExternalStore4 } from "react";
+import { Button as Button13, host as host8, pluginSettingsHref, SegmentedControl as SegmentedControl5, Tabs, TabsList, TabsTrigger, useValue as useValue2 } from "@hermes/plugin-sdk";
+import { useEffect as useEffect9, useMemo as useMemo5, useRef as useRef6, useState as useState13, useSyncExternalStore as useSyncExternalStore4 } from "react";
 import "react/jsx-runtime";
 
 // src/graph.tsx
@@ -10096,15 +10339,15 @@ function toggleAgent(list, name, on, order) {
 }
 
 // src/components/kit.tsx
-import { Badge as HostBadge, Button, Checkbox, Input, Textarea } from "@hermes/plugin-sdk";
-import { createContext, useContext, useState as useState3 } from "react";
+import { Badge as HostBadge, Button, ConfirmDialog, Input, Textarea } from "@hermes/plugin-sdk";
+import { createContext, useContext, useRef as useRef3, useState as useState3 } from "react";
 import "react/jsx-runtime";
 
 // src/constants.ts
 import "@hermes/plugin-sdk";
 
 // src/version.ts
-var VERSION = "1.0.2";
+var VERSION = "1.0.3";
 
 // src/constants.ts
 var bare = (method) => method.replace(`plugin.${PLUGIN_ID}.`, "");
@@ -10145,6 +10388,7 @@ var LOCAL_PLUGIN_ID = PLUGIN_ID;
 var LOCAL_PLUGIN_VERSION = VERSION;
 var PAGE_PATH = "/hermes-orchestrator";
 var SIDES_KEY = "studioSides";
+var VIEW_KEY = "view";
 var DIRECTION_KEY = "graphDirection";
 var POLL_MS = 5e3;
 var LOG_WINDOW = 200;
@@ -10644,6 +10888,10 @@ function Row({ label, value, alt }) {
     /* @__PURE__ */ jsx2("span", { style: S.mono, children: value })
   ] });
 }
+var ExpertView = createContext(false);
+function useExpert() {
+  return useContext(ExpertView);
+}
 var FillSlot = createContext(false);
 function Card({ title, right, children, flexBody = false }) {
   const fill = useContext(FillSlot);
@@ -10838,34 +11086,59 @@ function MutationOutcomeView({
   ] });
 }
 function ConfirmControl({
-  ack,
-  onAck,
   disabled,
   busy,
   buttonLabel,
   onClick,
-  children
+  children,
+  title,
+  destructive = false,
+  openNow = false,
+  onCancel
 }) {
   const t = useT();
+  const [open, setOpen] = useState3(openNow && disabled === null);
+  const confirmedRef = useRef3(false);
   const blocked = disabled !== null;
-  return /* @__PURE__ */ jsxs2("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-    /* @__PURE__ */ jsxs2("label", { style: { display: "flex", gap: "0.5rem", alignItems: "flex-start", cursor: blocked ? "default" : "pointer" }, children: [
-      /* @__PURE__ */ jsx2(
-        Checkbox,
-        {
-          checked: ack,
-          disabled: blocked || busy,
-          onCheckedChange: (next) => onAck(next === true),
-          style: { marginTop: "0.15rem" }
-        }
-      ),
-      /* @__PURE__ */ jsx2("span", { children })
-    ] }),
-    blocked && /* @__PURE__ */ jsx2("div", { style: { ...S.empty, padding: "0.35rem 0 0" }, children: disabled }),
-    /* @__PURE__ */ jsxs2("div", { style: { display: "flex", gap: "0.5rem", alignItems: "center", marginTop: "0.5rem" }, children: [
-      /* @__PURE__ */ jsx2(Button, { type: "button", variant: "default", size: "sm", disabled: blocked || busy || !ack, onClick, children: busy ? t("confirm.sending") : buttonLabel }),
-      !blocked && !ack && /* @__PURE__ */ jsx2("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("confirm.tickFirst") })
-    ] })
+  const sentence = typeof children === "string";
+  return /* @__PURE__ */ jsxs2("div", { "data-confirm-control": true, style: { ...S.cardBody, borderTop: LINE }, children: [
+    blocked && /* @__PURE__ */ jsx2("div", { style: { ...S.empty, padding: "0 0 0.4rem" }, children: disabled }),
+    /* @__PURE__ */ jsx2(
+      Button,
+      {
+        type: "button",
+        variant: destructive ? "outline" : "default",
+        size: "sm",
+        "aria-haspopup": "dialog",
+        disabled: blocked || busy,
+        onClick: () => {
+          confirmedRef.current = false;
+          setOpen(true);
+        },
+        children: busy ? t("confirm.sending") : buttonLabel
+      }
+    ),
+    /* @__PURE__ */ jsx2(
+      ConfirmDialog,
+      {
+        open,
+        onClose: () => {
+          setOpen(false);
+          if (!confirmedRef.current) onCancel?.();
+        },
+        onConfirm: () => {
+          confirmedRef.current = true;
+          onClick();
+        },
+        dismissOnConfirm: true,
+        destructive,
+        title: title ?? t("confirm.title", { action: buttonLabel }),
+        description: sentence ? children : void 0,
+        confirmLabel: buttonLabel,
+        cancelLabel: t("confirm.cancel"),
+        children: sentence ? null : children
+      }
+    )
   ] });
 }
 function Field({
@@ -10978,7 +11251,6 @@ function AgentsPane({ api }) {
 function BoardPane({ api, reloadStatus }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState4(false);
   const [read, reload] = useResource(() => api.board({ limit: 50, preview: true }), []);
   const [board, setBoard] = useState4(null);
   const [scoped, setScoped] = useResource(() => api.board({ board: board ?? void 0, limit: 50, preview: true }), [board], [board]);
@@ -11055,8 +11327,6 @@ function BoardPane({ api, reloadStatus }) {
           data.import_preview && /* @__PURE__ */ jsx3("div", { style: { ...S.cardBody, borderTop: LINE }, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx3(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) : /* @__PURE__ */ jsx3(
             ConfirmControl,
             {
-              ack,
-              onAck: setAck,
               disabled: data.import_preview.validation.errors.length > 0 ? t("import.blocked") : null,
               busy: mutation.outcome.phase === "running",
               buttonLabel: t("import.send"),
@@ -11065,7 +11335,6 @@ function BoardPane({ api, reloadStatus }) {
                   () => api.mutate.importBoard({ board: board ?? void 0 }),
                   `${VERB.importBoard} ${board ?? "current"}`
                 ).then(() => {
-                  setAck(false);
                   reload();
                   setScoped();
                   reloadStatus();
@@ -11270,7 +11539,6 @@ function AdvisorCard({ api, workflowId, onChecked }) {
   const t = useT();
   const [read, reload] = useResource(() => api.advisor({ workflowId }), [workflowId], [workflowId]);
   const [open, setOpen] = useState5(null);
-  const [ack, setAck] = useState5(false);
   const run = useMutation();
   const job = useMutation();
   const data = read.data;
@@ -11279,7 +11547,6 @@ function AdvisorCard({ api, workflowId, onChecked }) {
   const door = data?.cron_door ?? null;
   const toggle = (next) => {
     setOpen(open === next ? null : next);
-    setAck(false);
     run.reset();
     job.reset();
   };
@@ -11333,14 +11600,13 @@ function AdvisorCard({ api, workflowId, onChecked }) {
     ] }) : /* @__PURE__ */ jsx4(
       ConfirmControl,
       {
-        ack,
-        onAck: setAck,
         disabled: null,
         busy: run.outcome.phase === "running",
-        buttonLabel: t("send.verb", { verb: VERB.advisorRun }),
+        openNow: true,
+        onCancel: () => setOpen(null),
+        buttonLabel: t("advisor.run"),
         onClick: () => {
           void run.run(() => api.mutate.advisorRun({ workflowId }), VERB.advisorRun).then(() => {
-            setAck(false);
             reload();
             onChecked?.();
           });
@@ -11353,14 +11619,11 @@ function AdvisorCard({ api, workflowId, onChecked }) {
       job.outcome.phase === "settled" ? /* @__PURE__ */ jsx4(MutationOutcomeView, { outcome: job.outcome, onDismiss: () => toggle("job") }) : /* @__PURE__ */ jsx4(
         ConfirmControl,
         {
-          ack,
-          onAck: setAck,
           busy: job.outcome.phase === "running",
           disabled: door && door.available === false ? t("advisor.job.unavailable", { detail: door.detail || "—" }) : null,
-          buttonLabel: t("send.verb", { verb: VERB.advisorJob }),
+          buttonLabel: t("advisor.job.create"),
           onClick: () => {
             void job.run(() => api.mutate.advisorJobEnable(), VERB.advisorJob).then(() => {
-              setAck(false);
               reload();
             });
           },
@@ -11377,21 +11640,17 @@ var ATTENTION_FILTERS = ["open", "resolved", "dismissed", "all"];
 function RetryStep({ api, item, onSettled }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState6(false);
   return /* @__PURE__ */ jsxs5("div", { "data-retry-step": true, style: { borderTop: LINE }, children: [
     /* @__PURE__ */ jsx5("div", { style: { ...S.cardBody, paddingBottom: 0, color: C.textMuted }, children: t("retry.what", { task: item.kanban_task_id ?? "—" }) }),
     mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx5(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
       mutation.reset();
-      setAck(false);
       onSettled();
     } }) : /* @__PURE__ */ jsx5(
       ConfirmControl,
       {
-        ack,
-        onAck: setAck,
         disabled: null,
         busy: mutation.outcome.phase === "running",
-        buttonLabel: t("send.verb", { verb: VERB.retryStep }),
+        buttonLabel: t("retry.do"),
         onClick: () => {
           void mutation.run(
             () => api.mutate.retryStep({ workflowId: item.workflow_id, nodeId: item.node_id }),
@@ -11407,7 +11666,6 @@ function QuestionCard({ api, question, onSettled }) {
   const t = useT();
   const mutation = useMutation();
   const [text, setText] = useState6("");
-  const [ack, setAck] = useState6(false);
   return /* @__PURE__ */ jsx5("div", { "data-worker-question": question.kanban_task_id, children: /* @__PURE__ */ jsxs5(
     Card,
     {
@@ -11421,18 +11679,15 @@ function QuestionCard({ api, question, onSettled }) {
         ] }),
         /* @__PURE__ */ jsx5("div", { style: { borderTop: LINE }, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx5(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
           mutation.reset();
-          setAck(false);
           onSettled();
         } }) : /* @__PURE__ */ jsxs5(Fragment5, { children: [
           /* @__PURE__ */ jsx5("div", { style: { ...S.cardBody, paddingBottom: 0 }, children: /* @__PURE__ */ jsx5(Field, { label: t("question.answerLabel", { task: question.kanban_task_id }), value: text, onChange: setText, multiline: true }) }),
           /* @__PURE__ */ jsx5(
             ConfirmControl,
             {
-              ack,
-              onAck: setAck,
               busy: mutation.outcome.phase === "running",
               disabled: text.trim() === "" ? t("attention.replyEmpty") : null,
-              buttonLabel: t("send.verb", { verb: VERB.attentionReply }),
+              buttonLabel: t("attention.replyDo"),
               onClick: () => {
                 void mutation.run(
                   () => api.mutate.answerQuestion({ workflowId: question.workflow_id, nodeId: question.node_id, text: text.trim() }),
@@ -11451,10 +11706,8 @@ function AttentionReply({ api, item, onSettled }) {
   const t = useT();
   const mutation = useMutation();
   const [text, setText] = useState6("");
-  const [ack, setAck] = useState6(false);
   useEffect3(() => {
     setText("");
-    setAck(false);
     mutation.reset();
   }, [item.id]);
   const busy = mutation.outcome.phase === "running";
@@ -11473,17 +11726,14 @@ function AttentionReply({ api, item, onSettled }) {
       /* @__PURE__ */ jsx5(
         ConfirmControl,
         {
-          ack,
-          onAck: setAck,
           busy,
           disabled: text.trim() === "" ? t("attention.replyEmpty") : null,
-          buttonLabel: t("send.verb", { verb: VERB.attentionReply }),
+          buttonLabel: t("attention.replyDo"),
           onClick: () => {
             void mutation.run(
               () => api.mutate.attentionReply({ attentionId: item.id, text: text.trim() }),
               `${VERB.attentionReply} #${item.id}`
             ).then(() => {
-              setAck(false);
               onSettled();
             });
           },
@@ -11739,7 +11989,6 @@ function StepSummary({ api, workflowId, node, item, why, stateWord, reload }) {
   const { steps, error: trailError, live } = useWorkerTrail(api, run, taskId, null);
   const [instructing, setInstructing] = useState7(false);
   const [text, setText] = useState7("");
-  const [ack, setAck] = useState7(false);
   const send2 = useMutation();
   const [openError, setOpenError] = useState7(null);
   const started = run?.started_at ? new Date(run.started_at * 1e3).toISOString() : item?.started_at ?? null;
@@ -11806,7 +12055,6 @@ function StepSummary({ api, workflowId, node, item, why, stateWord, reload }) {
           title: taskId ? t("step.instructHint") : t("step.instructNoCard"),
           onClick: () => {
             setInstructing(!instructing);
-            setAck(false);
             send2.reset();
           },
           children: t("step.instruct")
@@ -11831,11 +12079,9 @@ function StepSummary({ api, workflowId, node, item, why, stateWord, reload }) {
       /* @__PURE__ */ jsx6(
         ConfirmControl,
         {
-          ack,
-          onAck: setAck,
           busy: send2.outcome.phase === "running",
           disabled: text.trim() === "" ? t("step.instructEmpty") : null,
-          buttonLabel: t("send.verb", { verb: VERB.handoff }),
+          buttonLabel: t("step.instruct"),
           onClick: () => {
             void send2.run(() => api.mutate.handoff({
               workflowId,
@@ -11845,7 +12091,6 @@ function StepSummary({ api, workflowId, node, item, why, stateWord, reload }) {
               body: text.trim(),
               confirmed: true
             }), VERB.handoff).then(() => {
-              setAck(false);
               reload();
             });
           },
@@ -11970,7 +12215,6 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
 function PolicyControl({ api, workflow, reloadStatus }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState8(false);
   const current = workflow?.policy.mode ?? null;
   const [mode, setMode] = useState8(current ?? "manual");
   const [table] = useResource(() => api.policy(), []);
@@ -11978,7 +12222,6 @@ function PolicyControl({ api, workflow, reloadStatus }) {
   const stored = workflow?.policy.limits ?? {};
   const [edits, setEdits] = useState8({});
   useEffect4(() => {
-    setAck(false);
     setMode(current ?? "manual");
     setEdits({});
     mutation.reset();
@@ -12010,7 +12253,6 @@ function PolicyControl({ api, workflow, reloadStatus }) {
         disabled: busy,
         onChange: (e) => {
           setMode(e.target.value);
-          setAck(false);
           mutation.reset();
         },
         children: POLICY_MODES.map((m) => /* @__PURE__ */ jsx7("option", { value: m, children: t(`policy.mode.${m}`) }, m))
@@ -12039,18 +12281,15 @@ function PolicyControl({ api, workflow, reloadStatus }) {
           value: edits[spec.key] ?? String(stored[spec.key] ?? spec.default),
           onChange: (e) => {
             setEdits({ ...edits, [spec.key]: e.target.value });
-            setAck(false);
             mutation.reset();
           }
         }
       )
     ] }, spec.key)) }),
     mutation.outcome.phase === "settled" && /* @__PURE__ */ jsx7("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }),
-    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsxs7(
+    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsx7(
       ConfirmControl,
       {
-        ack,
-        onAck: setAck,
         disabled: invalid.length > 0 ? t("policy.limitInvalid", { limits: invalid.map((k) => t(`limit.${k}.label`)).join(", ") }) : unchanged ? t("policy.noChange") : null,
         busy,
         buttonLabel: t("policy.send", { mode }),
@@ -12063,17 +12302,10 @@ function PolicyControl({ api, workflow, reloadStatus }) {
             }),
             `${VERB.setPolicy} for ${workflow.workflow_id}`
           ).then(() => {
-            setAck(false);
             reloadStatus();
           });
         },
-        children: [
-          t("policy.ack", { plugin: PLUGIN_ID, from: current ?? "unknown", to: mode }),
-          limitText && /* @__PURE__ */ jsxs7(Fragment7, { children: [
-            " ",
-            t("policy.ackLimits", { limits: limitText })
-          ] })
-        ]
+        children: t("policy.ack", { plugin: PLUGIN_ID, from: current ?? "unknown", to: mode }) + (limitText ? ` ${t("policy.ackLimits", { limits: limitText })}` : "")
       }
     )
   ] });
@@ -12081,9 +12313,7 @@ function PolicyControl({ api, workflow, reloadStatus }) {
 function CompleteControl({ api, workflow, reloadStatus }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState8(false);
   useEffect4(() => {
-    setAck(false);
     mutation.reset();
   }, [workflow?.workflow_id]);
   if (workflow === null) {
@@ -12096,8 +12326,6 @@ function CompleteControl({ api, workflow, reloadStatus }) {
     mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx7("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }) : /* @__PURE__ */ jsx7(
       ConfirmControl,
       {
-        ack,
-        onAck: setAck,
         disabled: alreadyDone ? t("complete.alreadyDone") : null,
         busy,
         buttonLabel: t("complete.send"),
@@ -12106,7 +12334,6 @@ function CompleteControl({ api, workflow, reloadStatus }) {
             () => api.mutate.completeWorkflow({ workflowId: workflow.workflow_id }),
             `${VERB.workflowComplete} ${workflow.workflow_id}`
           ).then(() => {
-            setAck(false);
             reloadStatus();
           });
         },
@@ -12115,41 +12342,39 @@ function CompleteControl({ api, workflow, reloadStatus }) {
     )
   ] });
 }
-function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent }) {
+function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent, onClose }) {
   const t = useT();
+  const expert = useExpert();
   const mutation = useMutation();
-  const [ack, setAck] = useState8(false);
   const status = workflow?.status ?? null;
   const isPaused = status === "paused";
   const wantPaused = intent === "pause";
   useEffect4(() => {
-    setAck(false);
     mutation.reset();
   }, [workflow?.workflow_id]);
   if (workflow === null) {
     return /* @__PURE__ */ jsx7(Badge, { tone: "plain", title: t("control.noWorkflow"), children: t("control.pauseNoWorkflow") });
   }
   const busy = mutation.outcome.phase === "running";
-  const effect = wantPaused ? `I understand this stops ${PLUGIN_ID} from creating or changing Kanban work for “${workflow.title ?? workflow.workflow_id}”. It does NOT stop Hermes’ dispatcher: tasks that are already ready keep being dispatched by the host.` : `I understand this lets ${PLUGIN_ID} create and change Kanban work for “${workflow.title ?? workflow.workflow_id}” again. The status goes back to running (or validated if no revision exists); we do not guess what the status was before the pause — Kanban is the truth about the work.`;
+  const effect = t(wantPaused ? "pause.effect.pause" : "pause.effect.resume", { name: workflow.title ?? workflow.workflow_id });
   return /* @__PURE__ */ jsxs7("span", { style: { display: "inline-flex", flexDirection: "column", gap: "0.3rem" }, children: [
-    /* @__PURE__ */ jsx7(Badge, { tone: isPaused ? "stale" : "plain", children: t("control.statusReread", { status: status ?? "unknown" }) }),
+    expert && /* @__PURE__ */ jsx7(Badge, { tone: isPaused ? "stale" : "plain", children: t("control.statusReread", { status: status ?? "unknown" }) }),
     mutation.outcome.phase === "settled" && /* @__PURE__ */ jsx7("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }),
     mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsxs7(Fragment7, { children: [
-      /* @__PURE__ */ jsx7("p", { style: { ...S.note, margin: 0, fontSize: 12 }, children: pausedMeans }),
+      expert && /* @__PURE__ */ jsx7("p", { style: { ...S.note, margin: 0, fontSize: 12 }, children: pausedMeans }),
       /* @__PURE__ */ jsx7(
         ConfirmControl,
         {
-          ack,
-          onAck: setAck,
           disabled: wantPaused === isPaused ? t(wantPaused ? "control.alreadyPaused" : "control.alreadyRunning") : null,
           busy,
-          buttonLabel: t("send.verb", { verb: `${VERB.pause} (paused: ${wantPaused ? "true" : "false"})` }),
+          openNow: true,
+          onCancel: onClose,
+          buttonLabel: wantPaused ? t("action.pause") : t("action.resume"),
           onClick: () => {
             void mutation.run(
               () => api.mutate.setPause({ workflowId: workflow.workflow_id, paused: wantPaused, confirmed: true }),
               `${VERB.pause} for ${workflow.workflow_id}`
             ).then(() => {
-              setAck(false);
               reloadStatus();
             });
           },
@@ -12177,13 +12402,10 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
   const handoff = useMutation();
   const assign = useMutation();
   const [assignee, setAssignee] = useState8("");
-  const [createAck, setCreateAck] = useState8(false);
-  const [assignAck, setAssignAck] = useState8(false);
   const [kind, setKind] = useState8("comment");
   const [body, setBody] = useState8("");
   const [summary, setSummary] = useState8("");
   const [reviewer, setReviewer] = useState8("");
-  const [handoffAck, setHandoffAck] = useState8(false);
   const [parentId, setParentId] = useState8("");
   const taskId = binding ? String(binding.kanban_task_id) : null;
   const isTaskNode = TASK_NODE_TYPES.includes(node.type);
@@ -12201,13 +12423,10 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
   const linkableParents = parentOptions.filter((o) => o.taskId !== null);
   useEffect4(() => {
     setAssignee("");
-    setCreateAck(false);
-    setAssignAck(false);
     create.reset();
     assign.reset();
   }, [node.id]);
   useEffect4(() => {
-    setHandoffAck(false);
     setBody("");
     setSummary("");
     setReviewer("");
@@ -12217,7 +12436,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
   const handoffBlocked = !isTaskNode ? t("handoff.controlNode", { type: node.type }) : taskId === null ? t("handoff.noTask") : kind === "comment" && body.trim() === "" ? t("handoff.emptyComment") : kind === "review" && summary.trim() === "" ? t("handoff.noSummary") : kind === "link" && linkableParents.length === 0 ? t("handoff.noParent") : kind === "link" && parentId === "" ? t("handoff.pickParent") : null;
   return /* @__PURE__ */ jsxs7("div", { style: { borderTop: LINE }, children: [
     /* @__PURE__ */ jsxs7("div", { style: { ...S.cardBody, borderBottom: LINE }, children: [
-      /* @__PURE__ */ jsx7("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("write.title", { verb: VERB.createTasks }) }),
+      /* @__PURE__ */ jsx7("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("task.section") }),
       /* @__PURE__ */ jsx7("div", { style: { ...S.empty, padding: "0.35rem 0 0" }, children: t("task.createBlurb", { workflow: workflowId }) }),
       /* @__PURE__ */ jsxs7("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
         /* @__PURE__ */ jsx7("span", { style: S.label, children: agents ? t("task.assigneeFromList") : t("task.assigneeLoading") }),
@@ -12229,7 +12448,6 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
             disabled: options.length === 0,
             onChange: (e) => {
               setAssignee(e.target.value);
-              setCreateAck(false);
             },
             style: S.select,
             children: options.length === 0 ? /* @__PURE__ */ jsx7("option", { value: "", children: t("option.noAssignee") }) : /* @__PURE__ */ jsxs7(Fragment7, { children: [
@@ -12244,11 +12462,9 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
     create.outcome.phase !== "settled" && /* @__PURE__ */ jsx7(
       ConfirmControl,
       {
-        ack: createAck,
-        onAck: setCreateAck,
         busy: create.outcome.phase === "running",
         disabled: createBlocked(t, node.type, taskId, options.length, agents === null) ?? (assignee === "" ? t("task.pickAssignee") : null),
-        buttonLabel: t("send.verb", { verb: VERB.createTasks }),
+        buttonLabel: t("task.createDo"),
         onClick: () => {
           void create.run(
             () => api.mutate.createTasks({
@@ -12259,7 +12475,6 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
             }),
             `${VERB.createTasks} for ${node.id}`
           ).then(() => {
-            setCreateAck(false);
             reloadDetail();
             reloadStatus();
           });
@@ -12272,8 +12487,6 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
       assign.outcome.phase === "settled" ? /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: assign.outcome, onDismiss: assign.reset }) : /* @__PURE__ */ jsx7(
         ConfirmControl,
         {
-          ack: assignAck,
-          onAck: setAssignAck,
           busy: assign.outcome.phase === "running",
           disabled: taskId !== null ? t("assign.bound") : options.length === 0 ? t("assign.noOptions") : assignee === "" ? t("assign.pick") : assignee === (node.assignee ?? "") ? t("assign.same") : null,
           buttonLabel: t("assign.send"),
@@ -12282,7 +12495,6 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
               () => api.mutate.assignAgent({ workflowId, nodeId: node.id, assignee, expectedRevision: revision }),
               `${VERB.assignAgent} for ${node.id}`
             ).then(() => {
-              setAssignAck(false);
               reloadDetail();
               reloadStatus();
             });
@@ -12292,7 +12504,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
       )
     ] }),
     /* @__PURE__ */ jsxs7("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-      /* @__PURE__ */ jsx7("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("write.title", { verb: VERB.handoff }) }),
+      /* @__PURE__ */ jsx7("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("handoff.section") }),
       /* @__PURE__ */ jsx7("div", { style: { marginTop: "0.35rem", maxWidth: "100%", overflowX: "auto" }, children: /* @__PURE__ */ jsx7(
         SegmentedControl2,
         {
@@ -12348,11 +12560,9 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
     handoff.outcome.phase !== "settled" && /* @__PURE__ */ jsx7(
       ConfirmControl,
       {
-        ack: handoffAck,
-        onAck: setHandoffAck,
         busy: handoff.outcome.phase === "running",
         disabled: handoffBlocked,
-        buttonLabel: t("send.verb", { verb: `${VERB.handoff} (${kind})` }),
+        buttonLabel: t(`handoff.do.${kind}`),
         onClick: () => {
           void handoff.run(
             () => api.mutate.handoff({
@@ -12369,7 +12579,6 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
             }),
             `${VERB.handoff} ${kind} on ${node.id}`
           ).then(() => {
-            setHandoffAck(false);
             reloadDetail();
             reloadStatus();
           });
@@ -12875,10 +13084,8 @@ function AcceptanceControl({ api, workflowId, verdict, onRecorded }) {
   const t = useT();
   const [choice, setChoice] = useState9("accepted");
   const [note, setNote] = useState9("");
-  const [ack, setAck] = useState9(false);
   const send2 = useMutation();
   useEffect5(() => {
-    setAck(false);
     send2.reset();
     setNote("");
   }, [workflowId]);
@@ -12901,7 +13108,6 @@ function AcceptanceControl({ api, workflowId, verdict, onRecorded }) {
           value: choice,
           onChange: (id) => {
             setChoice(id);
-            setAck(false);
           },
           options: [{ id: "accepted", label: t("verdict.accept") }, { id: "changes_needed", label: t("verdict.changes") }]
         }
@@ -12919,14 +13125,11 @@ function AcceptanceControl({ api, workflowId, verdict, onRecorded }) {
       /* @__PURE__ */ jsx10("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx10(
         ConfirmControl,
         {
-          ack,
-          onAck: setAck,
           busy: send2.outcome.phase === "running",
           disabled: choice === "changes_needed" && note.trim() === "" ? t("verdict.needNote") : null,
-          buttonLabel: t("send.verb", { verb: VERB.recordVerdict }),
+          buttonLabel: t("verdict.save"),
           onClick: () => {
             void send2.run(() => api.mutate.recordVerdict({ workflowId, verdict: choice, note: note.trim() }), VERB.recordVerdict).then(() => {
-              setAck(false);
               onRecorded();
             });
           },
@@ -12979,7 +13182,7 @@ function ClosingReportView({ api, workflowId, refreshKey }) {
 
 // src/features/projects.tsx
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Button as Button10, host as host6, Input as Input3 } from "@hermes/plugin-sdk";
-import { useEffect as useEffect6, useRef as useRef3, useState as useState10, useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { useEffect as useEffect6, useRef as useRef4, useState as useState10, useSyncExternalStore as useSyncExternalStore2 } from "react";
 import "react/jsx-runtime";
 
 // src/planRun.ts
@@ -13094,7 +13297,6 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
   const [globals] = useResource(() => api.settings(), []);
   const [autoResult, setAutoResult] = useState10(null);
   const mutation = useMutation();
-  const [ack, setAck] = useState10(false);
   const [creating, setCreating] = useState10(createAsk > 0);
   useEffect6(() => {
     if (createAsk > 0) setCreating(true);
@@ -13107,10 +13309,9 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
   const [query, setQuery] = useState10("");
   const [importing, setImporting] = useState10(null);
   const [importName, setImportName] = useState10("");
-  const fileInput = useRef3(null);
+  const fileInput = useRef4(null);
   const [exported, setExported] = useState10(null);
   const open = (kind, p, nameDraft) => {
-    setAck(false);
     mutation.reset();
     setImporting(null);
     if (nameDraft !== void 0) setRenameTo(nameDraft);
@@ -13140,7 +13341,6 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
   const trimmed = name.trim();
   const autoPlan = goal.trim() !== "" && globals.data?.settings.find((s) => s.key === "auto_plan_on_create")?.value === true;
   const afterWrite = () => {
-    setAck(false);
     setPending(null);
     reload();
   };
@@ -13165,7 +13365,6 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
                 const preview = readExport(text);
                 setImporting({ file: file.name, preview });
                 setImportName(preview.ok ? preview.name : "");
-                setAck(false);
                 mutation.reset();
               });
             }
@@ -13210,11 +13409,9 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
             /* @__PURE__ */ jsx11(
               ConfirmControl,
               {
-                ack,
-                onAck: setAck,
                 disabled: importName.trim() === "" ? t("project.nameRequired") : null,
                 busy,
-                buttonLabel: t("send.verb", { verb: VERB.projectImport }),
+                buttonLabel: t("project.importDo"),
                 onClick: () => {
                   const preview = importing.preview;
                   if (!preview.ok) return;
@@ -13255,11 +13452,9 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
           ] }) : /* @__PURE__ */ jsx11(
             ConfirmControl,
             {
-              ack,
-              onAck: setAck,
               disabled: trimmed === "" ? t("project.nameRequired") : null,
               busy,
-              buttonLabel: t("send.verb", { verb: VERB.projectCreate }),
+              buttonLabel: autoPlan ? t("project.createAndPlanDo") : t("project.createDo"),
               onClick: () => {
                 let created = null;
                 const planAfter = autoPlan;
@@ -13353,7 +13548,6 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
                   disabled: busy,
                   onChange: (e) => {
                     setLinkWorkflow(e.target.value);
-                    setAck(false);
                   },
                   children: workflows.map((w) => /* @__PURE__ */ jsx11("option", { value: w.workflow_id, children: w.title ?? w.key ?? w.workflow_id }, w.workflow_id))
                 }
@@ -13363,11 +13557,13 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
             /* @__PURE__ */ jsx11(
               ConfirmControl,
               {
-                ack,
-                onAck: setAck,
                 disabled: pending.kind === "link" && workflows.length === 0 ? t("project.noWorkflows") : pending.kind === "link" && linkWorkflow === "" ? t("project.pickWorkflow") : (pending.kind === "rename" || pending.kind === "duplicate") && renameTo.trim() === "" ? t("project.nameRequired") : pending.kind === "rename" && renameTo.trim() === pending.name ? t("project.renameSame") : null,
                 busy,
-                buttonLabel: pending.kind === "archive" ? t("send.verb", { verb: VERB.projectArchive }) : pending.kind === "restore" ? t("send.verb", { verb: VERB.projectRestore }) : pending.kind === "rename" ? t("send.verb", { verb: VERB.projectRename }) : pending.kind === "link" ? t("send.verb", { verb: VERB.projectLink }) : pending.kind === "duplicate" ? t("send.verb", { verb: VERB.projectDuplicate }) : t("send.verb", { verb: VERB.projectDelete }),
+                openNow: pending.kind === "archive" || pending.kind === "restore" || pending.kind === "delete",
+                onCancel: () => setPending(null),
+                destructive: pending.kind === "delete",
+                title: pending.kind === "archive" || pending.kind === "restore" || pending.kind === "delete" ? t(`project.confirm.${pending.kind}`, { name: pending.name }) : void 0,
+                buttonLabel: t(`project.${pending.kind}`),
                 onClick: () => {
                   const target = pending;
                   void mutation.run(
@@ -13445,7 +13641,6 @@ function ProjectStatus({ project, live, onOpenWorkflow }) {
 function PlanControl({ api, project, onChanged }) {
   const t = useT();
   const [armed, setArmed] = useState10(false);
-  const [ack, setAck] = useState10(false);
   const [phase, setPhase] = useState10("idle");
   const [result, setResult] = useState10(null);
   const description = (project.goal || project.description || "").trim();
@@ -13460,7 +13655,6 @@ function PlanControl({ api, project, onChanged }) {
         title: description === "" ? t("plan.needsGoal") : void 0,
         onClick: () => {
           setArmed(true);
-          setAck(false);
           setResult(null);
         },
         children: t("plan.button")
@@ -13475,11 +13669,11 @@ function PlanControl({ api, project, onChanged }) {
     ] }) : /* @__PURE__ */ jsx11(
       ConfirmControl,
       {
-        ack,
-        onAck: setAck,
         busy: phase === "running",
         disabled: description === "" ? t("plan.needsGoal") : null,
-        buttonLabel: phase === "running" ? t("plan.running") : t("plan.send"),
+        openNow: true,
+        onCancel: () => setArmed(false),
+        buttonLabel: phase === "running" ? t("plan.running") : t("plan.button"),
         onClick: () => {
           setPhase("running");
           void inScopedSequence((request) => runPlanning(project.project_id, {
@@ -13492,7 +13686,6 @@ function PlanControl({ api, project, onChanged }) {
             error: error instanceof Error ? error.message : String(error)
           })).finally(() => {
             setPhase("idle");
-            setAck(false);
             onChanged();
           });
         },
@@ -13563,7 +13756,7 @@ function FirstStepsCard({ api, status, onGo }) {
 }
 
 // src/features/settings.tsx
-import { Button as Button11, Checkbox as Checkbox2, host as host7 } from "@hermes/plugin-sdk";
+import { Button as Button11, Checkbox, host as host7 } from "@hermes/plugin-sdk";
 import { useEffect as useEffect7, useState as useState11, useSyncExternalStore as useSyncExternalStore3 } from "react";
 import "react/jsx-runtime";
 import { Fragment as Fragment10, jsx as jsx12, jsxs as jsxs12 } from "react/jsx-runtime";
@@ -13572,7 +13765,6 @@ function DiagnosticsCard({ api }) {
   const [read, reload] = useResource(() => api.diagnostics(), []);
   const [saved, setSaved] = useState11(null);
   const [backingUp, setBackingUp] = useState11(false);
-  const [backupAck, setBackupAck] = useState11(false);
   const backup = useMutation();
   const data = read.data;
   const save = () => {
@@ -13614,7 +13806,6 @@ function DiagnosticsCard({ api }) {
         title: t("backup.hint"),
         onClick: () => {
           setBackingUp(!backingUp);
-          setBackupAck(false);
           backup.reset();
         },
         children: t("backup.button")
@@ -13654,15 +13845,14 @@ function DiagnosticsCard({ api }) {
     backingUp && /* @__PURE__ */ jsx12("div", { "data-backup": true, style: { marginTop: "0.5rem", paddingTop: "0.5rem", borderTop: LINE }, children: backup.outcome.phase === "settled" ? /* @__PURE__ */ jsx12(MutationOutcomeView, { outcome: backup.outcome, onDismiss: () => {
       backup.reset();
       setBackingUp(false);
-      setBackupAck(false);
     } }) : /* @__PURE__ */ jsx12(
       ConfirmControl,
       {
-        ack: backupAck,
-        onAck: setBackupAck,
         disabled: null,
         busy: backup.outcome.phase === "running",
-        buttonLabel: t("send.verb", { verb: VERB.backupNow }),
+        openNow: true,
+        onCancel: () => setBackingUp(false),
+        buttonLabel: t("backup.button"),
         onClick: () => {
           void backup.run(() => api.mutate.backupNow(), VERB.backupNow).then(() => reload());
         },
@@ -13680,12 +13870,10 @@ function SettingsPane({ api }) {
   const mutation = useMutation();
   const [editing, setEditing] = useState11(null);
   const [draft, setDraft] = useState11("");
-  const [ack, setAck] = useState11(false);
   const [agentsRead] = useResource(() => api.agents(), []);
   const agentNames = (agentsRead.data?.agents ?? []).map((a) => a.name);
   useEffect7(() => {
     setEditing(null);
-    setAck(false);
     mutation.reset();
   }, [scope]);
   const projectRows = projects.data?.projects ?? [];
@@ -13734,7 +13922,6 @@ function SettingsPane({ api }) {
               disabled: busy,
               onClick: () => {
                 mutation.reset();
-                setAck(false);
                 setDraft(Array.isArray(row.value) ? [...row.value] : row.value);
                 setEditing({ key: row.key, reset: false });
               },
@@ -13750,7 +13937,6 @@ function SettingsPane({ api }) {
               disabled: busy,
               onClick: () => {
                 mutation.reset();
-                setAck(false);
                 setEditing({ key: row.key, reset: true });
               },
               children: t("settings.reset", { fallback: fallback === void 0 ? t("settings.source.global") : show(row, fallback) })
@@ -13772,7 +13958,6 @@ function SettingsPane({ api }) {
               disabled: busy,
               onChange: (e) => {
                 setDraft(e.target.value);
-                setAck(false);
               },
               children: row.choices.map((c) => /* @__PURE__ */ jsx12("option", { value: c, children: t(`settings.choice.${c}`) }, c))
             }
@@ -13787,7 +13972,6 @@ function SettingsPane({ api }) {
               disabled: busy,
               onChange: (e) => {
                 setDraft(e.target.value === "on");
-                setAck(false);
               },
               children: [
                 /* @__PURE__ */ jsx12("option", { value: "on", children: t("settings.on") }),
@@ -13799,14 +13983,13 @@ function SettingsPane({ api }) {
             /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.hint") }),
             [...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => /* @__PURE__ */ jsxs12("label", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem" }, children: [
               /* @__PURE__ */ jsx12(
-                Checkbox2,
+                Checkbox,
                 {
                   checked: draft.includes(name),
                   disabled: busy,
                   "aria-label": t("settings.agents.one", { name }),
                   onCheckedChange: (next) => {
                     setDraft(toggleAgent(draft, name, next === true, agentNames));
-                    setAck(false);
                   }
                 }
               ),
@@ -13822,7 +14005,6 @@ function SettingsPane({ api }) {
               value: String(draft),
               onChange: (v2) => {
                 setDraft(v2.trim());
-                setAck(false);
               },
               placeholder: "22:00-07:00"
             }
@@ -13834,7 +14016,6 @@ function SettingsPane({ api }) {
               value: String(draft),
               onChange: (v2) => {
                 setDraft(v2);
-                setAck(false);
               },
               multiline: true,
               placeholder: row.kind === "roles" ? t("settings.rolesPlaceholder") : void 0
@@ -13843,18 +14024,17 @@ function SettingsPane({ api }) {
           /* @__PURE__ */ jsx12(
             ConfirmControl,
             {
-              ack,
-              onAck: setAck,
               busy,
               disabled: editing.reset ? null : tooLong ? t("settings.tooLong", { max: row.max_len }) : sameSetting(draft, row.value) ? t("settings.unchanged") : null,
-              buttonLabel: t("settings.send"),
+              openNow: editing.reset,
+              onCancel: editing.reset ? () => setEditing(null) : void 0,
+              buttonLabel: editing.reset ? t("settings.resetDo") : t("settings.send"),
               onClick: () => {
                 const target = editing;
                 void mutation.run(
                   () => api.mutate.setSetting(target.reset ? { key: row.key, projectId: scope, reset: true } : { key: row.key, projectId: scope, value: draft }),
                   `${VERB.settingsSet} ${row.key}`
                 ).then(() => {
-                  setAck(false);
                   reload();
                 });
               },
@@ -13980,7 +14160,7 @@ function OrchestratorChoiceCard() {
 
 // src/features/workflow.tsx
 import { Button as Button12, SegmentedControl as SegmentedControl4 } from "@hermes/plugin-sdk";
-import { useContext as useContext2, useEffect as useEffect8, useMemo as useMemo4, useRef as useRef4, useState as useState12 } from "react";
+import { useContext as useContext2, useEffect as useEffect8, useMemo as useMemo4, useRef as useRef5, useState as useState12 } from "react";
 import "react/jsx-runtime";
 
 // src/replay.ts
@@ -14113,17 +14293,18 @@ var GRAPH_TEMPLATE = `{
   ],
   "edges": [{"source": "n1", "target": "end"}]
 }`;
-function DeleteTemplate({ name, busy, onDelete }) {
+function DeleteTemplate({ name, busy, onDelete, onCancel }) {
   const t = useT();
-  const [ack, setAck] = useState12(false);
   return /* @__PURE__ */ jsx13(
     ConfirmControl,
     {
-      ack,
-      onAck: setAck,
       disabled: null,
       busy,
-      buttonLabel: t("send.verb", { verb: VERB.templateDelete }),
+      destructive: true,
+      openNow: true,
+      onCancel,
+      title: t("template.confirmDelete", { name }),
+      buttonLabel: t("confirm.delete"),
       onClick: onDelete,
       children: t("template.ack.delete", { name })
     }
@@ -14132,29 +14313,24 @@ function DeleteTemplate({ name, busy, onDelete }) {
 function SaveTemplateControl({ api, workflow }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState12(false);
   const [name, setName] = useState12(workflow?.title || workflow?.key || "");
   const [description, setDescription] = useState12("");
   if (!workflow) return /* @__PURE__ */ jsx13("div", { style: S.empty, children: t("action.needsWorkflow") });
   if (mutation.outcome.phase === "settled") return /* @__PURE__ */ jsx13(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
     mutation.reset();
-    setAck(false);
   } });
   return /* @__PURE__ */ jsxs13(Fragment11, { children: [
     /* @__PURE__ */ jsx13("div", { style: { color: C.textMuted, marginBottom: "0.3rem" }, children: t("template.saveWhat") }),
     /* @__PURE__ */ jsx13(Field, { label: t("template.name"), value: name, onChange: (v2) => {
       setName(v2);
-      setAck(false);
     } }),
     /* @__PURE__ */ jsx13(Field, { label: t("template.description"), value: description, onChange: setDescription }),
     /* @__PURE__ */ jsx13(
       ConfirmControl,
       {
-        ack,
-        onAck: setAck,
         busy: mutation.outcome.phase === "running",
         disabled: name.trim() === "" ? t("template.nameRequired") : null,
-        buttonLabel: t("send.verb", { verb: VERB.templateSave }),
+        buttonLabel: t("template.saveDo"),
         onClick: () => {
           void mutation.run(() => api.mutate.templateSave({ workflowId: workflow.workflow_id, name, description }), `${VERB.templateSave} ${name.trim()}`);
         },
@@ -14166,7 +14342,6 @@ function SaveTemplateControl({ api, workflow }) {
 function CreateWorkflowForm({ api, onReload, onClose }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState12(false);
   const [key2, setKey] = useState12("");
   const [title, setTitle] = useState12("");
   const [text, setText] = useState12(GRAPH_TEMPLATE);
@@ -14200,7 +14375,6 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
               setText(JSON.stringify(tpl.graph, null, 2));
               if (!ownTitle) setTitle(tpl.name);
               if (!ownKey) setKey(tpl.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
-              setAck(false);
             }
           },
           children: [
@@ -14225,6 +14399,7 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
       {
         name: chosen.name,
         busy: removal.outcome.phase === "running",
+        onCancel: () => setDeleting(false),
         onDelete: () => {
           void removal.run(() => api.mutate.templateDelete({ templateId: chosen.id }), `${VERB.templateDelete} ${chosen.id}`);
         }
@@ -14246,8 +14421,6 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
     ] }) : /* @__PURE__ */ jsx13(
       ConfirmControl,
       {
-        ack,
-        onAck: setAck,
         disabled: trimmedKey === "" ? t("create.noKey") : null,
         busy,
         buttonLabel: t("create.send"),
@@ -14255,7 +14428,6 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
           const parsed = parseGraphText(text);
           if (!parsed.ok) {
             setError(parsed.error);
-            setAck(false);
             return;
           }
           setError(null);
@@ -14267,7 +14439,6 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
             }),
             `${VERB.defineWorkflow} ${trimmedKey}`
           ).then(() => {
-            setAck(false);
             onReload();
           });
         },
@@ -14283,7 +14454,7 @@ var DRY_SEVERITY_TONE = { error: "error", warning: "stale", info: "plain" };
 function DryRunCard({ api, workflowId }) {
   const t = useT();
   const [state, setState] = useState12({ phase: "idle" });
-  const asked = useRef4(workflowId);
+  const asked = useRef5(workflowId);
   useEffect8(() => {
     asked.current = workflowId;
     setState({ phase: "idle" });
@@ -14513,6 +14684,7 @@ function CanvasCard({
   onDirection
 }) {
   const t = useT();
+  const expert = useExpert();
   const lifecycle = status.data?.workflows.find((w) => w.workflow_id === workflowId)?.lifecycle ?? null;
   const canvasRoot = workflowId ? {
     title: acting().profile || t("canvas.root.unknown"),
@@ -14534,7 +14706,7 @@ function CanvasCard({
   const [drawnScale, setDrawnScale] = useState12(1);
   const hasGraph = (detail.data?.head_graph?.nodes.length ?? 0) > 0;
   const inSlot = useContext2(FillSlot);
-  const fsRef = useRef4(null);
+  const fsRef = useRef5(null);
   const [full, setFull] = useState12(false);
   const [fsError, setFsError] = useState12(null);
   useEffect8(() => {
@@ -14823,7 +14995,7 @@ function CanvasCard({
             emptyReason: workflowId === null ? t("graph.noWorkflow") : detail.error ? t("graph.notReadable", { error: detail.error }) : t("graph.noNodes")
           }
         ) }),
-        detail.data && /* @__PURE__ */ jsx13("div", { style: { ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }, children: t("canvas.meta", {
+        expert && detail.data && /* @__PURE__ */ jsx13("div", { style: { ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }, children: t("canvas.meta", {
           board: detail.data.board ?? t("value.notBound"),
           bindings: detail.data.bindings.length,
           hash: (detail.data.head_content_hash ?? "—").slice(0, 12)
@@ -14834,7 +15006,7 @@ function CanvasCard({
         ] }),
         workflowId !== null && /* @__PURE__ */ jsx13(ReadState, { read: detail, label: t("readState.workflowDetail") }),
         /* @__PURE__ */ jsx13(Gaps, { gaps: detail.data?.projection.length === 0 ? [t("graph.gapNoProjection")] : [] }),
-        /* @__PURE__ */ jsx13("div", { style: { ...S.cardBody, borderTop: LINE }, children: /* @__PURE__ */ jsx13(
+        expert && /* @__PURE__ */ jsx13("div", { style: { ...S.cardBody, borderTop: LINE }, children: /* @__PURE__ */ jsx13(
           Button12,
           {
             variant: "outline",
@@ -14911,6 +15083,7 @@ function ActivityCard({ log, nodeId }) {
 // src/app/studio.tsx
 import { Fragment as Fragment12, jsx as jsx14, jsxs as jsxs14 } from "react/jsx-runtime";
 var TABS = ["graph", "projects", "board", "agents", "sessions", "attention", "settings"];
+var SIMPLE_TABS = ["graph", "projects", "agents", "attention", "settings"];
 function OrchestratorPage({ ctx }) {
   useValue2(host8.state.focusedSessionOwner ?? host8.state.profile);
   useValue2(host8.state.profile);
@@ -15000,7 +15173,6 @@ function ColumnSplitter({ side, width, onWidth, onDone, onReset, label }) {
 function EmergencyPanel({ api, counts, onDone, onClose }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState13(null);
   const busy = mutation.outcome.phase === "running";
   const run = (paused) => {
     void mutation.run(() => api.mutate.pauseAll({ paused }), `${VERB.pauseAll} ${paused}`).then(onDone);
@@ -15009,18 +15181,18 @@ function EmergencyPanel({ api, counts, onDone, onClose }) {
     /* @__PURE__ */ jsx14("div", { style: S.cardHead, children: t("emergency.title") }),
     /* @__PURE__ */ jsx14("div", { style: S.cardBody, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx14(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
       mutation.reset();
-      setAck(null);
       onClose();
     } }) : /* @__PURE__ */ jsxs14(Fragment12, { children: [
       /* @__PURE__ */ jsx14("p", { style: { margin: "0 0 0.4rem" }, children: t("emergency.scope") }),
       counts.open > 0 && /* @__PURE__ */ jsx14(
         ConfirmControl,
         {
-          ack: ack === "stop",
-          onAck: (on) => setAck(on ? "stop" : null),
           disabled: null,
           busy,
-          buttonLabel: t("send.verb", { verb: `${VERB.pauseAll} (paused: true)` }),
+          destructive: true,
+          openNow: true,
+          onCancel: onClose,
+          buttonLabel: t("emergency.do.stop"),
           onClick: () => run(true),
           children: t("emergency.ack.stop", { count: counts.open })
         }
@@ -15028,11 +15200,11 @@ function EmergencyPanel({ api, counts, onDone, onClose }) {
       counts.held_by_stop > 0 && /* @__PURE__ */ jsx14("div", { style: { marginTop: counts.open > 0 ? "0.6rem" : 0 }, children: /* @__PURE__ */ jsx14(
         ConfirmControl,
         {
-          ack: ack === "resume",
-          onAck: (on) => setAck(on ? "resume" : null),
           disabled: null,
           busy,
-          buttonLabel: t("send.verb", { verb: `${VERB.pauseAll} (paused: false)` }),
+          openNow: counts.open === 0,
+          onCancel: onClose,
+          buttonLabel: t("emergency.do.resume"),
           onClick: () => run(false),
           children: t("emergency.ack.resume", { count: counts.held_by_stop })
         }
@@ -15076,8 +15248,18 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const [pageRef, pageWidth] = useElementWidth();
   const [roomRef, room] = useRoomBelow(560, 36);
   const [openAction, setOpenAction] = useState13(null);
+  const [view, setView] = useState13(() => ctx.storage?.get(VIEW_KEY, "simple") === "expert" ? "expert" : "simple");
+  const expert = view === "expert";
+  const chooseView = (next) => {
+    setView(next);
+    ctx.storage?.set(VIEW_KEY, next);
+    if (next === "simple") {
+      setTab((now) => SIMPLE_TABS.includes(now) ? now : "graph");
+      setOpenAction((now) => now === "dry" || now === "new" || now === "template" ? null : now);
+    }
+  };
   const log = useEventLog(api, workflowId);
-  const seenCursor = useRef5(log.cursor);
+  const seenCursor = useRef6(log.cursor);
   useEffect9(() => {
     if (log.cursor === seenCursor.current) return;
     seenCursor.current = log.cursor;
@@ -15136,11 +15318,11 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     /* @__PURE__ */ jsx14("span", { title: t("scope.profileHint"), children: /* @__PURE__ */ jsx14(Badge, { tone: "stale", children: t("scope.follows", { profile }) }) }),
     /* @__PURE__ */ jsx14(Button13, { variant: "ghost", size: "sm", type: "button", onClick: openChoice, children: t("choice.open") })
   ] });
-  const gridEl = useRef5(null);
-  const leftEl = useRef5(null);
-  const rightEl = useRef5(null);
+  const gridEl = useRef6(null);
+  const leftEl = useRef6(null);
+  const rightEl = useRef6(null);
   const [sides, setSides] = useState13(() => readSides(ctx.storage?.get(SIDES_KEY, null)));
-  const sidesNow = useRef5(sides);
+  const sidesNow = useRef6(sides);
   sidesNow.current = sides;
   const resize = (change) => {
     const base = sidesNow.current ?? {
@@ -15189,7 +15371,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const readyToComplete = !!selectedWorkflow && (selectedWorkflow.bindings.length ?? 0) > 0 && selectedWorkflow.progress?.all_done === true && !["completed", "abandoned", "draft"].includes(String(selectedWorkflow.status ?? ""));
   const pauseAction = paused ? "resume" : "pause";
   const noWorkflow = selectedWorkflow === null;
-  return /* @__PURE__ */ jsxs14("div", { ref: pageRef, style: S.page, children: [
+  return /* @__PURE__ */ jsx14(ExpertView.Provider, { value: expert, children: /* @__PURE__ */ jsxs14("div", { ref: pageRef, style: S.page, children: [
     /* @__PURE__ */ jsxs14("div", { style: {
       ...S.head,
       justifyContent: "space-between",
@@ -15220,15 +15402,22 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         )
       ] }),
       /* @__PURE__ */ jsxs14("span", { style: { display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "0.4rem" }, children: [
-        /* @__PURE__ */ jsxs14("span", { style: S.version, children: [
+        expert && /* @__PURE__ */ jsxs14("span", { style: S.version, children: [
           "pane v",
           LOCAL_PLUGIN_VERSION,
           " · api v",
           serving ?? "unknown"
         ] }),
         profileBadge,
-        /* @__PURE__ */ jsx14(Badge, { tone: mismatch ? "stale" : health.error ? "error" : "live", children: health.error ? t("badge.backend.unreachable") : mismatch ? t("badge.backend.mismatch") : t("badge.backend.ok") }),
-        /* @__PURE__ */ jsx14(Badge, { tone: log.tone, children: log.detail }),
+        /* @__PURE__ */ jsx14(
+          "span",
+          {
+            "data-backend-state": health.error ? "unreachable" : mismatch ? "mismatch" : health.data ? "ok" : "unknown",
+            style: { display: "inline-flex" },
+            children: (expert || health.error || mismatch) && /* @__PURE__ */ jsx14(Badge, { tone: mismatch ? "stale" : health.error ? "error" : "live", children: health.error ? t("badge.backend.unreachable") : mismatch ? t("badge.backend.mismatch") : t("badge.backend.ok") })
+          }
+        ),
+        expert && /* @__PURE__ */ jsx14(Badge, { tone: log.tone, children: log.detail }),
         emergency && (emergency.open > 0 || emergency.held_by_stop > 0) && /* @__PURE__ */ jsx14(
           Button13,
           {
@@ -15247,7 +15436,16 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           reloadStatus();
           reloadHealth();
           reloadDetail();
-        }, children: t("pane.reload") })
+        }, children: t("pane.reload") }),
+        /* @__PURE__ */ jsx14("span", { role: "group", "aria-label": t("view.label"), title: t("view.hint"), "data-view-toggle": view, children: /* @__PURE__ */ jsx14(
+          SegmentedControl5,
+          {
+            sizing: "content",
+            value: view,
+            onChange: chooseView,
+            options: [{ id: "simple", label: t("view.simple") }, { id: "expert", label: t("view.expert") }]
+          }
+        ) })
       ] })
     ] }),
     emergencyOpen && emergency && /* @__PURE__ */ jsx14(EmergencyPanel, { api, counts: emergency, onDone: () => reloadStatus(), onClose: () => setEmergencyOpen(false) }, emergencyKey),
@@ -15278,39 +15476,43 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
                 children: waitingOnYou === 1 ? t("head.attentionOne") : t("head.attention", { count: waitingOnYou })
               }
             ),
-            /* @__PURE__ */ jsx14(Badge, { tone: "plain", children: t("studio.rev", { rev: selectedWorkflow.head?.revision ?? 0 }) }),
-            /* @__PURE__ */ jsx14(Badge, { tone: "plain", children: selectedWorkflow.board ? t("studio.board", { board: selectedWorkflow.board }) : t("studio.noBoard") }),
-            /* @__PURE__ */ jsxs14(Badge, { tone: "plain", children: [
-              "v",
-              LOCAL_PLUGIN_VERSION
+            expert && /* @__PURE__ */ jsxs14(Fragment12, { children: [
+              /* @__PURE__ */ jsx14(Badge, { tone: "plain", children: t("studio.rev", { rev: selectedWorkflow.head?.revision ?? 0 }) }),
+              /* @__PURE__ */ jsx14(Badge, { tone: "plain", children: selectedWorkflow.board ? t("studio.board", { board: selectedWorkflow.board }) : t("studio.noBoard") }),
+              /* @__PURE__ */ jsxs14(Badge, { tone: "plain", children: [
+                "v",
+                LOCAL_PLUGIN_VERSION
+              ] })
             ] })
           ] }),
           !selectedWorkflow && /* @__PURE__ */ jsx14("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("studio.none") })
         ] })
       ] }),
       /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.4rem" }, children: [
-        /* @__PURE__ */ jsx14(
-          Button13,
-          {
-            type: "button",
-            size: "sm",
-            variant: openAction === "dry" ? "secondary" : "outline",
-            disabled: noWorkflow,
-            title: noWorkflow ? t("action.needsWorkflow") : void 0,
-            onClick: () => toggle("dry"),
-            children: t("action.dryRun")
-          }
-        ),
-        /* @__PURE__ */ jsx14(
-          Button13,
-          {
-            type: "button",
-            size: "sm",
-            variant: openAction === "new" ? "secondary" : "outline",
-            onClick: () => toggle("new"),
-            children: t("action.newWorkflow")
-          }
-        ),
+        expert && /* @__PURE__ */ jsxs14(Fragment12, { children: [
+          /* @__PURE__ */ jsx14(
+            Button13,
+            {
+              type: "button",
+              size: "sm",
+              variant: openAction === "dry" ? "secondary" : "outline",
+              disabled: noWorkflow,
+              title: noWorkflow ? t("action.needsWorkflow") : void 0,
+              onClick: () => toggle("dry"),
+              children: t("action.dryRun")
+            }
+          ),
+          /* @__PURE__ */ jsx14(
+            Button13,
+            {
+              type: "button",
+              size: "sm",
+              variant: openAction === "new" ? "secondary" : "outline",
+              onClick: () => toggle("new"),
+              children: t("action.newWorkflow")
+            }
+          )
+        ] }),
         /* @__PURE__ */ jsx14(
           Button13,
           {
@@ -15323,7 +15525,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             children: t("action.policy")
           }
         ),
-        /* @__PURE__ */ jsx14(
+        expert && /* @__PURE__ */ jsx14(
           Button13,
           {
             type: "button",
@@ -15378,7 +15580,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
               workflow: selectedWorkflow,
               reloadStatus,
               pausedMeans,
-              intent: openAction
+              intent: openAction,
+              onClose: () => setOpenAction(null)
             },
             openAction
           ),
@@ -15414,7 +15617,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     ) }),
     skew !== null && /* @__PURE__ */ jsx14("div", { role: "status", style: { ...S.card, marginTop: "0.6rem" }, children: /* @__PURE__ */ jsx14("div", { style: S.cardBody, children: skew.behind === "backend" ? t("skew.backendBehind", { pane: skew.pane, backend: skew.backend }) : t("skew.paneBehind", { pane: skew.pane, backend: skew.backend }) }) }),
     /* @__PURE__ */ jsx14(MetricCards, { graph, projection, narrow: columns !== "three" }),
-    /* @__PURE__ */ jsx14(Tabs, { value: tab, onValueChange: (next) => setTab(next), style: { margin: "0 0 0.75rem" }, children: /* @__PURE__ */ jsx14(TabsList, { "aria-label": t("pane.title"), style: { flexWrap: "wrap", height: "auto", justifyContent: "flex-start" }, children: TABS.map((t2) => /* @__PURE__ */ jsx14(TabsTrigger, { value: t2, children: t2 === "graph" ? t("tab.graph") : t2 === "projects" ? t("tab.projects") : t2 === "board" ? t("tab.board") : t2 === "agents" ? t("tab.agents") : t2 === "attention" ? t("tab.attention", { count: (status.data?.attention_totals.open ?? 0) + (status.data?.attention_totals.questions ?? 0) }) : t2 === "settings" ? t("tab.settings") : t("tab.sessions") }, t2)) }) }),
+    /* @__PURE__ */ jsx14(Tabs, { value: tab, onValueChange: (next) => setTab(next), style: { margin: "0 0 0.75rem" }, children: /* @__PURE__ */ jsx14(TabsList, { "aria-label": t("pane.title"), style: { flexWrap: "wrap", height: "auto", justifyContent: "flex-start" }, children: (expert ? TABS : SIMPLE_TABS).map((t2) => /* @__PURE__ */ jsx14(TabsTrigger, { value: t2, children: t2 === "graph" ? t("tab.graph") : t2 === "projects" ? t("tab.projects") : t2 === "board" ? t("tab.board") : t2 === "agents" ? t("tab.agents") : t2 === "attention" ? t("tab.attention", { count: (status.data?.attention_totals.open ?? 0) + (status.data?.attention_totals.questions ?? 0) }) : t2 === "settings" ? t("tab.settings") : t("tab.sessions") }, t2)) }) }),
     status.error !== null && /* @__PURE__ */ jsxs14("div", { style: S.empty, children: [
       t("status.readFailed", { error: status.error }),
       status.gaps.length > 0 && ` · ${status.gaps.join(" · ")}`
@@ -15456,7 +15659,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             reloadDetail
           }
         ) }),
-        /* @__PURE__ */ jsx14(Slot, { grow: 2, children: /* @__PURE__ */ jsx14(ActivityCard, { log, nodeId: effectiveNode }) })
+        expert && /* @__PURE__ */ jsx14(Slot, { grow: 2, children: /* @__PURE__ */ jsx14(ActivityCard, { log, nodeId: effectiveNode }) })
       ] }),
       /* @__PURE__ */ jsx14("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx14(Slot, { grow: 1, children: effectiveId === null ? /* @__PURE__ */ jsx14(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) }) : /* @__PURE__ */ jsx14(
         CanvasCard,
@@ -15507,7 +15710,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             onOpenAttention: () => setTab("attention")
           }
         ) }),
-        /* @__PURE__ */ jsx14(Slot, { grow: 2, children: /* @__PURE__ */ jsx14(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode }) })
+        expert && /* @__PURE__ */ jsx14(Slot, { grow: 2, children: /* @__PURE__ */ jsx14(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode }) })
       ] })
     ] }),
     tab === "graph" && columns !== "three" && // Narrower: the canvas first, the side panels under it, every panel at its natural height.
@@ -15542,7 +15745,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             reloadDetail
           }
         ),
-        /* @__PURE__ */ jsx14(ActivityCard, { log, nodeId: effectiveNode })
+        expert && /* @__PURE__ */ jsx14(ActivityCard, { log, nodeId: effectiveNode })
       ] }),
       /* @__PURE__ */ jsxs14("div", { style: { gridArea: "right", minWidth: 0 }, children: [
         /* @__PURE__ */ jsx14(
@@ -15566,7 +15769,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             onOpenAttention: () => setTab("attention")
           }
         ),
-        /* @__PURE__ */ jsx14(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode })
+        expert && /* @__PURE__ */ jsx14(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode })
       ] })
     ] }),
     tab !== "graph" && // One column, capped so a line stays readable on a wide screen. The host-state panel used to fill a right
@@ -15600,10 +15803,10 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         /* @__PURE__ */ jsx14(OrchestratorChoiceCard, {}),
         /* @__PURE__ */ jsx14(SettingsPane, { api }),
         /* @__PURE__ */ jsx14(DiagnosticsCard, { api }),
-        /* @__PURE__ */ jsx14(HostStateCard, { viewport })
+        expert && /* @__PURE__ */ jsx14(HostStateCard, { viewport })
       ] })
     ] }) })
-  ] });
+  ] }) });
 }
 
 // src/index.tsx

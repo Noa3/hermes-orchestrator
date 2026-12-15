@@ -88,13 +88,13 @@ test('second bot: the backend lives in alpha, the app serves default — every r
     await expect(page().getByText(`orchestrator: ${PROFILE}`).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 })
     await expect(page().getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true')
     await expect(page().getByLabel('Name').first()).toBeVisible()
-    await expect(page().getByText('backend reachable').filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 })
+    await expect(page().locator('[data-backend-state="ok"]').first()).toBeAttached({ timeout: 60_000 })
   })
 
   await test.step('create a project: it is stored in alpha', async () => {
     await page().getByLabel('Name').first().fill('Second-bot project')
     await page().getByLabel(/What should be built/).fill('Write one short note. One task is enough.')
-    await confirmAndSend(page(), /Send project_create/)
+    await confirmAndSend(page(), /^(Create project|Create and plan)$/)
     await expect(page().getByText('Second-bot project').filter({ visible: true }).first()).toBeVisible()
     expect(rows(alphaHome, 'SELECT name FROM project')).toEqual([['Second-bot project']])
   })
@@ -111,7 +111,7 @@ test('second bot: the backend lives in alpha, the app serves default — every r
       ], edges: [{ source: 'n1', target: 'end' }] },
       note: 'stored by the scripted planner' } }] }])
     await page().getByRole('button', { name: 'Plan & build' }).first().click()
-    await confirmAndSend(page(), /Send project_plan_start/)
+    await confirmAndSend(page(), /^Plan & build$/)
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())
       .toBeVisible({ timeout: 120_000 })
     await expect.poll(() => (rows(alphaHome, "SELECT title FROM workflow") ?? []).length,
@@ -128,7 +128,7 @@ test('second bot: the backend lives in alpha, the app serves default — every r
       .selectOption({ label: (await page().locator('select option', { hasText: 'Second-bot flow' }).first().textContent())!.trim() })
     await page().getByRole('button', { name: /Write the note/ }).first().click()
     await page().getByLabel('Assignee (from the agent list)').selectOption(PROFILE)
-    await confirmAndSend(page(), /Send create_tasks/)
+    await confirmAndSend(page(), /^Create card$/)
     await expect(page().getByText(/created 1 Kanban task/).filter({ visible: true }).first()).toBeVisible()
     const cards = rig.boardCards()
     expect(cards.map((c) => c.assignee)).toEqual([PROFILE])

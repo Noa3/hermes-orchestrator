@@ -261,7 +261,7 @@ def policy_set_handler(params: dict[str, Any] | None = None, *, session_id: str 
     """Change a workflow's autonomy mode and limits — a person's decision, never an agent's.
 
     The mode governs every other verb, so it cannot be gated by itself (``policy._decide``,
-    ACTION_SET_POLICY: only the ``ui`` door, with a ticked acknowledgement). A truthy string is not an
+    ACTION_SET_POLICY: only the ``ui`` door, with a person's confirmation). A truthy string is not an
     acknowledgement: the same rule every other door learned in commit ``cb23527``.
     """
     params = params or {}
@@ -335,8 +335,8 @@ def backup_now_handler(params: dict[str, Any] | None = None, *, session_id: str 
     """Copy the plugin database into its backups folder now (needs a confirmed click; audited)."""
     params = params or {}
     if params.get("confirmed") is not True:
-        return {"ok": False, "action": "backup.now", "error": "a backup needs a ticked acknowledgement (confirmed must be true)",
-                "reason": "a backup needs a ticked acknowledgement (confirmed must be true)"}
+        return {"ok": False, "action": "backup.now", "error": "a backup needs a person's confirmation (confirmed must be true)",
+                "reason": "a backup needs a person's confirmation (confirmed must be true)"}
     out = migrations_mod.backup_now()
     if not out.get("ok"):
         return {"ok": False, "action": "backup.now", "error": str(out.get("error")), "reason": str(out.get("error"))}
@@ -436,7 +436,7 @@ def project_restore_handler(params: dict[str, Any] | None = None, *, session_id:
 
 def project_delete_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
                            ) -> dict[str, Any]:
-    """Delete, with two locks: a tick and the literal word ``delete``."""
+    """Delete, with two locks: a confirm and the literal word ``delete``."""
     params = params or {}
     project_id = _str(params, "project_id")
     if not project_id:
@@ -447,7 +447,7 @@ def project_delete_handler(params: dict[str, Any] | None = None, *, session_id: 
     if intent != "delete":
         return {"ok": False,
                 "error": "intent must be the literal string \"delete\": this removes the project's rows, "
-                         "so the tick alone is not enough — the pane has to say which verb it is"}
+                         "so the confirm alone is not enough — the pane has to say which verb it is"}
     return actions_mod.delete_project(
         origin=Origin.ui(rpc=RPC_PROJECT_DELETE, confirmed=True, session_id=session_id),
         project_id=project_id, intent=intent)

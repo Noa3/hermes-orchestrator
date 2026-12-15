@@ -127,7 +127,11 @@ test('every key the pane asks for exists, so no raw key ever reaches the screen'
   assert.ok(literal.length > 200, 'the scan should find the pane’s keys, not a handful')
   // Keys built from a value at runtime, expanded over the values the pane actually passes.
   const families = [
-    ...['comment', 'link', 'review', 'unblock'].flatMap((k) => [`handoff.kind.${k}`, `handoff.blurb.${k}`]),
+    ...['comment', 'link', 'review', 'unblock'].flatMap((k) => [`handoff.kind.${k}`, `handoff.blurb.${k}`, `handoff.do.${k}`]),
+    // The project menu's actions: the button names the action, the window names the project.
+    ...['archive', 'restore', 'delete', 'rename', 'link', 'duplicate'].map((k) => `project.${k}`),
+    ...['archive', 'restore', 'delete'].map((k) => `project.confirm.${k}`),
+    'pause.effect.pause', 'pause.effect.resume',
     'handoff.ack.comment', 'handoff.ack.unblock',
     ...['open', 'resolved', 'dismissed', 'all'].map((f) => `attention.filter.${f}`),
     ...['working', 'waiting', 'idle', 'closed'].map((s) => `agent.${s}`),

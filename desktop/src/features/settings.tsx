@@ -26,7 +26,6 @@ export function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
   const [saved, setSaved] = useState<string | null>(null)
   // A copy of the database on request: a confirmed click, then the card reads its backups again.
   const [backingUp, setBackingUp] = useState(false)
-  const [backupAck, setBackupAck] = useState(false)
   const backup = useMutation()
   const data = read.data
   const save = (): void => {
@@ -49,7 +48,7 @@ export function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
         <Button variant="outline" size="sm" type="button" disabled={!data} title={data ? t('diag.saveHint') : t('diag.loading')}
           onClick={save}>{t('diag.save')}</Button>
         <Button variant={backingUp ? 'secondary' : 'outline'} size="sm" type="button" title={t('backup.hint')}
-          onClick={() => { setBackingUp(!backingUp); setBackupAck(false); backup.reset() }}>{t('backup.button')}</Button>
+          onClick={() => { setBackingUp(!backingUp); backup.reset() }}>{t('backup.button')}</Button>
       </span>
     }>
       {data === null ? <ReadState read={read} label={t('diag.title')} /> : (
@@ -81,10 +80,10 @@ export function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
           {backingUp && (
             <div data-backup style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: LINE }}>
               {backup.outcome.phase === 'settled'
-                ? <MutationOutcomeView outcome={backup.outcome} onDismiss={() => { backup.reset(); setBackingUp(false); setBackupAck(false) }} />
+                ? <MutationOutcomeView outcome={backup.outcome} onDismiss={() => { backup.reset(); setBackingUp(false) }} />
                 : (
-                  <ConfirmControl ack={backupAck} onAck={setBackupAck} disabled={null} busy={backup.outcome.phase === 'running'}
-                    buttonLabel={t('send.verb', { verb: VERB.backupNow })}
+                  <ConfirmControl disabled={null} busy={backup.outcome.phase === 'running'} openNow
+                    onCancel={() => setBackingUp(false)} buttonLabel={t('backup.button')}
                     onClick={() => { void backup.run(() => api.mutate.backupNow(), VERB.backupNow).then(() => reload()) }}>
                     {t('backup.ack', { dir: data.data.directory })}
                   </ConfirmControl>
@@ -106,14 +105,12 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
   const mutation = useMutation()
   const [editing, setEditing] = useState<{ key: string; reset: boolean } | null>(null)
   const [draft, setDraft] = useState<SettingValue>('')
-  const [ack, setAck] = useState(false)
   // The bots Hermes has, for the allowed-agents choice (the same read as the Agents tab).
   const [agentsRead] = useResource(() => api.agents(), [])
   const agentNames = (agentsRead.data?.agents ?? []).map((a) => a.name)
 
   useEffect(() => {
     setEditing(null)
-    setAck(false)
     mutation.reset()
   }, [scope])
 
@@ -171,7 +168,6 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
                 disabled={busy}
                 onClick={() => {
                   mutation.reset()
-                  setAck(false)
                   setDraft(Array.isArray(row.value) ? [...row.value] : row.value)
                   setEditing({ key: row.key, reset: false })
                 }}
@@ -184,7 +180,6 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
                   disabled={busy}
                   onClick={() => {
                     mutation.reset()
-                    setAck(false)
                     setEditing({ key: row.key, reset: true })
                   }}
                 >
@@ -202,13 +197,13 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
                   <>
                     {!editing.reset && row.kind === 'choice' && (
                       <select className="desktop-input-chrome" aria-label={label} style={S.select} value={String(draft)} disabled={busy}
-                        onChange={(e) => { setDraft(e.target.value); setAck(false) }}>
+                        onChange={(e) => { setDraft(e.target.value) }}>
                         {row.choices.map((c) => <option key={c} value={c}>{t(`settings.choice.${c}`)}</option>)}
                       </select>
                     )}
                     {!editing.reset && row.kind === 'bool' && (
                       <select className="desktop-input-chrome" aria-label={label} style={S.select} value={draft ? 'on' : 'off'} disabled={busy}
-                        onChange={(e) => { setDraft(e.target.value === 'on'); setAck(false) }}>
+                        onChange={(e) => { setDraft(e.target.value === 'on') }}>
                         <option value="on">{t('settings.on')}</option>
                         <option value="off">{t('settings.off')}</option>
                       </select>
@@ -219,7 +214,7 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
                         {[...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => (
                           <label key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                             <Checkbox checked={draft.includes(name)} disabled={busy} aria-label={t('settings.agents.one', { name })}
-                              onCheckedChange={(next) => { setDraft(toggleAgent(draft, name, next === true, agentNames)); setAck(false) }} />
+                              onCheckedChange={(next) => { setDraft(toggleAgent(draft, name, next === true, agentNames)) }} />
                             <span style={S.mono}>{name}</span>
                             {!agentNames.includes(name) && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.unknown')}</span>}
                           </label>
@@ -230,16 +225,14 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
                       </div>
                     )}
                     {!editing.reset && row.kind === 'hours' && (
-                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v.trim()); setAck(false) }}
+                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v.trim()) }}
                         placeholder="22:00-07:00" />
                     )}
                     {!editing.reset && (row.kind === 'text' || row.kind === 'roles') && (
-                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v); setAck(false) }} multiline
+                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v) }} multiline
                         placeholder={row.kind === 'roles' ? t('settings.rolesPlaceholder') : undefined} />
                     )}
                     <ConfirmControl
-                      ack={ack}
-                      onAck={setAck}
                       busy={busy}
                       disabled={
                         editing.reset
@@ -250,7 +243,10 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
                               ? t('settings.unchanged')
                               : null
                       }
-                      buttonLabel={t('settings.send')}
+                      // A reset needs nothing typed: the window asks at once. A new value is typed first, then saved.
+                      openNow={editing.reset}
+                      onCancel={editing.reset ? () => setEditing(null) : undefined}
+                      buttonLabel={editing.reset ? t('settings.resetDo') : t('settings.send')}
                       onClick={() => {
                         const target = editing
                         void mutation
@@ -261,7 +257,6 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
                             `${VERB.settingsSet} ${row.key}`,
                           )
                           .then(() => {
-                            setAck(false)
                             reload()
                           })
                       }}

@@ -1,6 +1,6 @@
 /** The Orchestrator page itself: the header, the studio layout, the tabs and the emergency stop.
  *  Split out of index.tsx unchanged (see the module map in index.tsx). */
-import { Button, host, pluginSettingsHref, Tabs, TabsList, TabsTrigger, useValue, type PluginContext, type ReadableAtom } from '@hermes/plugin-sdk'
+import { Button, host, pluginSettingsHref, SegmentedControl, Tabs, TabsList, TabsTrigger, useValue, type PluginContext, type ReadableAtom } from '@hermes/plugin-sdk'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { type JSX } from 'react/jsx-runtime'
 import { type GraphDirection } from '../graph'
@@ -9,8 +9,8 @@ import { takeStartFlow } from '../orchestrator'
 import { SIDE_BOUNDS, clampSides, readSides, type StudioSides, studioColumns, type StudioColumns, type StudioGraph, type StudioProjection } from '../studio'
 import { C } from '../theme'
 import { makeApi, PLUGIN_ID, acting, isNotInstalledHere, orchestratorChoice, type Api, type ValidateReport } from '../api'
-import { Badge, Card, ConfirmControl, MutationOutcomeView, S, Slot } from '../components/kit'
-import { BOARD_POLL_MS, DIRECTION_KEY, LOCAL_PLUGIN_ID, LOCAL_PLUGIN_VERSION, PAUSE_SCOPE_FALLBACK, SIDES_KEY, VERB } from '../constants'
+import { Badge, Card, ConfirmControl, ExpertView, MutationOutcomeView, S, Slot } from '../components/kit'
+import { BOARD_POLL_MS, DIRECTION_KEY, LOCAL_PLUGIN_ID, LOCAL_PLUGIN_VERSION, PAUSE_SCOPE_FALLBACK, SIDES_KEY, VERB, VIEW_KEY } from '../constants'
 import { AgentsPane, BoardPane, HostSessionsCards, HostStateCard, SessionPane } from '../features/agents'
 import { AttentionView } from '../features/attention'
 import { CompleteControl, Inspector, PauseControl, PolicyControl } from '../features/inspector'
@@ -25,6 +25,12 @@ import { useElementWidth, useEventLog, useMutation, useResource, useRoomBelow, u
 export const TABS = ['graph', 'projects', 'board', 'agents', 'sessions', 'attention', 'settings'] as const
 
 export type Tab = (typeof TABS)[number]
+
+/** The tabs a person planning work uses; the board's raw import and the host's session list join them in the
+ *  expert view. */
+export const SIMPLE_TABS: readonly Tab[] = ['graph', 'projects', 'agents', 'attention', 'settings']
+
+export type PaneView = 'simple' | 'expert'
 
 export function OrchestratorPage({ ctx }: { ctx: PluginContext }): JSX.Element {
   // The reads follow the chat in focus (ctx.rest), and so — since scope.ts — do every write, session read
@@ -113,7 +119,7 @@ export function ColumnSplitter({ side, width, onWidth, onDone, onReset, label }:
 }
 
 /** The emergency stop (`pause_all`): every open plan paused at once — or exactly the plans it paused resumed.
- *  It stops our delegating, not Hermes' dispatcher and not a worker mid-turn, and it says so before the tick. */
+ *  It stops our delegating, not Hermes' dispatcher and not a worker mid-turn, and it says so before the confirm. */
 export function EmergencyPanel({ api, counts, onDone, onClose }: {
   api: Api
   counts: { open: number; held_by_stop: number }
@@ -122,7 +128,6 @@ export function EmergencyPanel({ api, counts, onDone, onClose }: {
 }): JSX.Element {
   const t = useT()
   const mutation = useMutation()
-  const [ack, setAck] = useState<'stop' | 'resume' | null>(null)
   const busy = mutation.outcome.phase === 'running'
   const run = (paused: boolean): void => {
     void mutation.run(() => api.mutate.pauseAll({ paused }), `${VERB.pauseAll} ${paused}`).then(onDone)
@@ -132,20 +137,22 @@ export function EmergencyPanel({ api, counts, onDone, onClose }: {
       <div style={S.cardHead}>{t('emergency.title')}</div>
       <div style={S.cardBody}>
         {mutation.outcome.phase === 'settled' ? (
-          <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAck(null); onClose() }} />
+          <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); onClose() }} />
         ) : (
           <>
             <p style={{ margin: '0 0 0.4rem' }}>{t('emergency.scope')}</p>
+            {/* The header button already said which one the person wants (stop while plans are open, else the way
+                back), so that window opens at once; declining it closes the panel. */}
             {counts.open > 0 && (
-              <ConfirmControl ack={ack === 'stop'} onAck={(on) => setAck(on ? 'stop' : null)} disabled={null} busy={busy}
-                buttonLabel={t('send.verb', { verb: `${VERB.pauseAll} (paused: true)` })} onClick={() => run(true)}>
+              <ConfirmControl disabled={null} busy={busy} destructive openNow onCancel={onClose}
+                buttonLabel={t('emergency.do.stop')} onClick={() => run(true)}>
                 {t('emergency.ack.stop', { count: counts.open })}
               </ConfirmControl>
             )}
             {counts.held_by_stop > 0 && (
               <div style={{ marginTop: counts.open > 0 ? '0.6rem' : 0 }}>
-                <ConfirmControl ack={ack === 'resume'} onAck={(on) => setAck(on ? 'resume' : null)} disabled={null} busy={busy}
-                  buttonLabel={t('send.verb', { verb: `${VERB.pauseAll} (paused: false)` })} onClick={() => run(false)}>
+                <ConfirmControl disabled={null} busy={busy} openNow={counts.open === 0} onCancel={onClose}
+                  buttonLabel={t('emergency.do.resume')} onClick={() => run(false)}>
                   {t('emergency.ack.resume', { count: counts.held_by_stop })}
                 </ConfirmControl>
               </div>
@@ -195,6 +202,17 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
   // 32 px: the page's bottom padding (S.page, 2rem), plus 4 for rounding.
   const [roomRef, room] = useRoomBelow(560, 36)
   const [openAction, setOpenAction] = useState<HeaderAction | null>(null)
+  // Simple unless the person chose the expert view (kept for the app, like the column widths).
+  const [view, setView] = useState<PaneView>(() => (ctx.storage?.get<unknown>(VIEW_KEY, 'simple') === 'expert' ? 'expert' : 'simple'))
+  const expert = view === 'expert'
+  const chooseView = (next: PaneView): void => {
+    setView(next)
+    ctx.storage?.set(VIEW_KEY, next)
+    if (next === 'simple') {
+      setTab((now) => (SIMPLE_TABS.includes(now) ? now : 'graph'))
+      setOpenAction((now) => (now === 'dry' || now === 'new' || now === 'template' ? null : now))
+    }
+  }
   const log = useEventLog(api, workflowId)
   // Something was logged for this plan (an item raised, a card moved by a hook, a write): the header's state, its
   // attention pill and the progress read from /status follow — not only while the board is polled.
@@ -352,6 +370,7 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
   const noWorkflow = selectedWorkflow === null
 
   return (
+    <ExpertView.Provider value={expert}>
     <div ref={pageRef} style={S.page}>
       {/* Where we are — the workflow is picked here — and the plugin's own technical state, small. The right
           padding is the host's own titlebar rule, so nothing sits under its window controls. */}
@@ -382,18 +401,27 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
           )}
         </span>
         <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
-          <span style={S.version}>
-            pane v{LOCAL_PLUGIN_VERSION} · api v{serving ?? 'unknown'}
-          </span>
+          {expert && (
+            <span style={S.version}>
+              pane v{LOCAL_PLUGIN_VERSION} · api v{serving ?? 'unknown'}
+            </span>
+          )}
           {profileBadge}
-          <Badge tone={mismatch ? 'stale' : health.error ? 'error' : 'live'}>
-            {health.error
-              ? t('badge.backend.unreachable')
-              : mismatch
-                ? t('badge.backend.mismatch')
-                : t('badge.backend.ok')}
-          </Badge>
-          <Badge tone={log.tone}>{log.detail}</Badge>
+          {/* The simple view names the backend only when something is wrong with it; the state is on the element
+              either way, for a check that waits for a reachable backend. */}
+          <span data-backend-state={health.error ? 'unreachable' : mismatch ? 'mismatch' : health.data ? 'ok' : 'unknown'}
+            style={{ display: 'inline-flex' }}>
+            {(expert || health.error || mismatch) && (
+              <Badge tone={mismatch ? 'stale' : health.error ? 'error' : 'live'}>
+                {health.error
+                  ? t('badge.backend.unreachable')
+                  : mismatch
+                    ? t('badge.backend.mismatch')
+                    : t('badge.backend.ok')}
+              </Badge>
+            )}
+          </span>
+          {expert && <Badge tone={log.tone}>{log.detail}</Badge>}
           {emergency && (emergency.open > 0 || emergency.held_by_stop > 0) && (
             <Button variant={emergencyOpen ? 'secondary' : 'outline'} size="sm" type="button"
               title={t('emergency.hint')} onClick={() => { setEmergencyOpen(true); setEmergencyKey((k) => k + 1) }}>
@@ -403,6 +431,10 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
           <Button data-head-reload variant="ghost" size="sm" type="button" onClick={() => { reloadStatus(); reloadHealth(); reloadDetail() }}>
             {t('pane.reload')}
           </Button>
+          <span role="group" aria-label={t('view.label')} title={t('view.hint')} data-view-toggle={view}>
+            <SegmentedControl<PaneView> sizing="content" value={view} onChange={chooseView}
+              options={[{ id: 'simple', label: t('view.simple') }, { id: 'expert', label: t('view.expert') }]} />
+          </span>
         </span>
       </div>
       {emergencyOpen && emergency && (
@@ -440,28 +472,40 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
                     {waitingOnYou === 1 ? t('head.attentionOne') : t('head.attention', { count: waitingOnYou })}
                   </Button>
                 )}
-                <Badge tone="plain">{t('studio.rev', { rev: selectedWorkflow.head?.revision ?? 0 })}</Badge>
-                <Badge tone="plain">
-                  {selectedWorkflow.board ? t('studio.board', { board: selectedWorkflow.board }) : t('studio.noBoard')}
-                </Badge>
-                <Badge tone="plain">v{LOCAL_PLUGIN_VERSION}</Badge>
+                {expert && (
+                  <>
+                    <Badge tone="plain">{t('studio.rev', { rev: selectedWorkflow.head?.revision ?? 0 })}</Badge>
+                    <Badge tone="plain">
+                      {selectedWorkflow.board ? t('studio.board', { board: selectedWorkflow.board }) : t('studio.noBoard')}
+                    </Badge>
+                    <Badge tone="plain">v{LOCAL_PLUGIN_VERSION}</Badge>
+                  </>
+                )}
               </>
             )}
             {!selectedWorkflow && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('studio.none')}</span>}
           </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
-          <Button type="button" size="sm" variant={openAction === 'dry' ? 'secondary' : 'outline'}
-            disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
-            onClick={() => toggle('dry')}>{t('action.dryRun')}</Button>
-          <Button type="button" size="sm" variant={openAction === 'new' ? 'secondary' : 'outline'}
-            onClick={() => toggle('new')}>{t('action.newWorkflow')}</Button>
+          {/* The dry run, a plan typed as JSON and saving a template are the expert's tools; a person planning
+              work starts from a project and its Plan & build. */}
+          {expert && (
+            <>
+              <Button type="button" size="sm" variant={openAction === 'dry' ? 'secondary' : 'outline'}
+                disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
+                onClick={() => toggle('dry')}>{t('action.dryRun')}</Button>
+              <Button type="button" size="sm" variant={openAction === 'new' ? 'secondary' : 'outline'}
+                onClick={() => toggle('new')}>{t('action.newWorkflow')}</Button>
+            </>
+          )}
           <Button type="button" size="sm" variant={openAction === 'policy' ? 'secondary' : 'outline'}
             disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
             onClick={() => toggle('policy')}>{t('action.policy')}</Button>
-          <Button type="button" size="sm" variant={openAction === 'template' ? 'secondary' : 'outline'}
-            disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : t('template.saveHint')}
-            onClick={() => toggle('template')}>{t('action.template')}</Button>
+          {expert && (
+            <Button type="button" size="sm" variant={openAction === 'template' ? 'secondary' : 'outline'}
+              disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : t('template.saveHint')}
+              onClick={() => toggle('template')}>{t('action.template')}</Button>
+          )}
           <Button type="button" size="sm"
             variant={openAction === 'complete' ? 'secondary' : readyToComplete ? 'default' : 'outline'}
             disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
@@ -496,7 +540,7 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
             <div style={S.cardBody}>
               {(openAction === 'pause' || openAction === 'resume') && (
                 <PauseControl key={openAction} api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus}
-                  pausedMeans={pausedMeans} intent={openAction} />
+                  pausedMeans={pausedMeans} intent={openAction} onClose={() => setOpenAction(null)} />
               )}
               {openAction === 'policy' && <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />}
               {openAction === 'complete' && selectedWorkflow && (
@@ -530,7 +574,7 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
 
       <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} style={{ margin: '0 0 0.75rem' }}>
         <TabsList aria-label={t('pane.title')} style={{ flexWrap: 'wrap', height: 'auto', justifyContent: 'flex-start' }}>
-          {TABS.map((t2) => (
+          {(expert ? TABS : SIMPLE_TABS).map((t2) => (
             <TabsTrigger key={t2} value={t2}>
               {t2 === 'graph'
                 ? t('tab.graph')
@@ -570,7 +614,7 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
               <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode}
                 reloadStatus={reloadStatus} events={log.events} detail={detail} reloadDetail={reloadDetail} />
             </Slot>
-            <Slot grow={2}><ActivityCard log={log} nodeId={effectiveNode} /></Slot>
+            {expert && <Slot grow={2}><ActivityCard log={log} nodeId={effectiveNode} /></Slot>}
           </div>
           <div style={{ gridArea: 'canvas', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <Slot grow={1}>
@@ -592,9 +636,11 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
               <ProgressCard api={api} workflowId={effectiveId} detail={detail.data} lifecycle={selectedWorkflow?.lifecycle?.state ?? null}
                 onSelectNode={selectNode} onOpenAttention={() => setTab('attention')} />
             </Slot>
-            <Slot grow={2}>
-              <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
-            </Slot>
+            {expert && (
+              <Slot grow={2}>
+                <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
+              </Slot>
+            )}
           </div>
         </div>
       )}
@@ -612,14 +658,14 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
           <div style={{ gridArea: 'left', minWidth: 0 }}>
             <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode}
               reloadStatus={reloadStatus} events={log.events} detail={detail} reloadDetail={reloadDetail} />
-            <ActivityCard log={log} nodeId={effectiveNode} />
+            {expert && <ActivityCard log={log} nodeId={effectiveNode} />}
           </div>
           <div style={{ gridArea: 'right', minWidth: 0 }}>
             <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode}
                 revision={selectedWorkflow?.head?.revision ?? null} />
             <ProgressCard api={api} workflowId={effectiveId} detail={detail.data} lifecycle={selectedWorkflow?.lifecycle?.state ?? null}
               onSelectNode={selectNode} onOpenAttention={() => setTab('attention')} />
-            <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
+            {expert && <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />}
           </div>
         </div>
       )}
@@ -660,12 +706,13 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
                 <OrchestratorChoiceCard />
                 <SettingsPane api={api} />
                 <DiagnosticsCard api={api} />
-                <HostStateCard viewport={viewport} />
+                {expert && <HostStateCard viewport={viewport} />}
               </>
             )}
           </div>
         </div>
       )}
     </div>
+    </ExpertView.Provider>
   )
 }

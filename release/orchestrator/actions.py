@@ -2714,7 +2714,7 @@ def pause_all(*, origin: Origin, paused: bool) -> dict[str, Any]:
     action = "pause_all"
     if not origin.confirmed:
         return _result(origin, action, ok=False,
-                       reason="the emergency stop needs a ticked acknowledgement of what it does not stop "
+                       reason="the emergency stop needs a person's confirmation of what it does not stop "
                               "(confirmed must be true)", gaps=[PAUSE_SCOPE, EMERGENCY_SCOPE])
     conn = db_mod.connect()
     try:
@@ -2770,7 +2770,7 @@ def set_policy(*, origin: Origin, workflow_id: str, mode: str,
     if not origin.confirmed:
         denied = policy_mod.Decision(
             action=policy_mod.ACTION_SET_POLICY, mode=policy_mod.MANUAL, allowed=False,
-            reason="autonomy changes only after a person ticked the acknowledgement "
+            reason="autonomy changes only after a person confirmed it "
                    "(confirmed must be true)",
             requires=(policy_mod.REQ_USER_CONFIRMATION,))
         return _deny(origin, "policy.set", denied, workflow_id=workflow_id,
@@ -2861,7 +2861,7 @@ def create_project(*, origin: Origin, name: str, goal: str | None = None,
     """Open a project. Writes one row of ours; touches no board, no file, no profile."""
     if not origin.confirmed:
         return _project_deny(origin, "project.create",
-                             "creating a project needs a ticked acknowledgement "
+                             "creating a project needs a person's confirmation "
                              "(confirmed must be true)")
     if not str(name or "").strip():
         return _project_deny(origin, "project.create", "a project needs a name")
@@ -2885,7 +2885,7 @@ def create_project(*, origin: Origin, name: str, goal: str | None = None,
 def rename_project(*, origin: Origin, project_id: str, name: str) -> dict[str, Any]:
     if not origin.confirmed:
         return _project_deny(origin, "project.rename",
-                             "renaming needs a ticked acknowledgement (confirmed must be true)",
+                             "renaming needs a person's confirmation (confirmed must be true)",
                              project_id=project_id)
     if not str(name or "").strip():
         return _project_deny(origin, "project.rename", "a project needs a name", project_id=project_id)
@@ -2920,7 +2920,7 @@ def archive_project(*, origin: Origin, project_id: str, reason: str | None = Non
     """Archive rather than delete: the preferred verb, and the one the pane offers first."""
     if not origin.confirmed:
         return _project_deny(origin, "project.archive",
-                             "archiving needs a ticked acknowledgement (confirmed must be true)",
+                             "archiving needs a person's confirmation (confirmed must be true)",
                              project_id=project_id)
 
     def run(conn):
@@ -2946,7 +2946,7 @@ def archive_project(*, origin: Origin, project_id: str, reason: str | None = Non
 def restore_project(*, origin: Origin, project_id: str) -> dict[str, Any]:
     if not origin.confirmed:
         return _project_deny(origin, "project.restore",
-                             "restoring needs a ticked acknowledgement (confirmed must be true)",
+                             "restoring needs a person's confirmation (confirmed must be true)",
                              project_id=project_id)
 
     def run(conn):
@@ -2970,18 +2970,18 @@ def restore_project(*, origin: Origin, project_id: str) -> dict[str, Any]:
 def delete_project(*, origin: Origin, project_id: str, intent: str) -> dict[str, Any]:
     """Remove the project and its links. Requires the word ``delete`` as a second lock.
 
-    A tick says "I meant to press this"; ``intent: "delete"`` says "I meant *this*". For the one verb
+    A confirm says "I meant to press this"; ``intent: "delete"`` says "I meant *this*". For the one verb
     that removes rows, both are asked for — and the answer names the workflows it kept, so nobody has to
     wonder whether the plans went with it.
     """
     if not origin.confirmed:
         return _project_deny(origin, "project.delete",
-                             "deleting needs a ticked acknowledgement (confirmed must be true)",
+                             "deleting needs a person's confirmation (confirmed must be true)",
                              project_id=project_id)
     if str(intent or "") != "delete":
         return _project_deny(origin, "project.delete",
                              "intent must be the literal string \"delete\": this removes rows, so it is "
-                             "not implied by the tick alone", project_id=project_id)
+                             "not implied by the confirm alone", project_id=project_id)
 
     def run(conn):
         try:
@@ -3011,7 +3011,7 @@ def project_link(*, origin: Origin, project_id: str, workflow_id: str) -> dict[s
     """Put a plan into a project. Both sides must exist; the link itself is idempotent."""
     if not origin.confirmed:
         return _project_deny(origin, "project.link",
-                             "linking needs a ticked acknowledgement (confirmed must be true)",
+                             "linking needs a person's confirmation (confirmed must be true)",
                              project_id=project_id)
 
     def run(conn):
@@ -3043,7 +3043,7 @@ def project_unlink(*, origin: Origin, project_id: str, workflow_id: str) -> dict
     """Take a plan out of a project. The plan survives; only the link goes."""
     if not origin.confirmed:
         return _project_deny(origin, "project.unlink",
-                             "unlinking needs a ticked acknowledgement (confirmed must be true)",
+                             "unlinking needs a person's confirmation (confirmed must be true)",
                              project_id=project_id)
 
     def run(conn):
@@ -3143,7 +3143,7 @@ def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = 
     """
     if not origin.confirmed:
         return _project_deny(origin, "workflow.complete",
-                             "completing needs a ticked acknowledgement (confirmed must be true)")
+                             "completing needs a person's confirmation (confirmed must be true)")
 
     def run(conn):
         if store_mod.get_workflow(conn, workflow_id) is None:

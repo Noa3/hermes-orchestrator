@@ -29,15 +29,14 @@ export type AttentionFilter = (typeof ATTENTION_FILTERS)[number]
 export function RetryStep({ api, item, onSettled }: { api: Api; item: AttentionItem; onSettled: () => void }): JSX.Element {
   const t = useT()
   const mutation = useMutation()
-  const [ack, setAck] = useState(false)
   return (
     <div data-retry-step style={{ borderTop: LINE }}>
       <div style={{ ...S.cardBody, paddingBottom: 0, color: C.textMuted }}>{t('retry.what', { task: item.kanban_task_id ?? '—' })}</div>
       {mutation.outcome.phase === 'settled'
-        ? <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAck(false); onSettled() }} />
+        ? <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); onSettled() }} />
         : (
-          <ConfirmControl ack={ack} onAck={setAck} disabled={null} busy={mutation.outcome.phase === 'running'}
-            buttonLabel={t('send.verb', { verb: VERB.retryStep })}
+          <ConfirmControl disabled={null} busy={mutation.outcome.phase === 'running'}
+            buttonLabel={t('retry.do')}
             onClick={() => {
               void mutation.run(() => api.mutate.retryStep({ workflowId: item.workflow_id!, nodeId: item.node_id! }),
                 `${VERB.retryStep} ${item.node_id}`)
@@ -59,7 +58,6 @@ export function QuestionCard({ api, question, onSettled }: {
   const t = useT()
   const mutation = useMutation()
   const [text, setText] = useState('')
-  const [ack, setAck] = useState(false)
   return (
     <div data-worker-question={question.kanban_task_id}>
     <Card title={t('question.title', { step: question.step_title })}
@@ -71,18 +69,16 @@ export function QuestionCard({ api, question, onSettled }: {
       </div>
       <div style={{ borderTop: LINE }}>
         {mutation.outcome.phase === 'settled' ? (
-          <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAck(false); onSettled() }} />
+          <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); onSettled() }} />
         ) : (
           <>
             <div style={{ ...S.cardBody, paddingBottom: 0 }}>
               <Field label={t('question.answerLabel', { task: question.kanban_task_id })} value={text} onChange={setText} multiline />
             </div>
             <ConfirmControl
-              ack={ack}
-              onAck={setAck}
               busy={mutation.outcome.phase === 'running'}
               disabled={text.trim() === '' ? t('attention.replyEmpty') : null}
-              buttonLabel={t('send.verb', { verb: VERB.attentionReply })}
+              buttonLabel={t('attention.replyDo')}
               onClick={() => {
                 void mutation.run(
                   () => api.mutate.answerQuestion({ workflowId: question.workflow_id, nodeId: question.node_id, text: text.trim() }),
@@ -108,14 +104,12 @@ export function AttentionReply({ api, item, onSettled }: {
   const t = useT()
   const mutation = useMutation()
   const [text, setText] = useState('')
-  const [ack, setAck] = useState(false)
 
   // Drop what was typed only when the reply belongs to a DIFFERENT item. A re-read that moved this same
   // item's state (resolved by another door) must not wipe a refusal this pane just rendered: the outcome is
   // evidence about the send we performed, and it stays until the person moves on or presses Re-read.
   useEffect(() => {
     setText('')
-    setAck(false)
     mutation.reset()
   }, [item.id])
 
@@ -136,11 +130,9 @@ export function AttentionReply({ api, item, onSettled }: {
             />
           </div>
           <ConfirmControl
-            ack={ack}
-            onAck={setAck}
             busy={busy}
             disabled={text.trim() === '' ? t('attention.replyEmpty') : null}
-            buttonLabel={t('send.verb', { verb: VERB.attentionReply })}
+            buttonLabel={t('attention.replyDo')}
             onClick={() => {
               void mutation
                 .run(
@@ -149,7 +141,6 @@ export function AttentionReply({ api, item, onSettled }: {
                 )
                 // The list is the truth about whether this item is now resolved; re-read it.
                 .then(() => {
-                  setAck(false)
                   onSettled()
                 })
             }}

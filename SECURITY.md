@@ -76,8 +76,9 @@ can, because both arrive as the same model's tool call.
 gateway authenticated*: its own docstring says a plugin method "carries the trust of a plugin tool"
 (`gateway/session_plugin_rpc.py`). The desktop window is such a client; so is anything else that holds a gateway
 ticket for this user. So the literal `confirmed: true` every RPC write demands (`tests/test_rpc_policy.py`,
-`tests/test_phase4_surface.py`) is an **intent marker**: the request came from a button that stated its effect
-next to a ticked acknowledgement. It is **not proof that a human clicked**, and this plugin does not treat it as
+`tests/test_phase4_surface.py`) is an **intent marker**: the request came from the confirm of the host's own
+confirmation window (`ConfirmDialog`, the one Hermes asks through before a guarded model switch), whose sentence
+stated its effect. It is **not proof that a human clicked**, and this plugin does not treat it as
 a security boundary on its own. What actually holds:
 
 * The **agent tool door can never confirm** — `Origin.tool` hard-codes `confirmed=False`, and every requirement
@@ -120,6 +121,23 @@ write to Kanban is a retry of a stopped step where the plan allows automatic ret
 policy and budget, not by the prompt. If registration fails after the host created a row, the failure names
 the exception type and quotes the row it returned — a half-created job must be visible, because it will
 keep firing.
+
+**What cannot be undone, and how it asks.** Every write from the pane asks first in the host's own
+`ConfirmDialog` (the window Hermes shows before a guarded model switch): a question, a sentence that states the
+effect, *Cancel* beside the action. Only the window's confirm sends `confirmed: true`; *Cancel*, Esc and the
+backdrop send nothing (harness: *Pause … Cancel sends nothing*, *Löschen in a project's menu …*). The operations
+below remove something or act on the shared board, so they are listed with what undoes them:
+
+| Operation | What it removes or changes | Undo | How it asks |
+| --- | --- | --- | --- |
+| Delete a project (`project_delete`) | the project row, its project-only settings and planning records; its plans are kept and unlinked | none — export it first | destructive window naming the project, plus the literal `intent: "delete"` the RPC handler insists on |
+| Delete a template (`template_delete`) | the template file | none | destructive window naming the template |
+| Emergency stop (`pause_all`) | pauses every open plan at once | its own way back resumes exactly what it stopped | destructive window stating what it does not stop |
+| Create a card (`create_tasks`) | a real Kanban task, assignee fixed at creation | on the board only (Hermes has no re-assign) | window naming the step and the bot |
+| Hand-offs on a card (`handoff`: comment, link, review, unblock) | a comment, a parent link or a status on the shared board | on the board only; a comment cannot be taken back from the pane | window stating the board effect |
+| Answer a worker / reply to an item (`attention_reply`) | a comment on the card; a worker's question also unblocks it | none for the comment | window stating that the card continues |
+| Complete a plan (`workflow_complete`) | our status column only | nothing in the pane reopens it | window; unfinished cards are reported, not hidden |
+| Archive / restore, rename, link, settings, autonomy, pause, backup | our own rows | the opposite action | window |
 
 ## Audit
 

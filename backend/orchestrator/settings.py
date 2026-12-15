@@ -213,7 +213,7 @@ def write(*, origin: Any, key: str, value: Any = None, project_id: str | None = 
                 "door": origin.door, "reason": reason, "error": reason, "gaps": [], "effect": {}}
 
     if not origin.confirmed:
-        return refuse("changing a setting needs a ticked acknowledgement (confirmed must be true)")
+        return refuse("changing a setting needs a person's confirmation (confirmed must be true)")
     spec = SPEC.get(key)
     if spec is None:
         return refuse(f"unknown setting {key!r}; known: {', '.join(SPEC)}")

@@ -46,7 +46,7 @@ ACTION_SCHEDULE_ADVISOR = "schedule_advisor_job"
 #: Changing the autonomy mode (and its limits) is the person's own act, not an action *inside* a mode.
 #: It is still a row on this table, because the table's job is to answer "may this happen?" for every
 #: mutation we serve — and "an agent may widen its own autonomy" must be a visible *no*, not an
-#: omission a reader has to notice. Only the ``ui`` door with a ticked acknowledgement can satisfy it.
+#: omission a reader has to notice. Only the ``ui`` door with a person's confirmation can satisfy it.
 ACTION_SET_POLICY = "set_policy"
 
 #: The one sentence that has to be true whenever pause is offered. It lives here, next to the action it

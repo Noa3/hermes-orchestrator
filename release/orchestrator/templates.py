@@ -92,7 +92,7 @@ def save_template(*, origin: Any, name: str, description: str = "", workflow_id:
     """Save a plan's head graph (or a given graph) under a name, as one file."""
     action = "template.save"
     if not origin.confirmed:
-        return _answer(origin, action, ok=False, reason="saving a template needs a ticked acknowledgement (confirmed must be true)")
+        return _answer(origin, action, ok=False, reason="saving a template needs a person's confirmation (confirmed must be true)")
     name = str(name or "").strip()[:120]
     if not name:
         return _answer(origin, action, ok=False, reason="a template needs a name")
@@ -139,7 +139,7 @@ def delete_template(*, origin: Any, template_id: str) -> dict[str, Any]:
     """Delete one of your own templates; a built-in one cannot be deleted."""
     action = "template.delete"
     if not origin.confirmed:
-        return _answer(origin, action, ok=False, reason="deleting a template needs a ticked acknowledgement (confirmed must be true)")
+        return _answer(origin, action, ok=False, reason="deleting a template needs a person's confirmation (confirmed must be true)")
     if str(template_id).startswith("builtin:"):
         return _answer(origin, action, ok=False, reason="a built-in template cannot be deleted")
     if not TEMPLATE_ID.fullmatch(str(template_id or "")):

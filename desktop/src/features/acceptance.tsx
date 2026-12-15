@@ -24,9 +24,8 @@ export function AcceptanceControl({ api, workflowId, verdict, onRecorded }: {
   const t = useT()
   const [choice, setChoice] = useState<'accepted' | 'changes_needed'>('accepted')
   const [note, setNote] = useState('')
-  const [ack, setAck] = useState(false)
   const send = useMutation()
-  useEffect(() => { setAck(false); send.reset(); setNote('') }, [workflowId])
+  useEffect(() => { send.reset(); setNote('') }, [workflowId])
   return (
     <div data-acceptance-control style={{ ...S.card, maxWidth: 620, marginBottom: 0, padding: '0.6rem 0.75rem' }}>
       <div style={{ fontWeight: 600, marginBottom: '0.3rem' }}>{t('verdict.title')}</div>
@@ -39,7 +38,7 @@ export function AcceptanceControl({ api, workflowId, verdict, onRecorded }: {
       ) : (
         <>
           <SegmentedControl<'accepted' | 'changes_needed'> sizing="content" value={choice}
-            onChange={(id) => { setChoice(id); setAck(false) }}
+            onChange={(id) => { setChoice(id) }}
             options={[{ id: 'accepted', label: t('verdict.accept') }, { id: 'changes_needed', label: t('verdict.changes') }]} />
           {choice === 'changes_needed' && (
             <div style={{ marginTop: '0.4rem' }}>
@@ -48,12 +47,12 @@ export function AcceptanceControl({ api, workflowId, verdict, onRecorded }: {
             </div>
           )}
           <div style={{ marginTop: '0.4rem' }}>
-            <ConfirmControl ack={ack} onAck={setAck} busy={send.outcome.phase === 'running'}
+            <ConfirmControl busy={send.outcome.phase === 'running'}
               disabled={choice === 'changes_needed' && note.trim() === '' ? t('verdict.needNote') : null}
-              buttonLabel={t('send.verb', { verb: VERB.recordVerdict })}
+              buttonLabel={t('verdict.save')}
               onClick={() => {
                 void send.run(() => api.mutate.recordVerdict({ workflowId, verdict: choice, note: note.trim() }), VERB.recordVerdict)
-                  .then(() => { setAck(false); onRecorded() })
+                  .then(() => { onRecorded() })
               }}>
               {t(choice === 'accepted' ? 'verdict.ackAccept' : 'verdict.ackChanges')}
             </ConfirmControl>

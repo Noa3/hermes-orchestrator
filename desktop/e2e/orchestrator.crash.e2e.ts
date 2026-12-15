@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
-import { allowErrorBanners, confirmAndSend, createRig, expect, openOrchestrator, sendButton, shot, test } from './rig.ts'
+import { allowErrorBanners, confirmAndSend, createRig, expect, expertView, openOrchestrator, sendButton, shot, test } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 const FAULT = 'HERMES_ORCHESTRATOR_FAULT'
@@ -44,10 +44,12 @@ test('a real crash after Hermes made the card and before we bound it: after the 
     expect(installed).toContain('Files:')
     await rig.launch()
     await openOrchestrator(page())
+    // A plan typed as JSON is the expert view's tool.
+    await expertView(page())
     await page().getByRole('button', { name: 'New workflow' }).click()
     await page().getByLabel(/^Key/).fill('crash-flow')
     await page().getByLabel(/^Title/).fill('Crash flow')
-    await confirmAndSend(page(), /Send define_workflow/)
+    await confirmAndSend(page(), /^Save the plan$/)
     await expect(page().getByText(/stored revision 1/).filter({ visible: true }).first()).toBeVisible()
     await page().getByRole('button', { name: 'Close' }).first().click()
   })
@@ -57,7 +59,7 @@ test('a real crash after Hermes made the card and before we bound it: after the 
       .selectOption({ label: (await page().locator('select option', { hasText: 'Crash flow' }).first().textContent())!.trim() })
     await page().getByRole('button', { name: /Do the thing/ }).first().click()
     await page().getByLabel('Assignee (from the agent list)').selectOption('default')
-    await confirmAndSend(page(), /Send create_tasks/)
+    await confirmAndSend(page(), /^Create card$/)
   }
 
   let card = ''
@@ -90,9 +92,9 @@ test('a real crash after Hermes made the card and before we bound it: after the 
       + " WHERE state = 'started' RETURNING op_id")
     expect(JSON.parse(aged).length, `claims aged: ${aged}`).toBe(1)
     await page().locator('[data-head-reload]').click()
-    const send = sendButton(page(), /Send create_tasks/)
+    const send = sendButton(page(), /^Create card$/)
     if (await send.count()) {
-      await confirmAndSend(page(), /Send create_tasks/)
+      await confirmAndSend(page(), /^Create card$/)
     } else {
       await startTask()
     }

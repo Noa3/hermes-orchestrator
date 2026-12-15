@@ -45,9 +45,10 @@ Das ist wichtiger als die Funktionsliste, deshalb steht es nicht versteckt:
   starten, noch einen Worker in seinem aktuellen Schritt. Der Tab sagt das vor dem Klick, und der Inspektor
   öffnet die Sitzung des Workers, damit du ihn dort stoppen kannst. Diese Maschine zu übernehmen würde uns zu
   einem zweiten Scheduler machen ([`ARCHITECTURE.md`](ARCHITECTURE.md) § 9).
-- **Keine stillen Schreibzugriffe.** Jede Änderung ist ein bestätigter Klick: ein Häkchen, das die Wirkung nennt,
-  dann ein Knopf, der die Methode nennt. Das Backend verlangt ein wörtliches `true`, das kein Agenten-Werkzeug
-  erzeugen kann. Was ein Agent selbst tun darf, entscheidet der Server anhand der Autonomie des Plans (Manuell,
+- **Keine stillen Schreibzugriffe.** Jede Änderung fragt vorher nach, im kleinen Bestätigungsfenster von Hermes
+  selbst (dem, das Hermes vor einem geschützten Modellwechsel zeigt): Es sagt, was passiert, mit **Abbrechen**
+  neben der Aktion — *Löschen*, *Pausieren*, *Planen & bauen*. Das Backend verlangt ein wörtliches `true`, das kein
+  Agenten-Werkzeug erzeugen kann. Was ein Agent selbst tun darf, entscheidet der Server anhand der Autonomie des Plans (Manuell,
   Assistiert, Autonom), und nur ein Mensch kann sie ändern.
 - **Ein Planungs-Agent bleibt in seinem Projekt.** Die Sitzung, die das Briefing eines Projekts bekommen hat,
   kann nur für dieses Projekt Pläne speichern, Arbeit starten und Einträge beantworten ([`SECURITY.md`](SECURITY.md)).
@@ -193,12 +194,14 @@ Advisor-Zeitplan eingeschaltet hast — das Löschen der Routine `hermes-orchest
 2. **Projekt anlegen.** *Projekte ▸ Neues Projekt*: ein Name und ein Ziel. **Planen & bauen** lässt den
    Orchestrator-Bot den Plan schreiben — ein echter Modellaufruf bei deinem eingestellten Anbieter, der Tokens
    kosten kann. Du kannst auch mit einer Vorlage beginnen, JSON importieren oder ein bestehendes Kanban-Board
-   übernehmen (*Board & Import*).
+   übernehmen (*Board & Import*) — das liegt in der Ansicht **Experte** (oben rechts); die Seite öffnet in
+   **Einfach**, ohne Versionen, Ereignisprotokoll, Revisions-Hashes und die Roh-Tabs des Boards.
 3. **Plan lesen.** *Workflow* zeigt ihn als Graph unter dem Orchestrator und als nummerierte Phasen. Wähle einen
    Schritt: Der Inspektor sagt, was er ist, **warum dieser Bot** und was als erledigt gilt.
 4. **Laufen lassen.** Die Autonomie entscheidet, wer Karten startet: In *Manuell* startest du einen Schritt im
    Inspektor, in *Autonom* tut es der Orchestrator-Bot innerhalb der Grenzen, die du setzt (*Autonomie*). Jeder
-   Schreibvorgang aus der Seite fragt nach einer Bestätigung. Karten landen auf Hermes' Kanban-Board; Hermes'
+   Schreibvorgang aus der Seite fragt vorher in einem kleinen Fenster nach — *Abbrechen* oder die Aktion
+   (*Löschen*, *Pausieren*, …). Karten landen auf Hermes' Kanban-Board; Hermes'
    Dispatcher gibt sie an die Bots, die darauf stehen.
 5. **Zusehen und antworten.** Jede Schrittkarte sagt, was ihr Worker gerade tut; *Live-Sitzung öffnen* zeigt den
    Worker selbst. Die Zeitleiste zeigt, was lief; *Nächste Aktion* nennt die eine Sache, die bei dir liegt.
@@ -236,7 +239,7 @@ wie ein Teil der App und folgt ihr: Hell-/Dunkelmodus, ein anderes Theme und ein
 färben den Orchestrator-Tab mit um.
 
 * Bedienelemente sind die Host-Komponenten aus `@hermes/plugin-sdk` — `Button`, `Badge`, `Checkbox`,
-  `Input`, `Textarea`, `Tabs`, `SegmentedControl` —, deklariert in [`desktop/src/sdk.d.ts`](desktop/src/sdk.d.ts)
+  `Input`, `Textarea`, `Tabs`, `SegmentedControl`, `ConfirmDialog` —, deklariert in [`desktop/src/sdk.d.ts`](desktop/src/sdk.d.ts)
   mit der Host-Quellzeile, die belegt, dass es sie gibt.
 * Jede Farbe, Schrift und Rundung kommt aus [`desktop/src/theme.ts`](desktop/src/theme.ts). Das Modul liest
   die Variablen, die der Host bei jedem Theme-Wechsel neu setzt (`--ui-*` für Flächen, Linien, Textstufen und

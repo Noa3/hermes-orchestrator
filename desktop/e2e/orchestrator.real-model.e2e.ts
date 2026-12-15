@@ -57,14 +57,14 @@ test('real-model: a real agent plans the project and a real worker closes its ta
     await page().getByLabel(/What should be built/).fill(
       'Write a file named NOTE.md in your working directory that contains exactly one line: hello from the '
       + 'orchestrator. This is a single small task; plan exactly one task node and one terminal node.')
-    await confirmAndSend(page(), /Send project_create/)
+    await confirmAndSend(page(), /^(Create project|Create and plan)$/)
     await expect(page().getByText('Real-model note').filter({ visible: true }).first()).toBeVisible()
   })
 
   let planTitle = ''
   await test.step('"Plan & build": a real agent stores a valid plan through the plugin', async () => {
     await page().getByRole('button', { name: 'Plan & build' }).first().click()
-    await confirmAndSend(page(), /Send project_plan_start/)
+    await confirmAndSend(page(), /^Plan & build$/)
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())
       .toBeVisible({ timeout: 180_000 })
     await expect.poll(async () => {
@@ -82,7 +82,7 @@ test('real-model: a real agent plans the project and a real worker closes its ta
     await page().getByRole('button', { name: /, type task$/ }).first().click()
     const assignee = page().getByLabel('Assignee (from the agent list)')
     await assignee.selectOption('default')
-    await confirmAndSend(page(), /Send create_tasks/)
+    await confirmAndSend(page(), /^Create card$/)
     await expect(page().getByText(/created 1 Kanban task/).filter({ visible: true }).first()).toBeVisible()
     expect(r.boardCards().length).toBeGreaterThanOrEqual(1)
   })

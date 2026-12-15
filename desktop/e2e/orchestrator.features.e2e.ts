@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, openOrchestrator, shot, test } from './rig.ts'
+import { confirmAndSend, createRig, expect, expertView, openOrchestrator, shot, test } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 
@@ -34,6 +34,8 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     execFileSync('bash', [path.join(REPO, 'install.sh')], { env: rig.cliEnv, cwd: REPO, encoding: 'utf8' })
     await rig.launch()
     await openOrchestrator(page())
+    // The tour drives the expert's tools too (the JSON editor, templates, revisions, the dry run).
+    await expertView(page())
     await expect(visible('First steps')).toBeVisible()
     await expect(page().locator('[data-first-steps] [data-step="project"]')).toHaveAttribute('data-state', 'open')
   })
@@ -42,7 +44,7 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     await page().getByRole('button', { name: 'New workflow' }).click()
     await page().getByLabel('Start from a template').selectOption({ label: 'Build with review (built in)' })
     await expect(page().getByLabel(/^Key/)).toHaveValue('build-with-review')
-    await confirmAndSend(page(), /Send define_workflow/)
+    await confirmAndSend(page(), /^Save the plan$/)
     await expect(visible(/stored revision 1/)).toBeVisible()
     await page().getByRole('button', { name: 'Close' }).first().click()
   })
@@ -51,7 +53,7 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     await page().getByRole('button', { name: 'New workflow' }).click()
     await page().getByLabel('Start from a template').selectOption({ label: 'Bug fix (built in)' })
     await page().getByLabel(/^Key/).fill('build-with-review')
-    await confirmAndSend(page(), /Send define_workflow/)
+    await confirmAndSend(page(), /^Save the plan$/)
     await expect(visible(/stored revision 2/)).toBeVisible()
     await page().getByRole('button', { name: 'Close' }).first().click()
     await page().locator('[data-head-reload]').click()
@@ -92,18 +94,18 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
   await test.step('save the plan as a template', async () => {
     await page().getByRole('button', { name: 'Save as template', exact: true }).click()
     await page().getByLabel('Template name').fill('Tour template')
-    await confirmAndSend(page(), /Send template_save/)
+    await confirmAndSend(page(), /^Save template$/)
     await expect(visible(/saved template 'Tour template'/)).toBeVisible()
   })
 
   await test.step('the emergency stop pauses the open plan, and the way back resumes it', async () => {
     await page().getByRole('button', { name: 'Emergency stop', exact: true }).click()
-    await confirmAndSend(page(), /Send pause_all \(paused: true\)/)
+    await confirmAndSend(page(), /^Stop all plans$/)
     await expect(visible(/paused 1 plan/)).toBeVisible()
     await shot(page(), 'tour-03-emergency')
     // Straight from the stop's answer to the way back: the top-bar button now offers it, and a click opens it.
     await page().getByRole('button', { name: 'Resume after the stop', exact: true }).click()
-    await confirmAndSend(page(), /Send pause_all \(paused: false\)/)
+    await confirmAndSend(page(), /^Resume the stopped plans$/)
     await expect(visible(/resumed 1 plan/)).toBeVisible()
   })
 
@@ -112,7 +114,7 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Allowed agents$/ }) }).last()
     await row.getByRole('button', { name: 'Change' }).click()
     await page().getByRole('checkbox', { name: 'Allow default' }).click()
-    await confirmAndSend(page(), /Send settings_set/)
+    await confirmAndSend(page(), /^(Save|Reset)$/)
     await expect(visible(/now: default/)).toBeVisible()
     await expect(page().locator('[data-diagnostics]')).toContainText(/hermes-orchestrator \d+\.\d+\.\d+ · schema \d+ · Hermes/)
     await shot(page(), 'tour-04-settings')
@@ -122,11 +124,11 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     const setting = (label: RegExp) => page().locator('div').filter({ has: page().locator('strong', { hasText: label }) }).last()
     await setting(/^What each bot is for$/).getByRole('button', { name: 'Change' }).click()
     await page().getByRole('textbox', { name: /^What each bot is for/ }).fill('default: builds and reviews everything')
-    await confirmAndSend(page(), /Send settings_set/)
+    await confirmAndSend(page(), /^(Save|Reset)$/)
     await expect(visible(/now: default: builds and reviews everything/)).toBeVisible()
     await setting(/^Quiet hours for desktop notifications$/).getByRole('button', { name: 'Change' }).click()
     await page().getByRole('textbox', { name: /^Quiet hours for desktop notifications/ }).fill('late')
-    await confirmAndSend(page(), /Send settings_set/)
+    await confirmAndSend(page(), /^(Save|Reset)$/)
     await expect(visible(/write HH:MM-HH:MM/)).toBeVisible()
     await shot(page(), 'tour-04a-quiet-refused')
   })
@@ -135,12 +137,12 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     await page().getByRole('tab', { name: 'Projects' }).click()
     await page().getByRole('button', { name: 'New project' }).click()
     await page().getByLabel('Name').first().fill('Tour project')
-    await confirmAndSend(page(), /Send project_create/)
+    await confirmAndSend(page(), /^(Create project|Create and plan)$/)
     await expect(visible('Tour project')).toBeVisible()
     await page().getByRole('button', { name: 'More actions for “Tour project”' }).click()
     await page().getByRole('menuitem', { name: 'Duplicate' }).click()
     await expect(page().getByRole('textbox', { name: 'Name', exact: true }).last()).toHaveValue('Tour project (copy)')
-    await confirmAndSend(page(), /Send project_duplicate/)
+    await confirmAndSend(page(), /^Duplicate$/)
     await expect(visible('Tour project (copy)')).toBeVisible({ timeout: 15_000 })
     await shot(page(), 'tour-05-duplicated')
   })
