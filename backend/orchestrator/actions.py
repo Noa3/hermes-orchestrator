@@ -189,6 +189,13 @@ class Origin:
                    bool(confirmed), advisor_reason, str(session_id) if session_id else None)
 
     @classmethod
+    def advisor(cls, *, trigger: str) -> "Origin":
+        """The advisor's own sweep acting within the policy (§ 11): never a person, so never confirmed, and
+        bounded like an agent — by the step's declared allowance and the plan's recovery budget."""
+        return cls(policy_mod.DOOR_TOOL, policy_mod.ADVISOR_CALLER, "advisor", f"advisor:{trigger}",
+                   False, None, None)
+
+    @classmethod
     def tool(cls, *, tool: str, actor: str = "agent", session_id: str | None = None) -> "Origin":
         # ``session_id`` is the calling agent's session as Hermes hands it to a plugin tool (tool_executor.py:
         # ``session_id=agent.session_id``): what ties a planning agent's calls to the project it was started for.
@@ -2206,7 +2213,7 @@ def retry_step(workflow_id: str, *, origin: Origin, node_id: str) -> dict[str, A
     event = {"source": origin.event_source, "source_ref": origin.source_ref, "workflow_id": workflow_id,
              "node_id": str(node_id), "kanban_task_id": task_id, "board": board, "actor": origin.actor,
              "type": "orchestrator.recovery.retried",
-             "payload": {"tool": KANBAN_UNBLOCK, "recovery": used_here + 1, "by": "person" if person else "agent",
+             "payload": {"tool": KANBAN_UNBLOCK, "recovery": used_here + 1, "by": "person" if person else origin.caller,
                          "consecutive_failures": card.get("consecutive_failures")}}
     if not outcome.get("ok"):
         error = str(outcome.get("error"))
@@ -2227,7 +2234,7 @@ def retry_step(workflow_id: str, *, origin: Origin, node_id: str) -> dict[str, A
                      " evidence, observed_at) VALUES (?, ?, ?, NULL, 'retried', ?, 1, ?, ?)",
                      (workflow_id, str(node_id), task_id, event["reason"],
                       model.canonical_json({"cause_class": RETRY_CAUSE, "op_id": op,
-                                            "by": "person" if person else "agent"}), model.utc_now()))
+                                            "by": "person" if person else origin.caller}), model.utc_now()))
         return conn.execute("UPDATE attention SET state = 'resolved', resolved_at = ?, resolution = ?"
                             " WHERE workflow_id = ? AND node_id = ? AND state = 'open' AND cause_class IN (?, ?)",
                             (model.utc_now(), f"tried again (recovery {used_here + 1}): card {task_id} unblocked",

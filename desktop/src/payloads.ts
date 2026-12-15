@@ -109,6 +109,17 @@ export function backupNowParams(): Record<string, unknown> {
   return { confirmed: true }
 }
 
+/** One advisor check now: the shown plan only, or every plan when none is shown. */
+export function advisorRunParams(input: { workflowId: string | null }): Record<string, unknown> {
+  return input.workflowId ? { workflow_id: input.workflowId, confirmed: true } : { confirmed: true }
+}
+
+/** Ask Hermes for the one scheduled advisor job (idempotent by name). There is no disable verb: a person removes the
+ *  job where Hermes keeps its scheduled jobs. */
+export function advisorJobEnableParams(): Record<string, unknown> {
+  return { action: 'enable', confirmed: true }
+}
+
 export function templateSaveParams(input: { workflowId: string; name: string; description?: string }): Record<string, unknown> {
   const params: Record<string, unknown> = { workflow_id: input.workflowId, name: input.name.trim(), confirmed: true }
   if (input.description && input.description.trim()) params.description = input.description.trim()

@@ -565,19 +565,24 @@ def advisor_run_handler(params: dict[str, Any] | None = None, *, session_id: str
                         **_kw: Any) -> dict[str, Any]:
     """Run one sweep now, because a person pressed the button — not because we felt like it (§ 9).
 
-    The sweep writes only our own rows (attention, attempt, event, policy_decision) and never touches
-    Kanban, but it *opens* Needs Attention items, so the click has to be confirmed: the pane states
-    that effect before the button is enabled.
+    The sweep opens Needs Attention items in our own log and — only where a plan allows automatic retries —
+    tries a stopped step again (``kanban_unblock``, ``advisor.auto_recover``); it never creates, edits or
+    reassigns a task. So the click has to be confirmed: the pane states that effect before the button is enabled.
+    The answer has the shape of every other write (``advisor.sweep_answer``).
     """
     params = params or {}
     if params.get("confirmed") is not True:
-        return {"ok": False,
-                "error": "confirmed is required: a sweep reads the board again and opens Needs "
-                         "Attention items in our own log (it never edits a Kanban task)"}
+        return {"ok": False, "action": RPC_ADVISOR_RUN,
+                "reason": "confirmed is required: a check reads the boards again, opens Needs Attention items in "
+                          "our own log, and may try a stopped step again where its plan allows it",
+                "error": "confirmed is required"}
     try:
-        return advisor_mod.sweep_now(workflow_id=_str(params, "workflow_id") or None, trigger="ui")
+        return advisor_mod.sweep_answer(
+            advisor_mod.sweep_now(workflow_id=_str(params, "workflow_id") or None, trigger="ui"),
+            action=RPC_ADVISOR_RUN)
     except Exception as exc:
-        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        return {"ok": False, "action": RPC_ADVISOR_RUN, "reason": f"the check failed: {type(exc).__name__}: {exc}",
+                "error": f"{type(exc).__name__}: {exc}"}
 
 
 def advisor_job_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
@@ -600,9 +605,16 @@ def advisor_job_handler(params: dict[str, Any] | None = None, *, session_id: str
             mode = str(store_mod.get_policy(tx, "global").get("mode") or policy_mod.MANUAL)
             return advisor_mod.enable_job(tx, confirmed=params.get("confirmed") is True, mode=mode,
                                           door=policy_mod.DOOR_UI)
-        return db_mod.with_write(run)
+        out = db_mod.with_write(run)
     except Exception as exc:
-        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        return {"ok": False, "action": RPC_ADVISOR_JOB, "reason": f"{type(exc).__name__}: {exc}",
+                "error": f"{type(exc).__name__}: {exc}"}
+    # The shape every write answers in, so the pane shows the host's answer — including a refusal — as it is.
+    name = advisor_mod.ADVISOR_JOB_NAME
+    reason = (f"the scheduled job {name} exists in Hermes" + (" (created now)" if out.get("created") else " (it already existed)")
+              if out.get("ok") else str(out.get("error") or out.get("reason")
+                                        or (out.get("decision") or {}).get("reason") or "refused"))
+    return {**out, "action": RPC_ADVISOR_JOB, "reason": reason}
 
 
 

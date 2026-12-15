@@ -9,7 +9,9 @@ import shutil
 import tempfile
 import unittest
 
-from _support import FakeBoard, actions, advisor, db, policy
+import json
+
+from _support import FakeBoard, actions, advisor, db, policy, rpc, tools, version
 
 UI = actions.Origin.ui(rpc="test", confirmed=True)
 AGENT = actions.Origin.tool(tool="orchestrator_retry_step")
@@ -18,7 +20,9 @@ PLAN = {"nodes": [{"id": "write", "type": "task", "title": "Write", "assignee": 
         "edges": [{"source": "write", "target": "end"}]}
 
 
-class RetryStep(unittest.TestCase):
+class RecoveryCase(unittest.TestCase):
+    """A plan with one step whose card Hermes' failure breaker parked, on a fake board."""
+
     def setUp(self) -> None:
         self._dir = tempfile.mkdtemp(prefix="hermes-orchestrator-recovery-")
         self._saved = os.environ.get("HERMES_ORCHESTRATOR_DATA")
@@ -52,6 +56,9 @@ class RetryStep(unittest.TestCase):
                                 " WHERE workflow_id = ? AND recovery = 1", (self.wid,)).fetchall()
         finally:
             conn.close()
+
+
+class RetryStep(RecoveryCase):
 
     def test_a_parked_step_is_tried_again_through_kanban_unblock_and_counted(self) -> None:
         out = actions.retry_step(self.wid, origin=UI, node_id="write")
@@ -139,6 +146,148 @@ class RetryStep(unittest.TestCase):
             conn.close()
         self.assertEqual(row["state"], "resolved")
         self.assertIn("tried again", row["resolution"])
+
+
+
+class AutomaticRecovery(RecoveryCase):
+    """The advisor performs the recovery it used to only propose (REQUIREMENTS § 11, A14): a sweep that finds a
+    card Hermes' failure breaker parked tries it again through the same door a person uses — but only where the
+    plan allows it (a step's declared ``max_automatic_retries``, a mode that is not Manual), once per step and
+    cause, within the plan's cap. Anything else is escalated: an open Needs Attention item that says why the
+    advisor did not act, and no Kanban write."""
+
+    ALLOWING = {"nodes": [dict(PLAN["nodes"][0], max_automatic_retries=1), PLAN["nodes"][1]], "edges": PLAN["edges"]}
+
+    def allow(self, mode: str = "autonomous") -> None:
+        self.assertTrue(actions.define_workflow(origin=UI, key="rec", graph=self.ALLOWING)["ok"])
+        self.assertTrue(actions.set_policy(origin=UI, workflow_id=self.wid, mode=mode)["ok"])
+        self.board.calls.clear()
+
+    def open_items(self) -> list:
+        conn = db.connect()
+        try:
+            return [dict(r) for r in conn.execute(
+                "SELECT id, cause_class, problem, recommendation FROM attention WHERE workflow_id = ? AND state = 'open'",
+                (self.wid,)).fetchall()]
+        finally:
+            conn.close()
+
+    def test_a_sweep_retries_a_parked_step_the_plan_allows_and_counts_it(self) -> None:
+        self.allow()
+        out = advisor.sweep_now(workflow_id=self.wid, trigger="ui")
+        self.assertEqual(self.board.tool_args("kanban_unblock"), [{"board": "default", "task_id": "t-9"}])
+        performed = [r for r in out["recoveries"] if r["performed"]]
+        self.assertEqual([(r["node_id"], r["action"]) for r in performed], [("write", "retry_step")])
+        self.assertEqual(len(self.recovery_rows()), 1, "the budget is spent by what was performed")
+        conn = db.connect()
+        try:
+            actor = conn.execute("SELECT actor FROM event WHERE type = 'orchestrator.recovery.retried'").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(actor, "advisor", "the log says who acted")
+
+    def test_the_same_failure_again_is_not_retried_in_a_loop_it_escalates(self) -> None:
+        self.allow()
+        advisor.sweep_now(workflow_id=self.wid, trigger="ui")
+        self.park()  # it failed again
+        out = advisor.sweep_now(workflow_id=self.wid, trigger="ui")
+        self.assertEqual(len(self.board.tool_args("kanban_unblock")), 1, "one retry per step and cause")
+        held = [r for r in out["recoveries"] if not r["performed"]]
+        self.assertEqual([r["node_id"] for r in held], ["write"])
+        self.assertIn("one automatic recovery", held[0]["reason"])
+        items = self.open_items()
+        self.assertEqual(len(items), 1, items)
+        self.assertIn("one automatic recovery", items[0]["recommendation"] or items[0]["problem"])
+        # a third sweep repeats nothing: no new item, no new write
+        advisor.sweep_now(workflow_id=self.wid, trigger="ui")
+        self.assertEqual(len(self.open_items()), 1)
+        self.assertEqual(len(self.board.tool_args("kanban_unblock")), 1)
+
+    def test_manual_mode_never_acts_on_its_own(self) -> None:
+        self.allow(mode="manual")
+        out = advisor.sweep_now(workflow_id=self.wid, trigger="ui")
+        self.assertEqual(self.board.tool_args("kanban_unblock"), [])
+        self.assertTrue(all(not r["performed"] for r in out["recoveries"]))
+        self.assertEqual(len(self.open_items()), 1, "the person is told instead")
+
+    def test_a_step_without_a_declared_allowance_is_left_to_the_person(self) -> None:
+        self.assertTrue(actions.set_policy(origin=UI, workflow_id=self.wid, mode="autonomous")["ok"])
+        self.board.calls.clear()
+        advisor.sweep_now(workflow_id=self.wid, trigger="ui")
+        self.assertEqual(self.board.tool_args("kanban_unblock"), [])
+        self.assertIn("max_automatic_retries=0", self.open_items()[0]["recommendation"] or "")
+
+    def test_a_card_waiting_for_an_answer_is_never_retried_by_the_advisor(self) -> None:
+        self.allow()
+        self.park(block_kind="needs_input", failures=0)
+        advisor.sweep_now(workflow_id=self.wid, trigger="ui")
+        self.assertEqual(self.board.tool_args("kanban_unblock"), [])
+
+    def test_a_paused_plan_is_not_recovered(self) -> None:
+        self.allow()
+        self.assertTrue(actions.set_pause(self.wid, origin=UI, paused=True)["ok"])
+        self.board.calls.clear()
+        out = advisor.sweep_now(workflow_id=self.wid, trigger="ui")
+        self.assertEqual(self.board.tool_args("kanban_unblock"), [])
+        self.assertEqual([r for r in out["recoveries"] if r["performed"]], [])
+
+    def test_a_read_only_sweep_performs_nothing(self) -> None:
+        self.allow()
+        conn = db.connect()
+        try:
+            out = advisor.run_sweep(conn, workflow_id=self.wid, apply=False)
+        finally:
+            conn.close()
+        self.assertNotIn("recoveries", out)
+        self.assertEqual(self.board.tool_args("kanban_unblock"), [])
+
+
+class TheCheckHasHandles(RecoveryCase):
+    """The sweep had no handle: `advisor_run` existed, nothing pressed it, and the scheduled job only read the status.
+    Now the pane's "Check now" and the scheduled job's one tool both run it, and both answer in the shape every other
+    write answers in, so the pane can show what was done."""
+
+    ALLOWING = AutomaticRecovery.ALLOWING
+    allow = AutomaticRecovery.allow
+
+    def test_check_now_answers_like_every_write_and_reports_the_recoveries(self) -> None:
+        self.allow()
+        out = rpc.advisor_run_handler({"workflow_id": self.wid, "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        # The gateway JSON-encodes the answer; a sweep once carried a Honesty object and could never reach the pane.
+        self.assertEqual(json.loads(json.dumps(out))["action"], "advisor_run")
+        self.assertIn("1 step(s) tried again", out["reason"])
+        self.assertEqual([r["node_id"] for r in out["effect"]["recoveries"] if r["performed"]], ["write"])
+        self.assertEqual(out["effect"]["kanban_writes"], "1 kanban_unblock call(s)")
+        last = rpc.advisor_handler({"workflow_id": self.wid})["last_sweep"]
+        self.assertEqual(last["summary"]["recoveries_performed"], 1, "the last check says what it did")
+
+    def test_an_unconfirmed_check_is_refused_in_the_same_shape(self) -> None:
+        out = rpc.advisor_run_handler({"workflow_id": self.wid})
+        self.assertFalse(out["ok"])
+        self.assertEqual(out["action"], "advisor_run")
+        self.assertEqual(self.board.tool_args("kanban_unblock"), [])
+
+    def test_the_scheduled_job_has_one_tool_that_runs_the_check(self) -> None:
+        self.allow()
+        self.assertIn(version.TOOL_ADVISOR_SWEEP, version.TOOL_NAMES)
+        handler = next(h for name, _schema, h in tools.TOOLS if name == version.TOOL_ADVISOR_SWEEP)
+        out = json.loads(handler({}, session_id="cron-session"))
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(len(self.board.tool_args("kanban_unblock")), 1)
+        conn = db.connect()
+        try:
+            source = conn.execute("SELECT source FROM event WHERE type = ? ORDER BY id DESC LIMIT 1",
+                                  (advisor.EVENT_SWEEP,)).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(source, "cron", "the log says the schedule looked, not a person")
+
+    def test_the_job_prompt_calls_that_tool_and_nothing_that_writes_on_its_own(self) -> None:
+        prompt = advisor.ADVISOR_JOB_PROMPT
+        self.assertIn(version.TOOL_ADVISOR_SWEEP, prompt)
+        self.assertIn("exactly once", prompt)
+        self.assertIn("do not create, edit, reassign or dispatch", prompt.lower())
 
 
 if __name__ == "__main__":

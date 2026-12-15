@@ -29,6 +29,8 @@ export const VERB = {
   pauseAll: bare(RPC.pauseAll),
   templateSave: bare(RPC.templateSave),
   backupNow: bare(RPC.backupNow),
+  advisorRun: bare(RPC.advisorRun),
+  advisorJob: bare(RPC.advisorJob),
   retryStep: bare(RPC.retryStep),
   templateDelete: bare(RPC.templateDelete),
   projectDuplicate: bare(RPC.projectDuplicate),

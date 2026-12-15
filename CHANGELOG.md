@@ -5,6 +5,32 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **The advisor acts, and it has handles.** Until now nothing ran the advisor's check in real use: `advisor_run`
+  existed as an RPC no button pressed, and the scheduled job only read the status. Now:
+  * *Needs Attention ▸ Advisor* shows when it last looked and what it found and did, the plan's recovery budget,
+    **Check now** (a confirmed click) and **On a schedule** (turn on Hermes' one named job — off until you do;
+    each run is one agent turn, so it uses your model).
+  * **Automatic recovery** (REQUIREMENTS § 11, A14): a check that finds a step Hermes' failure breaker stopped tries
+    it again through the same door a person uses (`retry_step`, `kanban_unblock`) — only where the plan allows it
+    (not Manual, a declared `max_automatic_retries`, once per step and cause, a cap per plan), counted against the
+    budget and audited as the advisor. Anything else is escalated: the step's Needs Attention item says why the
+    advisor did not act, once, not on every check. A card waiting for an answer, another card or a capability is
+    never retried. `advisor.auto_recover`; 11 tests (red first).
+  * The scheduled job's prompt calls the new tool `orchestrator_advisor_sweep` once. A job created by an earlier
+    version keeps its old, read-only prompt: remove it under Routines in Hermes and turn it on again.
+
+### Changed
+
+* **The page is split into modules.** `desktop/src/index.tsx` had grown to 5 252 lines; it is now 127 lines that
+  register the plugin, and the page lives in `components/`, `hooks/`, `features/` (projects, workflow, plan,
+  inspector, agents, attention, advisor, settings) and `app/` — moved mechanically, unchanged, verified by the
+  typecheck, the 143 pane tests, the harness (55/55) and all five E2Es. The static audits (every button has an
+  action, no literal colour, every translation key exists) now walk `src/` instead of reading a list of two files.
+
 ## 0.5.21 — every language Hermes ships; the review's P0 findings fixed
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway; after

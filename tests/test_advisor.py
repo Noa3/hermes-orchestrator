@@ -661,8 +661,8 @@ class Sweeps(unittest.TestCase):
                               if r["type"] == advisor.EVENT_RECOVERY_PROPOSED]), 2,
                          "a second proposal, tied to the second item — not one per sweep")
 
-    def test_an_unspent_budget_says_what_it_counts_and_what_actually_bounds_retries(self) -> None:
-        """`within budget` must not read like a guarantee this plugin has no door to spend."""
+    def test_an_unspent_budget_says_what_it_counts_and_who_spends_it(self) -> None:
+        """`within budget` names its ledger and the door that writes it (retry_step, since 0.5.19)."""
         node = model.Node(id="n-crash", type="task", title="Crashing step", max_automatic_retries=1)
         budget = {"used": 0, "per_node": {}, "per_node_cause": {}, "workflow_cap": 2,
                   "node_cap_default": 1}
@@ -670,8 +670,8 @@ class Sweeps(unittest.TestCase):
                                                   policy.Limits(max_automatic_retries=1))
         self.assertTrue(allowed)
         self.assertIn("attempt", why)
-        self.assertIn("no door in this plugin writes one", why)
-        self.assertIn("REQUIREMENTS.md A14", why, "the reader can look up what is missing")
+        self.assertIn("recovery=1", why)
+        self.assertIn("retry_step", why, "the reader can see which door spends it")
 
     def test_the_budget_is_spent_once_and_then_says_so(self) -> None:
         wid = self.make_workflow(node_ids=("n-crash",), retries=1)

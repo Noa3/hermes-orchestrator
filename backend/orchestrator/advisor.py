@@ -75,11 +75,11 @@ _OK_OUTCOMES = frozenset({"ok", "success", "succeeded", "completed", "done", "cl
 ADVISOR_JOB_NAME = version_mod.CRON_ADVISOR_JOB  # one source of truth (§ version.py)
 ADVISOR_JOB_SCHEDULE = "*/15 * * * *"
 ADVISOR_JOB_PROMPT = (
-    "Hermes Orchestrator advisor sweep (read-only). Call the tool orchestrator_status, then "
-    "orchestrator_events for anything new, and summarise only what you observe: which workflow nodes "
-    "are not advancing, and why. Do not create, edit, reassign or dispatch Kanban tasks; the plugin's "
-    "advisor already raised Needs Attention items for what it could see, and creating work is a "
-    "separate, confirmed action."
+    "Hermes Orchestrator advisor check. Call the tool orchestrator_advisor_sweep exactly once. It reads every "
+    "plan's board, raises Needs Attention items for what it finds, and tries a stopped step again only where that "
+    "plan allows automatic retries — that is all the action this job takes. Then reply with one short summary of "
+    "what it reported. Apart from that one call, stay read-only: call no other orchestrator tool that writes. Do not "
+    "create, edit, reassign or dispatch Kanban tasks yourself; creating work is a separate, confirmed action."
 )
 
 
@@ -191,10 +191,8 @@ def recovery_allowance(node: model.Node, budget: Mapping[str, Any], cause_class:
                        f"({budget['used']}/{budget['workflow_cap']}); § 11's hard stop into Needs "
                        f"Attention")
     return True, (f"within budget ({per_node}/{cap} for this node, {budget['used']}/"
-                  f"{budget['workflow_cap']} for the workflow). That count is read from our own `attempt`"
-                  f" rows marked recovery=1, and no door in this plugin writes one — so nothing here has"
-                  f" yet spent it, and the cap that actually holds today is the host's failure breaker"
-                  f" plus the rule that one node gets one card (REQUIREMENTS.md A14)")
+                  f"{budget['workflow_cap']} for the workflow), counted from our own `attempt` rows marked"
+                  f" recovery=1 — the rows retry_step writes when it tries a parked step again")
 
 
 # -------------------------------------------------------------------------- detectors
@@ -781,7 +779,7 @@ def sweep_one(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = False
 
 
 def run_sweep(conn: sqlite3.Connection, *, workflow_id: str | None = None, apply: bool = False,
-              now: datetime | None = None, trigger: str = "cron") -> dict[str, Any]:
+              now: datetime | None = None, trigger: str = "cron", log: bool = True) -> dict[str, Any]:
     """Sweep one workflow, or every workflow with a head revision. Reads unless ``apply``.
 
     ``trigger`` becomes the events' ``source`` (§ 6), because "the named cron job woke us" and "a
@@ -807,7 +805,8 @@ def run_sweep(conn: sqlite3.Connection, *, workflow_id: str | None = None, apply
         "those kinds is measured here — only running-task and assignee counts are",
         "blocked age is measured from this plugin's first observation, not from the moment the task "
         "became blocked, because we do not own a status timestamp",
-        "an advisory sweep proposes; it never creates, edits, reassigns or dispatches anything",
+        "a sweep never creates, edits or reassigns tasks; the only thing it may perform is trying a parked step "
+        "again, and only where the plan allows it (auto_recover)",
     ]
     if not apply:
         gaps = gaps + ["read-only sweep: nothing was written, so counts below are predictions"]
@@ -823,32 +822,140 @@ def run_sweep(conn: sqlite3.Connection, *, workflow_id: str | None = None, apply
                evidence=("the Reconciler's board read for each workflow",
                          "this plugin's own event log (hooks recorded by the host)",
                          "the preflight rows from the last probe run"),
-               gaps=gaps, confidence="read")}
-    if apply:
-        def log(tx: sqlite3.Connection) -> None:
-            events_mod.append_event(
-                tx, source=trigger, type=EVENT_SWEEP, source_ref="advisor_sweep",
-                board=None, actor=policy_mod.ADVISOR_CALLER,
-                payload={"cost": cost, "summary": summary,
-                         "workflow_ids": ids, "apply": True},
-                honesty=model.Honesty.build(
-                    evidence=("one sweep over the workflows listed here",),
-                    gaps=gaps, confidence="read"))
-        log(conn)
+               gaps=gaps, confidence="read").to_dict()}
+    if apply and log:
+        log_sweep(conn, out, trigger=trigger)
     return out
 
 
-def sweep_now(*, workflow_id: str | None = None, trigger: str = "ui") -> dict[str, Any]:
-    """One applying sweep, owning its transaction (§ 15: one writer at a time).
+def log_sweep(tx: sqlite3.Connection, out: Mapping[str, Any], *, trigger: str) -> None:
+    """The sweep's one event: what it cost and what it found — and, once :func:`auto_recover` ran, what it did."""
+    events_mod.append_event(
+        tx, source=trigger, type=EVENT_SWEEP, source_ref="advisor_sweep",
+        board=None, actor=policy_mod.ADVISOR_CALLER,
+        payload={"cost": out.get("cost"), "summary": out.get("summary"),
+                 "workflow_ids": out.get("workflow_ids"), "apply": True},
+        honesty=model.Honesty.build(
+            evidence=("one sweep over the workflows listed here",),
+            gaps=list(out.get("gaps") or []), confidence="read"))
+
+
+def sweep_now(*, workflow_id: str | None = None, trigger: str = "ui", recover: bool = True) -> dict[str, Any]:
+    """One applying sweep, owning its transaction (§ 15: one writer at a time) — then the recoveries it allows.
 
     This is what a host-triggered wake-up calls — the named cron job of § 9, or a "look now" request.
     Nothing calls it at plugin load, and it never dispatches: a plugin that installed its own clock
-    would be the second scheduler § 9 forbids.
+    would be the second scheduler § 9 forbids. The recoveries (:func:`auto_recover`) run *after* the
+    sweep's transaction committed: a Kanban call is never made while we hold the database's write lock.
     """
     from . import db as db_mod
 
-    return db_mod.with_write(lambda tx: run_sweep(tx, workflow_id=workflow_id, apply=True,
-                                                   trigger=trigger))
+    out = db_mod.with_write(lambda tx: run_sweep(tx, workflow_id=workflow_id, apply=True,
+                                                  trigger=trigger, log=False))
+    if recover:
+        out["recoveries"] = auto_recover(out.get("workflow_ids") or [], trigger=trigger)
+        out["summary"]["recoveries_performed"] = sum(1 for r in out["recoveries"] if r["performed"])
+        out["summary"]["recoveries_held"] = sum(1 for r in out["recoveries"] if not r["performed"])
+    # Logged after the recoveries, so "the last check" says what it did, not only what it found.
+    db_mod.with_write(lambda tx: log_sweep(tx, out, trigger=trigger))
+    return out
+
+
+def sweep_answer(out: Mapping[str, Any], *, action: str) -> dict[str, Any]:
+    """A sweep's result in the shape every write answers in (``ok``, ``action``, ``reason``, ``effect``), with the
+    sweep's own fields kept: what was found, what was done, and what was left to a person, in one sentence."""
+    summary = dict(out.get("summary") or {})
+    recoveries = list(out.get("recoveries") or [])
+    performed = sum(1 for r in recoveries if r.get("performed"))
+    held = sum(1 for r in recoveries if not r.get("performed"))
+    reason = (f"checked {summary.get('workflows', 0)} plan(s): {summary.get('findings', 0)} finding(s), "
+              f"{summary.get('items_opened', 0)} new item(s), {performed} step(s) tried again, {held} left to a person")
+    return {**out, "ok": True, "action": action, "reason": reason,
+            "effect": {"summary": summary, "recoveries": recoveries,
+                       "kanban_writes": f"{performed} kanban_unblock call(s)"}}
+
+
+#: Workflow states in which the advisor may act at all: work is out and nobody stopped it.
+_RECOVER_IN = ("running", "blocked")
+
+
+def auto_recover(workflow_ids: Iterable[str], *, trigger: str) -> list[dict[str, Any]]:
+    """Perform the recovery the policy allows, and escalate the rest (§ 11 steps 6-11; A14).
+
+    For every step whose card Hermes' failure breaker parked (blocked, no block kind, or ``transient``): when the
+    workflow is not in Manual mode and :func:`recovery_allowance` says the step may get one more automatic
+    recovery — the step declares ``max_automatic_retries``, it has not had one for this cause, the plan's cap is
+    not spent — the card is tried again through the same door a person uses (``actions.retry_step`` with the
+    advisor's origin: policy decision, one op key per recovery, ``kanban_unblock``, counted as
+    ``attempt.recovery = 1``, the open item resolved, audited with ``actor = advisor``). Otherwise nothing is
+    written to Kanban and the step's Needs Attention item says why the advisor did not act — opened once, not on
+    every sweep. A card that waits for an answer, another card or a capability is never retried here.
+
+    One board read per workflow that has bound cards, none for the rest; no model call anywhere.
+    """
+    from . import actions as actions_mod  # the doors live there; this sweep is their client
+    from . import db as db_mod
+    from . import kanban_view
+
+    out: list[dict[str, Any]] = []
+    for wid in workflow_ids:
+        with db_mod.db() as conn:
+            wf = store_mod.get_workflow(conn, wid) or {}
+            stored = store_mod.get_policy(conn, wid)
+            nodes = reconcile.task_nodes(conn, wid)["nodes"]
+            bound = reconcile.bindings(conn, wid)
+        if str(wf.get("status") or "") not in _RECOVER_IN or not bound:
+            continue
+        mode = str(stored.get("mode") or policy_mod.MANUAL)
+        limits = policy_mod.Limits.from_json(stored.get("limits") or {})
+        task_of = {n.id: str((bound.get(n.id) or {}).get("kanban_task_id") or "") for n in nodes}
+        snapshot = kanban_view.tasks_snapshot([t for t in task_of.values() if t], board=wf.get("board"))
+        cards = snapshot.get("tasks") or {}
+        for node in nodes:
+            task_id = task_of.get(node.id) or ""
+            card = cards.get(task_id) if task_id else None
+            if not card or str(card.get("status") or "") != "blocked" or card.get("block_kind") in actions_mod.RETRY_NOT_FOR:
+                continue
+            with db_mod.db() as conn:
+                budget = recovery_budget(conn, wid, limits=limits)
+            if mode == policy_mod.MANUAL:
+                allowed, why = False, ("Manual mode: the advisor never acts on its own here — a person decides "
+                                       "(Needs Attention ▸ Try again)")
+            else:
+                allowed, why = recovery_allowance(node, budget, CAUSE_FAILED_ATTEMPT, limits)
+            row = {"workflow_id": wid, "node_id": node.id, "kanban_task_id": task_id, "action": "retry_step"}
+            if allowed:
+                done = actions_mod.retry_step(wid, origin=actions_mod.Origin.advisor(trigger=trigger), node_id=node.id)
+                out.append(dict(row, performed=bool(done.get("ok")), reason=str(done.get("reason") or "")))
+                if done.get("ok"):
+                    continue
+                why = str(done.get("reason") or why)
+            else:
+                out.append(dict(row, performed=False, reason=why))
+            failures = card.get("consecutive_failures")
+
+            def escalate(tx: sqlite3.Connection, node=node, task_id=task_id, why=why, failures=failures) -> int:
+                item_id, opened = actions_mod.open_attention(
+                    tx, workflow_id=wid, node_id=node.id, kanban_task_id=task_id, cause_class=CAUSE_FAILED_ATTEMPT,
+                    problem=(f"Hermes stopped step {node.title or node.id} (card {task_id}) after repeated failed "
+                             f"attempts"),
+                    observed_cause=f"card blocked by Hermes' failure breaker (consecutive_failures={failures})",
+                    tried=[f"the advisor looked at it during a {trigger} sweep and did not retry it"],
+                    options=["Try again — one confirmed click in Needs Attention",
+                             "change the step or its bot, then start it again",
+                             "allow automatic retries for this step (max_automatic_retries) in the plan"],
+                    recommendation=f"the advisor did not retry: {why}",
+                    mode_context=f"mode={mode}; automatic recovery")
+                if opened:
+                    events_mod.append_event(
+                        tx, source=trigger, type=EVENT_ATTENTION_OPENED, source_ref="advisor_recovery",
+                        workflow_id=wid, node_id=node.id, kanban_task_id=task_id, board=wf.get("board"),
+                        actor=policy_mod.ADVISOR_CALLER, reason=why,
+                        payload={"cause_class": CAUSE_FAILED_ATTEMPT, "attention_id": item_id, "escalated": True})
+                return item_id
+
+            out[-1]["attention_id"] = db_mod.with_write(escalate)
+    return out
 
 
 # -------------------------------------------------------------------------- the cron door (§ 9)
@@ -903,8 +1010,11 @@ def describe_job() -> dict[str, Any]:
     return {"name": ADVISOR_JOB_NAME, "schedule": ADVISOR_JOB_SCHEDULE, "prompt": ADVISOR_JOB_PROMPT,
             "toolsets": ["hermes-orchestrator"],
             "meaning": ("one job, idempotent by name: enabling it twice updates nothing and creates "
-                        "nothing. It runs a read-only sweep and is never the plugin's own loop — the "
-                        "plugin never serves or schedules by itself (§ 3)."),
+                        "nothing. Each run is one agent turn that calls orchestrator_advisor_sweep once: the "
+                        "boards are read, items raised, and a stopped step is tried again only where its plan "
+                        "allows automatic retries. It is never the plugin's own loop — the plugin never serves "
+                        "or schedules by itself (§ 3). A job created by an earlier version keeps its old, "
+                        "read-only prompt: remove it in Hermes and turn it on again to get this one."),
             "not_done": ["it does not dispatch, and it does not replace Hermes' dispatcher (§ 9)",
                          "it does not edit a workflow definition (Unattended never does, § 10)",
                          "it does not answer a human's attention reply on their behalf (§ 10)"]}

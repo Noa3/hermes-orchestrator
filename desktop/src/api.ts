@@ -32,6 +32,8 @@ import {
   pauseAllParams,
   templateSaveParams,
   backupNowParams,
+  advisorRunParams,
+  advisorJobEnableParams,
   retryStepParams,
   templateDeleteParams,
   duplicateProjectParams,
@@ -267,6 +269,33 @@ export type RevisionRow = {
 export type RevisionsPayload = { ok: boolean; workflow_id: string; revisions: RevisionRow[]; total: number; note: string; error?: string }
 
 /** `GET /diagnostics` (diagnostics.py): a redacted support bundle. */
+/** One recovery a sweep performed or held back (`advisor.auto_recover`). */
+export interface AdvisorRecovery {
+  workflow_id: string
+  node_id: string
+  kanban_task_id: string
+  action: string
+  performed: boolean
+  reason: string
+  attention_id?: number
+}
+
+/** `GET /advisor` (views.advisor). */
+export interface AdvisorPayload {
+  ok: boolean
+  last_sweep: {
+    id: number
+    ts: string | null
+    trigger: string | null
+    summary: Partial<Record<'findings' | 'items_opened' | 'items_existing' | 'recoveries_performed' | 'recoveries_held', number>> | null
+  } | null
+  open_items: Array<Record<string, unknown>>
+  recovery_budget: Record<string, { used: number; workflow_cap: number; mode?: string | null }>
+  job: { name: string; schedule: string; prompt: string } | null
+  cron_door: { available: boolean; detail: string; gaps: string[] } | null
+  gaps?: string[]
+}
+
 export interface DiagnosticsPayload {
   ok: boolean
   format: string
@@ -826,6 +855,8 @@ export type Api = {
   workerTrails(input: { taskIds: string[]; board?: string | null }): Promise<WorkerTrailsPayload>
   projectExport(projectId: string): Promise<Record<string, unknown> & { ok: boolean; error?: string }>
   diagnostics(): Promise<DiagnosticsPayload>
+  /** The advisor's read model: last sweep, open items, the recovery budget per plan, the job and the cron door. */
+  advisor(input: { workflowId: string | null }): Promise<AdvisorPayload>
   revisions(workflowId: string): Promise<RevisionsPayload>
   templates(): Promise<TemplatesPayload>
   runs(workflowId: string): Promise<RunsPayload>
@@ -867,6 +898,7 @@ export function makeApi(ctx: PluginContext): Api {
       }),
     workerTrail: (input) => call<WorkerTrailPayload>(ctx, '/worker-trail', { task_id: input.taskId, board: input.board ?? undefined }),
     diagnostics: () => call<DiagnosticsPayload>(ctx, '/diagnostics'),
+    advisor: (input) => call<AdvisorPayload>(ctx, '/advisor', { workflow_id: input.workflowId ?? undefined }),
     revisions: (workflowId) => call<RevisionsPayload>(ctx, `/workflows/${encodeURIComponent(workflowId)}/revisions`),
     templates: () => call<TemplatesPayload>(ctx, '/templates'),
     runs: (workflowId) => call<RunsPayload>(ctx, `/workflows/${encodeURIComponent(workflowId)}/runs`),
@@ -896,6 +928,8 @@ export const RPC = {
   pauseAll: `plugin.${PLUGIN_ID}.pause_all`,
   templateSave: `plugin.${PLUGIN_ID}.template_save`,
   backupNow: `plugin.${PLUGIN_ID}.backup_now`,
+  advisorRun: `plugin.${PLUGIN_ID}.advisor_run`,
+  advisorJob: `plugin.${PLUGIN_ID}.advisor_job`,
   retryStep: `plugin.${PLUGIN_ID}.retry_step`,
   templateDelete: `plugin.${PLUGIN_ID}.template_delete`,
   projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
@@ -1009,6 +1043,8 @@ export const mutations = {
   pauseAll: (input: { paused: boolean }) => send(RPC.pauseAll, pauseAllParams(input)),
   templateSave: (input: { workflowId: string; name: string; description?: string }) => send(RPC.templateSave, templateSaveParams(input)),
   backupNow: () => send(RPC.backupNow, backupNowParams()),
+  advisorRun: (input: { workflowId: string | null }) => send(RPC.advisorRun, advisorRunParams(input)),
+  advisorJobEnable: () => send(RPC.advisorJob, advisorJobEnableParams()),
   retryStep: (input: { workflowId: string; nodeId: string }) => send(RPC.retryStep, retryStepParams(input)),
   templateDelete: (input: { templateId: string }) => send(RPC.templateDelete, templateDeleteParams(input)),
   projectImport: (input: { document: Record<string, unknown>; name?: string }) =>

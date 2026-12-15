@@ -27,9 +27,9 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state: **563 tests, OK** (including real multi-process creates, `tests/test_concurrency.py`); import gate **70 files, no forbidden
+Current verified state: **574 tests, OK** (including real multi-process creates, `tests/test_concurrency.py`); import gate **70 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
-**141 pane tests** green; browser harness **55/55**; desktop E2E **green** in the real app.
+**143 pane tests** green; browser harness **56/56**; desktop E2E **green** in the real app.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
 

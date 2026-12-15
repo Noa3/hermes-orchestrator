@@ -90,8 +90,10 @@ that is the remaining gap (no agent allowlist).
 **The one cron job is the user's clock.** Nothing is scheduled at plugin load, when the dashboard half
 imports, or when a workflow is created. `advisor_job` with `action=describe` installs nothing; `enable`
 requires a confirmed click, asks the host for the job idempotently by the exact name
-`hermes-orchestrator-advisor`, and its prompt states that the job is read-only and must not create, edit,
-reassign or dispatch Kanban tasks. If registration fails after the host created a row, the failure names
+`hermes-orchestrator-advisor`, and its prompt has the agent call `orchestrator_advisor_sweep` once and stay
+read-only otherwise: it must not create, edit, reassign or dispatch Kanban tasks. The one thing that check may
+write to Kanban is a retry of a stopped step where the plan allows automatic retries — bounded by the plan's
+policy and budget, not by the prompt. If registration fails after the host created a row, the failure names
 the exception type and quotes the row it returned — a half-created job must be visible, because it will
 keep firing.
 

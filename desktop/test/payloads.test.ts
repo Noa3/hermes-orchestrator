@@ -18,6 +18,8 @@ import {
   restoreProjectParams,
   setPolicyParams,
   settingsSetParams,
+  advisorJobEnableParams,
+  advisorRunParams,
 } from '../src/payloads'
 
 // These tests live outside `src/` on purpose: `src/` is what `tsc --noEmit` type-checks against the
@@ -151,4 +153,13 @@ test('planRecordParams keeps the session on a failure and omits what is unknown'
     { run_id: 'run-1', state: 'failed', confirmed: true, session_id: 's-1', detail: 'busy' })
   assert.deepEqual(planRecordParams({ runId: 'run-1', state: 'failed', detail: 'no gateway' }),
     { run_id: 'run-1', state: 'failed', confirmed: true, detail: 'no gateway' })
+})
+
+test('a check of the shown plan names it; with none shown it checks every plan; both are confirmed', () => {
+  assert.deepEqual(advisorRunParams({ workflowId: 'wf_1' }), { workflow_id: 'wf_1', confirmed: true })
+  assert.deepEqual(advisorRunParams({ workflowId: null }), { confirmed: true })
+})
+
+test('turning the scheduled check on is the enable action, confirmed; there is no disable verb to send', () => {
+  assert.deepEqual(advisorJobEnableParams(), { action: 'enable', confirmed: true })
 })

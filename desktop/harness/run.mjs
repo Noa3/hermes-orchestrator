@@ -1159,6 +1159,52 @@ async function scenario(page, base, seeded) {
     return `card ${card} parked → one confirmed click → kanban_unblock, item #${raised.id} resolved (${unblocks} retry call)`
   })
 
+  await attempt('Needs Attention ▸ Advisor: "Jetzt prüfen" tries a stopped step again where the plan allows it, and says so', async () => {
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    // A plan whose one step may be retried once automatically, in Autonomous mode, with its card created.
+    const plan = { nodes: [{ id: 'build', type: 'task', title: 'Build the thing', assignee: 'runa', max_automatic_retries: 1 },
+      { id: 'end', type: 'terminal', title: 'Done' }], edges: [{ source: 'build', target: 'end' }] }
+    const defined = await rpc('define_workflow', { key: 'advisor-auto', title: 'Advisor plan', graph: plan, confirmed: true })
+    if (!defined?.ok) throw new Error(`define: ${JSON.stringify(defined).slice(0, 200)}`)
+    const wid = defined.workflow_id
+    const mode = await rpc('policy_set', { workflow_id: wid, mode: 'autonomous', confirmed: true })
+    if (!mode?.ok) throw new Error(`policy: ${JSON.stringify(mode).slice(0, 200)}`)
+    const created = await rpc('create_tasks', { workflow_id: wid, node_ids: ['build'], assignees: { build: 'runa' }, confirmed: true })
+    const card = created?.effect?.created?.[0]?.task_id ?? created?.created?.[0]?.task_id
+    if (!card) throw new Error(`create: ${JSON.stringify(created).slice(0, 240)}`)
+    // Hermes' failure breaker stops the card.
+    await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: card, status: 'blocked' }) })
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(wid)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Needs Attention'))`)
+    await page.waitFor(`!!document.querySelector('[data-advisor]')`, 10000)
+    await page.click(byText('button', 'Jetzt prüfen'))
+    await page.waitFor(`!!document.querySelector('[data-advisor-run]')`, 5000)
+    await page.click(tickFor('/advisor_run/'))
+    await page.click(sendButton('/advisor_run/'))
+    try {
+      await page.waitFor(`!!document.querySelector('[data-advisor-recovery="performed"]')`, 15000)
+    } catch (error) {
+      await page.shot('advisor-check-fail-de.png')
+      const shown = await page.js(`(document.querySelector('[data-advisor-run]')?.innerText ?? '(no run panel)') + ' || ' + (document.querySelector('[data-advisor-last]')?.innerText ?? '')`)
+      const calls = (await (await fetch(`${base}/__state`)).json()).board_calls.map((c) => c.tool).join(',')
+      throw new Error(`no performed recovery; the card says: ${shown.replace(/\s+/g, ' ').slice(0, 900)} · board calls: ${calls}`)
+    }
+    await page.shot('advisor-check-de.png')
+    const line = await page.js(`document.querySelector('[data-advisor-recovery="performed"]').textContent`)
+    if (!line.includes('build') || !line.includes('erneut versucht')) throw new Error(`recovery line: ${line}`)
+    const state = await (await fetch(`${base}/__state`)).json()
+    const unblocked = state.board_calls.filter((c) => c.tool === 'kanban_unblock' && c.args.task_id === card).length
+    if (unblocked !== 1) throw new Error(`kanban_unblock calls for ${card}: ${unblocked}`)
+    await page.waitFor(`document.querySelector('[data-advisor-last]')?.textContent.includes('1 Schritt(e) erneut versucht')`, 10000)
+    return `card ${card} stopped → Jetzt prüfen (confirmed) → one kanban_unblock, the line says "${line.trim().slice(0, 60)}"`
+  })
+
   // --- one orchestrator for every bot ---------------------------------------------------------------------------
   await attempt('reads go through the shared read verb, to the focused bot while none is chosen', async () => {
     const reads = await page.js(`window.__harness.calls.filter((c) => c.method === 'plugin.hermes-orchestrator.read')

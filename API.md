@@ -101,7 +101,7 @@ Handlers are called as `handler(params, *, session_id, **kwargs)` and must retur
 | `project_plan_record` | **write (ours only)** | `run_id`, `state`, `session_id?`, `detail?`, `confirmed` | Record which session received a planning brief, or why sending it failed |
 | `reconcile` | read | `workflow_id?`, `board?` | Drift report, nothing repaired |
 | `advisor` | read | `workflow_id?`, `limit?` | The advisor's own read model |
-| `advisor_run` | **write (ours only)** | `workflow_id?`, `confirmed` | Runs one sweep now. Writes attention items, attempts, events and decisions — never a Kanban row, never a dispatch. Refusal text: `confirmed is required: a sweep reads the board again and opens Needs Attention items in our own log (it never edits a Kanban task)` |
+| `advisor_run` | **write (ours; Kanban only to retry)** | `workflow_id?`, `confirmed` | Runs one check now — the pane's *Check now* (Needs Attention ▸ Advisor). Writes attention items, attempts, events and decisions, and — only where a plan allows automatic retries (not Manual, a declared `max_automatic_retries`, once per step and cause, a cap per plan) — tries a step Hermes stopped after repeated failures again through `retry_step` (`kanban_unblock`; `advisor.auto_recover`). Never creates, edits or reassigns a task, never dispatches. Answers like every write: `ok`, `action`, `reason` ("checked N plan(s): … step(s) tried again, … left to a person") and `effect.recoveries[]` (`node_id`, `performed`, `reason`, `attention_id` of the item that tells the person why nothing was done); the sweep's own fields stay in the answer |
 | `advisor_job` | read / **write (host cron)** | `action` (`describe`/`enable`), `confirmed` | `describe` installs nothing and returns the exact name, schedule, prompt and toolsets the job would have. `enable` is the only path to a cron job in this plugin, is idempotent by name, and writes its answer — including the refusal and the reason — into `policy_decision` under workflow id `global` |
 
 `advisor_job` has no `disable` verb. Removing a job is the user's act in the host's own cron surface; we
@@ -131,14 +131,16 @@ asserted by a test rather than trusted.
 | `orchestrator_validate_revision` | read | The Validator's report for a stored revision, with the same two verdicts as every other validation door. Records the policy question it answered — one `policy_decision` row and no other write |
 | `orchestrator_define_workflow` | **write (ours only)** | Creates a workflow or a new revision of one from a graph the agent wrote; our rows only, so no confirmation is required and none is faked. Applying it is still `orchestrator_create_tasks`, which the agent cannot confirm |
 | `orchestrator_retry_step` | write (Kanban) | `workflow_id`, `node_id`: the agent's door to the same retry, bounded: Assisted/Autonomous only, only a step whose plan declares `max_automatic_retries > 0`, one retry per step and cause, a cap per plan (`max_automatic_recoveries_per_workflow`, default 2); a refusal hands it to a person |
+| `orchestrator_advisor_sweep` | write (ours; Kanban only to retry) | none: the scheduled job's one action — the same check as `advisor_run`, recorded with source `cron`. Each run of the job is one agent turn that calls this tool once (`advisor.ADVISOR_JOB_PROMPT`); the job exists only after a person turned it on (`advisor_job enable`) |
 | `orchestrator_reconcile` | read | Drift only; states that a repair needs a sweep and creation needs its own verb |
 | `orchestrator_create_tasks` | write | Refuses in Manual mode and names `explicit_user_confirmation` as the unmet requirement, because a model calling a tool is not a person pressing a button |
 | `orchestrator_handoff` | write | Same refusal rule; only the four host verbs, only bound tasks |
 | `orchestrator_reply_attention` | write | Same refusal rule |
 
-There is deliberately no `orchestrator_set_pause` and no `orchestrator_advisor_run`: both require evidence
-of a human decision that a tool call cannot supply. Registering a tool whose happy path an agent can
-never reach would be the fake button the specification forbids.
+There is deliberately no `orchestrator_set_pause`: pausing requires evidence of a human decision that a tool
+call cannot supply, and registering a tool whose happy path an agent can never reach would be the fake button
+the specification forbids. `orchestrator_advisor_sweep` is different: the check needs no human evidence — what
+it may do is bounded by each plan's policy and recovery budget, whatever door it was called through.
 
 ## Advisor vocabulary
 

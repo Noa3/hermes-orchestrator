@@ -22,13 +22,14 @@ import json
 from typing import Any, Callable
 
 from . import actions as actions_mod
+from . import advisor as advisor_mod
 from . import events as events_mod
 from . import model as model_mod
 from . import policy as policy_mod
 from . import views
 from .actions import Origin
 from .version import (TOOL_CREATE_TASKS, TOOL_DEFINE_WORKFLOW, TOOL_HANDOFF, TOOL_READ_EVENTS,
-                      TOOL_READ_STATUS, TOOL_RECONCILE, TOOL_REPLY_ATTENTION, TOOL_RETRY_STEP,
+                      TOOL_READ_STATUS, TOOL_RECONCILE, TOOL_REPLY_ATTENTION, TOOL_RETRY_STEP, TOOL_ADVISOR_SWEEP,
                       TOOL_VALIDATE_REVISION)
 
 TOOLSET = "orchestrator"
@@ -401,6 +402,29 @@ def reconcile_handler(args: dict[str, Any] | None = None, **_kw: Any) -> str:
                               board=str(args.get("board") or "") or None))
 
 
+# --- orchestrator_advisor_sweep -------------------------------------------------
+
+ADVISOR_SWEEP_SCHEMA = {
+    "name": TOOL_ADVISOR_SWEEP,
+    "description": (
+        "Run the orchestrator's advisor check once — the scheduled job's one action. It reads every plan's board,"
+        " raises Needs Attention items for what it finds, and tries a step again that Hermes stopped after repeated"
+        " failures, but only where that plan allows automatic retries (Assisted/Autonomous/Unattended, a declared"
+        " max_automatic_retries, once per step and cause, a cap per plan). It never creates, edits or reassigns a"
+        " task and uses no model. Call it once per run and report what it returned; do not repeat it to get a"
+        " different answer."
+    ),
+    "parameters": {"type": "object", "properties": {}, "required": []},
+}
+
+
+def advisor_sweep_handler(args: dict[str, Any] | None = None, **_kw: Any) -> str:
+    try:
+        return _dumps(advisor_mod.sweep_answer(advisor_mod.sweep_now(trigger="cron"), action=TOOL_ADVISOR_SWEEP))
+    except Exception as exc:
+        return _dumps({"ok": False, "action": TOOL_ADVISOR_SWEEP, "error": f"{type(exc).__name__}: {exc}"})
+
+
 TOOLS: tuple[tuple[str, dict, Callable[..., str]], ...] = (
     (TOOL_READ_STATUS, STATUS_SCHEMA, status_handler),
     (TOOL_READ_EVENTS, EVENTS_SCHEMA, events_handler),
@@ -411,6 +435,7 @@ TOOLS: tuple[tuple[str, dict, Callable[..., str]], ...] = (
     (TOOL_REPLY_ATTENTION, REPLY_ATTENTION_SCHEMA, reply_attention_handler),
     (TOOL_RECONCILE, RECONCILE_SCHEMA, reconcile_handler),
     (TOOL_RETRY_STEP, RETRY_STEP_SCHEMA, retry_step_handler),
+    (TOOL_ADVISOR_SWEEP, ADVISOR_SWEEP_SCHEMA, advisor_sweep_handler),
 )
 
 

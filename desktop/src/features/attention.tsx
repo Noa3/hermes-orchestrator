@@ -8,6 +8,7 @@ import { decide, deliver, inQuietHours, markKey, nextDelaySeconds } from '../not
 import { C } from '../theme'
 import { makeApi, acting, type Api, type AttentionItem } from '../api'
 import { Badge, Card, ConfirmControl, Field, Gaps, LINE, MutationOutcomeView, ReadState, Row, S, cellText } from '../components/kit'
+import { AdvisorCard } from './advisor'
 import { PAGE_PATH, PAUSE_SCOPE_FALLBACK, VERB } from '../constants'
 import { useMutation, useResource, useT } from '../hooks/pane'
 
@@ -131,6 +132,7 @@ export function AttentionView({ api, workflowId }: { api: Api; workflowId: strin
 
   return (
     <>
+      <AdvisorCard api={api} workflowId={workflowId} onChecked={reload} />
       <Card
         title={t('attention.title')}
         right={

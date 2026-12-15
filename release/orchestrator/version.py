@@ -63,6 +63,7 @@ TOOL_HANDOFF = "orchestrator_handoff"
 TOOL_REPLY_ATTENTION = "orchestrator_reply_attention"
 TOOL_RECONCILE = "orchestrator_reconcile"
 TOOL_RETRY_STEP = "orchestrator_retry_step"
+TOOL_ADVISOR_SWEEP = "orchestrator_advisor_sweep"
 TOOL_NAMES: tuple[str, ...] = (
     TOOL_READ_STATUS,
     TOOL_READ_EVENTS,
@@ -73,6 +74,7 @@ TOOL_NAMES: tuple[str, ...] = (
     TOOL_REPLY_ATTENTION,
     TOOL_RECONCILE,
     TOOL_RETRY_STEP,
+    TOOL_ADVISOR_SWEEP,
 )
 
 # There is deliberately no ``orchestrator_set_pause``. Pausing is the human's control over the
