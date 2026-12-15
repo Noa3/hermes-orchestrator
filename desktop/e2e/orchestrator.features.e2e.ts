@@ -114,7 +114,7 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     await page().getByRole('checkbox', { name: 'Allow default' }).click()
     await confirmAndSend(page(), /Send settings_set/)
     await expect(visible(/now: default/)).toBeVisible()
-    await expect(page().locator('[data-diagnostics]')).toContainText(/hermes-orchestrator 0\.\d+\.\d+ · schema \d+ · Hermes/)
+    await expect(page().locator('[data-diagnostics]')).toContainText(/hermes-orchestrator \d+\.\d+\.\d+ · schema \d+ · Hermes/)
     await shot(page(), 'tour-04-settings')
   })
 

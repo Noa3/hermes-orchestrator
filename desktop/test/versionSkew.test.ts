@@ -23,3 +23,8 @@ test('a pane older than the backend is behind', () => {
 test('an unreadable version is still reported, never silently accepted', () => {
   assert.equal(versionSkew('0.5.0', 'dev')?.behind, 'backend')
 })
+
+test('crossing a major version: a 1.0.0 pane over a 0.5.22 backend says the backend is behind (the restart is due)', () => {
+  assert.deepEqual(versionSkew('1.0.0', '0.5.22'), { pane: '1.0.0', backend: '0.5.22', behind: 'backend' })
+  assert.deepEqual(versionSkew('0.5.22', '1.0.0'), { pane: '0.5.22', backend: '1.0.0', behind: 'pane' })
+})
