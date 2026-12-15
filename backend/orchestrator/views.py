@@ -194,6 +194,10 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                 head_graph = conn.execute(
                     "SELECT graph FROM workflow_revision WHERE workflow_id = ? ORDER BY revision DESC LIMIT 1",
                     (wid,)).fetchone()
+                # The project the plan belongs to (the first it was linked to), named for the header.
+                project_row = conn.execute(
+                    "SELECT p.project_id AS id, p.name FROM project_workflow l JOIN project p ON p.project_id = l.project_id"
+                    " WHERE l.workflow_id = ? ORDER BY l.linked_at LIMIT 1", (wid,)).fetchone()
                 payloads.append({
                     "workflow_id": wid,
                     "key": row.get("key"),
@@ -209,6 +213,7 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                     "projection": projection_rows,
                     "attention": _attention_counts(conn, wid),
                     "progress": progress_now,
+                    "project": {"id": project_row["id"], "name": project_row["name"]} if project_row else None,
                     # What a person should see, derived from the stored control state and this read; never
                     # stored (lifecycle.py says which states are which).
                     "lifecycle": lifecycle_mod.derive(

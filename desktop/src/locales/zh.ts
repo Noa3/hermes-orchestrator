@@ -284,6 +284,14 @@ export const zh: Messages = {
   'policy.mode.assisted': '辅助 — 先执行，再报告以便我否决',
   'policy.mode.autonomous': '自主 — 在上述限制内执行',
   'policy.mode.unattended': '无人值守 — 仅定时顾问，不做编辑',
+  'policy.mode.short.manual': '手动',
+  'policy.mode.short.assisted': '辅助',
+  'policy.mode.short.autonomous': '自主',
+  'policy.mode.short.unattended': '无人值守',
+  'head.mode': '模式：{mode}',
+  'head.attention': '{count} 项需要处理',
+  'head.attentionOne': '1 项需要处理',
+  'head.attentionHint': '打开此计划的“需要处理”',
 
   // ── create a workflow ───────────────────────────────────────────────────────
   'create.new': '新建工作流',

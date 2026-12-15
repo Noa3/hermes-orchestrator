@@ -284,6 +284,14 @@ export const fr: Messages = {
   'policy.mode.assisted': 'Assisté — agir, puis rendre compte pour que je puisse opposer un veto',
   'policy.mode.autonomous': 'Autonome — agir dans les limites ci-dessus',
   'policy.mode.unattended': 'Sans surveillance — uniquement le conseiller planifié, aucune modification',
+  'policy.mode.short.manual': 'Manuel',
+  'policy.mode.short.assisted': 'Assisté',
+  'policy.mode.short.autonomous': 'Autonome',
+  'policy.mode.short.unattended': 'Sans surveillance',
+  'head.mode': 'Mode : {mode}',
+  'head.attention': '{count} à traiter',
+  'head.attentionOne': '1 à traiter',
+  'head.attentionHint': 'Ouvrir À traiter pour ce plan',
 
   // ── create a workflow ───────────────────────────────────────────────────────
   'create.new': 'Nouveau workflow',

@@ -9,7 +9,7 @@ import { takeStartFlow } from '../orchestrator'
 import { SIDE_BOUNDS, clampSides, readSides, type StudioSides, studioColumns, type StudioColumns, type StudioGraph, type StudioProjection } from '../studio'
 import { C } from '../theme'
 import { makeApi, PLUGIN_ID, acting, isNotInstalledHere, orchestratorChoice, type Api, type ValidateReport } from '../api'
-import { Badge, Card, ConfirmControl, MutationOutcomeView, S, STATUS_TONE, Slot } from '../components/kit'
+import { Badge, Card, ConfirmControl, MutationOutcomeView, S, Slot } from '../components/kit'
 import { BOARD_POLL_MS, DIRECTION_KEY, LOCAL_PLUGIN_ID, LOCAL_PLUGIN_VERSION, PAUSE_SCOPE_FALLBACK, SIDES_KEY, VERB } from '../constants'
 import { AgentsPane, BoardPane, HostSessionsCards, HostStateCard, SessionPane } from '../features/agents'
 import { AttentionView } from '../features/attention'
@@ -162,6 +162,12 @@ export function EmergencyPanel({ api, counts, onDone, onClose }: {
 export type HeaderAction = 'dry' | 'new' | 'pause' | 'resume' | 'policy' | 'complete' | 'template'
 
 /** Grid areas per layout: the canvas gets the room, the side columns stay readable (handoff V2 § 7). */
+/** The header's lifecycle badge: running and done read live, waiting and acceptance as needing a look, a failure as one. */
+const LIFECYCLE_TONE: Record<string, 'live' | 'stale' | 'error' | 'plain'> = {
+  running: 'live', completed: 'live', reviewing: 'stale', waiting: 'stale', blocked: 'stale', paused: 'stale',
+  failed: 'error', abandoned: 'plain', draft: 'plain', validated: 'plain',
+}
+
 export const STUDIO_GRID: Record<StudioColumns, React.CSSProperties> = {
   three: {
     gridTemplateColumns: 'minmax(280px, 340px) minmax(420px, 1fr) minmax(260px, 330px)',
@@ -189,6 +195,14 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
   const [roomRef, room] = useRoomBelow(560, 36)
   const [openAction, setOpenAction] = useState<HeaderAction | null>(null)
   const log = useEventLog(api, workflowId)
+  // Something was logged for this plan (an item raised, a card moved by a hook, a write): the header's state, its
+  // attention pill and the progress read from /status follow — not only while the board is polled.
+  const seenCursor = useRef(log.cursor)
+  useEffect(() => {
+    if (log.cursor === seenCursor.current) return
+    seenCursor.current = log.cursor
+    reloadStatus()
+  }, [log.cursor, reloadStatus])
   // The plan's direction on the canvas: top to bottom unless the person turned it; kept for the app.
   const [direction, setDirection] = useState<GraphDirection>(() =>
     ctx.storage?.get<unknown>(DIRECTION_KEY, 'down') === 'right' ? 'right' : 'down')
@@ -397,22 +411,40 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '1rem',
         flexWrap: 'wrap', marginTop: '0.75rem' }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', marginBottom: '0.3rem' }}>
-            <Badge tone="plain">v{LOCAL_PLUGIN_VERSION}</Badge>
+          {/* Like the mockup: where this is ("Project / Orchestrator"), then "project · plan", then the plan's state
+              as a person reads it (the derived lifecycle), its autonomy, and how many things wait for them. */}
+          <div data-head-crumb style={{ fontSize: 11, letterSpacing: '0.06em', textTransform: 'uppercase', color: C.textMuted }}>
+            {selectedWorkflow?.project ? `${selectedWorkflow.project.name} / ${t('studio.root')}` : t('studio.root')}
+          </div>
+          <div data-head-title style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.25, color: C.text }}>
+            {selectedWorkflow?.project && selectedWorkflow.project.name.trim() !== title.trim()
+              ? `${selectedWorkflow.project.name} · ${title}` : title}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', marginTop: '0.35rem' }}>
             {selectedWorkflow && (
               <>
+                <span data-head-lifecycle title={selectedWorkflow.lifecycle?.reason ?? undefined}>
+                  <Badge tone={LIFECYCLE_TONE[selectedWorkflow.lifecycle?.state ?? selectedWorkflow.status ?? ''] ?? 'plain'}>
+                    {t(`lifecycle.${selectedWorkflow.lifecycle?.state ?? selectedWorkflow.status ?? 'draft'}`)}
+                  </Badge>
+                </span>
+                <Badge tone={selectedWorkflow.policy.mode === 'manual' ? 'plain' : 'live'}>
+                  {t('head.mode', { mode: t(`policy.mode.short.${selectedWorkflow.policy.mode}`) })}
+                </Badge>
+                {(selectedWorkflow.attention?.open ?? 0) > 0 && (
+                  <Button data-head-attention variant="outline" size="xs" type="button" onClick={() => setTab('attention')}
+                    title={t('head.attentionHint')}>
+                    {(selectedWorkflow.attention?.open ?? 0) === 1 ? t('head.attentionOne') : t('head.attention', { count: selectedWorkflow.attention?.open ?? 0 })}
+                  </Button>
+                )}
                 <Badge tone="plain">{t('studio.rev', { rev: selectedWorkflow.head?.revision ?? 0 })}</Badge>
-                <Badge tone={STATUS_TONE[selectedWorkflow.status ?? ''] ?? 'plain'}>{selectedWorkflow.status ?? '—'}</Badge>
                 <Badge tone="plain">
                   {selectedWorkflow.board ? t('studio.board', { board: selectedWorkflow.board }) : t('studio.noBoard')}
                 </Badge>
-                <Badge tone="plain">{t('action.autonomy', { mode: selectedWorkflow.policy.mode })}</Badge>
+                <Badge tone="plain">v{LOCAL_PLUGIN_VERSION}</Badge>
               </>
             )}
-          </div>
-          <div style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.25, color: C.text }}>{title}</div>
-          <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.15rem' }}>
-            {selectedWorkflow ? (selectedWorkflow.key ?? selectedWorkflow.workflow_id) : t('studio.none')}
+            {!selectedWorkflow && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('studio.none')}</span>}
           </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>

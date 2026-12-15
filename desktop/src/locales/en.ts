@@ -284,6 +284,14 @@ export const en: Messages = {
   'policy.mode.assisted': 'Assisted — act, then report so I can veto',
   'policy.mode.autonomous': 'Autonomous — act within the limits above',
   'policy.mode.unattended': 'Unattended — only the scheduled advisor, no edits',
+  'policy.mode.short.manual': 'Manual',
+  'policy.mode.short.assisted': 'Assisted',
+  'policy.mode.short.autonomous': 'Autonomous',
+  'policy.mode.short.unattended': 'Unattended',
+  'head.mode': 'Mode: {mode}',
+  'head.attention': '{count} need attention',
+  'head.attentionOne': '1 needs attention',
+  'head.attentionHint': 'Open Needs Attention for this plan',
 
   // ── create a workflow ───────────────────────────────────────────────────────
   'create.new': 'New workflow',

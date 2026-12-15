@@ -284,6 +284,14 @@ export const ar: Messages = {
   'policy.mode.assisted': 'بمساعدة — تصرّف ثم أبلغ لأتمكن من الاعتراض',
   'policy.mode.autonomous': 'مستقل — تصرّف ضمن الحدود أعلاه',
   'policy.mode.unattended': 'دون مراقبة — المستشار المجدول فقط، بلا تعديلات',
+  'policy.mode.short.manual': 'يدوي',
+  'policy.mode.short.assisted': 'مُساعَد',
+  'policy.mode.short.autonomous': 'مستقل',
+  'policy.mode.short.unattended': 'دون إشراف',
+  'head.mode': 'الوضع: {mode}',
+  'head.attention': '{count} تحتاج إلى انتباه',
+  'head.attentionOne': '1 يحتاج إلى انتباه',
+  'head.attentionHint': 'فتح «يحتاج إلى انتباه» لهذه الخطة',
 
   // ── create a workflow ───────────────────────────────────────────────────────
   'create.new': 'سير عمل جديد',

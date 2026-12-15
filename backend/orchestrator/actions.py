@@ -71,6 +71,8 @@ KANBAN_LIST = "kanban_list"
 MUTATION_TOOLS: tuple[str, ...] = (KANBAN_CREATE, KANBAN_LINK, KANBAN_COMMENT, KANBAN_REVIEW,
                                    KANBAN_UNBLOCK)
 HANDOFF_KINDS: tuple[str, ...] = ("comment", "link", "review", "unblock")
+#: The one event every new Needs Attention item leaves (open_attention).
+EVENT_ATTENTION_OPENED = "orchestrator.attention.opened"
 
 # ``workflow.status = 'paused'`` stops *us*, and the sentence the UI shows says what it does not stop.
 # Owned by policy.py so the engine and every pane quote the same sentence; kept here because callers
@@ -314,11 +316,15 @@ def _blocked(origin: Origin, action: str, *, workflow_id: str, usage: dict[str, 
 def open_attention(conn, *, workflow_id: str, node_id: str | None, kanban_task_id: str | None,
                    cause_class: str, problem: str, observed_cause: str, tried: Any = (),
                    options: Any = (), recommendation: str | None = None,
-                   mode_context: str | None = None) -> tuple[int, bool]:
+                   mode_context: str | None = None, source: str = "orchestrator", actor: str | None = None,
+                   source_ref: str | None = None, board: str | None = None,
+                   payload: Mapping[str, Any] | None = None) -> tuple[int, bool]:
     """Raise a Needs Attention item, or find the open one (§ 12).
 
     The partial unique index on ``(workflow_id, node_id, cause_class) WHERE state='open'`` means a
     repeating failure does not spam the list — the existing item is returned, and the caller says so.
+    A new item leaves one ``orchestrator.attention.opened`` event in the same transaction, whoever raised it: the
+    page follows the event cursor, so the item (and the header's attention pill) shows without a board poll.
     """
     row = conn.execute(
         "SELECT id FROM attention WHERE workflow_id = ? AND IFNULL(node_id,'') = ?"
@@ -334,7 +340,13 @@ def open_attention(conn, *, workflow_id: str, node_id: str | None, kanban_task_i
          model.canonical_json([str(t) for t in tried]),
          model.canonical_json([str(o) for o in options]), recommendation, mode_context,
          model.utc_now()))
-    return int(cur.lastrowid or 0), True
+    item_id = int(cur.lastrowid or 0)
+    events_mod.append_event(
+        conn, source=source, type=EVENT_ATTENTION_OPENED, source_ref=source_ref or f"attention:{cause_class}",
+        workflow_id=workflow_id, node_id=node_id, kanban_task_id=kanban_task_id, board=board,
+        actor=actor or "orchestrator", reason=observed_cause[:500] if observed_cause else problem[:500],
+        payload={"cause_class": cause_class, "attention_id": item_id, **dict(payload or {})})
+    return item_id, True
 
 
 def attention_row(conn, attention_id: int) -> dict[str, Any] | None:

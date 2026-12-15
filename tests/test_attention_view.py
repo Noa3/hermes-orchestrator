@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _support import actions, db, kanban_view, reconcile, store, views
+from _support import ActionCase, actions, db, kanban_view, reconcile, store, views
 
 DDL = """
 CREATE TABLE tasks (
@@ -310,6 +310,25 @@ class AttentionView(unittest.TestCase):
             payload = views.attention()
         self.assertFalse(payload["ok"])
         self.assertTrue(payload.get("gaps"), payload)
+
+
+class EveryNewItemIsLogged(ActionCase):
+    """A new Needs Attention item leaves one event, whoever raised it — so the page (which follows the event cursor)
+    and the log show it without waiting for a board poll. A repeat of an open item logs nothing."""
+
+    def test_one_event_per_new_item_none_for_a_repeat(self) -> None:
+        wid = self.make_workflow()
+
+        def raise_item(conn):
+            return actions.open_attention(conn, workflow_id=wid, node_id="n1", kanban_task_id=None,
+                                          cause_class="needs_input", problem="Which port?", observed_cause="worker asked")
+        first, opened = db.with_write(raise_item)
+        again, reopened = db.with_write(raise_item)
+        self.assertEqual((first, opened, reopened), (again, True, False))
+        rows = self.events_of("orchestrator.attention.opened")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["workflow_id"], rows[0]["node_id"]), (wid, "n1"))
+        self.assertIn('"attention_id":' + str(first), rows[0]["payload"].replace(" ", ""))
 
 
 if __name__ == "__main__":

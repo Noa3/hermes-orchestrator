@@ -284,6 +284,14 @@ export const es: Messages = {
   'policy.mode.assisted': 'Asistido — actuar y luego informar para que pueda vetar',
   'policy.mode.autonomous': 'Autónomo — actuar dentro de los límites de arriba',
   'policy.mode.unattended': 'Desatendido — solo el asesor programado, sin ediciones',
+  'policy.mode.short.manual': 'Manual',
+  'policy.mode.short.assisted': 'Asistido',
+  'policy.mode.short.autonomous': 'Autónomo',
+  'policy.mode.short.unattended': 'Desatendido',
+  'head.mode': 'Modo: {mode}',
+  'head.attention': '{count} necesitan atención',
+  'head.attentionOne': '1 necesita atención',
+  'head.attentionHint': 'Abrir Necesita atención de este plan',
 
   // ── create a workflow ───────────────────────────────────────────────────────
   'create.new': 'Nuevo flujo de trabajo',

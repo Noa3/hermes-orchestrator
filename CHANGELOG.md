@@ -44,6 +44,12 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   thing to do, in the order a person has to act: an answer only they can give (with *Answer*, to Needs Attention),
   accepting a finished plan, a paused plan, the steps that can start now (every step before them done), what
   runs — each with *Show*. `desktop/src/timeline.ts` (5 tests); harness check; 19 keys in nine languages.
+* **The header reads like the mockup** (R7): *Project / Orchestrator* above, *project · plan* as the title (once,
+  when they share a name), then the plan's state in words (the derived lifecycle, its reason on hover), the autonomy
+  mode, and an orange-ringed **N need attention** pill that opens the list. `/status` names each plan's project.
+* **Every new Needs Attention item leaves one event** (`orchestrator.attention.opened`), whoever raised it — the
+  Validator's refusal raised one silently. The page follows the event cursor, so an item, the header's pill and the
+  progress show without waiting for a board poll; the advisor no longer writes its own copy of that event.
 
 ### Fixed
 

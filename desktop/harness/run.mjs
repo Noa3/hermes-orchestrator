@@ -838,6 +838,27 @@ async function scenario(page, base, seeded) {
     return `lanes ${lanes.map(([n, bar]) => `${n}${bar ? '▮' : '·'}`).join(' ')} · next: ${next.replace(/\s+/g, ' ').slice(0, 90)}`
   })
 
+  await attempt('the header reads like the mockup: project · plan, its state in words, the mode, an attention pill', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await chooseWorkflow(seeded.workflow_id)
+    // The seed's plan carries its project's name; the title says it once, not "Release notes 0.5 · Release notes 0.5".
+    await page.waitFor(`document.querySelector('[data-head-title]')?.textContent.trim() === 'Release notes 0.5'`, 10000)
+    const crumb = await page.js(`document.querySelector('[data-head-crumb]').textContent`)
+    if (!crumb.includes('Release notes 0.5 / Orchestrator')) throw new Error(`crumb: ${crumb}`)
+    const state = await page.js(`document.querySelector('[data-head-lifecycle]').textContent`)
+    if (!['läuft', 'wartet', 'blockiert', 'wartet auf Abnahme'].includes(state.trim())) throw new Error(`lifecycle: ${state}`)
+    // An open item puts the pill up; the pill opens the list.
+    await fetch(`${base}/__attention`, { method: 'POST', body: JSON.stringify({ node_id: 'review', cause_class: 'needs_input',
+      problem: 'Which tone should the notes have?' }) })
+    await page.waitFor(`!!document.querySelector('[data-head-attention]')`, 15000)
+    const pill = await page.js(`document.querySelector('[data-head-attention]').textContent`)
+    await page.shot('header-mockup-de.png')
+    await page.click(`document.querySelector('[data-head-attention]')`)
+    await page.waitFor(hasText('Which tone should the notes have?'), 10000)
+    return `${crumb.trim()} · ${state.trim()} · pill "${pill.trim()}" opens Needs Attention`
+  })
+
   await attempt('the project plan reads as phases: numbered, marked, counted, with the revision and a bar', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))

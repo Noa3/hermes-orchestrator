@@ -70,6 +70,14 @@ class StatusCarriesIt(ActionCase):
         self.assertEqual(flow["status"], "running", "the stored control state is not rewritten")
         self.assertEqual(flow["lifecycle"]["state"], "reviewing", flow.get("lifecycle"))
 
+    def test_status_names_the_project_a_plan_belongs_to_for_the_header(self):
+        wid = self.make_workflow()
+        self.assertIsNone(views.status(wid)["workflows"][0]["project"], "a plan in no project says so")
+        from _support import db, store
+        pid = db.with_write(lambda conn: store.create_project(conn, name="Project Alpha"))["project_id"]
+        db.with_write(lambda conn: store.link_workflow(conn, pid, wid))
+        self.assertEqual(views.status(wid)["workflows"][0]["project"], {"id": pid, "name": "Project Alpha"})
+
 
 if __name__ == "__main__":
     unittest.main()

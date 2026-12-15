@@ -284,6 +284,14 @@ export const ja: Messages = {
   'policy.mode.assisted': '支援 — 実行後に報告し、私が拒否できる',
   'policy.mode.autonomous': '自律 — 上記の制限内で実行',
   'policy.mode.unattended': '無人 — 定期アドバイザーのみ、編集なし',
+  'policy.mode.short.manual': '手動',
+  'policy.mode.short.assisted': 'アシスト',
+  'policy.mode.short.autonomous': '自律',
+  'policy.mode.short.unattended': '無人',
+  'head.mode': 'モード：{mode}',
+  'head.attention': '要対応 {count} 件',
+  'head.attentionOne': '要対応 1 件',
+  'head.attentionHint': 'このプランの「要対応」を開く',
 
   // ── create a workflow ───────────────────────────────────────────────────────
   'create.new': '新しいワークフロー',

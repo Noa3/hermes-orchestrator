@@ -284,6 +284,14 @@ export const ru: Messages = {
   'policy.mode.assisted': 'С помощью — действовать, затем сообщать, чтобы я мог наложить вето',
   'policy.mode.autonomous': 'Автономно — действовать в пределах ограничений выше',
   'policy.mode.unattended': 'Без присмотра — только плановый советник, без правок',
+  'policy.mode.short.manual': 'Вручную',
+  'policy.mode.short.assisted': 'С подтверждением',
+  'policy.mode.short.autonomous': 'Автономно',
+  'policy.mode.short.unattended': 'Без присмотра',
+  'head.mode': 'Режим: {mode}',
+  'head.attention': 'Требуют внимания: {count}',
+  'head.attentionOne': 'Требует внимания: 1',
+  'head.attentionHint': 'Открыть «Требует внимания» для этого плана',
 
   // ── create a workflow ───────────────────────────────────────────────────────
   'create.new': 'Новый рабочий процесс',

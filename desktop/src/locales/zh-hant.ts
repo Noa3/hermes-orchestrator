@@ -284,6 +284,14 @@ export const zhHant: Messages = {
   'policy.mode.assisted': '輔助——先執行，再回報讓我否決',
   'policy.mode.autonomous': '自主——在上述限制內執行',
   'policy.mode.unattended': '無人值守——只有排程顧問，不做任何編輯',
+  'policy.mode.short.manual': '手動',
+  'policy.mode.short.assisted': '輔助',
+  'policy.mode.short.autonomous': '自主',
+  'policy.mode.short.unattended': '無人值守',
+  'head.mode': '模式：{mode}',
+  'head.attention': '{count} 項需要處理',
+  'head.attentionOne': '1 項需要處理',
+  'head.attentionHint': '開啟此計畫的「需要處理」',
 
   // ── create a workflow ───────────────────────────────────────────────────────
   'create.new': '新增工作流程',

@@ -238,6 +238,8 @@ export type WorkflowSummary = {
   }
   /** `lifecycle.derive` (0.5.21): the state a person should see — stored decision or derived from the board. */
   lifecycle?: { state: string; stored: string; derived: boolean; reason: string }
+  /** The project the plan belongs to (the first it was linked to), or null (1.0.0 R7). */
+  project?: { id: string; name: string } | null
 }
 
 /** `GET /workflows/{id}/runs` (views.workflow_runs): every attempt the board recorded for the plan's cards. */
