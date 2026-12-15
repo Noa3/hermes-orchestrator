@@ -2316,7 +2316,7 @@ function translate(locale, key2, vars) {
 }
 
 // src/version.ts
-var VERSION = "0.5.17";
+var VERSION = "0.5.18";
 
 // src/payloads.ts
 function setPolicyParams(input) {
