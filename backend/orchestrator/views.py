@@ -663,7 +663,7 @@ AFTER_ANSWER: dict[str, str] = {
 }
 
 
-def after_answer(cause_class: str) -> str:
+def _after_answer(cause_class: str) -> str:
     """The outcome key for a cause (``create_failed:n1`` counts as ``create_failed``); unknown causes: ``decide``."""
     return AFTER_ANSWER.get(cause_class.split(":", 1)[0], "decide")
 
@@ -779,7 +779,7 @@ def attention(*, workflow_id: str | None = None, state: str = "open",
             **row,
             # § 12: which steps wait on this item, and what happens once it is answered.
             "waiting_steps": waiting.get(int(row["id"]), []),
-            "after_answer": after_answer(str(row.get("cause_class") or "")),
+            "after_answer": _after_answer(str(row.get("cause_class") or "")),
             "task_now": task,
             "task_missing": bool(row.get("kanban_task_id")) and task is None,
             "replyable": bool(task is not None and session_id),
