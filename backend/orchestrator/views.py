@@ -647,6 +647,63 @@ def _attention_totals(conn) -> dict[str, int]:
     return out
 
 
+#: What happens once an item is answered, by its cause (§ 12) — one of a fixed set the pane words, never free text.
+#: reply_resumes: the answer goes to the worker as a comment and its card can continue; retry_or_change: try the
+#: step again (Try again) or change the step or its bot; unblock_or_change: the card waits on the board — unblock
+#: it or change the plan; fix_plan: store a corrected revision, nothing ran; recreate: create the card again or
+#: import it; check_board: look at the board, then reconcile; decide: a person decides, nothing follows by itself.
+AFTER_ANSWER: dict[str, str] = {
+    "needs_input": "reply_resumes",
+    "failed_attempt": "retry_or_change", "stalled_run": "retry_or_change", "contract_unmet": "retry_or_change",
+    "blocked_too_long": "unblock_or_change", "dependency_drift": "unblock_or_change",
+    "apply_refused_by_validator": "fix_plan", "policy_breach": "fix_plan", "unbound_node": "fix_plan",
+    "task_gone": "recreate", "intent_not_landed": "recreate", "intent_ambiguous": "check_board",
+    "orphan_task": "check_board", "board_unreachable": "check_board", "silent_degradation": "check_board",
+    "create_failed": "recreate", "handoff_failed": "retry_or_change",
+}
+
+
+def after_answer(cause_class: str) -> str:
+    """The outcome key for a cause (``create_failed:n1`` counts as ``create_failed``); unknown causes: ``decide``."""
+    return AFTER_ANSWER.get(cause_class.split(":", 1)[0], "decide")
+
+
+def _waiting_steps(rows: list[dict[str, Any]]) -> dict[int, list[dict[str, str]]]:
+    """Per item: its own step and every step after it in the head plan that is not done yet — what an answer would
+    let move again. Control nodes are passed through, never listed; an item without a step waits for nothing named."""
+    out: dict[int, list[dict[str, str]]] = {}
+    plans: dict[str, tuple[model.Graph, dict[str, str]]] = {}
+    with db_mod.db() as conn:
+        for wid in {str(r.get("workflow_id") or "") for r in rows if r.get("node_id") and r.get("workflow_id")}:
+            row = store_mod.get_workflow(conn, wid) or {}
+            graph = model.Graph.from_dict(row["head_graph"]) if row.get("head_graph") else model.Graph((), ())
+            done = {str(r["node_id"]): str(r["derived_state"]) for r in conn.execute(
+                "SELECT node_id, derived_state FROM projection WHERE workflow_id = ?", (wid,)).fetchall()}
+            plans[wid] = (graph, done)
+    for row in rows:
+        node_id = str(row.get("node_id") or "")
+        plan = plans.get(str(row.get("workflow_id") or ""))
+        if not node_id or plan is None:
+            out[int(row["id"])] = []
+            continue
+        graph, states = plan
+        nodes = {n.id: n for n in graph.nodes}
+        after: dict[str, list[str]] = {}
+        for edge in graph.edges:
+            after.setdefault(edge.source, []).append(edge.target)
+        seen: list[str] = []
+        stack = [node_id]
+        while stack:
+            current = stack.pop(0)
+            if current in seen:
+                continue
+            seen.append(current)
+            stack.extend(after.get(current, []))
+        out[int(row["id"])] = [{"node_id": n, "title": nodes[n].title or n} for n in seen
+                               if n in nodes and nodes[n].is_task and states.get(n) != "done"]
+    return out
+
+
 def attention(*, workflow_id: str | None = None, state: str = "open",
               limit: int = 60) -> dict[str, Any]:
     """The Needs Attention list, with a fresh read of the task each item points at.
@@ -713,12 +770,16 @@ def attention(*, workflow_id: str | None = None, state: str = "open",
         gaps.append("at least one workflow has no board recorded, so its task was read from the"
                     " host's current board")
 
+    waiting = _waiting_steps(rows)
     items = []
     for row in rows:
         task = tasks.get(str(row.get("kanban_task_id") or ""))
         session_id = str((task or {}).get("session_id") or "")
         items.append({
             **row,
+            # § 12: which steps wait on this item, and what happens once it is answered.
+            "waiting_steps": waiting.get(int(row["id"]), []),
+            "after_answer": after_answer(str(row.get("cause_class") or "")),
             "task_now": task,
             "task_missing": bool(row.get("kanban_task_id")) and task is None,
             "replyable": bool(task is not None and session_id),

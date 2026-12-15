@@ -52,7 +52,7 @@ convincing lie an orchestrator can tell.
 | GET | `/diagnostics` | — | A redacted support bundle: versions, data size and row counts, every probe, the newest problem events, copies kept before migrations. No plans, prompts, payloads, tickets or keys; the home folder as `~` |
 | GET | `/board` | `board`, `status`, `assignee`, `limit`, `preview` | Read-only Kanban page plus what an import would validate into (degradable) |
 | GET | `/policy` | `mode` | The autonomy table as the engine enforces it, plus stored policies |
-| GET | `/attention` | `workflow_id`, `state`, `limit` | Needs Attention items, each with a live read of the task it points at |
+| GET | `/attention` | `workflow_id`, `state`, `limit` | Needs Attention items, each with a live read of the task it points at Each item also carries `waiting_steps` (`[{node_id, title}]`: its step and every unfinished step after it) and `after_answer` (`reply_resumes`, `retry_or_change`, `unblock_or_change`, `fix_plan`, `recreate`, `check_board`, `decide`) |
 | GET | `/drift` | `workflow_id`, `board` | Plan-vs-board drift. **404** for an unknown workflow id, **503** when a board or our own database cannot be read (degradable) |
 | GET | `/advisor` | `workflow_id`, `limit` | Last sweep with its cost, open items by cause class, spent recovery budget, and whether the host's cron door exists (degradable) |
 

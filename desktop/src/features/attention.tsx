@@ -195,6 +195,9 @@ export function AttentionView({ api, workflowId }: { api: Api; workflowId: strin
             <Row label={t('row.tried')} value={item.tried.length === 0 ? t('value.nothingRecorded') : item.tried.join(' · ')} alt />
             <Row label={t('row.options')} value={item.options.length === 0 ? t('value.noneOffered') : item.options.join(' · ')} alt />
             <Row label={t('row.recommendation')} value={item.recommendation || '—'} alt />
+            <Row label={t('row.waiting')} value={(item.waiting_steps ?? []).length === 0 ? t('value.noStepWaits')
+              : (item.waiting_steps ?? []).map((s) => s.title).join(' · ')} alt />
+            <Row label={t('row.afterAnswer')} value={t(`after.${item.after_answer ?? 'decide'}`)} alt />
             <Row label={t('row.modeContext')} value={item.mode_context || '—'} alt />
             <Row label={t('row.created')} value={item.created_at} alt />
             {/* `task_now` is a raw Kanban task row (Record<string, unknown>), so every field goes through

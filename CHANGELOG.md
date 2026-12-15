@@ -50,6 +50,11 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 * **Every new Needs Attention item leaves one event** (`orchestrator.attention.opened`), whoever raised it — the
   Validator's refusal raised one silently. The page follows the event cursor, so an item, the header's pill and the
   progress show without waiting for a board poll; the advisor no longer writes its own copy of that event.
+* **Needs Attention answers § 12 in full** (R8): besides problem, cause, what was tried, options and the
+  recommendation, each item says **which steps wait on it** (its own step and every unfinished step after it in the
+  plan) and **what happens after your answer** — one of a fixed set of outcomes worded per language (your reply goes
+  to the worker as a comment; try again or change; unblock on the board; store a corrected plan; recreate the card;
+  check the board; a person decides). `views.attention` (`waiting_steps`, `after_answer`); 4 tests; harness.
 
 ### Fixed
 

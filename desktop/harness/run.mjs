@@ -856,7 +856,9 @@ async function scenario(page, base, seeded) {
     await page.shot('header-mockup-de.png')
     await page.click(`document.querySelector('[data-head-attention]')`)
     await page.waitFor(hasText('Which tone should the notes have?'), 10000)
-    return `${crumb.trim()} · ${state.trim()} · pill "${pill.trim()}" opens Needs Attention`
+    // § 12: the item says which steps wait on it and what follows the answer.
+    await page.waitFor(hasText('wartet darauf') + ' && ' + hasText('Review the notes') + ' && ' + hasText('deine Antwort geht als Kommentar'), 10000)
+    return `${crumb.trim()} · ${state.trim()} · pill "${pill.trim()}" opens Needs Attention; the item names the waiting step and what follows`
   })
 
   await attempt('the project plan reads as phases: numbered, marked, counted, with the revision and a bar', async () => {

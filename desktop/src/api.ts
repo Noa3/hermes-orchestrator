@@ -673,6 +673,9 @@ export type HealthPayload = {
  * task nobody reads is worse than saying the routing is missing.
  */
 export type AttentionItem = {
+  /** § 12 (1.0.0 R8): the steps that wait on this item, and what follows its answer (a key the pane words). */
+  waiting_steps?: Array<{ node_id: string; title: string }>
+  after_answer?: string
   id: number
   workflow_id: string | null
   node_id: string | null
