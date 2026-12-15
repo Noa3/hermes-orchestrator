@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
+
+import { paneSources } from './sources'
 
 import { interpolate, LOCALES, messageKeys, missingKeys, pluginLocaleBundles, translate } from '../src/i18n'
 
@@ -114,9 +115,10 @@ test('the registered bundles resolve through the host\'s dotted path walk', () =
   }
 })
 
-// The bundled test runs from desktop/dist/tests/, so the sources are two levels up.
-const paneSource = (): string => ['index.tsx', 'graph.tsx']
-  .map((name) => readFileSync(new URL(`../../src/${name}`, import.meta.url), 'utf8'))
+// Every module of the pane, found by walking src/ (test/sources.ts), minus the register itself.
+const paneSource = (): string => paneSources()
+  .filter(({ file }) => file !== 'i18n.ts')
+  .map(({ text }) => text)
   .join('\n')
 
 test('every key the pane asks for exists, so no raw key ever reaches the screen', () => {

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import { C, FONT, RADIUS, soft } from '../src/theme'
+import { paneSources } from './sources'
 
 // The bundled test runs from desktop/dist/tests/, so the sources are two levels up.
 const src = (name: string): string => readFileSync(new URL(`../../src/${name}`, import.meta.url), 'utf8')
@@ -19,8 +20,10 @@ function literalColours(text: string): string[] {
 }
 
 test('the pane draws no literal colour outside theme.ts, so every colour follows the Hermes theme', () => {
-  for (const file of ['index.tsx', 'graph.tsx']) {
-    assert.deepEqual(literalColours(src(file)), [], `${file} holds a literal colour; take it from theme.ts`)
+  const sources = paneSources().filter(({ file }) => file !== 'theme.ts')
+  assert.ok(sources.length > 10, 'the scan must reach every module, not a list of two')
+  for (const { file, text } of sources) {
+    assert.deepEqual(literalColours(text), [], `${file} holds a literal colour; take it from theme.ts`)
   }
 })
 
