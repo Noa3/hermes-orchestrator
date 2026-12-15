@@ -103,12 +103,14 @@ saving diagnostics open the desktop's native save dialog and are left to the har
 `check.sh` does on Ubuntu: official Hermes via its PowerShell installer, this plugin via
 `hermes plugins install <repo>#release --enable` from the committed HEAD, the plugin doctor, and two real
 agent turns through the plugin's tools (model tunnelled to the guest's own `127.0.0.1`, because Strata refuses
-the `10.0.2.2` host name). Last run, 2026-12-15, Windows 11 LTSC 24H2, Hermes Agent v1.0.4: doctor *OK: runtime
-discovery, manifest parsing, import, and registration passed*, 8 tools, 8 hooks; the agent answered *Plugin
-version 0.5.10; 0 workflows exist*, then stored `win-smoke` (revision 1), read back from
-`%LOCALAPPDATA%\hermes\plugin-data\hermes-orchestrator\data.db`. The whole unit suite ran there with the
-Python Hermes installs: **493 tests, OK** (16 skipped: the `install.sh` tests without a `bash`, and the ones that
-need a Linux-only tool). Hermes' own `scripts/check-windows-footguns.py` finds nothing in `backend/`, `tools/`
+the `10.0.2.2` host name). Run with agent turns, 2026-12-15, Windows 11 LTSC 24H2, Hermes Agent v1.0.4 (0.5.10):
+doctor *OK: runtime discovery, manifest parsing, import, and registration passed*, 8 tools, 8 hooks; the agent
+answered *Plugin version 0.5.10; 0 workflows exist*, then stored `win-smoke` (revision 1), read back from
+`%LOCALAPPDATA%\hermes\plugin-data\hermes-orchestrator\data.db`. **1.0.0** (same guest, plugin removed and
+installed again from the README line): *manifest: hermes-orchestrator 1.0.0 (backend)*, doctor OK, 10 tools,
+8 hooks; agent turns skipped (no local model loaded on the host). The whole unit suite ran there with the Python
+Hermes installs: **623 tests, OK** (19 skipped: the `install.sh` tests without a `bash`, and the ones that need a
+Hermes source checkout or a built `desktop/dist`). Hermes' own `scripts/check-windows-footguns.py` finds nothing in `backend/`, `tools/`
 or `tests/`.
 
 Windows PowerShell 5.1 drops double quotes inside an argument it hands to a native program; the check escapes
@@ -116,10 +118,13 @@ them (`\"`) — a property of the shell, not of the plugin.
 
 ### Updating from an older release
 
-`tests/test_upgrade.py` (part of the unit suite): databases written by the real code of 0.1.0, 0.3.0 and 0.4.0
-(`tests/fixtures/upgrade/*.sql`, made by `tools/make_upgrade_fixture.py <commit> <out.sql>` from git) are opened
-by the current code, migrated, and used: same plan, revisions, card and pause; resume; no second card; a third
-revision; projects and settings. When a release adds a schema version, add a fixture from the release before it.
+`tests/test_upgrade.py` (part of the unit suite): databases written by the real code of 0.1.0, 0.3.0, 0.4.0 and
+0.5.22 (`tests/fixtures/upgrade/*.sql`, made by `tools/make_upgrade_fixture.py <commit> <out.sql>` from git) are
+opened by the current code, migrated, and used: same plan, revisions, card and pause; resume; no second card; a
+third revision; projects and settings; from 0.5.22 also a verdict, a closing report, and limits kept across a mode
+change. When a release adds a schema version, add a fixture from the release before it. For 1.0.0 an online-backup
+copy of a real database (nine plans, schema 6) was migrated to schema 7 and every view read and serialised; it
+caught the closing report reading stale step states, fixed before the release.
 
 ### The autonomous promise with a real model (opt-in)
 
@@ -208,11 +213,13 @@ clone with *dumb http transport does not support shallow capabilities*). Then `h
 when a local model answers on the host — two real agent turns through the plugin's tools (Strata tunnelled in
 over SSH; nothing leaves the machine) and the stored plan read from the guest's plugin database.
 
-Last run (from scratch): Hermes v1.0.4 · `✓ Installed` · `✓ Plugin hermes-orchestrator enabled` · doctor *OK:
-runtime discovery, manifest parsing, import, and registration passed — 8 tool(s), 8 hook(s)* · agent: *Plugin
-version 0.5.6; 0 workflows exist* · agent: *revision 1 stored with 2 nodes/1 edge … 1 workflow* · database:
-`[('vm-smoke', 'VM smoke', 'draft')]`. Not in the VM: Hermes Desktop (headless guest) — the pane is covered by the
-desktop E2E above.
+Last run with the agent turns (from scratch, 0.5.6): Hermes v1.0.4 · `✓ Installed` · `✓ Plugin hermes-orchestrator
+enabled` · doctor *OK: runtime discovery, manifest parsing, import, and registration passed — 8 tool(s), 8 hook(s)* ·
+agent: *Plugin version 0.5.6; 0 workflows exist* · agent: *revision 1 stored with 2 nodes/1 edge … 1 workflow* ·
+database: `[('vm-smoke', 'VM smoke', 'draft')]`. **1.0.0** (2026-12-15, `--reset`, committed HEAD `83a052a`): Hermes
+v1.0.4 · `✓ Plugin hermes-orchestrator enabled` · *manifest: hermes-orchestrator 1.0.0 (backend)* · doctor *OK …
+registrations: 10 tool(s), 8 hook(s)*; the agent turns were skipped because no local model was loaded on the host.
+Not in the VM: Hermes Desktop (headless guest) — the pane is covered by the desktop E2E above.
 
 **Updating, in the same guest:** with the plugin installed at `44e98ef` and a stored plan, the served branch
 moved to `63bbf68`; `hermes plugins update hermes-orchestrator` answered *✓ Plugin hermes-orchestrator updated.
@@ -308,8 +315,8 @@ whose evidence does not exist says so instead of pointing at a lookalike.
 | 11g | Live run, real board, dispatched worker | Start → repeated start → pause → resume → Hermes' dispatcher → a worker does the work → complete, through the RPC door the pane uses | the running gateway, plugin in `alpha`, `tools/live_run.py --assignee code --expect-model nvfp4-nvfp4` (the worker runs on a local model: no cost; the tool refuses to create a card for a profile on any other model) | **Run live** (2026-12-14): card `t_15852695` ready → running → done in 50 s; the worker wrote the file with exactly the requested line; the repeated start named no new card (1 binding); pause read `paused`, resume `running`; completion found nothing open. **One step failed:** our projection never saw the card (`never_read`), because nothing of ours observes a card the dispatcher moves — fixed in 0.5.4 (reads lay a fresh board read over the stored rows; completion reads before deciding), with tests that reproduce it. The first attempt was refused before any card existed: in Manual mode the person picks the agent in the same click (`user_choice`), as the pane's per-node start does. **Re-run on 0.5.4, all 15 steps green** (card `t_5c1b1001`, ready → running → done in 98 s): a plain status read — no sweep, no reconcile call — reported the card `done` with the basis "a read-only board read at …", and completion found nothing open and nothing unread |
 | 11f | Live planning hand-over, real gateway | "Plan & build" as the pane sends it — `project_create` → `project_plan_start` → `session.create` → `prompt.submit` → `project_plan_record` — then a real agent turn, and what the Orchestrator tab will show | the running gateway (profile `default`), `tools/live_plan.py --model nvfp4-nvfp4 --provider strata-local` (a local model: no cost); the session is created on that model and checked to report it before the brief is sent | **Run live** (2026-12-14), 11/11: the agent read `CHANGELOG.md`, stored a one-task plan under the project, was refused by V6 for `alpha`, re-stored it for `runa`, validated it (0 errors, 0 warnings) and started nothing (`manual`, 0 bound cards). Its answer surfaced two of our bugs, both fixed in 0.5.3 with tests that reproduce them: V6 answered differently at `define_workflow` (host profiles) and `validate_revision` (board names only), and the write-door probe read the host's real `kanban_list` page as a refusal. Two earlier attempts in the same session stopped before anything was sent — `config.set key=model` is refused on this gateway (`use_session_mutation_model`) and the classic `idempotency_key` is `invalid_params` on its canonical `/api/ws` — which is why the tool sets the model in `session.create` and keys the create on `request_id`, as `planRun.ts` does. Not covered: clicks in the running Desktop, `create_tasks` on the live board, a dispatched worker |
 | 11b′ | Live host writes, isolated | Steps 5–7 above: real `kanban_create`, real `task_links` gating, host promotion on completion, real handover verbs | scratch `HERMES_HOME`, run by hand (rows 11a, 11a′, 11b″) | **Run three times.** What is still not run: the plugin loaded inside Hermes Desktop behind `ctx.dispatch_tool`, a live gateway, a dispatcher spawning a worker for one of our cards, and `ensure_named_job` — the cron path in the suite still runs against a stubbed module (`test_advisor.py::CronDoor`), which proves our handling, not the host's behaviour |
-| 12 | Desktop UI behaviour | The pane renders, a click sends the right params, a failure shows the refusal text | `tsc --noEmit` + the externals gate only | **Gap.** No DOM harness exists in this repo, so there is no UI test and the status is `Implemented`, not `Tested`. Closing it means adding a jsdom/playwright harness and a component test per verb |
-| 13 | Concurrency and reload (§ 15) | WAL busy-retry path, idempotent replay of the same key, no state lost across a plugin reload | `test_idempotency.py`, `db.is_lock_error` branches | Partial — replay and lock classification are unit-tested; two processes contending one database is not |
+| 12 | Desktop UI behaviour | The pane renders, a click sends the right params, a failure shows the refusal text | `desktop/harness/run.mjs` (63 checks: the shipped `plugin.js` against the real handlers, clicked headless), `desktop/e2e/` (5 specs in the real Hermes Desktop), `desktop/test/` (158 pure-logic tests, `buttons.test.ts` for disabled-with-a-reason) | **Tested** — the gap this row described is closed: every visible control has a harness check or an E2E step; the screenshots are looked at, because a Wayland capture of the running app is black |
+| 13 | Concurrency and reload (§ 15) | WAL busy-retry path, idempotent replay of the same key, no state lost across a plugin reload | `test_idempotency.py`, `db.is_lock_error` branches, `test_concurrency.py` (real processes on one database and one board: four parallel creates make one card), `test_crash_recovery.py`, the crash E2E | **Tested** — two processes contending one database are real processes, not an in-process fake that is atomic by accident |
 | 14 | Migration upgrade | A database from an older migration applies forward without losing rows | `test_migrations_upgrade.py` (4): a v3 database — older `MIGRATIONS` list **and** older `LATEST_VERSION`, so the old schema is genuinely what gets applied — filled with a workflow, a revision, a policy, a decision and an event, then upgraded to v4; every row survives and still reads back through `store`/`events`, re-running is a no-op, and one bookkeeping row exists per migration | **Tested** — migration 4 (`assignment_choice`) is the second schema generation, which is what made this testable. The gap this row described is closed |
 | 15 | Scale | A board larger than the 500-task listing cap | the cap is asserted as a stated gap in `reconcile.sweep` honesty | Gap — deliberately not simulated; "not in the page we read" is reported as such rather than as "task deleted" |
 | 16 | Reachability — does a door exist at all? | Every public action in `actions.py` that takes an `origin` (the derived definition of a verb) is named by a door in `rpc.py` / `tools.py` / `api.py` / `views.py` / `advisor.py` / `hooks.py`; and no method name the pane spells out in `desktop/src/api.ts` is missing from `version.RPC_NAMES` — the button-with-no-backend, which surfaces on screen as a transport error | `test_reachability.py` (6) | Tested — added after finding A1 survived 206 green tests. It proves a **method** exists, not that a person can press it; that half stays category 12. It enumerates the read views in `views.py` the same way, and refuses a handler defined twice in `api.py` — a shadowed `def` keeps answering under someone else's name while the route table still looks complete, which is a mistake I actually made while adding this door |

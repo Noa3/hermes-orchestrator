@@ -376,6 +376,8 @@ result was checked. Hermes Kanban stays the only scheduler (ARCHITECTURE.md § 9
 | 39.1 worktrees, 39.3 learning selection, 39.5/39.6 escalation and alternatives, 38.22 knowledge store | each is a subsystem; none is needed for the walkthrough above |
 | HP.8 estimates and a Gantt of the future | no estimates exist that are not invented; the 1.0 timeline shows measured times only |
 | 38.3 execution modes without Kanban | an ADR first; Kanban is the scheduler 1.0 is built on |
+| 38.9 automatic model/agent/orchestrator fallback | builds on 38.7/38.8, which Hermes owns; 1.0's recovery is the advisor trying a stopped step again within the limits a person set (R10), and Needs Attention for everything else |
+| 38.31 extensibility seams | the brief's own rule: a seam only where a real alternative exists; 1.0 has one implementation per area |
 
 **Work breakdown** (status kept here as it changes; *done* means tested and in a commit):
 
@@ -392,7 +394,7 @@ result was checked. Hermes Kanban stays the only scheduler (ARCHITECTURE.md § 9
 | R9 | Acceptance and closing report | a person records the verdict on the end result (accepted, or changes needed with a note) — a human statement, labelled so; completing shows a report built from records: goal, steps and who did them, times, recoveries, open items, verdict (A17, HP.15) | done |
 | R10 | Limits a person can set | the autonomy panel edits the per-plan limits that are enforced (parallel cards, automatic retries per step, recoveries per plan), validated on the server | done |
 | R11 | Release hygiene | no personal hosts, ports or paths in shipped files or tool defaults; README install and first steps for a stranger; LICENSE/notices; docs agree with the code | done |
-| R12 | Release proof | all gates, harness, the five E2E specs, the real-model E2E (local Strata), clean Ubuntu VM and Windows 11 checks on the 1.0.0 package; version 1.0.0, tag, push, merge to main, installed in alpha | open |
+| R12 | Release proof | all gates, harness, the five E2E specs, the real-model E2E (local Strata), clean Ubuntu VM and Windows 11 checks on the 1.0.0 package; version 1.0.0, tag, push, merge to main, installed in alpha | done, except the real-model E2E and the VMs' agent turns: on release day Strata was up with no model loaded (`/api/models` → `loaded: null`), and loading one is Noa3's call — run them when a local model is loaded |
 
 ## Working rules
 
