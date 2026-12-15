@@ -8516,7 +8516,7 @@ import "react/jsx-runtime";
 import "@hermes/plugin-sdk";
 
 // src/version.ts
-var VERSION = "0.5.21";
+var VERSION = "0.5.22";
 
 // src/constants.ts
 var bare = (method) => method.replace(`plugin.${PLUGIN_ID}.`, "");

@@ -5,7 +5,10 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
-## Unreleased
+## 0.5.22 — the advisor acts; the page in modules
+
+Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the
+next session — this release adds `orchestrator_advisor_sweep`); after `install.sh`, restart the gateway once.
 
 ### Added
 
