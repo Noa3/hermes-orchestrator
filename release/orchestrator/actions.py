@@ -2284,9 +2284,52 @@ def reply_attention(attention_id: int, *, origin: Origin, text: str, resolve: bo
                                "kanban_writes": "none accepted", "task_id": task_id})
 
     comment_id = (outcome.get("data") or {}).get("comment_id")
+
+    # A card the worker stopped as `needs_input` stays blocked "until a human unblocks" (hermes_cli/kanban_db.py,
+    # block routing): the comment alone would leave the answer lying there. A person's confirmed answer therefore
+    # lets the card continue — not a recovery, nothing is counted against the budget. An agent's answer to a
+    # person's question does not release it (M102-13).
+    continued: bool | None = None
+    now = kanban_view.tasks_snapshot([str(task_id)], board=ctx.get("board"))
+    card = now["tasks"].get(str(task_id)) or {}
+    if card.get("status") == "blocked" and card.get("block_kind") == "needs_input":
+        if origin.door == policy_mod.DOOR_UI and origin.confirmed:
+            continue_op = idempotency.derive_op_id("attention_continue", str(attention_id), op)
+            unblock_args = {"task_id": task_id, "board": ctx.get("board")}
+            continue_claim = _claim(continue_op, caller=origin.caller, request={"tool": KANBAN_UNBLOCK, **unblock_args},
+                                    intent=None)
+            if continue_claim.get("ok") and continue_claim.get("replay") is not None:
+                continued = True
+            elif not continue_claim.get("ok"):
+                continued = False
+                gaps.append(f"the answer is on card {task_id}, but letting it continue was not tried: "
+                            f"{continue_claim.get('reason')}")
+            else:
+                released = _call(KANBAN_UNBLOCK, unblock_args)
+                continued = bool(released.get("ok"))
+                continue_event = {**event, "type": ("attention.reply.continued" if continued
+                                                     else "attention.reply.continue_failed"),
+                                  "reason": (f"card {task_id} let continue after the answer" if continued
+                                             else str(released.get("error"))[:500]),
+                                  "payload": {"attention_id": int(attention_id), "tool": KANBAN_UNBLOCK}}
+                if continued:
+                    _settle(continue_op, ok=True, result={"task_id": task_id}, event=continue_event)
+                else:
+                    _settle(continue_op, ok=False, error=str(released.get("error")), event=continue_event)
+                    gaps.append(f"the answer is on card {task_id}, but {KANBAN_UNBLOCK} refused to let it continue: "
+                                f"{str(released.get('error'))[:300]} — the item stays open; unblock the card from the "
+                                f"inspector once that is fixed")
+        else:
+            continued = False
+            gaps.append(f"card {task_id} waits for a person (needs_input): an agent's answer is on the card, but it "
+                        f"does not release a person's question — a person lets it continue here or with unblock")
+        if not continued:
+            resolve = False
+
     resolution = (f"replied on task {task_id}"
                   + (f" (comment {comment_id})" if comment_id else "")
-                  + ("" if resolve else "; item left open deliberately"))
+                  + ("; the card continues" if continued else "")
+                  + ("" if resolve else "; item left open"))
     event["reason"] = resolution
 
     def settle(conn):
@@ -2317,9 +2360,70 @@ def reply_attention(attention_id: int, *, origin: Origin, text: str, resolve: bo
                    effect={"tool": KANBAN_COMMENT, "task_id": task_id, "comment_id": comment_id,
                            "session_id": session_id, "board": ctx.get("board"),
                            "attention_state": "resolved" if resolve else item["state"],
-                           "kanban_writes": f"one comment on task {task_id}",
+                           "continued": continued,
+                           "kanban_writes": (f"one comment on task {task_id} and one unblock" if continued
+                                             else f"one comment on task {task_id}"),
                            "routing_note": "comments are how the host hands context to the next worker; "
                                            "we do not wake sessions or push into them"})
+
+
+def answer_question(workflow_id: str, node_id: str, *, origin: Origin, text: str) -> dict[str, Any]:
+    """Answer a worker's question that the board shows and no item records yet (MASTER_ROADMAP M102-13).
+
+    The question is what ``views.attention`` lists under ``questions``: the step's card blocked as ``needs_input``,
+    read from the board just now. The answer records it as a Needs Attention item first (so it has a history like
+    every other), then goes through :func:`reply_attention`: the comment on the card and — for a person's confirmed
+    answer — the unblock that lets the card continue. Nothing is written when nothing asks.
+    """
+    refused = _outside_own_project(origin, "answer_question", workflow_id=workflow_id)
+    if refused:
+        return refused
+    if origin.door == policy_mod.DOOR_UI and not origin.confirmed:
+        return _result(origin, "answer_question", ok=False, workflow_id=workflow_id,
+                       reason="an answer is sent only with explicit confirmation; nothing was sent")
+    if not (text or "").strip():
+        return _result(origin, "answer_question", ok=False, workflow_id=workflow_id,
+                       reason="the answer is empty; nothing was sent")
+    with db_mod.db() as conn:
+        row = store_mod.get_workflow(conn, workflow_id)
+        bound = conn.execute("SELECT kanban_task_id FROM node_task_binding WHERE workflow_id = ? AND node_id = ?",
+                             (workflow_id, node_id)).fetchone()
+    if row is None:
+        return _result(origin, "answer_question", ok=False, workflow_id=workflow_id,
+                       reason=f"workflow {workflow_id!r} does not exist")
+    task_id = str(bound["kanban_task_id"]) if bound and bound["kanban_task_id"] else None
+    if not task_id:
+        return _result(origin, "answer_question", ok=False, workflow_id=workflow_id,
+                       reason=f"step {node_id} has no card, so nothing there can ask; nothing was sent")
+    snap = kanban_view.tasks_snapshot([task_id], board=row.get("board") or None)
+    card = snap["tasks"].get(task_id)
+    if not card or card.get("status") != "blocked" or card.get("block_kind") != "needs_input":
+        state = "gone from the board" if not card else f"{card.get('status')} ({card.get('block_kind') or 'no kind'})"
+        return _result(origin, "answer_question", ok=False, workflow_id=workflow_id, gaps=list(snap.get("gaps") or []),
+                       reason=f"nothing asks on step {node_id} now: card {task_id} is {state}; nothing was sent")
+
+    def record(conn) -> int:
+        existing = conn.execute("SELECT id FROM attention WHERE workflow_id = ? AND node_id = ? AND state = 'open'"
+                                " ORDER BY id LIMIT 1", (workflow_id, node_id)).fetchone()
+        if existing:
+            return int(existing["id"])
+        asked = conn.execute("SELECT reason FROM event WHERE type = 'kanban.task.blocked' AND kanban_task_id = ?"
+                             " ORDER BY id DESC LIMIT 1", (task_id,)).fetchone()
+        question = str(asked["reason"]).strip() if asked and asked["reason"] else ""
+        item_id, _ = open_attention(
+            conn, workflow_id=workflow_id, node_id=node_id, kanban_task_id=task_id, cause_class="needs_input",
+            problem=(f"step {node_id} asks: {question}" if question else f"step {node_id} waits for an answer"),
+            observed_cause=(f"the board shows card {task_id} blocked as needs_input — its worker asked a person"
+                            + ("" if question else "; the question itself is on the card")),
+            tried=["read the card from the board"],
+            options=["answer: it goes to the card as a comment, and the card continues"],
+            source=origin.event_source, actor=origin.actor, source_ref=origin.source_ref, board=row.get("board"))
+        return item_id
+
+    item_id = db_mod.with_write(record)
+    out = reply_attention(item_id, origin=origin, text=text, resolve=True)
+    out["attention_id"] = item_id
+    return out
 
 
 # --- 6. pause / resume the control plane ---------------------------------------

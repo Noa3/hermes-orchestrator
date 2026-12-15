@@ -6,7 +6,7 @@ import { type JSX } from 'react/jsx-runtime'
 import { interpolate, translate } from '../i18n'
 import { decide, deliver, inQuietHours, markKey, nextDelaySeconds } from '../notify'
 import { C } from '../theme'
-import { makeApi, acting, type Api, type AttentionItem } from '../api'
+import { makeApi, acting, type Api, type AttentionItem, type WorkerQuestion } from '../api'
 import { Badge, Card, ConfirmControl, Field, Gaps, LINE, MutationOutcomeView, ReadState, Row, S, cellText } from '../components/kit'
 import { AdvisorCard } from './advisor'
 import { PAGE_PATH, PAUSE_SCOPE_FALLBACK, VERB } from '../constants'
@@ -45,6 +45,57 @@ export function RetryStep({ api, item, onSettled }: { api: Api; item: AttentionI
             {t('retry.ack', { node: item.node_id ?? '—', task: item.kanban_task_id ?? '—' })}
           </ConfirmControl>
         )}
+    </div>
+  )
+}
+
+/** A worker asking a person right now (M102-13): its card is blocked as `needs_input` on the board. The answer goes to
+ *  the card as a comment and the card continues — one confirmed click, recorded as a Needs Attention item. */
+export function QuestionCard({ api, question, onSettled }: {
+  api: Api
+  question: WorkerQuestion
+  onSettled: () => void
+}): JSX.Element {
+  const t = useT()
+  const mutation = useMutation()
+  const [text, setText] = useState('')
+  const [ack, setAck] = useState(false)
+  return (
+    <div data-worker-question={question.kanban_task_id}>
+    <Card title={t('question.title', { step: question.step_title })}
+      right={<Badge tone="stale">{question.kanban_task_id}</Badge>}>
+      <div style={S.rows}>
+        <Row label={t('row.workflow')} value={question.workflow_title ?? question.workflow_id} alt />
+        <Row label={t('row.question')} value={question.question ?? t('question.onCard', { task: question.kanban_task_id })} alt />
+        <Row label={t('row.created')} value={question.asked_at ?? '—'} alt />
+      </div>
+      <div style={{ borderTop: LINE }}>
+        {mutation.outcome.phase === 'settled' ? (
+          <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAck(false); onSettled() }} />
+        ) : (
+          <>
+            <div style={{ ...S.cardBody, paddingBottom: 0 }}>
+              <Field label={t('question.answerLabel', { task: question.kanban_task_id })} value={text} onChange={setText} multiline />
+            </div>
+            <ConfirmControl
+              ack={ack}
+              onAck={setAck}
+              busy={mutation.outcome.phase === 'running'}
+              disabled={text.trim() === '' ? t('attention.replyEmpty') : null}
+              buttonLabel={t('send.verb', { verb: VERB.attentionReply })}
+              onClick={() => {
+                void mutation.run(
+                  () => api.mutate.answerQuestion({ workflowId: question.workflow_id, nodeId: question.node_id, text: text.trim() }),
+                  `${VERB.attentionReply} ${question.node_id}`,
+                )
+              }}
+            >
+              {t('question.ack', { task: question.kanban_task_id, agent: question.assignee ?? '—' })}
+            </ConfirmControl>
+          </>
+        )}
+      </div>
+    </Card>
     </div>
   )
 }
@@ -103,7 +154,9 @@ export function AttentionReply({ api, item, onSettled }: {
                 })
             }}
           >
-            {t('attention.replyAck', { task: item.kanban_task_id ?? '—', id: item.id })}
+            {item.task_now?.status === 'blocked' && item.task_now?.block_kind === 'needs_input'
+              ? t('attention.replyAckContinue', { task: item.kanban_task_id ?? '—', id: item.id })
+              : t('attention.replyAck', { task: item.kanban_task_id ?? '—', id: item.id })}
           </ConfirmControl>
         </>
       )}
@@ -146,6 +199,9 @@ export function AttentionView({ api, workflowId }: { api: Api; workflowId: strin
                 })}
               </Badge>
             )}
+            {(totals?.questions ?? 0) > 0 && (
+              <Badge tone="stale">{t('attention.questionsBadge', { count: totals?.questions ?? 0 })}</Badge>
+            )}
             <Badge tone="plain">{payload?.read_at ?? t('attention.readUnknown')}</Badge>
             <Button variant="outline" size="sm" type="button" onClick={reload}>
               {t('attention.reread')}
@@ -172,6 +228,10 @@ export function AttentionView({ api, workflowId }: { api: Api; workflowId: strin
           </div>
         )}
       </Card>
+
+      {(payload?.questions ?? []).map((q) => (
+        <QuestionCard key={`question:${q.kanban_task_id}`} api={api} question={q} onSettled={reload} />
+      ))}
 
       {(payload?.items ?? []).map((item) => (
         <Card
@@ -235,7 +295,7 @@ export function AttentionView({ api, workflowId }: { api: Api; workflowId: strin
         </Card>
       ))}
 
-      {payload !== null && payload.items.length === 0 && (
+      {payload !== null && payload.items.length === 0 && (payload.questions ?? []).length === 0 && (
         <div style={S.empty}>
           {t(stateFilter === 'all' ? 'attention.none' : 'attention.noneFiltered', {
             filter: stateFilter,
@@ -298,15 +358,28 @@ export function startAttentionWatch(ctx: PluginContext): void {
       const stored = storage.get<unknown>(key, null)
       const mark = typeof stored === 'number' ? stored : null
       const decision = decide(page.items, mark)
-      const hush = decision.fresh.length > 0 && inQuietHours(await quietWindow(), new Date())
+      // Workers asking a person (M102-13) have no item id yet: remembered by card and moment instead.
+      const questions = page.questions ?? []
+      const questionMark = `${key}:questions`
+      const seenRaw = storage.get<unknown>(questionMark, [])
+      const seen = new Set(Array.isArray(seenRaw) ? seenRaw.map(String) : [])
+      const questionKeys = questions.map((q) => `${q.kanban_task_id}:${q.asked_at ?? ''}:${q.block_recurrences ?? ''}`)
+      const freshQuestions = questions.filter((_q, i) => !seen.has(questionKeys[i]!))
+      const hush = (decision.fresh.length > 0 || freshQuestions.length > 0) && inQuietHours(await quietWindow(), new Date())
       const out = deliver(decision, mark, hush)
       storage.set(key, out.mark)
+      if (!hush) storage.set(questionMark, questionKeys.slice(0, 50))
       const first = out.announce[0]
-      if (first) {
+      const asking = hush ? undefined : freshQuestions[0]
+      if (asking && !first) {
+        const what = `${asking.workflow_title ? `${asking.workflow_title}: ` : ''}${asking.step_title}: ${asking.question ?? tr('notify.questionOnCard')}`
+        notify({ title: tr('notify.question'), body: what.length > 160 ? `${what.slice(0, 159)}…` : what, activate: PAGE_PATH })
+      } else if (first) {
         const where = first.workflow_title ? `${first.workflow_title}: ` : ''
         const what = `${where}${first.problem}`
+        const count = out.announce.length + (hush ? 0 : freshQuestions.length)
         notify({
-          title: out.announce.length === 1 ? tr('notify.one') : tr('notify.many', { count: out.announce.length }),
+          title: count === 1 ? tr('notify.one') : tr('notify.many', { count }),
           body: what.length > 160 ? `${what.slice(0, 159)}…` : what,
           activate: PAGE_PATH,
         })

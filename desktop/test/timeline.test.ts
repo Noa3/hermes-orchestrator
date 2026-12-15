@@ -63,3 +63,14 @@ test('a step can start when every step before it is done; control nodes pass tha
   assert.deepEqual([...readySteps(graph, [{ node_id: 'a', derived_state: 'done' }, { node_id: 'b', derived_state: 'done' },
     { node_id: 'c', derived_state: 'done' }])], ['d'])
 })
+
+test('a worker asking a person comes first and leads to Needs Attention; without it the step reads as blocked, not as nothing', () => {
+  // M102-13: the real worker asked "Which colour?" and the pane said "Nothing needs you right now".
+  const rows = [{ id: 'pick', title: 'Pick the colour', state: 'blocked' }]
+  const asked = nextActions({ attention: [], questions: [{ node_id: 'pick', step_title: 'Pick the colour' }], lifecycle: 'running', rows })
+  assert.equal(asked[0]!.key, 'next.question')
+  assert.equal(asked[0]!.vars!.step, 'Pick the colour')
+  assert.equal(asked[0]!.openAttention, true)
+  assert.equal(asked[0]!.nodeId, 'pick')
+  assert.ok(!asked.some((a) => a.key === 'next.nothing'))
+})

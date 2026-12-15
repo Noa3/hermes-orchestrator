@@ -1360,6 +1360,57 @@ async function scenario(page, base, seeded) {
     return `quiet ${window}: new items #${raised.join(', #')}, no notification; after the window: one, "${sent[0].title}"`
   })
 
+  await attempt('Needs Attention ▸ a worker asks: shown at once in the header and the next action, answered in one click, the card goes on', async () => {
+    // M102-13: a real worker blocked as needs_input and the pane said "nothing needs you". Its own plan, no advisor run.
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const plan = { nodes: [{ id: 'pick', type: 'task', title: 'Farbe wählen', assignee: 'runa' },
+      { id: 'end', type: 'terminal', title: 'Done' }], edges: [{ source: 'pick', target: 'end' }] }
+    const defined = await rpc('define_workflow', { key: 'worker-question', title: 'Frage-Plan', graph: plan, confirmed: true })
+    if (!defined?.ok) throw new Error(`define: ${JSON.stringify(defined).slice(0, 200)}`)
+    const wid = defined.workflow_id
+    const created = await rpc('create_tasks', { workflow_id: wid, node_ids: ['pick'], assignees: { pick: 'runa' }, confirmed: true })
+    const card = created?.effect?.created?.[0]?.task_id ?? created?.created?.[0]?.task_id
+    if (!card) throw new Error(`create: ${JSON.stringify(created).slice(0, 240)}`)
+    await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: card, status: 'running' }) })
+    await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: card, status: 'blocked',
+      block_kind: 'needs_input', reason: 'Welche Farbe?' }) })
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
+    await chooseWorkflow(wid)
+    await page.waitFor(`!!document.querySelector('[data-head-attention]')`, 10000)
+    const pill = await page.js(`document.querySelector('[data-head-attention]').textContent`)
+    await page.waitFor(`(document.querySelector('[data-next-action]')?.textContent ?? '').includes('Farbe wählen')`, 10000)
+    const next = await page.js(`document.querySelector('[data-next-action]').textContent`)
+    if (!/fragt dich/.test(next)) throw new Error(`next action: ${next}`)
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Needs Attention'))`)
+    await page.waitFor(`!!document.querySelector('[data-worker-question]')`, 10000)
+    const shown = await page.js(`document.querySelector('[data-worker-question]').textContent`)
+    if (!shown.includes('Welche Farbe?') || !shown.includes('Farbe wählen')) throw new Error(`question card: ${shown.slice(0, 200)}`)
+    await page.js(`(() => { const el = document.querySelector('[data-worker-question] textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Türkis.');
+      el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await page.shot('attention-question-de.png')
+    await page.click(tickFor('/attention_reply/'))
+    await page.click(sendButton('/attention_reply/'))
+    let state = null
+    for (let i = 0; i < 40; i += 1) {
+      state = await (await fetch(`${base}/__state`)).json()
+      if (state.board.some((t) => t.id === card && t.status === 'ready')) break
+      await new Promise((r) => setTimeout(r, 250))
+    }
+    const comments = state.board_calls.filter((c) => c.tool === 'kanban_comment' && c.args.task_id === card && String(c.args.body).startsWith('Türkis.'))
+    const unblocks = state.board_calls.filter((c) => c.tool === 'kanban_unblock' && c.args.task_id === card)
+    const now = state.board.find((t) => t.id === card)
+    if (comments.length !== 1 || unblocks.length !== 1 || now.status !== 'ready')
+      throw new Error(`comment ${comments.length}, unblock ${unblocks.length}, card ${now.status}`)
+    const after = await (await fetch(`${base}/api/plugins/hermes-orchestrator/attention?state=open&workflow_id=${wid}`)).json()
+    if ((after.questions ?? []).length !== 0) throw new Error(`still asked: ${JSON.stringify(after.questions)}`)
+    await chooseWorkflow(seeded.workflow_id)
+    return `pill "${pill.trim()}" · next "${next.replace(/\s+/g, ' ').slice(0, 60)}" · one comment + one unblock, card ${now.status}`
+  })
+
   await attempt('Needs Attention ▸ a step Hermes parked is tried again: one confirmed click, counted, the item resolved', async () => {
     const card = seeded.cards[1]
     // Hermes' failure breaker parks the card (blocked, no block kind), and the advisor's failed-attempt item is open.

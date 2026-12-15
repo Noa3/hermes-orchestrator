@@ -43,10 +43,14 @@ export function timelineBars(rows: readonly TimelineRow[], now = Date.now()): Ti
   return { lanes, spanSeconds: Math.round(span / 1000), nowAt: (now - t0) / span, from: new Date(t0).toISOString() }
 }
 
-export type NextAction = { key: string; vars?: Record<string, string | number>; attentionId?: number; nodeId?: string }
+export type NextAction = { key: string; vars?: Record<string, string | number>; attentionId?: number; nodeId?: string
+  /** Leads to Needs Attention (a worker's question has no item id yet). */
+  openAttention?: boolean }
 
 export function nextActions(input: {
   attention: ReadonlyArray<{ id: number; node_id: string | null; cause_class: string; problem: string }>
+  /** Workers asking a person right now (M102-13): first, because a worker waits on the answer. */
+  questions?: ReadonlyArray<{ node_id: string; step_title: string }>
   lifecycle: string | null
   rows: ReadonlyArray<{ id: string; title: string; state: string | null; assignee?: string | null; ready?: boolean }>
 }): NextAction[] {
@@ -54,6 +58,9 @@ export function nextActions(input: {
   if (lifecycle === 'completed' || lifecycle === 'abandoned') return [{ key: `next.${lifecycle}` }]
   const out: NextAction[] = []
   const title = (id: string | null): string => rows.find((r) => r.id === id)?.title ?? id ?? '—'
+  for (const q of (input.questions ?? []).slice(0, 2)) {
+    out.push({ key: 'next.question', vars: { step: q.step_title }, nodeId: q.node_id, openAttention: true })
+  }
   for (const item of attention.slice(0, 2)) {
     out.push({ key: 'next.answer', vars: { problem: item.problem, step: title(item.node_id) }, attentionId: item.id,
       ...(item.node_id ? { nodeId: item.node_id } : {}) })

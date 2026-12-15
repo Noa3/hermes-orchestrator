@@ -524,6 +524,16 @@ var ar = {
   "sessions.noIds": "لا يحمل أي حدث في سجلنا معرّف جلسة بعد. الحدث الذي لا يحمل معرّفًا ليس دليلًا على جلسة، وهذه الواجهة لا تستنتج واحدة.",
   "attention.replyLabel": "الرد على العنصر #{id} — يُنشر كتعليق على المهمة {task}",
   "attention.replyEmpty": "الرد فارغ — سيُرفض ويبقى العنصر مفتوحًا، لذا لا يُعرض شيء.",
+  "row.question": "السؤال",
+  "attention.questionsBadge": "{count} يسألون",
+  "question.title": "عامل يسأل · {step}",
+  "question.onCard": "السؤال موجود على البطاقة {task} — عمل عاملها في بوت بدون هذا الملحق، لذا النص موجود على البطاقة فقط.",
+  "question.answerLabel": "إجابتك — تذهب إلى البطاقة {task}",
+  "question.ack": "أفهم أن إجابتي تُنشر كتعليق على البطاقة {task} وأن البطاقة تستأنف، ليقرأها {agent} ويتابع.",
+  "attention.replyAckContinue": "أفهم أن ردي يُنشر كتعليق على البطاقة {task} وأن البطاقة تستأنف — وحتى ذلك الحين تنتظر شخصًا (العنصر #{id}).",
+  "next.question": "{step} يسألك شيئًا — أجب في Needs Attention",
+  "notify.question": "عامل يسألك شيئًا",
+  "notify.questionOnCard": "السؤال موجود على البطاقة",
   "attention.replyAck": "أفهم أن هذا ينشر النص أعلاه كتعليق على مهمة Kanban {task} ويضع علامة «تم الحل» على عنصر الانتباه #{id}. المضيف — لا هذه الإضافة — يقرر أي عامل يقرأ ذلك التعليق، ويظهر بهوية المضيف.",
   "attention.filter.open": "مفتوحة",
   "attention.filter.resolved": "تم حلّها",
@@ -1416,6 +1426,16 @@ var de = {
   "sessions.noIds": "Noch kein Ereignis in unserem Protokoll trägt eine Sitzungs-ID. Ein Ereignis ohne sie belegt keine Sitzung, und dieses Pane leitet keine ab.",
   "attention.replyLabel": "Antwort auf Eintrag #{id} — wird als Kommentar an Aufgabe {task} gepostet",
   "attention.replyEmpty": "Die Antwort ist leer — sie würde abgelehnt und der Eintrag bliebe offen, daher wird nichts angeboten.",
+  "row.question": "Frage",
+  "attention.questionsBadge": "{count} fragen",
+  "question.title": "Ein Worker fragt · {step}",
+  "question.onCard": "Die Frage steht auf Karte {task} — ihr Worker lief in einem Bot ohne dieses Plugin, deshalb hat nur die Karte den Wortlaut.",
+  "question.answerLabel": "Deine Antwort — geht an Karte {task}",
+  "question.ack": "Ich verstehe, dass meine Antwort als Kommentar auf Karte {task} geschrieben wird und die Karte weiterläuft, sodass {agent} sie liest und weitermacht.",
+  "attention.replyAckContinue": "Ich verstehe, dass meine Antwort als Kommentar auf Karte {task} geschrieben wird und die Karte weiterläuft — bis dahin wartet sie auf eine Person (Eintrag #{id}).",
+  "next.question": "{step} fragt dich etwas — antworte unter Needs Attention",
+  "notify.question": "Ein Worker fragt dich etwas",
+  "notify.questionOnCard": "die Frage steht auf der Karte",
   "attention.replyAck": "Ich verstehe, dass dies den Text oben als Kommentar an Kanban-Aufgabe {task} postet und Eintrag #{id} als erledigt markiert. Der Host — nicht dieses Plugin — entscheidet, welcher Worker den Kommentar liest, und er erscheint unter der Identität des Hosts.",
   "attention.filter.open": "offen",
   "attention.filter.resolved": "erledigt",
@@ -2321,6 +2341,16 @@ var en = {
   "sessions.noIds": "No event in our log carries a session id yet. An event without one is not evidence of a session, and this pane does not infer one.",
   "attention.replyLabel": "Reply to item #{id} — posted as a comment on task {task}",
   "attention.replyEmpty": "The reply is empty — it would be refused and the item stays open, so nothing is offered.",
+  "row.question": "Question",
+  "attention.questionsBadge": "{count} asking",
+  "question.title": "A worker asks · {step}",
+  "question.onCard": "The question is on card {task} — its worker ran in a bot without this plugin, so only the card has the words.",
+  "question.answerLabel": "Your answer — goes to card {task}",
+  "question.ack": "I understand this posts my answer as a comment on card {task} and lets the card continue, so {agent} reads it and goes on.",
+  "attention.replyAckContinue": "I understand this posts my reply as a comment on card {task} and lets the card continue — it waits for a person until then (item #{id}).",
+  "next.question": "{step} asks you something — answer in Needs Attention",
+  "notify.question": "A worker asks you something",
+  "notify.questionOnCard": "the question is on the card",
   "attention.replyAck": "I understand this posts the text above as a comment on Kanban task {task} and marks attention item #{id} resolved. The host — not this plugin — decides which worker reads that comment, and it appears under the host’s identity.",
   "attention.filter.open": "open",
   "attention.filter.resolved": "resolved",
@@ -3230,6 +3260,16 @@ var es = {
   "sessions.noIds": "Ningún evento de nuestro registro lleva aún un id de sesión. Un evento sin él no es prueba de una sesión, y este panel no la deduce.",
   "attention.replyLabel": "Respuesta al elemento #{id} — se publica como comentario en la tarea {task}",
   "attention.replyEmpty": "La respuesta está vacía — sería rechazada y el elemento seguiría abierto, así que no se ofrece nada.",
+  "row.question": "Pregunta",
+  "attention.questionsBadge": "{count} preguntando",
+  "question.title": "Un worker pregunta · {step}",
+  "question.onCard": "La pregunta está en la tarjeta {task}: su worker se ejecutó en un bot sin este plugin, así que solo la tarjeta tiene el texto.",
+  "question.answerLabel": "Tu respuesta — va a la tarjeta {task}",
+  "question.ack": "Entiendo que mi respuesta se publica como comentario en la tarjeta {task} y que la tarjeta continúa, para que {agent} la lea y siga.",
+  "attention.replyAckContinue": "Entiendo que mi respuesta se publica como comentario en la tarjeta {task} y que la tarjeta continúa; hasta entonces espera a una persona (elemento #{id}).",
+  "next.question": "{step} te pregunta algo: responde en Needs Attention",
+  "notify.question": "Un worker te pregunta algo",
+  "notify.questionOnCard": "la pregunta está en la tarjeta",
   "attention.replyAck": "Entiendo que esto publica el texto de arriba como comentario en la tarea de Kanban {task} y marca como resuelto el elemento de atención #{id}. El host — no este plugin — decide qué trabajador lee ese comentario, y aparece bajo la identidad del host.",
   "attention.filter.open": "abiertos",
   "attention.filter.resolved": "resueltos",
@@ -4139,6 +4179,16 @@ var fr = {
   "sessions.noIds": "Aucun événement de notre journal ne porte encore d’id de session. Un événement sans id n’est pas la preuve d’une session, et ce panneau n’en déduit aucune.",
   "attention.replyLabel": "Réponse à l’élément n°{id} — publiée comme commentaire sur la tâche {task}",
   "attention.replyEmpty": "La réponse est vide — elle serait refusée et l’élément resterait ouvert : rien n’est donc proposé.",
+  "row.question": "Question",
+  "attention.questionsBadge": "{count} question(s) en attente",
+  "question.title": "Un worker demande · {step}",
+  "question.onCard": "La question est sur la carte {task} — son worker s’est exécuté dans un bot sans ce plugin, seule la carte en a le texte.",
+  "question.answerLabel": "Votre réponse — va sur la carte {task}",
+  "question.ack": "Je comprends que ma réponse est publiée en commentaire sur la carte {task} et que la carte reprend, pour que {agent} la lise et continue.",
+  "attention.replyAckContinue": "Je comprends que ma réponse est publiée en commentaire sur la carte {task} et que la carte reprend — jusque-là elle attend une personne (élément #{id}).",
+  "next.question": "{step} vous pose une question — répondez dans Needs Attention",
+  "notify.question": "Un worker vous pose une question",
+  "notify.questionOnCard": "la question est sur la carte",
   "attention.replyAck": "Je comprends que cela publie le texte ci-dessus comme commentaire sur la tâche Kanban {task} et marque l’élément à traiter n°{id} comme résolu. C’est l’hôte — et non ce plugin — qui décide quel worker lit ce commentaire, et il apparaît sous l’identité de l’hôte.",
   "attention.filter.open": "ouverts",
   "attention.filter.resolved": "résolus",
@@ -5048,6 +5098,16 @@ var ja = {
   "sessions.noIds": "私たちのログにはまだセッション ID を持つイベントがありません。ID のないイベントはセッションの証拠ではなく、このペインがセッションを推測することはありません。",
   "attention.replyLabel": "項目 #{id} への返信 — タスク {task} へのコメントとして投稿されます",
   "attention.replyEmpty": "返信が空です — 拒否されて項目は未解決のままになるため、何も提示しません。",
+  "row.question": "質問",
+  "attention.questionsBadge": "{count} 件の質問",
+  "question.title": "worker からの質問 · {step}",
+  "question.onCard": "質問はカード {task} にあります。その worker はこのプラグインのないボットで動いたため、文面はカードにだけあります。",
+  "question.answerLabel": "あなたの回答 — カード {task} に送られます",
+  "question.ack": "回答がカード {task} にコメントとして書き込まれ、カードが再開して {agent} が読んで続けることを理解しています。",
+  "attention.replyAckContinue": "返信がカード {task} にコメントとして書き込まれ、カードが再開することを理解しています。それまではカードは人を待っています（項目 #{id}）。",
+  "next.question": "{step} から質問があります — Needs Attention で回答してください",
+  "notify.question": "worker から質問があります",
+  "notify.questionOnCard": "質問はカードにあります",
   "attention.replyAck": "これにより上の本文が Kanban タスク {task} にコメントとして投稿され、要対応項目 #{id} が解決済みになることを理解しました。そのコメントをどのワーカーが読むかはこのプラグインではなくホストが決め、コメントはホストの名義で表示されます。",
   "attention.filter.open": "未解決",
   "attention.filter.resolved": "解決済み",
@@ -5957,6 +6017,16 @@ var ru = {
   "sessions.noIds": "Ни одно событие в нашем журнале пока не содержит id сеанса. Событие без него не является подтверждением сеанса, и эта панель его не додумывает.",
   "attention.replyLabel": "Ответ на элемент #{id} — публикуется как комментарий к задаче {task}",
   "attention.replyEmpty": "Ответ пуст — он был бы отклонён, а элемент остался бы открытым, поэтому ничего не предлагается.",
+  "row.question": "Вопрос",
+  "attention.questionsBadge": "вопросов: {count}",
+  "question.title": "Worker спрашивает · {step}",
+  "question.onCard": "Вопрос на карточке {task}: её worker работал в боте без этого плагина, поэтому текст есть только на карточке.",
+  "question.answerLabel": "Ваш ответ — уйдёт на карточку {task}",
+  "question.ack": "Я понимаю, что мой ответ будет опубликован комментарием на карточке {task} и карточка продолжит работу, чтобы {agent} прочитал его и продолжил.",
+  "attention.replyAckContinue": "Я понимаю, что мой ответ будет опубликован комментарием на карточке {task} и карточка продолжит работу — до этого она ждёт человека (элемент #{id}).",
+  "next.question": "{step} задаёт вам вопрос — ответьте в Needs Attention",
+  "notify.question": "Worker задаёт вам вопрос",
+  "notify.questionOnCard": "вопрос на карточке",
   "attention.replyAck": "Я понимаю, что это публикует текст выше как комментарий к задаче Kanban {task} и отмечает элемент внимания #{id} решённым. Какой исполнитель прочитает этот комментарий, решает хост, а не этот плагин, и комментарий появляется от имени хоста.",
   "attention.filter.open": "открытые",
   "attention.filter.resolved": "решённые",
@@ -6866,6 +6936,16 @@ var zh = {
   "sessions.noIds": "我们日志中的事件尚未携带会话 ID。没有会话 ID 的事件不能证明存在会话，此面板也不会推断。",
   "attention.replyLabel": "回复事项 #{id} — 作为评论发布到任务 {task} 上",
   "attention.replyEmpty": "回复为空 — 它会被拒绝，事项保持未处理，因此不提供发送。",
+  "row.question": "问题",
+  "attention.questionsBadge": "{count} 个提问",
+  "question.title": "worker 在提问 · {step}",
+  "question.onCard": "问题在卡片 {task} 上——它的 worker 在没有此插件的机器人中运行，因此只有卡片上有原文。",
+  "question.answerLabel": "你的回答——发送到卡片 {task}",
+  "question.ack": "我理解我的回答会作为评论发布到卡片 {task}，并让卡片继续，以便 {agent} 读取后继续。",
+  "attention.replyAckContinue": "我理解我的回复会作为评论发布到卡片 {task}，并让卡片继续——在此之前它一直在等待人（条目 #{id}）。",
+  "next.question": "{step} 在问你问题——请在 Needs Attention 中回答",
+  "notify.question": "有 worker 在问你问题",
+  "notify.questionOnCard": "问题在卡片上",
   "attention.replyAck": "我了解这会将上方文本作为评论发布到 Kanban 任务 {task} 上，并将待处理事项 #{id} 标记为已解决。由主机而非本插件决定哪个 worker 阅读该评论，且它以主机的身份显示。",
   "attention.filter.open": "未处理",
   "attention.filter.resolved": "已解决",
@@ -7775,6 +7855,16 @@ var zhHant = {
   "sessions.noIds": "我們的日誌中尚無任何事件帶有工作階段 ID。沒有 ID 的事件不足以證明有工作階段，此面板也不會自行推斷。",
   "attention.replyLabel": "回覆項目 #{id}——作為留言發布到任務 {task}",
   "attention.replyEmpty": "回覆是空的——它會被拒絕且項目仍維持待處理，因此不提供送出。",
+  "row.question": "問題",
+  "attention.questionsBadge": "{count} 個提問",
+  "question.title": "worker 在提問 · {step}",
+  "question.onCard": "問題在卡片 {task} 上——它的 worker 在沒有此外掛的機器人中執行，因此只有卡片上有原文。",
+  "question.answerLabel": "你的回答——傳送到卡片 {task}",
+  "question.ack": "我理解我的回答會作為留言發布到卡片 {task}，並讓卡片繼續，以便 {agent} 讀取後繼續。",
+  "attention.replyAckContinue": "我理解我的回覆會作為留言發布到卡片 {task}，並讓卡片繼續——在此之前它一直在等待人（項目 #{id}）。",
+  "next.question": "{step} 在問你問題——請在 Needs Attention 中回答",
+  "notify.question": "有 worker 在問你問題",
+  "notify.questionOnCard": "問題在卡片上",
   "attention.replyAck": "我了解這會將上方文字作為留言發布到 Kanban 任務 {task}，並將需要處理的項目 #{id} 標記為已解決。由主機——而非本外掛——決定哪個工作者會讀到該留言，且它會以主機的身分顯示。",
   "attention.filter.open": "待處理",
   "attention.filter.resolved": "已解決",
@@ -8753,6 +8843,14 @@ var mutations = {
     confirmed: true,
     text: input.text,
     resolve: input.resolve ?? true
+  }),
+  /** Answer a worker's question (no item yet): the backend records it, posts the answer and lets the card continue. */
+  answerQuestion: (input) => send(RPC.attentionReply, {
+    workflow_id: input.workflowId,
+    node_id: input.nodeId,
+    confirmed: true,
+    text: input.text,
+    resolve: true
   }),
   setPause: (input) => send(RPC.pause, {
     workflow_id: input.workflowId,
@@ -11305,6 +11403,50 @@ function RetryStep({ api, item, onSettled }) {
     )
   ] });
 }
+function QuestionCard({ api, question, onSettled }) {
+  const t = useT();
+  const mutation = useMutation();
+  const [text, setText] = useState6("");
+  const [ack, setAck] = useState6(false);
+  return /* @__PURE__ */ jsx5("div", { "data-worker-question": question.kanban_task_id, children: /* @__PURE__ */ jsxs5(
+    Card,
+    {
+      title: t("question.title", { step: question.step_title }),
+      right: /* @__PURE__ */ jsx5(Badge, { tone: "stale", children: question.kanban_task_id }),
+      children: [
+        /* @__PURE__ */ jsxs5("div", { style: S.rows, children: [
+          /* @__PURE__ */ jsx5(Row, { label: t("row.workflow"), value: question.workflow_title ?? question.workflow_id, alt: true }),
+          /* @__PURE__ */ jsx5(Row, { label: t("row.question"), value: question.question ?? t("question.onCard", { task: question.kanban_task_id }), alt: true }),
+          /* @__PURE__ */ jsx5(Row, { label: t("row.created"), value: question.asked_at ?? "—", alt: true })
+        ] }),
+        /* @__PURE__ */ jsx5("div", { style: { borderTop: LINE }, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx5(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+          mutation.reset();
+          setAck(false);
+          onSettled();
+        } }) : /* @__PURE__ */ jsxs5(Fragment5, { children: [
+          /* @__PURE__ */ jsx5("div", { style: { ...S.cardBody, paddingBottom: 0 }, children: /* @__PURE__ */ jsx5(Field, { label: t("question.answerLabel", { task: question.kanban_task_id }), value: text, onChange: setText, multiline: true }) }),
+          /* @__PURE__ */ jsx5(
+            ConfirmControl,
+            {
+              ack,
+              onAck: setAck,
+              busy: mutation.outcome.phase === "running",
+              disabled: text.trim() === "" ? t("attention.replyEmpty") : null,
+              buttonLabel: t("send.verb", { verb: VERB.attentionReply }),
+              onClick: () => {
+                void mutation.run(
+                  () => api.mutate.answerQuestion({ workflowId: question.workflow_id, nodeId: question.node_id, text: text.trim() }),
+                  `${VERB.attentionReply} ${question.node_id}`
+                );
+              },
+              children: t("question.ack", { task: question.kanban_task_id, agent: question.assignee ?? "—" })
+            }
+          )
+        ] }) })
+      ]
+    }
+  ) });
+}
 function AttentionReply({ api, item, onSettled }) {
   const t = useT();
   const mutation = useMutation();
@@ -11345,7 +11487,7 @@ function AttentionReply({ api, item, onSettled }) {
               onSettled();
             });
           },
-          children: t("attention.replyAck", { task: item.kanban_task_id ?? "—", id: item.id })
+          children: item.task_now?.status === "blocked" && item.task_now?.block_kind === "needs_input" ? t("attention.replyAckContinue", { task: item.kanban_task_id ?? "—", id: item.id }) : t("attention.replyAck", { task: item.kanban_task_id ?? "—", id: item.id })
         }
       )
     ] })
@@ -11373,6 +11515,7 @@ function AttentionView({ api, workflowId }) {
             resolved: totals.resolved ?? 0,
             dismissed: totals.dismissed ?? 0
           }) }),
+          (totals?.questions ?? 0) > 0 && /* @__PURE__ */ jsx5(Badge, { tone: "stale", children: t("attention.questionsBadge", { count: totals?.questions ?? 0 }) }),
           /* @__PURE__ */ jsx5(Badge, { tone: "plain", children: payload?.read_at ?? t("attention.readUnknown") }),
           /* @__PURE__ */ jsx5(Button4, { variant: "outline", size: "sm", type: "button", onClick: reload, children: t("attention.reread") })
         ] }),
@@ -11394,6 +11537,7 @@ function AttentionView({ api, workflowId }) {
         ]
       }
     ),
+    (payload?.questions ?? []).map((q) => /* @__PURE__ */ jsx5(QuestionCard, { api, question: q, onSettled: reload }, `question:${q.kanban_task_id}`)),
     (payload?.items ?? []).map((item) => /* @__PURE__ */ jsxs5(
       Card,
       {
@@ -11441,7 +11585,7 @@ function AttentionView({ api, workflowId }) {
       },
       item.id
     )),
-    payload !== null && payload.items.length === 0 && /* @__PURE__ */ jsx5("div", { style: S.empty, children: t(stateFilter === "all" ? "attention.none" : "attention.noneFiltered", {
+    payload !== null && payload.items.length === 0 && (payload.questions ?? []).length === 0 && /* @__PURE__ */ jsx5("div", { style: S.empty, children: t(stateFilter === "all" ? "attention.none" : "attention.noneFiltered", {
       filter: stateFilter,
       workflow: workflowId ?? t("attention.anyWorkflow")
     }) }),
@@ -11488,15 +11632,27 @@ function startAttentionWatch(ctx) {
       const stored = storage.get(key2, null);
       const mark = typeof stored === "number" ? stored : null;
       const decision = decide(page.items, mark);
-      const hush = decision.fresh.length > 0 && inQuietHours(await quietWindow(), /* @__PURE__ */ new Date());
+      const questions = page.questions ?? [];
+      const questionMark = `${key2}:questions`;
+      const seenRaw = storage.get(questionMark, []);
+      const seen = new Set(Array.isArray(seenRaw) ? seenRaw.map(String) : []);
+      const questionKeys = questions.map((q) => `${q.kanban_task_id}:${q.asked_at ?? ""}:${q.block_recurrences ?? ""}`);
+      const freshQuestions = questions.filter((_q, i) => !seen.has(questionKeys[i]));
+      const hush = (decision.fresh.length > 0 || freshQuestions.length > 0) && inQuietHours(await quietWindow(), /* @__PURE__ */ new Date());
       const out = deliver(decision, mark, hush);
       storage.set(key2, out.mark);
+      if (!hush) storage.set(questionMark, questionKeys.slice(0, 50));
       const first = out.announce[0];
-      if (first) {
+      const asking = hush ? void 0 : freshQuestions[0];
+      if (asking && !first) {
+        const what = `${asking.workflow_title ? `${asking.workflow_title}: ` : ""}${asking.step_title}: ${asking.question ?? tr("notify.questionOnCard")}`;
+        notify({ title: tr("notify.question"), body: what.length > 160 ? `${what.slice(0, 159)}…` : what, activate: PAGE_PATH });
+      } else if (first) {
         const where = first.workflow_title ? `${first.workflow_title}: ` : "";
         const what = `${where}${first.problem}`;
+        const count = out.announce.length + (hush ? 0 : freshQuestions.length);
         notify({
-          title: out.announce.length === 1 ? tr("notify.one") : tr("notify.many", { count: out.announce.length }),
+          title: count === 1 ? tr("notify.one") : tr("notify.many", { count }),
           body: what.length > 160 ? `${what.slice(0, 159)}…` : what,
           activate: PAGE_PATH
         });
@@ -12560,6 +12716,9 @@ function nextActions(input) {
   if (lifecycle === "completed" || lifecycle === "abandoned") return [{ key: `next.${lifecycle}` }];
   const out = [];
   const title = (id) => rows.find((r) => r.id === id)?.title ?? id ?? "—";
+  for (const q of (input.questions ?? []).slice(0, 2)) {
+    out.push({ key: "next.question", vars: { step: q.step_title }, nodeId: q.node_id, openAttention: true });
+  }
   for (const item of attention.slice(0, 2)) {
     out.push({
       key: "next.answer",
@@ -12638,14 +12797,19 @@ function ProgressCard({ api, workflowId, detail, lifecycle, onSelectNode, onOpen
     ready: ready.has(r.id)
   }));
   const items = open.data?.items ?? [];
-  const actions = nextActions({ attention: items.map((i) => ({
-    id: i.id,
-    node_id: i.node_id ?? null,
-    cause_class: String(i.cause_class),
-    problem: String(i.problem)
-  })), lifecycle, rows });
+  const actions = nextActions({
+    attention: items.map((i) => ({
+      id: i.id,
+      node_id: i.node_id ?? null,
+      cause_class: String(i.cause_class),
+      problem: String(i.problem)
+    })),
+    questions: (open.data?.questions ?? []).map((q) => ({ node_id: q.node_id, step_title: q.step_title })),
+    lifecycle,
+    rows
+  });
   const go = (a) => {
-    if (a.attentionId !== void 0) onOpenAttention();
+    if (a.attentionId !== void 0 || a.openAttention) onOpenAttention();
     else if (a.nodeId) onSelectNode(a.nodeId);
   };
   return /* @__PURE__ */ jsxs9(Card, { title: t("progress.title"), right: timeline.spanSeconds > 0 ? /* @__PURE__ */ jsx9(Badge, { tone: "plain", children: t("progress.span", { from: new Date(timeline.from).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }) }) : void 0, children: [
@@ -14942,6 +15106,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const mismatch = serving !== null && serving !== LOCAL_PLUGIN_VERSION;
   const skew = versionSkew(LOCAL_PLUGIN_VERSION, serving);
   const selectedWorkflow = workflows.find((w) => w.workflow_id === effectiveId) ?? null;
+  const waitingOnYou = (selectedWorkflow?.attention?.open ?? 0) + (selectedWorkflow?.attention?.questions ?? 0);
   const [pauseScopeRead] = useResource(() => api.attention({ state: "open", limit: 1 }), []);
   const pausedMeans = pauseScopeRead.data?.controls.paused_means ?? PAUSE_SCOPE_FALLBACK;
   const [detail, reloadDetail] = useResource(
@@ -15101,7 +15266,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           selectedWorkflow && /* @__PURE__ */ jsxs14(Fragment12, { children: [
             /* @__PURE__ */ jsx14("span", { "data-head-lifecycle": true, title: selectedWorkflow.lifecycle?.reason ?? void 0, children: /* @__PURE__ */ jsx14(Badge, { tone: LIFECYCLE_TONE[selectedWorkflow.lifecycle?.state ?? selectedWorkflow.status ?? ""] ?? "plain", children: t(`lifecycle.${selectedWorkflow.lifecycle?.state ?? selectedWorkflow.status ?? "draft"}`) }) }),
             /* @__PURE__ */ jsx14(Badge, { tone: selectedWorkflow.policy.mode === "manual" ? "plain" : "live", children: t("head.mode", { mode: t(`policy.mode.short.${selectedWorkflow.policy.mode}`) }) }),
-            (selectedWorkflow.attention?.open ?? 0) > 0 && /* @__PURE__ */ jsx14(
+            waitingOnYou > 0 && /* @__PURE__ */ jsx14(
               Button13,
               {
                 "data-head-attention": true,
@@ -15110,7 +15275,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
                 type: "button",
                 onClick: () => setTab("attention"),
                 title: t("head.attentionHint"),
-                children: (selectedWorkflow.attention?.open ?? 0) === 1 ? t("head.attentionOne") : t("head.attention", { count: selectedWorkflow.attention?.open ?? 0 })
+                children: waitingOnYou === 1 ? t("head.attentionOne") : t("head.attention", { count: waitingOnYou })
               }
             ),
             /* @__PURE__ */ jsx14(Badge, { tone: "plain", children: t("studio.rev", { rev: selectedWorkflow.head?.revision ?? 0 }) }),
@@ -15249,7 +15414,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     ) }),
     skew !== null && /* @__PURE__ */ jsx14("div", { role: "status", style: { ...S.card, marginTop: "0.6rem" }, children: /* @__PURE__ */ jsx14("div", { style: S.cardBody, children: skew.behind === "backend" ? t("skew.backendBehind", { pane: skew.pane, backend: skew.backend }) : t("skew.paneBehind", { pane: skew.pane, backend: skew.backend }) }) }),
     /* @__PURE__ */ jsx14(MetricCards, { graph, projection, narrow: columns !== "three" }),
-    /* @__PURE__ */ jsx14(Tabs, { value: tab, onValueChange: (next) => setTab(next), style: { margin: "0 0 0.75rem" }, children: /* @__PURE__ */ jsx14(TabsList, { "aria-label": t("pane.title"), style: { flexWrap: "wrap", height: "auto", justifyContent: "flex-start" }, children: TABS.map((t2) => /* @__PURE__ */ jsx14(TabsTrigger, { value: t2, children: t2 === "graph" ? t("tab.graph") : t2 === "projects" ? t("tab.projects") : t2 === "board" ? t("tab.board") : t2 === "agents" ? t("tab.agents") : t2 === "attention" ? t("tab.attention", { count: status.data?.attention_totals.open ?? 0 }) : t2 === "settings" ? t("tab.settings") : t("tab.sessions") }, t2)) }) }),
+    /* @__PURE__ */ jsx14(Tabs, { value: tab, onValueChange: (next) => setTab(next), style: { margin: "0 0 0.75rem" }, children: /* @__PURE__ */ jsx14(TabsList, { "aria-label": t("pane.title"), style: { flexWrap: "wrap", height: "auto", justifyContent: "flex-start" }, children: TABS.map((t2) => /* @__PURE__ */ jsx14(TabsTrigger, { value: t2, children: t2 === "graph" ? t("tab.graph") : t2 === "projects" ? t("tab.projects") : t2 === "board" ? t("tab.board") : t2 === "agents" ? t("tab.agents") : t2 === "attention" ? t("tab.attention", { count: (status.data?.attention_totals.open ?? 0) + (status.data?.attention_totals.questions ?? 0) }) : t2 === "settings" ? t("tab.settings") : t("tab.sessions") }, t2)) }) }),
     status.error !== null && /* @__PURE__ */ jsxs14("div", { style: S.empty, children: [
       t("status.readFailed", { error: status.error }),
       status.gaps.length > 0 && ` · ${status.gaps.join(" · ")}`

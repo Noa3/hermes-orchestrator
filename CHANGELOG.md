@@ -23,6 +23,17 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   writes. It now reads the board (`reconcile.board_projection`, read-only) (`tests/test_dry_run.py`, red first). No
   other function shadows a module-level import (checked over the whole backend).
 
+* **A worker's question went unseen, and an answer would not have let it go on.** Found with a real worker (spec
+  `real-decision`): it stopped its card as `needs_input` and asked "Which colour?" — and the pane said "Needs
+  Attention (0)" and "Nothing needs you right now". A question became an item only through an advisor sweep plus its
+  waiting window (an hour; the schedule is off by default). And a reply wrote the comment only, while Hermes keeps a
+  `needs_input` card blocked until a human unblocks it. Now every read of Needs Attention and the status asks the
+  board: such a card is listed at once as a question (with the worker's words when its hook reached us), counted
+  in the tab and the header, first in the next action, and announced by the desktop notification. A person's
+  confirmed answer records it, posts the answer on the card and lets the card continue — not counted as a
+  recovery; the same now holds for answering an older stored item. An agent's answer stays a comment
+  (`tests/test_worker_questions.py`, 9 cases, red first; harness check *a worker asks*; the real-model spec answers
+  in Needs Attention). New keys in all nine languages.
 * **"Cards at once" did not hold.** The limit a person sets in Autonomy was checked by nobody at the start: at a
   limit of one, one confirmed click on a plan with three independent steps made three cards, Hermes ran all three,
   and the advisor reported the breach afterwards — while the dry run promised "up to 1 at once". A start now makes
@@ -32,6 +43,9 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   together. The check is repeated inside the node's reservation, so two starts at once cannot both take the last
   place (two real processes, red first). The dry run shows the held steps (new line, all nine languages) and the
   limit's hint now says what it does. Not covered: a limit across several plans.
+* **A real worker asks and a person answers (opt-in spec `real-decision`).** The worker stopped its card as
+  `needs_input` with "Which colour?"; the person answered and the worker wrote the colour it was given (2.0 min on
+  Strata `nvfp4-nvfp4`). Its first run is what found the unseen question above.
 * **Real agents, several of them (opt-in spec `real-multi`).** Two more bots, `writer` and `checker`, with their
   roles in Settings; one *Plan & build* click in Autonomous. On Strata `nvfp4-nvfp4` the real planner stored two
   independent writing steps for `writer` and a check for `checker` that waits on both; Hermes ran both writing

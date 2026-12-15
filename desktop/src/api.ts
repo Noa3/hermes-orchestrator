@@ -753,12 +753,30 @@ export type WorkerTrailsPayload = {
   gaps: string[]
 }
 
+/** A worker asking a person right now: a card the board shows blocked as `needs_input` with no item yet
+ *  (backend/orchestrator/views.py `_worker_questions`, MASTER_ROADMAP M102-13). Read from the board on every read. */
+export type WorkerQuestion = {
+  workflow_id: string
+  workflow_title: string | null
+  node_id: string
+  step_title: string
+  kanban_task_id: string
+  assignee: string | null
+  /** The worker's own words, from its blocked hook; null when it ran in a bot without this plugin (read it on the card). */
+  question: string | null
+  asked_at: string | null
+  block_recurrences: number | null
+  answer_door: string
+}
+
 export type AttentionPayload = {
   ok: boolean
   plugin_version: string
   state: string
   workflow_id: string | null
   items: AttentionItem[]
+  /** Workers asking a person right now; empty when the read filters for resolved or dismissed items. */
+  questions?: WorkerQuestion[]
   totals: Record<string, number>
   controls: { paused_means: string; pause_via: string[]; note: string }
   read_at: string | null
@@ -1069,6 +1087,15 @@ export const mutations = {
       confirmed: true,
       text: input.text,
       resolve: input.resolve ?? true,
+    }),
+  /** Answer a worker's question (no item yet): the backend records it, posts the answer and lets the card continue. */
+  answerQuestion: (input: { workflowId: string; nodeId: string; text: string }) =>
+    send(RPC.attentionReply, {
+      workflow_id: input.workflowId,
+      node_id: input.nodeId,
+      confirmed: true,
+      text: input.text,
+      resolve: true,
     }),
   setPause: (input: { workflowId: string; paused: boolean; reason?: string; confirmed: boolean }) =>
     send(RPC.pause, {

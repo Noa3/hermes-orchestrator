@@ -10,7 +10,7 @@ or the desktop half — none of which should see a stack trace.
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Iterable, Mapping
 
 from . import advisor as advisor_mod
 from . import db as db_mod
@@ -228,6 +228,15 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                        if b.get("kanban_task_id")})
     board = kanban_view.tasks_snapshot(task_ids) if task_ids else {
         "tasks": {}, "read_at": None, "gaps": ["no Kanban task is bound yet"]}
+    # A worker waiting for a person counts where the person looks first: the header and the Needs Attention tab.
+    try:
+        with db_mod.db() as conn:
+            questions = _worker_questions(conn, [str(w["workflow_id"]) for w in payloads], board["tasks"])
+    except Exception:
+        questions = []
+    for w in payloads:
+        w["attention"]["questions"] = sum(1 for q in questions if q["workflow_id"] == w["workflow_id"])
+    attention_totals["questions"] = len(questions)
     out: dict[str, Any] = {
         "ok": True,
         "plugin_version": VERSION,
@@ -706,6 +715,47 @@ def _attention_counts(conn, workflow_id: str) -> dict[str, int]:
     return out
 
 
+def _worker_questions(conn, workflow_ids: Iterable[str], tasks: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Cards of these plans that the board shows blocked as ``needs_input`` — a worker asking a person — and that
+    have no open item yet (MASTER_ROADMAP M102-13). Read-only, so every read of Needs Attention and the status can
+    show them at once, without a sweep: what the board says now, plus the question the worker's own
+    ``kanban_task_blocked`` hook left in our log (absent when the worker ran in a bot without this plugin; the card
+    has it then). ``tasks`` is a board read of the bound cards, keyed by id."""
+    out: list[dict[str, Any]] = []
+    for wid in workflow_ids:
+        bindings = _bindings(conn, wid)
+        if not bindings:
+            continue
+        open_nodes = {str(r[0]) for r in conn.execute(
+            "SELECT node_id FROM attention WHERE workflow_id = ? AND state = 'open' AND node_id IS NOT NULL", (wid,))}
+        row = store_mod.get_workflow(conn, wid) or {}
+        graph = model.Graph.from_dict(row["head_graph"]) if row.get("head_graph") else model.Graph((), ())
+        titles = {n.id: n.title or n.id for n in graph.nodes}
+        for b in bindings:
+            task_id = str(b.get("kanban_task_id") or "")
+            task = tasks.get(task_id)
+            if not task or task.get("status") != "blocked" or task.get("block_kind") != "needs_input":
+                continue
+            if str(b["node_id"]) in open_nodes:
+                continue
+            asked = conn.execute(
+                "SELECT reason, ts FROM event WHERE type = 'kanban.task.blocked' AND kanban_task_id = ?"
+                " ORDER BY id DESC LIMIT 1", (task_id,)).fetchone()
+            out.append({
+                "workflow_id": wid,
+                "workflow_title": row.get("title"),
+                "node_id": str(b["node_id"]),
+                "step_title": titles.get(str(b["node_id"]), str(b["node_id"])),
+                "kanban_task_id": task_id,
+                "assignee": task.get("assignee"),
+                "question": (str(asked["reason"]) if asked and asked["reason"] else None),
+                "asked_at": (str(asked["ts"]) if asked else None),
+                "block_recurrences": task.get("block_recurrences"),
+                "answer_door": f"plugin.{PLUGIN_ID}.{RPC_ATTENTION_REPLY}",
+            })
+    return out
+
+
 def _attention_totals(conn) -> dict[str, int]:
     out = {state: 0 for state in ATTENTION_STATES}
     for row in conn.execute("SELECT state, COUNT(*) AS n FROM attention GROUP BY state").fetchall():
@@ -841,6 +891,32 @@ def attention(*, workflow_id: str | None = None, state: str = "open",
         gaps.append("at least one workflow has no board recorded, so its task was read from the"
                     " host's current board")
 
+    # Workers asking a person right now (M102-13): read from the board for the bound cards of the plans in view.
+    questions: list[dict[str, Any]] = []
+    if wanted in ("open", "all"):
+        try:
+            with db_mod.db() as conn:
+                wids = ([workflow_id] if workflow_id else
+                        [str(r[0]) for r in conn.execute("SELECT DISTINCT workflow_id FROM node_task_binding")])
+                boards_for = {wid: str((store_mod.get_workflow(conn, wid) or {}).get("board") or "")
+                              for wid in wids}
+                bound = {wid: [str(b["kanban_task_id"]) for b in _bindings(conn, wid) if b.get("kanban_task_id")]
+                         for wid in wids}
+            seen: dict[str, Any] = {}
+            for board_name in sorted(set(boards_for.values())):
+                ids = sorted({t for wid, ts in bound.items() if boards_for[wid] == board_name for t in ts})
+                if ids:
+                    snap = kanban_view.tasks_snapshot(ids, board=(board_name or None))
+                    seen.update(snap["tasks"])
+                    gaps.extend(snap.get("gaps", []))
+                    if snap.get("read_at"):
+                        read_at.append(str(snap["read_at"]))
+            with db_mod.db() as conn:
+                questions = _worker_questions(conn, wids, seen)
+        except Exception as exc:
+            gaps.append(f"workers' questions could not be read from the board ({type(exc).__name__})")
+    totals["questions"] = len(questions)
+
     waiting = _waiting_steps(rows)
     items = []
     for row in rows:
@@ -866,6 +942,7 @@ def attention(*, workflow_id: str | None = None, state: str = "open",
         "state": wanted,
         "workflow_id": workflow_id,
         "items": items,
+        "questions": questions,
         "totals": totals,
         "controls": {
             "paused_means": policy_mod.PAUSE_SCOPE,

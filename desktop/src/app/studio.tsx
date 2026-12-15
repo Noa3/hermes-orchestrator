@@ -237,6 +237,8 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
 
   // The workflow the header's controls act on, taken from the same /status read that renders its status.
   const selectedWorkflow = workflows.find((w) => w.workflow_id === effectiveId) ?? null
+  // Open items plus workers asking a person right now (M102-13): both wait on the person.
+  const waitingOnYou = (selectedWorkflow?.attention?.open ?? 0) + (selectedWorkflow?.attention?.questions ?? 0)
 
   // The scope sentence comes from the backend when that read is available (attention.controls.paused_means,
   // views.py). It is read here rather than hardcoded so the header cannot drift from policy.PAUSE_SCOPE;
@@ -432,10 +434,10 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
                 <Badge tone={selectedWorkflow.policy.mode === 'manual' ? 'plain' : 'live'}>
                   {t('head.mode', { mode: t(`policy.mode.short.${selectedWorkflow.policy.mode}`) })}
                 </Badge>
-                {(selectedWorkflow.attention?.open ?? 0) > 0 && (
+                {waitingOnYou > 0 && (
                   <Button data-head-attention variant="outline" size="xs" type="button" onClick={() => setTab('attention')}
                     title={t('head.attentionHint')}>
-                    {(selectedWorkflow.attention?.open ?? 0) === 1 ? t('head.attentionOne') : t('head.attention', { count: selectedWorkflow.attention?.open ?? 0 })}
+                    {waitingOnYou === 1 ? t('head.attentionOne') : t('head.attention', { count: waitingOnYou })}
                   </Button>
                 )}
                 <Badge tone="plain">{t('studio.rev', { rev: selectedWorkflow.head?.revision ?? 0 })}</Badge>
@@ -539,7 +541,7 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
                     : t2 === 'agents'
                       ? t('tab.agents')
                       : t2 === 'attention'
-                        ? t('tab.attention', { count: status.data?.attention_totals.open ?? 0 })
+                        ? t('tab.attention', { count: (status.data?.attention_totals.open ?? 0) + (status.data?.attention_totals.questions ?? 0) })
                         : t2 === 'settings'
                           ? t('tab.settings')
                           : t('tab.sessions')}

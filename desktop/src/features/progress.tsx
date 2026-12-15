@@ -38,9 +38,10 @@ export function ProgressCard({ api, workflowId, detail, lifecycle, onSelectNode,
     assignee: r.assignee ?? null, ready: ready.has(r.id) }))
   const items: AttentionItem[] = open.data?.items ?? []
   const actions = nextActions({ attention: items.map((i) => ({ id: i.id, node_id: i.node_id ?? null,
-    cause_class: String(i.cause_class), problem: String(i.problem) })), lifecycle, rows })
+    cause_class: String(i.cause_class), problem: String(i.problem) })),
+    questions: (open.data?.questions ?? []).map((q) => ({ node_id: q.node_id, step_title: q.step_title })), lifecycle, rows })
   const go = (a: NextAction): void => {
-    if (a.attentionId !== undefined) onOpenAttention()
+    if (a.attentionId !== undefined || a.openAttention) onOpenAttention()
     else if (a.nodeId) onSelectNode(a.nodeId)
   }
   return (

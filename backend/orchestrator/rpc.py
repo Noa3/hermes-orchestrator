@@ -219,10 +219,18 @@ def handoff_handler(params: dict[str, Any] | None = None, *, session_id: str | N
 def attention_reply_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
                             **_kw: Any) -> dict[str, Any]:
     params = params or {}
+    if params.get("attention_id") is None and _str(params, "workflow_id") and _str(params, "node_id"):
+        # A worker's question the board shows and no item records yet (views.attention "questions", M102-13).
+        if params.get("confirmed") is not True:
+            return {"ok": False, "error": "explicit confirmation required"}
+        return actions_mod.answer_question(
+            _str(params, "workflow_id"), _str(params, "node_id"),
+            origin=Origin.ui(rpc=RPC_ATTENTION_REPLY, confirmed=True, session_id=session_id),
+            text=_str(params, "text"))
     try:
         attention_id = int(params.get("attention_id"))
     except (TypeError, ValueError):
-        return {"ok": False, "error": "attention_id is required and must be an integer"}
+        return {"ok": False, "error": "attention_id (or workflow_id and node_id of a worker's question) is required"}
     if params.get("confirmed") is not True or type(params.get("resolve", True)) is not bool:
         return {"ok": False, "error": "explicit confirmation and boolean resolve required"}
     return actions_mod.reply_attention(

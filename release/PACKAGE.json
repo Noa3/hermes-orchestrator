@@ -17,7 +17,7 @@
     },
     {
       "path": "orchestrator/actions.py",
-      "sha256": "0a1cabc0a38a2530d34a1bff9f27d555bddab93b86b294b726fdd1b081b2d5ef"
+      "sha256": "7d5c56073d83a57057e62612264a06838648aab906c8d13ce5467af664300cc7"
     },
     {
       "path": "orchestrator/advisor.py",
@@ -97,7 +97,7 @@
     },
     {
       "path": "orchestrator/rpc.py",
-      "sha256": "05aad6fcd7783b56413fb674acd06b27fdba6f0fe960ed32f11a2d5b4b47412f"
+      "sha256": "fc5276ff17a4805d44e5ecc2d8188b42c7e073c9a72976c5479d5407168eb103"
     },
     {
       "path": "orchestrator/settings.py",
@@ -129,7 +129,7 @@
     },
     {
       "path": "orchestrator/views.py",
-      "sha256": "cc0dae7f9fb0c6841921353417607b98a718addb8348a3fe6859555947f2f619"
+      "sha256": "dc5e5254ced32462810c5e7f912caa97eff6c0593f979d214cfbaace562edbc8"
     },
     {
       "path": "orchestrator/worker_trail.py",
@@ -149,7 +149,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "71a3c5536a45b5db1562c5dd7b4b1b7bc17ec601bc993db889e0b4092f4fcb1d"
+      "sha256": "194aa66811894cee78a6fbb799343c0e1792aad7ccd1c556ac601f61221ee813"
     }
   ]
 }

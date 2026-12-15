@@ -51,6 +51,8 @@ reason: there is no `orchestrator_set_pause`. Accepting work is page-only too: t
 check. A verdict is stored as what it is, a person's statement about one revision, never as a verification this
 plugin ran (`tests/test_acceptance.py`).
 
+**A worker's question is released by a person only.** When a worker stops its card as `needs_input`, Hermes keeps it blocked until a human unblocks it. Since 1.0.2 a person's confirmed answer in Needs Attention posts the comment *and* lets the card continue; an agent's answer through `orchestrator_attention_reply` stays a comment and the card keeps waiting, so an agent cannot answer a question meant for a person and set the work going again (`tests/test_worker_questions.py`).
+
 **Which agent is calling decides how far it may reach** (`tests/test_agent_scope.py`). Five kinds of caller reach
 the plugin, and only the page's door can confirm anything:
 

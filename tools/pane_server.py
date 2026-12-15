@@ -156,7 +156,7 @@ class Board:
             return json.dumps({"error": f"could not unblock {args.get('task_id')} (not blocked or unknown)"})
         return json.dumps({"ok": True, "task_id": args.get("task_id")})
 
-    def move(self, task_id: str, status: str) -> bool:
+    def move(self, task_id: str, status: str, block_kind: str | None = None) -> bool:
         """Move a card as Hermes would: ``running`` claims a new attempt whose worker session is admitted at once,
         and leaving ``running`` ends it with the outcome the host records for that status."""
         now = int(time.time())
@@ -182,6 +182,8 @@ class Board:
                     t["_runs"][-1] = t["_run"]
                 if status == "done":
                     t["completed_at"] = now
+                # Hermes' block routing records which kind of stop it is; any other move clears it.
+                t["block_kind"] = block_kind if status == "blocked" else None
                 t["status"] = status
                 return True
         return False
@@ -374,7 +376,13 @@ class Handler(BaseHTTPRequestHandler):
                 DELAYS.pop(needle, None)
             return self._send(200, {"ok": True, "delays": DELAYS})
         if self.path == "/__board":
-            moved = BOARD.move(str(payload.get("task_id")), str(payload.get("status")))
+            moved = BOARD.move(str(payload.get("task_id")), str(payload.get("status")),
+                               block_kind=(str(payload["block_kind"]) if payload.get("block_kind") else None))
+            if moved and payload.get("status") == "blocked" and payload.get("reason"):
+                # What the worker's process does when it blocks: Hermes fires kanban_task_blocked with the reason.
+                from orchestrator import hooks as hooks_mod
+                hooks_mod.make_handler("kanban_task_blocked")(task_id=str(payload.get("task_id")), board="default",
+                                                              run_id=1, reason=str(payload["reason"]))
             return self._send(200 if moved else 404, {"ok": moved})
         return self._send(404, {"detail": "Not Found"})
 
