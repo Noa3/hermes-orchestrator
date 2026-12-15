@@ -341,7 +341,7 @@ brief's own § 26 and adjusts it to what actually exists:
 | **before 0.9** | Foundations the brief calls data-model decisions: AO.2 vocabulary, AO.6 `check_capacity` seam, AO.7 atomic reservations, AO.9 measured host delegation, AO.15 project brief, AO.31 host verification. | retro-fitting these later means touching every mutation; they are cheap now and expensive after |
 | **0.9** | Intelligent orchestration: AO.1/3/4/5 limits, AO.8 wait states, AO.10/11 provider health without burn, AO.12/13 orchestrator-core skill + progressive modules, AO.14/16/17/18 intake, environment, delegation contract, roles, AO.21–24 compact communication + context packs, AO.26/27 adaptive delegation and monitoring, HP.1–HP.13. | the feature wave the brief describes; depends on the 0.9 foundations |
 | **0.9.x** | Optimisation: AO.19/20 deterministic ops + batching, AO.25 token budget manager, AO.28 benchmark harness, HP.14 planning token discipline. | measured only after there is something to measure |
-| **1.0** | Production readiness: AO.30 security review, AT.1–AT.18, real desktop E2E, concurrency and crash tests, resource-limit proof, fallbacks, GUI, docs, installer/update (38.33, HP.15). | the gate; nothing is called production-ready before these pass |
+| **1.0** | **Re-scoped on 2026-12-15** — see *Release 1.0.0 — scope and work breakdown* below: the walkthrough a person takes, proven end to end, with real desktop E2E, concurrency and crash tests, docs and installer/update (38.33, HP.15). The AO rows that need host interfaces a plugin does not have moved to *after 1.0*. | the gate; nothing is called production-ready before these pass |
 | **after 1.0** | AO.29 learning from finished projects, advanced adaptive token optimisation, further skills. | needs a body of finished projects before it can learn from them |
 
 **Views (V.1–V.6), my recommendation — the user said he follows it:**
@@ -355,6 +355,44 @@ brief's own § 26 and adjusts it to what actually exists:
   width. Two full columns beside a navigator leave no room for a timeline.
 - Order: V.1 (exists) → V.4 internal board (same nodes, grouped — cheap) → V.2 breakdown (needs HP.1/HP.6)
   → V.3 timeline (needs HP.8). A timeline before estimates exist would print dates nobody computed.
+
+## Release 1.0.0 — scope and work breakdown (decided 2026-12-15)
+
+**What 1.0.0 promises** (the iteration brief's § 21 Definition of Done, plus Noa3's mockup of the next screen): a
+person gives the orchestrator bot a task from the Orchestrator tab, the bot plans it into checkable steps, the
+steps run on Hermes' Kanban across several bots, and the person can see — without a terminal, SQLite or hunting
+through sessions — what was planned, what runs now and who does it, why something waits, what went wrong and
+what the orchestrator did about it, when a decision is needed, how far the work really is, and whether the end
+result was checked. Hermes Kanban stays the only scheduler (ARCHITECTURE.md § 9).
+
+**What 1.0.0 does not promise**, and why (each stays a numbered row in REQUIREMENTS.md, moved to *after 1.0*):
+
+| Row | Why not in 1.0 |
+| --- | --- |
+| 38.7/38.8/AO.10/AO.11 provider health, model router | Hermes owns provider choice and fallbacks; a plugin has no read of quotas or auth state to build on, and a router of our own would be a second one |
+| AO.3–AO.7 subagent and credential-pool limits | needs a measured view of Hermes' delegation and credential pools (AO.9/AO.31) that the plugin API does not expose today |
+| A4/AO.25 token and cost budgets | no token or cost telemetry reaches a plugin; declared budgets stay labelled *declared, not metered* |
+| AO.21–AO.24 compact communication, context packs | changes how agents talk, needs the benchmark harness (AO.28) to prove it does not cost quality |
+| 39.1 worktrees, 39.3 learning selection, 39.5/39.6 escalation and alternatives, 38.22 knowledge store | each is a subsystem; none is needed for the walkthrough above |
+| HP.8 estimates and a Gantt of the future | no estimates exist that are not invented; the 1.0 timeline shows measured times only |
+| 38.3 execution modes without Kanban | an ADR first; Kanban is the scheduler 1.0 is built on |
+
+**Work breakdown** (status kept here as it changes; *done* means tested and in a commit):
+
+| # | Package | Acceptance | Status |
+| --- | --- | --- | --- |
+| R1 | Correctness leftovers | A15: a card Hermes force-tripped reads as failed with its reason; `retry_step` and the advisor treat it like a parked card | open |
+| R2 | Plan steps a person can read | a step carries `phase`, a plain `summary`, `acceptance` criteria and an `expected_result` (all optional, stored only when given, so old plans hash the same); the planning brief asks for them; the validator checks their shape | open |
+| R3 | Project plan as phases | the right column groups steps by phase, numbered (1, 1.1 …), with done/running/waiting marks and progress per phase and in total | open |
+| R4 | Canvas like the mockup | the orchestrator bot as the plan's first node (real: the planning session's state); step cards show bot, state, what the worker does now (real tool calls only), why a blocked card waits; review and recovery edges drawn apart | open |
+| R5 | Inspector like the mockup | task, bot, **why this bot** (who chose it, its role, the allowed list), summary and acceptance, live activity with times, *Open live session*, **Send instruction** (a comment on the card) | open |
+| R6 | Timeline and next action | measured times per step from the board (nothing for steps that did not run, no forecast); *Next action* derived from open items, the lifecycle and the steps that can run next | open |
+| R7 | Header like the mockup | project · plan title, lifecycle state, autonomy mode, an *N need attention* pill that opens the list | open |
+| R8 | Needs Attention answers § 12 | each item says which steps wait on it and what happens after the answer, beside problem, cause, what was tried, options and recommendation | open |
+| R9 | Acceptance and closing report | a person records the verdict on the end result (accepted, or changes needed with a note) — a human statement, labelled so; completing shows a report built from records: goal, steps and who did them, times, recoveries, open items, verdict (A17, HP.15) | open |
+| R10 | Limits a person can set | the autonomy panel edits the per-plan limits that are enforced (parallel cards, automatic retries per step, recoveries per plan), validated on the server | open |
+| R11 | Release hygiene | no personal hosts, ports or paths in shipped files or tool defaults; README install and first steps for a stranger; LICENSE/notices; docs agree with the code | open |
+| R12 | Release proof | all gates, harness, the five E2E specs, the real-model E2E (local Strata), clean Ubuntu VM and Windows 11 checks on the 1.0.0 package; version 1.0.0, tag, push, merge to main, installed in alpha | open |
 
 ## Working rules
 
