@@ -241,6 +241,42 @@ function sandboxProcesses(root: string): number[] {
   return found
 }
 
+/** What a worker wrote under `name`, read from where Hermes keeps it, not from the file system.
+ *  A card's scratch workspace is deleted when the card completes (hermes_cli/kanban_db.py complete_task →
+ *  _cleanup_workspace), so a NOTE.md the worker wrote and checked is gone by the time a test looks for it. What
+ *  stays is the worker's own session record: every `write_file` call with its path and content, and the tool's
+ *  answer (`verified`, the resolved path). Files still on disk count too. Read-only (`mode=ro`). */
+export function workerWrites(root: string, name: string): Array<{ path: string; content: string; verified: boolean; where: string }> {
+  const script = String.raw`
+import json, os, sqlite3, sys
+root, name = sys.argv[1], sys.argv[2]
+out = []
+files = [os.path.join(d, f) for d, _dirs, names in os.walk(root) if '/node_modules' not in d for f in names]  # glob skips .hermes
+for db in [f for f in files if os.path.basename(f) == 'state.db']:
+    try:
+        con = sqlite3.connect('file:' + db + '?mode=ro', uri=True)
+        rows = con.execute("SELECT tool_calls FROM messages WHERE tool_calls LIKE '%write_file%'").fetchall()
+        answers = [r[0] or '' for r in con.execute("SELECT content FROM messages WHERE tool_name = 'write_file'")]
+    except Exception:
+        continue
+    for (calls,) in rows:
+        for call in json.loads(calls or '[]'):
+            fn = call.get('function') or {}
+            if fn.get('name') != 'write_file':
+                continue
+            args = json.loads(fn.get('arguments') or '{}')
+            path = str(args.get('path') or '')
+            if os.path.basename(path) == name:
+                ok = any('"verified": true' in a and path in a for a in answers)
+                out.append({'path': path, 'content': str(args.get('content') or ''), 'verified': ok, 'where': db})
+for found in [f for f in files if os.path.basename(f) == name]:
+    if True:
+        out.append({'path': found, 'content': open(found, encoding='utf-8').read(), 'verified': True, 'where': 'disk'})
+print(json.dumps(out))
+`
+  return JSON.parse(execFileSync('python3', ['-c', script, root, name], { encoding: 'utf8' }))
+}
+
 export async function shot(page: any, name: string): Promise<void> {
   await page.screenshot({ path: path.join(OUT, `${name}.png`) })
 }

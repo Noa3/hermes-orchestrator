@@ -822,6 +822,34 @@ async function scenario(page, base, seeded) {
     return `why: ${why.replace(/\s+/g, ' ').slice(0, 80)} · ${criteria.length} criteria · times in the activity · one kanban_comment on ${card}`
   })
 
+  await attempt('the dry run holds back what "Cards at once" does not allow, and says so', async () => {
+    // Three steps that could all run together, and a limit of one: a start makes one card and the dry run says
+    // which two wait (MASTER_ROADMAP M102-5; tests/test_cards_at_once.py proves the start itself).
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const plan = { nodes: ['a', 'b', 'c'].map((id) => ({ id, type: 'task', title: `Part ${id.toUpperCase()}`, assignee: 'runa' }))
+      .concat([{ id: 'end', type: 'terminal', title: 'Done' }]),
+      edges: ['a', 'b', 'c'].map((id) => ({ source: id, target: 'end' })) }
+    const defined = await rpc('define_workflow', { key: 'cards-at-once', title: 'Three parts', graph: plan, confirmed: true })
+    if (!defined?.ok) throw new Error(`define: ${JSON.stringify(defined).slice(0, 200)}`)
+    const wid = defined.workflow_id
+    const limited = await rpc('policy_set', { workflow_id: wid, mode: 'assisted', limits: { max_parallel_tasks: 1 }, confirmed: true })
+    if (!limited?.ok) throw new Error(`policy: ${JSON.stringify(limited).slice(0, 200)}`)
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
+    await chooseWorkflow(wid)
+    await page.click(byText('button', 'Probelauf'))
+    await page.click(byText('button', 'Probelauf anzeigen'))
+    await page.waitFor(`!!document.querySelector('[data-dry-held]')`, 10000)
+    const held = await page.js(`document.querySelector('[data-dry-held]').textContent`)
+    if (!held.includes('Karten gleichzeitig (1)') || !held.includes('Part B') || !held.includes('Part C') || held.includes('Part A'))
+      throw new Error(`held line: ${held}`)
+    await page.shot('dry-run-held-de.png')
+    await chooseWorkflow(seeded.workflow_id)
+    return held.replace(/\s+/g, ' ').slice(0, 140)
+  })
+
   await attempt('the timeline draws what ran (measured, up to now) and the next action points at one thing to do', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))

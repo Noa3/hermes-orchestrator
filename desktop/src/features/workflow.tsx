@@ -186,7 +186,7 @@ export function CreateWorkflowForm({ api, onReload, onClose }: {
 
 /** Codes the dry run reports that the pane can phrase itself; anything else is shown as the backend said
  *  it (a validator rule's own sentence is data, not wording this pane owns). */
-export const DRY_BLOCKERS = ['paused', 'no_board', 'policy', 'nothing_to_create'] as const
+export const DRY_BLOCKERS = ['paused', 'no_board', 'policy', 'nothing_to_create', 'cards_at_once'] as const
 
 export const DRY_RISKS = ['unassigned', 'unknown_assignee', 'paused', 'no_board', 'agent_may_start', 'no_spend_cap'] as const
 
@@ -262,6 +262,15 @@ export function DryRunCard({ api, workflowId }: { api: Api; workflowId: string |
               attempts: data.resources.worst_case_attempts,
             })}
           </div>
+          {data.resources.held_by_limit > 0 && (
+            <div style={S.cardBody} data-dry-held>
+              {t('dry.held', {
+                count: data.resources.held_by_limit,
+                cap: data.resources.cards_at_once ?? '—',
+                nodes: names(data.tasks.filter((r) => r.held_by_limit).map((r) => r.node_id)),
+              })}
+            </div>
+          )}
 
           <div style={{ ...S.cardBody, borderTop: LINE }}>
             <div style={S.subhead}>{t('dry.wavesHead')}</div>

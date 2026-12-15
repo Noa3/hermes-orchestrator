@@ -11,7 +11,7 @@
  * enough for a real model to store a VALID plan through this plugin, and that a real worker closes the card the
  * plan produced. What it does not prove: that the plan is a good plan.
  */
-import { createRig, confirmAndSend, expect, openOrchestrator, shot, test } from './rig.ts'
+import { createRig, confirmAndSend, expect, openOrchestrator, shot, test, workerWrites } from './rig.ts'
 
 const URL = process.env.ORCH_E2E_REAL_MODEL_URL ?? ''
 const MODEL = process.env.ORCH_E2E_REAL_MODEL ?? ''
@@ -112,15 +112,15 @@ test('real-model: a real agent plans the project and a real worker closes its ta
     expect(status, 'the real worker did not close the card').toMatch(/^(done|review)$/)
     expect(seen.some((t) => /now: |recent: /.test(t)), `no tool call of the running worker was shown: ${JSON.stringify(seen)}`)
       .toBe(true)
-    expect(cards.some((c) => /running \d+ (s|min) · (?!beat )[a-z_]+/.test(c)), `the card never showed a tool call: ${JSON.stringify(cards)}`)
+    // Since the canvas follows the mockup (1.0.0 R7) the call sits in the card's activity box ("toolcall: write_file ✓").
+    expect(cards.some((c) => /toolcall: [a-z_]+/.test(c)), `the card never showed a tool call: ${JSON.stringify(cards)}`)
       .toBe(true)
     console.log(`card after the worker: ${r.boardCards().map((c) => `${c.id} ${c.status}`).join(', ')}`)
-    const { execFileSync: run } = await import('node:child_process')
-    const notes = run('find', [r.sandbox.root, '-name', 'NOTE.md', '-not', '-path', '*/node_modules/*'],
-      { encoding: 'utf8' }).trim().split('\n').filter(Boolean)
-    const fs = await import('node:fs')
-    for (const note of notes) console.log(`NOTE.md: ${note}: ${JSON.stringify(fs.readFileSync(note, 'utf8'))}`)
-    expect(notes.length, 'the worker wrote NOTE.md').toBeGreaterThan(0)
+    // The card's scratch workspace is gone once it completes; the worker's own record of the write stays.
+    const notes = workerWrites(r.sandbox.root, 'NOTE.md')
+    for (const note of notes) console.log(`NOTE.md: ${note.path} (${note.where}): ${JSON.stringify(note.content)}`)
+    expect(notes.some((n) => n.verified && n.content.trim() === 'hello from the orchestrator'),
+      `the worker wrote NOTE.md with the line asked for: ${JSON.stringify(notes)}`).toBe(true)
     await page().locator('[data-head-reload]').click()
     await shot(page(), 'real-02-worked')
   })

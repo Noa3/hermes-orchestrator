@@ -168,6 +168,46 @@ def _reachability_depth(graph: Graph) -> int:
     return max(depth.values(), default=0)
 
 
+def parallel_width(graph: Graph, node_ids: Iterable[str]) -> int:
+    """The most of ``node_ids`` that can ever run at the same time (*Cards at once*, MASTER_ROADMAP M102-5).
+
+    A step runs only once every step it waits on — through any path, control nodes included — has finished, so
+    two steps can run together only if neither reaches the other. The answer is the largest such set: by
+    Dilworth's theorem, the number of steps minus a maximum matching of "reaches" between them. Plans are small
+    (V5: 60 nodes), so plain augmenting paths are enough; the validator has already refused cycles.
+    """
+    ids = list(dict.fromkeys(str(n) for n in node_ids))
+    adj = _adjacency(graph)
+    reach: dict[str, set[str]] = {}
+    for start in ids:
+        seen: set[str] = set()
+        stack = list(adj.get(start, ()))
+        while stack:
+            cur = stack.pop()
+            if cur not in seen:
+                seen.add(cur)
+                stack.extend(adj.get(cur, ()))
+        reach[start] = seen
+    match: dict[str, str] = {}
+
+    def augment(u: str, tried: set[str]) -> bool:
+        for v in ids:
+            if v in reach[u] and v not in tried:
+                tried.add(v)
+                if v not in match or augment(match[v], tried):
+                    match[v] = u
+                    return True
+        return False
+
+    return len(ids) - sum(1 for u in ids if augment(u, set()))
+
+
+def held_by_parallel_limit(width: int, cap: int) -> str:
+    """Why a start left a step without a card: the words the start and its dry run both give."""
+    return (f"Cards at once is {cap}: with this card, {width} of the plan's unfinished cards could run at the same "
+            f"time, so it was not created; start it again when one of them has finished")
+
+
 def probe_assignees(registry: Mapping[str, Any] | None) -> set[str] | None:
     """The assignee names a Registry probe actually knows, or ``None`` when it knows nothing.
 

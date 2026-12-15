@@ -145,6 +145,24 @@ def simulate(workflow_id: str) -> dict[str, Any]:
     except Exception as exc:
         gaps.append(f"observed task states could not be read ({type(exc).__name__})")
 
+    # Cards at once, decided the way a start decides it (actions.create_tasks): in flow order, a card is made only
+    # while the plan's unfinished cards, it included, cannot run more at once than the limit allows.
+    held: dict[str, str] = {}
+    cap = limits.max_parallel_tasks
+    if cap is not None:
+        out_now = [n for n in bindings if with_state.get(n) not in ("done", "cancelled")]
+        for node in tasks:
+            if node.id in bindings or effective_assignee(node)[0] is None:
+                continue
+            if any(a in held for a in graph.task_ancestors(node.id)):
+                held[node.id] = "waits on a step that is held back by Cards at once"
+                continue
+            width = validate_mod.parallel_width(graph, [*out_now, node.id])
+            if width > cap:
+                held[node.id] = validate_mod.held_by_parallel_limit(width, cap)
+            else:
+                out_now.append(node.id)
+
     task_rows: list[dict[str, Any]] = []
     for node in tasks:
         assignee, source = effective_assignee(node)
@@ -159,7 +177,8 @@ def simulate(workflow_id: str) -> dict[str, Any]:
             "assignee_known": (assignee in known) if (assignee and known is not None) else None,
             "existing_task": bindings.get(node.id),
             "observed_state": with_state.get(node.id),
-            "would_create": node.id not in bindings and assignee is not None,
+            "would_create": node.id not in bindings and assignee is not None and node.id not in held,
+            "held_by_limit": held.get(node.id),
             "max_automatic_retries": min(int(node.max_automatic_retries or 0), limits.max_automatic_retries),
         })
 
@@ -290,13 +309,16 @@ def simulate(workflow_id: str) -> dict[str, Any]:
     if not permissions["you"]["click_suffices"]:
         blocked_by.append("policy")
     if creatable == 0:
-        blocked_by.append("nothing_to_create")
+        # Every step left either exists, has nobody to do it, or waits for a place under Cards at once.
+        blocked_by.append("cards_at_once" if held else "nothing_to_create")
     start = {"possible": not blocked_by, "blocked_by": blocked_by}
     resources = {
         "task_nodes": len(tasks),
         "would_create": creatable,
         "already_created": sum(1 for r in task_rows if r["existing_task"]),
         "skipped_unassigned": len(unassigned),
+        "held_by_limit": len(held),
+        "cards_at_once": cap,
         "sequential_steps": len(longest),
         "max_parallel": max((w["runs_at_once"] for w in waves), default=0),
         "worst_case_attempts": creatable + retry_budget,

@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, openOrchestrator, shot, test } from './rig.ts'
+import { confirmAndSend, createRig, expect, openOrchestrator, shot, test, workerWrites } from './rig.ts'
 
 const URL = process.env.ORCH_E2E_REAL_MODEL_URL ?? ''
 const MODEL = process.env.ORCH_E2E_REAL_MODEL ?? ''
@@ -97,10 +97,11 @@ test('real-autonomous: a real agent plans AND starts the project on its own, and
     const cards = r.boardCards()
     expect(cards.length, 'the agent never started its plan (no card on the board)').toBeGreaterThan(0)
     expect(cards.every((c) => c.status === 'done' || c.status === 'review'), `the worker did not finish: ${state}`).toBe(true)
-    const notes = execFileSync('find', [r.sandbox.root, '-name', 'NOTE.md', '-not', '-path', '*/node_modules/*'],
-      { encoding: 'utf8' }).trim().split('\n').filter(Boolean)
-    for (const note of notes) console.log(`NOTE.md: ${note}: ${JSON.stringify(fs.readFileSync(note, 'utf8'))}`)
-    expect(notes.length, 'the worker wrote NOTE.md').toBeGreaterThan(0)
+    // The card's scratch workspace is gone once it completes; the worker's own record of the write stays.
+    const notes = workerWrites(r.sandbox.root, 'NOTE.md')
+    for (const note of notes) console.log(`NOTE.md: ${note.path} (${note.where}): ${JSON.stringify(note.content)}`)
+    expect(notes.some((n) => n.verified && n.content.trim() === 'hello from the orchestrator'),
+      `the worker wrote NOTE.md with the line asked for: ${JSON.stringify(notes)}`).toBe(true)
     await page().getByRole('tab', { name: 'Workflow' }).click()
     await page().locator('[data-head-reload]').click()
     await shot(page(), 'real-auto-02-built')

@@ -23,6 +23,20 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   writes. It now reads the board (`reconcile.board_projection`, read-only) (`tests/test_dry_run.py`, red first). No
   other function shadows a module-level import (checked over the whole backend).
 
+* **"Cards at once" did not hold.** The limit a person sets in Autonomy was checked by nobody at the start: at a
+  limit of one, one confirmed click on a plan with three independent steps made three cards, Hermes ran all three,
+  and the advisor reported the breach afterwards — while the dry run promised "up to 1 at once". A start now makes
+  cards, in flow order, only while no more of the plan's unfinished cards could run at the same time than the limit
+  allows (the largest set of them with no dependency between them); the rest are listed as held, with the reason,
+  and start on a later click once a card has finished. A chain is still created whole — its cards never run
+  together. The check is repeated inside the node's reservation, so two starts at once cannot both take the last
+  place (two real processes, red first). The dry run shows the held steps (new line, all nine languages) and the
+  limit's hint now says what it does. Not covered: a limit across several plans.
+* **The real-model end-to-end specs looked for things that had moved.** They pressed a *New project* button the
+  orchestrator choice no longer shows, expected the card's old tool-call wording, and searched the disk for the
+  worker's file after Hermes had deleted the card's scratch workspace on completion (`kanban_db.complete_task` →
+  `_cleanup_workspace`). They now follow the main spec, read the activity box, and take the write from the
+  worker's own session record (path, content, Hermes' `verified`).
 * **Validating a started plan called it invalid.** Rule V8 ("nothing may depend on a node already done") ran on
   the current revision, where a finished first step is simply progress, so *Validate* reported an error for every
   plan a sweep had seen past its first step. V8 now reads the board and only warns where a step waits on one that

@@ -538,9 +538,12 @@ def _next_generation(base: str, limit: int = 1000) -> str:
     return op
 
 
-def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[str, Any] | None
-           ) -> dict[str, Any]:
+def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[str, Any] | None,
+           admit: Callable[[Any], dict[str, Any] | None] | None = None) -> dict[str, Any]:
     """Claim the idempotency key, and for creates write the intent row in the same transaction.
+
+    ``admit(conn)`` is a check that must hold together with the reservation (Cards at once): it runs inside the
+    same write transaction and returns a refusal, or ``None``.
 
     Returns ``{"ok": True, "replay": …}`` when the mutation must not be attempted again, or
     ``{"ok": False, "kind": …, "reason": …}`` when something else owns the key.
@@ -556,6 +559,9 @@ def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[
             held = _node_reservation(conn, str(intent["workflow_id"]), str(intent["node_id"]))
             if held is not None:
                 return held
+            refused = admit(conn) if admit else None
+            if refused is not None:
+                return refused
         try:
             begun = idempotency.begin(conn, op_id=op, caller=caller, request=request)
         except idempotency.ConflictError as exc:
@@ -1705,6 +1711,18 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
     created: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     notes: list[str] = []  # facts the person should know about cards that were made (V15 with one bot)
+    # Cards at once (max_parallel_tasks): a card is made only while the plan's unfinished cards, it included,
+    # cannot run more at the same time than the limit allows (validate.parallel_width). Finished means what the
+    # board says now; a card whose state cannot be read counts as unfinished.
+    cap = policy_mod.Limits.from_json(ctx["limits"]).max_parallel_tasks
+    finished: set[str] = set()
+    if bindings and cap is not None:
+        with db_mod.db() as conn:
+            live_rows, live = reconcile_mod.board_projection(conn, workflow_id)
+        finished = {str(r["node_id"]) for r in live_rows if r.get("derived_state") in ("done", "cancelled")}
+        if live.get("gaps"):
+            gaps.append("Cards at once: the board could not be read just now, so every existing card of this plan "
+                        "counts as unfinished")
     for node in selected:
         # Named through the control nodes, because a merge has no card of its own to wait on.
         ancestors = graph.task_ancestors(node.id)
@@ -1777,6 +1795,13 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                             "policy": node_decision.to_dict()})
             continue
 
+        if cap is not None:
+            width = validate_mod.parallel_width(graph, [*(n for n in bindings if n not in finished), node.id])
+            if width > cap:
+                skipped.append({"node_id": node.id, "assignee": assignee, "limit": "max_parallel_tasks",
+                                "reason": validate_mod.held_by_parallel_limit(width, cap)})
+                continue
+
         op = (f"{op_id}:{node.id}" if op_id else
               idempotency.derive_op_id("create", workflow_id, str(ctx["head_revision"]), node.id,
                                        assignee))[:128]
@@ -1786,13 +1811,33 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
         # Read before the claim: our own claim writes a 'planned' intent for this op, which must not be
         # mistaken for somebody else's unfinished attempt.
         earlier = _earlier_unknown_attempts(workflow_id, node.id)
+
+        def within_cards_at_once(conn, node_id: str = node.id) -> dict[str, Any] | None:
+            # Again inside the reservation's transaction: what another process bound or holds in flight since
+            # the check above counts too, so two starts of different steps cannot both take the last place.
+            if cap is None:
+                return None
+            bound = {str(r["node_id"]) for r in conn.execute(
+                "SELECT node_id FROM node_task_binding WHERE workflow_id = ?", (workflow_id,))}
+            flying = {str(r["node_id"]) for r in conn.execute(
+                "SELECT i.node_id, k.created_at FROM node_task_intent i JOIN idempotency_key k ON k.op_id = i.op_id"
+                " WHERE i.workflow_id = ? AND i.status = 'planned' AND k.state = 'started'", (workflow_id,))
+                      if not _stale(r["created_at"], RESERVATION_LEASE_S)}
+            width = validate_mod.parallel_width(graph, [*((bound | flying) - finished - {node_id}), node_id])
+            if width > cap:
+                return {"ok": False, "kind": "cards_at_once", "limit": "max_parallel_tasks",
+                        "reason": validate_mod.held_by_parallel_limit(width, cap)}
+            return None
+
         claim = _claim(op, caller=origin.caller, request=request,
                        intent={"workflow_id": workflow_id, "node_id": node.id,
-                               "title": node.title[:200], "marker": marker})
+                               "title": node.title[:200], "marker": marker},
+                       admit=within_cards_at_once)
         if not claim.get("ok"):
             if claim.get("kind") == "bound":
                 bindings[node.id] = str(claim["task_id"])
-            skipped.append({"node_id": node.id, "reason": claim["reason"], "kind": claim["kind"]})
+            skipped.append({"node_id": node.id, "reason": claim["reason"], "kind": claim["kind"],
+                            **({"limit": claim["limit"]} if claim.get("limit") else {})})
             continue
         if claim.get("replay") is not None:
             replay = claim["replay"]

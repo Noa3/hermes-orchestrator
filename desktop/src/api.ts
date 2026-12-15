@@ -635,6 +635,8 @@ export type DryRunPayload = {
     existing_task: string | null
     observed_state: string | null
     would_create: boolean
+    /** Why a start would leave this step without a card for now (Cards at once), or null. */
+    held_by_limit: string | null
     max_automatic_retries: number
   }>
   waves: Array<{ wave: number; node_ids: string[]; width: number; runs_at_once: number }>
@@ -668,6 +670,9 @@ export type DryRunPayload = {
     would_create: number
     already_created: number
     skipped_unassigned: number
+    /** Steps a start would hold back so no more than `cards_at_once` of the plan's cards can run together. */
+    held_by_limit: number
+    cards_at_once: number | null
     sequential_steps: number
     max_parallel: number
     worst_case_attempts: number
