@@ -50,6 +50,13 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **Check, repair, clean updates and uninstall in `install.sh`.** `--check` compares every installed file with
+  the checkout and names what is missing or differs (exit 1); a re-run repairs it. An install now records what it
+  wrote (`.orchestrator-install.json` in the plugin folder), so an update removes exactly the files the new version
+  no longer ships — an install from before this one gets its leftovers named, never deleted. `--uninstall` removes
+  the plugin's files and caches, keeps the data unless `--purge-data`, keeps the app-wide tab while another bot
+  still has the backend, changes no Hermes configuration and prints what is left to do (disable, reload, the
+  advisor routine); `--dry-run` shows the list first (`tests/test_install_lifecycle.py`, 10 cases, red first).
 * **Proof that the plugin leaves Hermes alone and spends nothing on its own** (`tests/test_host_untouched.py`):
   every RPC door and every read run once against a Hermes home seeded with SOUL.md, config.yaml, .env, memories,
   skills, a profile and cron jobs — the home is byte-identical afterwards, and no door opened a network connection,

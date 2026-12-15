@@ -154,6 +154,23 @@ the gateway writes; the newest five are kept). To restore one: stop that bot's g
 `data.db` in the data directory, delete `data.db-wal` and `data.db-shm` beside it if they exist, and start the
 gateway again. A single project travels as a file instead: *Projects ▸ More … ▸ Export*.
 
+### Update, repair, uninstall
+
+```bash
+git pull && npm --prefix desktop run build && ./install.sh --profile alpha   # update: removes files the new version dropped
+./install.sh --profile alpha --check                 # are the installed files what this checkout installs? exit 1 if not
+./install.sh --profile alpha                         # repairs a broken or incomplete install
+./install.sh --profile alpha --uninstall             # removes the plugin; plans, history and backups stay
+./install.sh --profile alpha --uninstall --purge-data   # removes the data too (add --dry-run to see the list first)
+```
+
+An install records what it wrote (`.orchestrator-install.json` in the plugin folder), so an update removes exactly
+the files the new version no longer ships; for an install made before 1.0.2 it names leftovers instead of deleting
+files it cannot prove are its own. Uninstall keeps the tab while another bot still has the backend, changes no
+Hermes configuration, and prints the rest: `hermes --profile alpha plugins disable hermes-orchestrator`, a reload,
+and — if you turned on the advisor schedule — deleting the routine `hermes-orchestrator-advisor`. A package
+install (`hermes plugins install …#release`) is removed with `hermes plugins remove hermes-orchestrator`.
+
 ## First steps
 
 `alpha` above stands for the bot you make the orchestrator; any profile name works.

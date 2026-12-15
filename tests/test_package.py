@@ -279,12 +279,15 @@ class ShippedFileSet(unittest.TestCase):
             real = subprocess.run(["bash", str(REPO / "install.sh")], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                   cwd=REPO, env=env)
             self.assertEqual(real.returncode, 0, real.stderr)
-            installed = sorted(p.relative_to(Path(home) / "plugins" / version.PLUGIN_ID).as_posix()
-                               for p in (Path(home) / "plugins" / version.PLUGIN_ID).rglob("*")
-                               if p.is_file())
+            plugin_dir = Path(home) / "plugins" / version.PLUGIN_ID
+            installed = sorted(p.relative_to(plugin_dir).as_posix() for p in plugin_dir.rglob("*") if p.is_file())
             declared = sorted(e["dest"] for e in
                               json.loads((REPO / "plugin-files.json").read_text(encoding="utf-8-sig"))["files"])
-            self.assertEqual(installed, declared)
+            # The installer's own record of what it wrote (for clean updates and --uninstall) is bookkeeping, not
+            # a shipped file — and it must name exactly the shipped set.
+            self.assertEqual(installed, sorted([*declared, ".orchestrator-install.json"]))
+            record = json.loads((plugin_dir / ".orchestrator-install.json").read_text(encoding="utf-8-sig"))
+            self.assertEqual(sorted(record["files"]), declared)
 
     def test_import_gate_passes(self):
         proc = subprocess.run([sys.executable, str(REPO / "tools" / "check_imports.py")],

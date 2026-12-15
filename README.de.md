@@ -166,6 +166,24 @@ die Sicherung über `data.db` im Datenordner kopieren, daneben liegende `data.db
 falls vorhanden, und das Gateway wieder starten. Ein einzelnes Projekt reist stattdessen als Datei:
 *Projekte ▸ Mehr … ▸ Exportieren*.
 
+### Aktualisieren, reparieren, deinstallieren
+
+```bash
+git pull && npm --prefix desktop run build && ./install.sh --profile alpha   # Update: entfernt, was die neue Version nicht mehr mitbringt
+./install.sh --profile alpha --check                 # entsprechen die installierten Dateien diesem Checkout? sonst Exit 1
+./install.sh --profile alpha                         # repariert eine kaputte oder unvollständige Installation
+./install.sh --profile alpha --uninstall             # entfernt das Plugin; Pläne, Verlauf und Backups bleiben
+./install.sh --profile alpha --uninstall --purge-data   # entfernt auch die Daten (mit --dry-run erst die Liste ansehen)
+```
+
+Eine Installation merkt sich, was sie geschrieben hat (`.orchestrator-install.json` im Plugin-Ordner); ein Update
+entfernt daher genau die Dateien, die die neue Version nicht mehr mitbringt. Bei einer Installation von vor 1.0.2
+nennt es übrig gebliebene Dateien, statt Dateien zu löschen, von denen es nicht weiß, ob sie ihm gehören. Die
+Deinstallation lässt den Tab stehen, solange ein anderer Bot das Backend noch hat, ändert keine Hermes-Konfiguration
+und nennt den Rest: `hermes --profile alpha plugins disable hermes-orchestrator`, ein Neuladen und — falls du den
+Advisor-Zeitplan eingeschaltet hast — das Löschen der Routine `hermes-orchestrator-advisor`. Eine Paket-Installation
+(`hermes plugins install …#release`) entfernst du mit `hermes plugins remove hermes-orchestrator`.
+
 ## Erste Schritte
 
 `alpha` oben steht für den Bot, den du zum Orchestrator machst; jeder Profilname geht.
