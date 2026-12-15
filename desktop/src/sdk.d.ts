@@ -290,6 +290,9 @@ declare module '@hermes/plugin-sdk' {
     /** Credential-free route descriptors, identity (connectionId, profile).
      *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:1254, sdk/profile-request.ts:117-139 */
     profileRoutes?(connectionId?: string): Promise<ProfileRoute[]>
+    /** Navigate the app router (a hash route such as a plugin page's path).
+     *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:578-590 (`navigate`) */
+    navigate?(path: string): void
     /** Hold a route's socket open across a session-scoped sequence; returns a once-only release.
      *  verified: ~/.hermes/hermes-agent/apps/desktop/src/sdk/index.ts:1296-1315 (`retainProfile`, #93602) */
     retainProfile?(route: ProfileRoute | string): Promise<() => void>

@@ -107,3 +107,32 @@ export function choosableProfiles(routes: ReadonlyArray<{ profile: string; mode:
   }
   return out
 }
+
+/** The storage key of the one-shot "continue with a new project" request. */
+export const START_FLOW_KEY = 'startFlow'
+const START_FLOW_TTL_MS = 10 * 60_000
+
+/** Choosing the orchestrator (Settings ▸ Plugins, or the tab's own settings) asks the tab to continue with a new
+ *  project in that bot: the tab opens on Projects with the "New project" form open. Stored, because the tab is a
+ *  different page that mounts after the choice; addressed to one bot, so another bot's tab ignores it. */
+export function requestStartFlow(storage: ChoiceStorage | null | undefined, profile: string, now: number = Date.now()): void {
+  storage?.set(START_FLOW_KEY, { flow: 'new-project', profile: profile.trim().toLowerCase(), at: now })
+}
+
+/** Whether the tab acting on `profile` should continue with a new project now. Taking it clears it, so it happens
+ *  once; a request older than ten minutes is dropped instead of surprising someone later. */
+export function takeStartFlow(storage: ChoiceStorage | null | undefined, profile: string, now: number = Date.now()): boolean {
+  if (!storage) return false
+  const raw = storage.get<unknown>(START_FLOW_KEY, null)
+  if (raw === null) return false
+  const flag = raw as { flow?: unknown; profile?: unknown; at?: unknown }
+  const valid = typeof flag === 'object' && flag.flow === 'new-project' && typeof flag.profile === 'string'
+    && typeof flag.at === 'number'
+  if (!valid || now - (flag.at as number) > START_FLOW_TTL_MS) {
+    storage.remove(START_FLOW_KEY)
+    return false
+  }
+  if (flag.profile !== profile.trim().toLowerCase()) return false
+  storage.remove(START_FLOW_KEY)
+  return true
+}

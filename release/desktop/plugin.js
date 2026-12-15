@@ -118,6 +118,8 @@ var NODE_H = 76;
 var COL_GAP = 56;
 var ROW_GAP = 18;
 var PAD = 16;
+var LAYER_GAP = 44;
+var SIDE_GAP = 24;
 var TITLE_MAX = 28;
 var CHIP_MAX = 16;
 var STATE_MAX = 24;
@@ -315,7 +317,7 @@ function computeDepths(nodes, edges) {
   }
   return { depths, cyclic };
 }
-function placeGraph(graph) {
+function placeGraph(graph, direction = "down") {
   const { nodes, cyclic: normalizeCyclic } = graph;
   if (nodes.length === 0) return { x: 0, y: 0, width: 0, height: 0, cyclic: normalizeCyclic, nodes: [] };
   const { depths, cyclic } = computeDepths(nodes, graph.edges);
@@ -336,6 +338,26 @@ function placeGraph(graph) {
     column.push(spot);
     if (depth > maxDepth) maxDepth = depth;
     placed.push(spot);
+  }
+  if (direction === "down") {
+    const widest = Math.max(...[...columns.values()].map((c) => c.length)) * (NODE_W + SIDE_GAP) - SIDE_GAP;
+    for (const [depth, row] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
+      const rowWidth = row.length * (NODE_W + SIDE_GAP) - SIDE_GAP;
+      const left = PAD + (widest - rowWidth) / 2;
+      const y = PAD + depth * (NODE_H + LAYER_GAP) + NODE_H / 2;
+      row.forEach((spot, i) => {
+        spot.x = left + i * (NODE_W + SIDE_GAP) + NODE_W / 2;
+        spot.y = y;
+      });
+    }
+    return {
+      x: 0,
+      y: 0,
+      width: PAD * 2 + widest,
+      height: PAD * 2 + (maxDepth + 1) * NODE_H + maxDepth * LAYER_GAP,
+      cyclic: isCyclic,
+      nodes: placed
+    };
   }
   const tallest = Math.max(...[...columns.values()].map((c) => c.length)) * (NODE_H + ROW_GAP) - ROW_GAP;
   for (const [depth, column] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
@@ -434,14 +456,26 @@ function projectionByNode(rows) {
   return map;
 }
 function GraphCanvas(props) {
-  const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = "fit", onScale, t, fill = false } = props;
+  const {
+    graph,
+    projection,
+    selectedId,
+    onSelectNode,
+    emptyReason,
+    activity,
+    zoom = "fit",
+    onScale,
+    t,
+    fill = false,
+    direction = "down"
+  } = props;
   const layout = useMemo(() => {
     if (!graph) return null;
     const normalized = normalizeGraph(graph);
-    const result2 = placeGraph(normalized);
+    const result2 = placeGraph(normalized, direction);
     if (result2.nodes.length === 0) return null;
     return { normalized, result: result2 };
-  }, [graph]);
+  }, [graph, direction]);
   const projectionRows = useMemo(() => projectionByNode(projection), [projection]);
   const edges = useMemo(
     () => layout ? buildRenderEdges(layout.result.nodes, layout.normalized.edges) : [],
@@ -823,6 +857,10 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "action.pauseFinished": "This plan is {status}: there is nothing left in it to pause",
+  "direction.label": "Flow {arrow}",
+  "direction.toRight": "The plan flows top to bottom — show it left to right",
+  "direction.toDown": "The plan flows left to right — show it top to bottom",
   "retry.what": "Hermes stopped trying card {task} after repeated failures. Trying again resets its failure counter, so the dispatcher gives it new attempts.",
   "retry.ack": "I understand this unblocks card {task} so step {node} is tried again; it counts against this plan’s recovery budget.",
   "replay.boardGap": "The board’s attempts could not be read ({gap}); this shows this plugin’s log only.",
@@ -1565,6 +1603,10 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "action.pauseFinished": "Dieser Plan ist {status}: darin gibt es nichts mehr anzuhalten",
+  "direction.label": "Richtung {arrow}",
+  "direction.toRight": "Der Plan läuft von oben nach unten — von links nach rechts zeigen",
+  "direction.toDown": "Der Plan läuft von links nach rechts — von oben nach unten zeigen",
   "retry.what": "Hermes hat Karte {task} nach wiederholten Fehlschlägen angehalten. Erneut versuchen setzt ihren Fehlerzähler zurück, der Dispatcher versucht es dann wieder.",
   "retry.ack": "Ich verstehe, dass dies Karte {task} entsperrt, damit Schritt {node} erneut versucht wird; das zählt gegen das Recovery-Budget dieses Plans.",
   "replay.boardGap": "Die Versuche auf dem Board ließen sich nicht lesen ({gap}); gezeigt wird nur das Protokoll dieses Plugins.",
@@ -2658,6 +2700,25 @@ function choosableProfiles(routes) {
   }
   return out;
 }
+var START_FLOW_KEY = "startFlow";
+var START_FLOW_TTL_MS = 10 * 6e4;
+function requestStartFlow(storage, profile, now = Date.now()) {
+  storage?.set(START_FLOW_KEY, { flow: "new-project", profile: profile.trim().toLowerCase(), at: now });
+}
+function takeStartFlow(storage, profile, now = Date.now()) {
+  if (!storage) return false;
+  const raw = storage.get(START_FLOW_KEY, null);
+  if (raw === null) return false;
+  const flag = raw;
+  const valid = typeof flag === "object" && flag.flow === "new-project" && typeof flag.profile === "string" && typeof flag.at === "number";
+  if (!valid || now - flag.at > START_FLOW_TTL_MS) {
+    storage.remove(START_FLOW_KEY);
+    return false;
+  }
+  if (flag.profile !== profile.trim().toLowerCase()) return false;
+  storage.remove(START_FLOW_KEY);
+  return true;
+}
 
 // src/studio.ts
 var WORK_TYPES = /* @__PURE__ */ new Set(["task", "review", "recovery"]);
@@ -3154,8 +3215,13 @@ async function scopedSequence(h, run) {
 
 // src/api.ts
 var choiceStore = makeChoiceStore(null);
+var boundStorage = null;
 var choiceListeners = /* @__PURE__ */ new Set();
+function pluginStorage() {
+  return boundStorage;
+}
 function bindChoiceStorage(storage) {
+  boundStorage = storage ?? null;
   choiceStore = makeChoiceStore(storage ?? null);
   choiceListeners.forEach((listener) => listener());
 }
@@ -3448,6 +3514,7 @@ var LOCAL_PLUGIN_ID = PLUGIN_ID;
 var LOCAL_PLUGIN_VERSION = VERSION;
 var PAGE_PATH = "/hermes-orchestrator";
 var SIDES_KEY = "studioSides";
+var DIRECTION_KEY = "graphDirection";
 var POLL_MS = 5e3;
 var LOG_WINDOW = 200;
 var LINE = `1px solid ${C.strokeFaint}`;
@@ -4065,7 +4132,7 @@ function Field({
     multiline ? /* @__PURE__ */ jsx2(Textarea, { size: "sm", rows: 3, value, placeholder, onChange: (e) => onChange(e.target.value) }) : /* @__PURE__ */ jsx2(Input, { size: "sm", type: "text", value, placeholder, onChange: (e) => onChange(e.target.value) })
   ] });
 }
-function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
+function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 }) {
   const t = useT();
   const [read, reload] = useResource(() => api.projects({ includeArchived: true }), [refreshKey]);
   const pulse = useSyncExternalStore(sessionPulse.subscribe, sessionPulse.snapshot);
@@ -4074,7 +4141,10 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }) {
   const [autoResult, setAutoResult] = useState2(null);
   const mutation = useMutation();
   const [ack, setAck] = useState2(false);
-  const [creating, setCreating] = useState2(false);
+  const [creating, setCreating] = useState2(createAsk > 0);
+  useEffect2(() => {
+    if (createAsk > 0) setCreating(true);
+  }, [createAsk]);
   const [name, setName] = useState2("");
   const [goal, setGoal] = useState2("");
   const [pending, setPending] = useState2(null);
@@ -5081,7 +5151,7 @@ function FirstStepsCard({ api, status, onGo }) {
       return /* @__PURE__ */ jsx2(Button, { variant: "outline", size: "xs", type: "button", onClick: () => onGo("settings"), children: t(`first.${step.key}.go`) });
     }
     if (step.key === "project" || step.key === "plan") {
-      return /* @__PURE__ */ jsx2(Button, { variant: "outline", size: "xs", type: "button", onClick: () => onGo("projects"), children: t(`first.${step.key}.go`) });
+      return /* @__PURE__ */ jsx2(Button, { variant: "outline", size: "xs", type: "button", onClick: () => onGo(step.key === "project" ? "new-project" : "projects"), children: t(`first.${step.key}.go`) });
     }
     return null;
   };
@@ -5234,7 +5304,19 @@ function RevisionsPanel({ api, workflowId, head, onClose }) {
     })
   ] });
 }
-function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }) {
+function CanvasCard({
+  api,
+  status,
+  workflowId,
+  detail,
+  reloadDetail,
+  report,
+  reloadReport,
+  nodeId,
+  onSelectNode,
+  direction = "down",
+  onDirection
+}) {
   const t = useT();
   const workflows = status.data?.workflows ?? [];
   const current = workflows.find((w) => w.workflow_id === workflowId) ?? null;
@@ -5337,6 +5419,18 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
             }
           )
         ] }),
+        hasGraph && view === "graph" && onDirection && /* @__PURE__ */ jsx2(
+          Button,
+          {
+            variant: "ghost",
+            size: "xs",
+            type: "button",
+            "aria-label": t(direction === "down" ? "direction.toRight" : "direction.toDown"),
+            title: t(direction === "down" ? "direction.toRight" : "direction.toDown"),
+            onClick: () => onDirection(direction === "down" ? "right" : "down"),
+            children: t("direction.label", { arrow: direction === "down" ? "↓" : "→" })
+          }
+        ),
         hasGraph && view === "graph" && /* @__PURE__ */ jsxs2("span", { role: "group", "aria-label": t("zoom.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
           /* @__PURE__ */ jsx2(
             Button,
@@ -5514,6 +5608,7 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
           GraphCanvas,
           {
             fill: fillMode,
+            direction,
             graph: toCanvasGraph(detail.data?.head_graph ?? null),
             projection: replayProjection ?? toCanvasProjection(detail.data?.projection ?? []),
             activity: replayProjection ? {} : nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps),
@@ -6771,7 +6866,11 @@ function OrchestratorChoiceCard() {
                   type: "button",
                   disabled: !ready,
                   title: ready ? void 0 : t("choice.needsBackend"),
-                  onClick: () => orchestratorChoice.set(profile),
+                  onClick: () => {
+                    orchestratorChoice.set(profile);
+                    requestStartFlow(pluginStorage(), profile);
+                    host2.navigate?.(PAGE_PATH);
+                  },
                   children: t("choice.use")
                 }
               )
@@ -6964,6 +7063,19 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const [roomRef, room] = useRoomBelow(560, 36);
   const [openAction, setOpenAction] = useState2(null);
   const log = useEventLog(api, workflowId);
+  const [direction, setDirection] = useState2(() => ctx.storage?.get(DIRECTION_KEY, "down") === "right" ? "right" : "down");
+  const turn = (next) => {
+    setDirection(next);
+    ctx.storage?.set(DIRECTION_KEY, next);
+  };
+  const [createAsk, setCreateAsk] = useState2(0);
+  const goNewProject = () => {
+    setTab("projects");
+    setCreateAsk((n) => n + 1);
+  };
+  useEffect2(() => {
+    if (takeStartFlow(ctx.storage, profile)) goNewProject();
+  }, [profile, chosen]);
   const workflows = status.data?.workflows ?? [];
   const effectiveId = workflowId ?? workflows[0]?.workflow_id ?? null;
   const effectiveNode = node !== null && node.workflowId === effectiveId ? node.id : null;
@@ -7049,6 +7161,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const title = selectedWorkflow ? selectedWorkflow.title ?? selectedWorkflow.key ?? selectedWorkflow.workflow_id : t("pane.title");
   const toggle = (action) => setOpenAction((now) => now === action ? null : action);
   const paused = selectedWorkflow?.status === "paused";
+  const finished = selectedWorkflow?.status === "completed" || selectedWorkflow?.status === "abandoned";
   const emergency = status.data?.emergency ?? null;
   const readyToComplete = !!selectedWorkflow && (selectedWorkflow.bindings.length ?? 0) > 0 && selectedWorkflow.progress?.all_done === true && !["completed", "abandoned", "draft"].includes(String(selectedWorkflow.status ?? ""));
   const pauseAction = paused ? "resume" : "pause";
@@ -7204,9 +7317,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           {
             type: "button",
             size: "sm",
-            variant: openAction === pauseAction ? "secondary" : readyToComplete ? "outline" : "default",
-            disabled: noWorkflow,
-            title: noWorkflow ? t("action.needsWorkflow") : void 0,
+            variant: openAction === pauseAction ? "secondary" : readyToComplete || finished ? "outline" : "default",
+            disabled: noWorkflow || finished,
+            title: noWorkflow ? t("action.needsWorkflow") : finished ? t("action.pauseFinished", { status: selectedWorkflow?.status ?? "" }) : void 0,
             onClick: () => toggle(pauseAction),
             children: paused ? t("action.resume") : t("action.pause")
           }
@@ -7285,7 +7398,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         ) }),
         /* @__PURE__ */ jsx2(Slot, { grow: 2, children: /* @__PURE__ */ jsx2(ActivityCard, { log, nodeId: effectiveNode }) })
       ] }),
-      /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx2(Slot, { grow: 1, children: effectiveId === null ? /* @__PURE__ */ jsx2(FirstStepsCard, { api, status, onGo: (next) => setTab(next) }) : /* @__PURE__ */ jsx2(
+      /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx2(Slot, { grow: 1, children: effectiveId === null ? /* @__PURE__ */ jsx2(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) }) : /* @__PURE__ */ jsx2(
         CanvasCard,
         {
           api,
@@ -7293,6 +7406,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           workflowId: effectiveId,
           detail,
           reloadDetail,
+          direction,
+          onDirection: turn,
           report,
           reloadReport,
           nodeId: effectiveNode,
@@ -7317,7 +7432,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     ] }),
     tab === "graph" && columns !== "three" && // Narrower: the canvas first, the side panels under it, every panel at its natural height.
     /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: "0.9rem", alignItems: "start", ...STUDIO_GRID[columns] }, children: [
-      /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0 }, children: effectiveId === null ? /* @__PURE__ */ jsx2(FirstStepsCard, { api, status, onGo: (next) => setTab(next) }) : /* @__PURE__ */ jsx2(
+      /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0 }, children: effectiveId === null ? /* @__PURE__ */ jsx2(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) }) : /* @__PURE__ */ jsx2(
         CanvasCard,
         {
           api,
@@ -7325,6 +7440,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           workflowId: effectiveId,
           detail,
           reloadDetail,
+          direction,
+          onDirection: turn,
           report,
           reloadReport,
           nodeId: effectiveNode,
@@ -7362,6 +7479,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             api,
             workflows,
             refreshKey: log.cursor,
+            createAsk,
             onOpenWorkflow: (id) => {
               setWorkflowId(id);
               setNode(null);

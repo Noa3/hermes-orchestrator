@@ -76,7 +76,7 @@ import {
 } from '@hermes/plugin-sdk'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { JSX } from 'react/jsx-runtime'
-import { GraphCanvas, type GraphDoc as CanvasGraph, type NodeActivity, type ProjectionRow as CanvasProjection, stateColor } from './graph'
+import { GraphCanvas, type GraphDoc as CanvasGraph, type NodeActivity, type ProjectionRow as CanvasProjection, stateColor, type GraphDirection } from './graph'
 import { interpolate, pluginLocaleBundles, translate, type Translate } from './i18n'
 import { VERSION } from './version'
 import { parseGraphText } from './payloads'
@@ -85,7 +85,7 @@ import { versionSkew } from './versionSkew'
 import { cardStep, stepLabel, workerLine, type RunNow, type TrailStep } from './worker'
 import { zoomStep, type CanvasZoom } from './zoom'
 import { decide, deliver, inQuietHours, markKey, nextDelaySeconds } from './notify'
-import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
+import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe, requestStartFlow, takeStartFlow } from './orchestrator'
 import { SIDE_BOUNDS, clampSides, matchesProject, readSides, sameSetting, toggleAgent, type SettingValue, type StudioSides } from './studio'
 import { exportFileName, readExport, type ExportPreview } from './transfer'
 import { replayFrames, replayStates, withBoardRuns, type ReplayEvent } from './replay'
@@ -135,6 +135,7 @@ import {
   type ValidateReport,
   type WorkflowSummary,
   type VerificationItem,
+  pluginStorage,
 } from './api'
 
 /**
@@ -215,6 +216,8 @@ const LOCAL_PLUGIN_VERSION = VERSION
 const PAGE_PATH = '/hermes-orchestrator'
 /** Storage key of the studio's side-column widths (app-wide, like the orchestrator choice). */
 const SIDES_KEY = 'studioSides'
+/** The canvas direction (`GraphDirection`), kept for the app in plugin storage. */
+const DIRECTION_KEY = 'graphDirection'
 
 /** Poll cadence for the event log. Deliberately not "as fast as possible": the log is the truth and
  *  a stale cursor is harmless, while an eager loop is gateway traffic (§ 15 concurrency notes). */
@@ -1110,9 +1113,11 @@ function Field({
  */
 type ProjectAction = 'archive' | 'restore' | 'delete' | 'rename' | 'link' | 'duplicate'
 
-function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
+function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 }: {
   api: Api
   workflows: WorkflowSummary[]
+  /** Raised from outside to open "New project" (the orchestrator choice, the first-steps card). */
+  createAsk?: number
   /** The event-log cursor: a new event (an agent stored a plan, a task moved) re-reads the projects. */
   refreshKey: number
   onOpenWorkflow: (workflowId: string) => void
@@ -1127,7 +1132,10 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow }: {
   const [autoResult, setAutoResult] = useState<PlanRunResult | 'running' | null>(null)
   const mutation = useMutation()
   const [ack, setAck] = useState(false)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(createAsk > 0)
+  useEffect(() => {
+    if (createAsk > 0) setCreating(true)
+  }, [createAsk])
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [pending, setPending] = useState<{ kind: ProjectAction; id: string; name: string; count: number } | null>(null)
@@ -2285,7 +2293,7 @@ function DryRunCard({ api, workflowId }: { api: Api; workflowId: string | null }
 function FirstStepsCard({ api, status, onGo }: {
   api: Api
   status: Load<StatusPayload>
-  onGo: (tab: 'projects' | 'settings') => void
+  onGo: (tab: 'projects' | 'settings' | 'new-project') => void
 }): JSX.Element {
   const t = useT()
   const chosen = useSyncExternalStore(orchestratorChoice.subscribe, orchestratorChoice.get)
@@ -2308,7 +2316,7 @@ function FirstStepsCard({ api, status, onGo }: {
       return <Button variant="outline" size="xs" type="button" onClick={() => onGo('settings')}>{t(`first.${step.key}.go`)}</Button>
     }
     if (step.key === 'project' || step.key === 'plan') {
-      return <Button variant="outline" size="xs" type="button" onClick={() => onGo('projects')}>{t(`first.${step.key}.go`)}</Button>
+      return <Button variant="outline" size="xs" type="button" onClick={() => onGo(step.key === 'project' ? 'new-project' : 'projects')}>{t(`first.${step.key}.go`)}</Button>
     }
     return null
   }
@@ -2472,7 +2480,10 @@ function RevisionsPanel({ api, workflowId, head, onClose }: { api: Api; workflow
   )
 }
 
-function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }: {
+function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode,
+  direction = 'down', onDirection }: {
+  direction?: GraphDirection
+  onDirection?: (next: GraphDirection) => void
   api: Api
   status: Load<StatusPayload>
   workflowId: string | null
@@ -2576,6 +2587,13 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
                 onClick={() => setView('list')}>{t('view.list')}</Button>
             </span>
           )}
+          {hasGraph && view === 'graph' && onDirection && (
+            <Button variant="ghost" size="xs" type="button" aria-label={t(direction === 'down' ? 'direction.toRight' : 'direction.toDown')}
+              title={t(direction === 'down' ? 'direction.toRight' : 'direction.toDown')}
+              onClick={() => onDirection(direction === 'down' ? 'right' : 'down')}>
+              {t('direction.label', { arrow: direction === 'down' ? '↓' : '→' })}
+            </Button>
+          )}
           {hasGraph && view === 'graph' && (
             <span role="group" aria-label={t('zoom.group')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
               <Button variant="ghost" size="xs" type="button" aria-label={t('zoom.out')} title={t('zoom.out')}
@@ -2656,6 +2674,7 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
         ) : (
         <GraphCanvas
           fill={fillMode}
+          direction={direction}
           graph={toCanvasGraph(detail.data?.head_graph ?? null)}
           projection={replayProjection ?? toCanvasProjection(detail.data?.projection ?? [])}
           activity={replayProjection ? {} : nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps)}
@@ -4435,7 +4454,12 @@ function OrchestratorChoiceCard(): JSX.Element {
               {!isChosen(profile) && (
                 <Button variant={ready ? 'default' : 'outline'} size="sm" type="button" disabled={!ready}
                   title={ready ? undefined : t('choice.needsBackend')}
-                  onClick={() => orchestratorChoice.set(profile)}>
+                  onClick={() => {
+                    orchestratorChoice.set(profile)
+                    // Continue where the choice leads: the tab, on Projects, with "New project" open in this bot.
+                    requestStartFlow(pluginStorage(), profile)
+                    host.navigate?.(PAGE_PATH)
+                  }}>
                   {t('choice.use')}
                 </Button>
               )}
@@ -4659,6 +4683,23 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
   const [roomRef, room] = useRoomBelow(560, 36)
   const [openAction, setOpenAction] = useState<HeaderAction | null>(null)
   const log = useEventLog(api, workflowId)
+  // The plan's direction on the canvas: top to bottom unless the person turned it; kept for the app.
+  const [direction, setDirection] = useState<GraphDirection>(() =>
+    ctx.storage?.get<unknown>(DIRECTION_KEY, 'down') === 'right' ? 'right' : 'down')
+  const turn = (next: GraphDirection): void => {
+    setDirection(next)
+    ctx.storage?.set(DIRECTION_KEY, next)
+  }
+  // "New project" opened from outside (the orchestrator choice, the first-steps card): a counter, so each ask
+  // opens the form again even when the Projects tab is already showing.
+  const [createAsk, setCreateAsk] = useState(0)
+  const goNewProject = (): void => {
+    setTab('projects')
+    setCreateAsk((n) => n + 1)
+  }
+  useEffect(() => {
+    if (takeStartFlow(ctx.storage, profile)) goNewProject()
+  }, [profile, chosen])
 
   const workflows = status.data?.workflows ?? []
   const effectiveId = workflowId ?? workflows[0]?.workflow_id ?? null
@@ -4771,6 +4812,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
 
   const toggle = (action: HeaderAction): void => setOpenAction((now) => (now === action ? null : action))
   const paused = selectedWorkflow?.status === 'paused'
+  // A finished plan has nothing left to stop; pausing it would only reopen it (the backend refuses it too).
+  const finished = selectedWorkflow?.status === 'completed' || selectedWorkflow?.status === 'abandoned'
   const emergency = status.data?.emergency ?? null
   // Every bound task done as the board reports it, and the workflow still open: completing is the one step left,
   // and it is the person's — nothing closes a workflow on its own — so the page points at it instead of leaving
@@ -4882,8 +4925,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
             data-ready-to-complete={readyToComplete ? 'yes' : undefined}
             onClick={() => toggle('complete')}>{t('action.complete')}</Button>
           <Button type="button" size="sm"
-            variant={openAction === pauseAction ? 'secondary' : readyToComplete ? 'outline' : 'default'}
-            disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
+            variant={openAction === pauseAction ? 'secondary' : readyToComplete || finished ? 'outline' : 'default'}
+            disabled={noWorkflow || finished}
+            title={noWorkflow ? t('action.needsWorkflow') : finished ? t('action.pauseFinished', { status: selectedWorkflow?.status ?? '' }) : undefined}
             onClick={() => toggle(pauseAction)}>
             {paused ? t('action.resume') : t('action.pause')}
           </Button>
@@ -4978,8 +5022,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
           <div style={{ gridArea: 'canvas', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <Slot grow={1}>
               {effectiveId === null
-                ? <FirstStepsCard api={api} status={status} onGo={(next) => setTab(next)} />
+                ? <FirstStepsCard api={api} status={status} onGo={(next) => (next === 'new-project' ? goNewProject() : setTab(next))} />
                 : <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
+                  direction={direction} onDirection={turn}
                   report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />}
             </Slot>
           </div>
@@ -5001,8 +5046,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
         <div style={{ display: 'grid', gap: '0.9rem', alignItems: 'start', ...STUDIO_GRID[columns] }}>
           <div style={{ gridArea: 'canvas', minWidth: 0 }}>
             {effectiveId === null
-              ? <FirstStepsCard api={api} status={status} onGo={(next) => setTab(next)} />
+              ? <FirstStepsCard api={api} status={status} onGo={(next) => (next === 'new-project' ? goNewProject() : setTab(next))} />
               : <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
+                  direction={direction} onDirection={turn}
                 report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />}
           </div>
           <div style={{ gridArea: 'left', minWidth: 0 }}>
@@ -5029,6 +5075,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
                   api={api}
                   workflows={workflows}
                   refreshKey={log.cursor}
+                  createAsk={createAsk}
                   onOpenWorkflow={(id) => {
                     setWorkflowId(id)
                     setNode(null)

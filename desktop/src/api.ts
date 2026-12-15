@@ -53,10 +53,17 @@ import { actingProfile, scopedRequest, scopedSequence, type Acting, type Request
 // One choice for the whole app, kept in this plugin's storage once `register(ctx)` binds it (until then, and on a
 // host without storage, it lives for the session only). Every reader subscribes through `orchestratorChoice`.
 let choiceStore: ChoiceStore = makeChoiceStore(null)
+let boundStorage: ChoiceStorage | null = null
 const choiceListeners = new Set<() => void>()
+
+/** The plugin storage `register(ctx)` bound, for one-shot requests between pages (the start flow). */
+export function pluginStorage(): ChoiceStorage | null {
+  return boundStorage
+}
 
 /** Called once from `register(ctx)` with `ctx.storage`. */
 export function bindChoiceStorage(storage: ChoiceStorage | null | undefined): void {
+  boundStorage = storage ?? null
   choiceStore = makeChoiceStore(storage ?? null)
   choiceListeners.forEach((listener) => listener())
 }

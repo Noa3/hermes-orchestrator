@@ -743,6 +743,31 @@ async function scenario(page, base, seeded) {
     return `answered with the copy; the card now says: ${line}`
   })
 
+  await attempt('the plan flows top to bottom by default; "Richtung" turns it left to right, and that is kept', async () => {
+    const pick = async () => {
+      await page.goto(studio)
+      await page.waitFor(hasText('Verifizierter Fortschritt'))
+      await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
+        sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+      await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 5`, 10000)
+    }
+    const box = (title) => `(() => { const g = [...document.querySelectorAll('svg g[role="button"]')].find((n) => (n.getAttribute('aria-label') || '').startsWith(${JSON.stringify(title)})); const r = g.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) } })()`
+    const turnButton = `[...document.querySelectorAll('button')].find((b) => /^Richtung [↓→]$/.test(b.textContent.trim()))`
+    await pick()
+    const planDown = await page.js(box('Plan the ')), featDown = await page.js(box('Write the feature section'))
+    if (!(planDown.y < featDown.y)) throw new Error(`not top to bottom: plan ${JSON.stringify(planDown)}, features ${JSON.stringify(featDown)}`)
+    await page.click(turnButton)
+    await page.waitFor(`${turnButton}.textContent.trim() === 'Richtung →'`, 5000)
+    const planRight = await page.js(box('Plan the ')), featRight = await page.js(box('Write the feature section'))
+    if (!(planRight.x < featRight.x)) throw new Error(`not left to right: plan ${JSON.stringify(planRight)}, features ${JSON.stringify(featRight)}`)
+    await pick()
+    if (await page.js(`${turnButton}.textContent.trim()`) !== 'Richtung →') throw new Error('the direction was not kept across a reload')
+    await page.click(turnButton)
+    await page.waitFor(`${turnButton}.textContent.trim() === 'Richtung ↓'`, 5000)
+    return `down: plan above features (${planDown.y} < ${featDown.y}); turned: plan left of features (${planRight.x} < ${featRight.x}); kept across reload; turned back`
+  })
+
   await attempt('the canvas: a minimap only when the plan is larger than its panel, a click there moves the view, and fullscreen', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
@@ -1105,7 +1130,7 @@ async function scenario(page, base, seeded) {
     const n = await page.js('document.documentElement.dataset.settingsPages')
     if (n !== '1') throw new Error(`settings pages registered: ${n}`)
   })
-  await attempt('choosing the orchestrator moves every call to it, whatever chat is focused', async () => {
+  await attempt('choosing the orchestrator continues to a new project in it, and moves every call to it', async () => {
     await page.click(byText('button', 'Einstellungen'))
     await page.waitFor(hasText('Orchestrator-Bot'))
     await page.waitFor(`[...document.querySelectorAll('strong')].some((e) => e.textContent.trim() === 'default')
@@ -1113,6 +1138,12 @@ async function scenario(page, base, seeded) {
     await page.shot('choice-de.png')
     await page.click(`[...document.querySelectorAll('strong')].find((e) => e.textContent.trim() === 'default').parentElement.querySelector('button')`)
     await page.waitFor(hasText('Orchestrator: default'))
+    // The choice leads on: the app is sent to the tab, which opens on Projects with "New project" open.
+    const went = await page.js(`window.__harness.calls.filter((c) => c.method === 'navigate').map((c) => c.params.path)`)
+    if (went[went.length - 1] !== '/hermes-orchestrator') throw new Error(`navigate: ${JSON.stringify(went)}`)
+    await page.waitFor(`[...document.querySelectorAll('[role="tab"]')].some((b) => (b.getAttribute('aria-selected') === 'true' || b.dataset.state === 'active') && b.textContent.trim().startsWith('Projekte'))`, 8000)
+    await page.waitFor(`!![...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith('Name'))?.querySelector('input')`, 8000)
+    await page.shot('choice-continues-de.png')
     await page.js('window.__harness.calls.length = 0')
     await page.click(byText('button', 'Neu laden'))
     await page.waitFor(`window.__harness.calls.some((c) => c.method === 'plugin.hermes-orchestrator.read')`)
@@ -1120,7 +1151,7 @@ async function scenario(page, base, seeded) {
     const doors = await page.js(`[...new Set(window.__harness.calls.filter((c) => c.method.startsWith('plugin.hermes-orchestrator.'))
       .map((c) => c.door + ':' + (c.route?.profile ?? 'gateway')))]`)
     if (doors.length !== 1 || doors[0] !== 'gateway:gateway') throw new Error(`calls went to ${doors.join(', ')}`)
-    return 'focused bot alpha, orchestrator default (the gateway profile): every plugin call via the gateway socket'
+    return 'chose default → navigate(/hermes-orchestrator), Projects with "New project" open; every plugin call via the gateway socket'
   })
   await attempt('the choice survives a restart of the app', async () => {
     await page.goto(studio)

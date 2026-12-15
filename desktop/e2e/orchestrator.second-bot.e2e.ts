@@ -84,15 +84,14 @@ test('second bot: the backend lives in alpha, the app serves default — every r
     await page().waitForTimeout(500)
     await shot(page(), 'second-02-choice')
     await row.getByRole('button', { name: 'Use as orchestrator' }).click()
-    await expect(page().getByText(`The orchestrator is “${PROFILE}”.`).filter({ visible: true }).first()).toBeVisible()
-    await page().getByRole('button', { name: 'Orchestrator' }).first().click()
+    // The choice leads on to the tab, on Projects, with "New project" open — in alpha, not in the app's default.
     await expect(page().getByText(`orchestrator: ${PROFILE}`).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 })
+    await expect(page().getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page().getByLabel('Name').first()).toBeVisible()
     await expect(page().getByText('backend reachable').filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 })
   })
 
   await test.step('create a project: it is stored in alpha', async () => {
-    await page().getByRole('tab', { name: 'Projects' }).click()
-    await page().getByRole('button', { name: 'New project' }).click()
     await page().getByLabel('Name').first().fill('Second-bot project')
     await page().getByLabel(/What should be built/).fill('Write one short note. One task is enough.')
     await confirmAndSend(page(), /Send project_create/)

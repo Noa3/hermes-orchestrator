@@ -17,7 +17,7 @@
     },
     {
       "path": "orchestrator/actions.py",
-      "sha256": "847d5e5616d06d0201e2c954123f633225010ac2fae0ea42961f1bad3d63e861"
+      "sha256": "5762b6cd6d1c9ae7705466fd48f4825b3c0f1f3591d435f4bf8c5efabd264c4e"
     },
     {
       "path": "orchestrator/advisor.py",
@@ -145,7 +145,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "5319f9c46fbd6563785830ff9a42db7d1a9ae9cbe44718042097caba3d98403f"
+      "sha256": "ec293ba4c5333f686320b0b602b2593789b382624a956cd21d32e03ed2755285"
     }
   ]
 }

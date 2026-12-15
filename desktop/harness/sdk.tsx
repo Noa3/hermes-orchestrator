@@ -115,6 +115,8 @@ export const host = {
   request: (method: string, params?: Record<string, unknown>) => rpc('gateway', method, params),
   requestProfile: (route: unknown, method: string, params?: Record<string, unknown>) => rpc('profile', method, params, route),
   profileRoutes: async () => routes,
+  // The app router: recorded, so a check can see where a click sent the person (the page is already open).
+  navigate: (path: string) => { harness.calls.push({ door: 'router', method: 'navigate', params: { path } }) },
   retainProfile: async (route: unknown) => {
     harness.calls.push({ door: 'retain', method: 'retainProfile', params: {}, route })
     return () => harness.calls.push({ door: 'release', method: 'retainProfile', params: {}, route })

@@ -118,14 +118,15 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await page().waitForTimeout(500)  // let the button's enable transition finish before the picture
     await shot(page(), '01b-settings-choice')
     await row.getByRole('button', { name: 'Use as orchestrator' }).click()
-    await expect(page().getByText('The orchestrator is “default”.').filter({ visible: true }).first()).toBeVisible()
-    await openOrchestrator(page())
-    await expect(page().getByText('orchestrator: default').filter({ visible: true }).first()).toBeVisible()
+    // The choice leads on: Hermes' router opens the tab, on Projects, with "New project" open in that bot.
+    await expect(page().getByText('orchestrator: default').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
+    await expect(page().getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page().getByLabel('Name').first()).toBeVisible()
+    await shot(page(), '01c-choice-leads-on')
   })
 
   await test.step('create a project with a description', async () => {
-    await page().getByRole('tab', { name: 'Projects' }).click()
-    await page().getByRole('button', { name: 'New project' }).click()
+    // The form is already open: the orchestrator choice led here.
     await page().getByLabel('Name').first().fill('E2E project')
     await page().getByLabel(/What should be built/).fill('Write one short E2E note. One task is enough.')
     await confirmAndSend(page(), /Send project_create/)
@@ -272,6 +273,9 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await page().getByRole('button', { name: 'Complete', exact: true }).click()
     await confirmAndSend(page(), /Send workflow_complete/)
     await expect(page().getByText(/completed/).filter({ visible: true }).first()).toBeVisible()
+    // A finished plan has nothing left to pause: the button says so instead of reopening it (0.5.20).
+    await page().getByRole('button', { name: 'Reload', exact: true }).first().click()
+    await expect(page().getByRole('button', { name: 'Pause', exact: true })).toBeDisabled()
     await shot(page(), '07-completed')
     const cards = rig.boardCards()
     expect(cards).toHaveLength(1)

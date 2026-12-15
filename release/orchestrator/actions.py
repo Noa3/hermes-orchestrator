@@ -2187,6 +2187,12 @@ def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "
         return _result(origin, "pause_resume", ok=False,
                        reason=f"workflow {workflow_id!r} does not exist", workflow_id=workflow_id)
     current = str(ctx["status"])
+    if paused and current in CLOSED_STATUSES:
+        # Pausing a finished plan would set it to "paused" and so reopen it (it would count as open again,
+        # also for the emergency stop): there is nothing left in it to stop.
+        return _result(origin, "pause_resume", ok=False,
+                       reason=f"this workflow is {current}; there is nothing left in it to pause",
+                       workflow_id=workflow_id, effect={"status": current, "kanban_writes": "none"})
     if paused and current == "paused":
         return _result(origin, "pause_resume", ok=False,
                        reason="already paused; nothing changed", workflow_id=workflow_id,

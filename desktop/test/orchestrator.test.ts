@@ -124,3 +124,21 @@ test('"not set up here" is every way a profile without our backend answers — a
   assert.equal(isNotInstalledHere('Failed to fetch'), false)
   assert.equal(isNotInstalledHere(null), false)
 })
+
+test('choosing the orchestrator asks the tab, once, to continue with a new project in that bot', async () => {
+  const { requestStartFlow, takeStartFlow } = await import('../src/orchestrator')
+  const storage = memoryStorage()
+  requestStartFlow(storage, 'Alpha', 1_000)
+  assert.equal(takeStartFlow(storage, 'default', 2_000), false, 'another bot does not take it')
+  assert.equal(takeStartFlow(storage, 'alpha', 2_000), true, 'the chosen bot does, whatever the case')
+  assert.equal(takeStartFlow(storage, 'alpha', 3_000), false, 'only once')
+})
+
+test('a request nobody took for ten minutes is dropped, not acted on later by surprise', async () => {
+  const { requestStartFlow, takeStartFlow } = await import('../src/orchestrator')
+  const storage = memoryStorage()
+  requestStartFlow(storage, 'alpha', 0)
+  assert.equal(takeStartFlow(storage, 'alpha', 10 * 60_000 + 1), false)
+  assert.equal(takeStartFlow(storage, 'alpha', 10 * 60_000 + 2), false)
+  assert.equal(takeStartFlow(memoryStorage({ startFlow: 'garbage' }), 'alpha', 0), false)
+})

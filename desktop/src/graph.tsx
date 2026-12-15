@@ -68,6 +68,12 @@ const NODE_H = 76
 const COL_GAP = 56
 const ROW_GAP = 18
 const PAD = 16
+// Top to bottom: room between layers for the arrow, and between steps that run side by side.
+const LAYER_GAP = 44
+const SIDE_GAP = 24
+
+/** Which way the plan flows on the canvas: down (the default — a plan reads like a list of steps) or right. */
+export type GraphDirection = 'down' | 'right'
 
 const TITLE_MAX = 28 // "truncated with an ellipsis at ~28 chars"
 const CHIP_MAX = 16
@@ -337,7 +343,7 @@ function computeDepths(
 }
 
 /** Place a normalized graph. Split out so GraphCanvas can reuse the same normalized edge list. */
-function placeGraph(graph: NormalizedGraph): GraphLayout {
+function placeGraph(graph: NormalizedGraph, direction: GraphDirection = 'down'): GraphLayout {
   const { nodes, cyclic: normalizeCyclic } = graph
   if (nodes.length === 0) return { x: 0, y: 0, width: 0, height: 0, cyclic: normalizeCyclic, nodes: [] }
 
@@ -363,6 +369,28 @@ function placeGraph(graph: NormalizedGraph): GraphLayout {
     placed.push(spot)
   }
 
+  if (direction === 'down') {
+    // One row per depth; the steps of a row side by side, each row centred under the widest one.
+    const widest = Math.max(...[...columns.values()].map((c) => c.length)) * (NODE_W + SIDE_GAP) - SIDE_GAP
+    for (const [depth, row] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
+      const rowWidth = row.length * (NODE_W + SIDE_GAP) - SIDE_GAP
+      const left = PAD + (widest - rowWidth) / 2
+      const y = PAD + depth * (NODE_H + LAYER_GAP) + NODE_H / 2
+      row.forEach((spot, i) => {
+        spot.x = left + i * (NODE_W + SIDE_GAP) + NODE_W / 2
+        spot.y = y
+      })
+    }
+    return {
+      x: 0,
+      y: 0,
+      width: PAD * 2 + widest,
+      height: PAD * 2 + (maxDepth + 1) * NODE_H + maxDepth * LAYER_GAP,
+      cyclic: isCyclic,
+      nodes: placed,
+    }
+  }
+
   const tallest = Math.max(...[...columns.values()].map((c) => c.length)) * (NODE_H + ROW_GAP) - ROW_GAP
   for (const [depth, column] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
     const columnHeight = column.length * (NODE_H + ROW_GAP) - ROW_GAP
@@ -386,12 +414,12 @@ function placeGraph(graph: NormalizedGraph): GraphLayout {
 }
 
 /**
- * Deterministic layered layout: longest-path depth per node, one column per depth, nodes inside a
- * column in id order, columns centred vertically against the tallest one. Cyclic input is laid out
- * on a back-edge-broken graph and flagged, never rejected.
+ * Deterministic layered layout: longest-path depth per node, one layer per depth, nodes inside a layer in
+ * id order, layers centred against the largest one — rows from top to bottom by default, or columns from
+ * left to right. Cyclic input is laid out on a back-edge-broken graph and flagged, never rejected.
  */
-export function layoutGraph(graph: GraphDoc): GraphLayout {
-  return placeGraph(normalizeGraph(graph))
+export function layoutGraph(graph: GraphDoc, direction: GraphDirection = 'down'): GraphLayout {
+  return placeGraph(normalizeGraph(graph), direction)
 }
 
 // ----------------------------------------------------------------------------------------------
@@ -525,17 +553,20 @@ export function GraphCanvas(props: {
   t: Translate
   /** Fill the parent's height and scroll inside (the studio column, fullscreen); otherwise grow with the plan. */
   fill?: boolean
+  /** Which way the plan flows: down (default) or right. */
+  direction?: GraphDirection
 }): JSX.Element {
-  const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = 'fit', onScale, t, fill = false } = props
+  const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = 'fit', onScale, t, fill = false,
+    direction = 'down' } = props
 
   const layout = useMemo(() => {
     if (!graph) return null
     const normalized = normalizeGraph(graph)
-    const result = placeGraph(normalized)
+    const result = placeGraph(normalized, direction)
     // A graph whose nodes were all unusable has nothing honest to draw, so it renders as empty.
     if (result.nodes.length === 0) return null
     return { normalized, result }
-  }, [graph])
+  }, [graph, direction])
 
   const projectionRows = useMemo(() => projectionByNode(projection), [projection])
   const edges = useMemo(

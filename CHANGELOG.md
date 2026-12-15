@@ -5,6 +5,29 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **Choosing the orchestrator leads on to the first project.** *Use this bot* (in Settings ▸ Plugins ▸
+  Orchestrator, or in the tab's own settings) now sends you to the tab, which opens on *Projects* with *New
+  project* already open in that bot — name it, describe it, send. The request is stored once for that bot only
+  and dropped after ten minutes, so another bot's tab or a later visit is not surprised by it
+  (`orchestrator.ts` `requestStartFlow` / `takeStartFlow`, 2 tests; the host's own `host.navigate`). The
+  first-steps card's *Create a project* opens the form too, instead of only switching tabs. Asked for by Noa3.
+* **The plan flows top to bottom.** The canvas lays a plan out in rows from top to bottom — each step below
+  the one it waits for, steps that run side by side next to each other, each row centred — so it reads like a
+  list of steps. *Richtung ↓ / →* in the canvas header turns it left to right and back; the choice is kept for
+  the app. `layoutGraph(graph, direction)` (3 tests, red first); harness: plan above features by default, left
+  of it after the turn, kept across a reload. Asked for by Noa3.
+
+### Fixed
+
+* **Pause no longer reopens a finished plan.** *Pause* on a completed or abandoned plan set it to *paused* — it
+  then counted as open again, also for the emergency stop. The backend refuses it with the reason, and the
+  header's *Pause* is disabled on a finished plan and says why. Seen in Noa3's screenshot of a completed live
+  run. 1 test (red first); the main E2E now checks the disabled button after *Complete*.
+
 ## 0.5.19 — a parked step is tried again
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

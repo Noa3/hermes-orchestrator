@@ -458,6 +458,15 @@ class TestEmergencyStop(ActionCase):
         self.assertEqual(self.board.calls, [])
         self.assertIn(actions.PAUSE_SCOPE, out["gaps"])
 
+    def test_a_finished_plan_cannot_be_paused_because_that_would_reopen_it(self) -> None:
+        ui = Origin.ui(rpc="orchestrator.pause", confirmed=True)
+        for n, status in enumerate(("completed", "abandoned")):
+            wid = self.make_workflow(key=f"closed-{n}", status=status)
+            out = actions.set_pause(wid, origin=ui, paused=True)
+            self.assertFalse(out["ok"], status)
+            self.assertIn(status, out["reason"])
+            self.assertEqual(store.get_workflow(self.conn, wid)["status"], status, "still finished, not reopened")
+
     def test_resume_all_resumes_only_what_the_stop_paused_and_restores_each_status(self) -> None:
         running = self.make_workflow(key="stop-4", status="running")
         draft = self.make_workflow(key="stop-5", status="draft")
