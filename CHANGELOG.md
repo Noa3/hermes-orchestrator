@@ -9,6 +9,15 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **Replay.** *Verlauf* beside *Vollbild* turns the canvas into a look back: a scrubber with ◀ / play / ▶ walks
+  every step at which a node's state changed, as this plugin's event log recorded it — our own
+  `orchestrator.task.*` and the Kanban hooks' `kanban.task.*` / `kanban.worker.*`, mapped to nodes by their card —
+  with the time, the event and the state under the scrubber. Nothing runs again, and nothing the log never saw (a
+  gateway that was not running) is filled in; the bar says both. *Live-Ansicht* returns. Pure fold in `replay.ts`
+  (4 tests, red first); the harness seed now records its two started cards through the real hook handlers, and the
+  check walks 5 steps: at the end *plan* is done and *features* running, at step 1 *features* has no state, and the
+  event cursor stays where it was (39 → 39).
+
 * **Re-planning you can follow.** The revision badge on the canvas is now a button (*Rev. 2 ▾*) that lists the
   plan's revisions, newest first: the reason each was stored with (the planner's or your `note`), what it changed
   against the one before — nodes added, removed, changed with the field names, edges — and its impact: changed or

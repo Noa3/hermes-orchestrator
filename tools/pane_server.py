@@ -226,6 +226,14 @@ def seed_studio() -> dict[str, Any]:
     BOARD.move(BOARD.tasks[0]["id"], "done")
     actions.create_tasks(wid, origin=ui, node_ids=["features"], assignees={"features": "runa"})
     BOARD.move(BOARD.tasks[1]["id"], "running")
+    # What the gateway's Kanban hooks would have recorded on the way there, through the real hook handlers
+    # (hooks.make_handler is what register_all hands to ctx.register_hook): the replay folds exactly these.
+    from orchestrator import hooks
+    plan_card, feature_card = BOARD.tasks[0]["id"], BOARD.tasks[1]["id"]
+    hooks.make_handler("kanban_task_claimed")(task_id=plan_card, board="default", assignee="alpha")
+    hooks.make_handler("on_kanban_worker_spawned")(task_id=plan_card, board="default", worker_pid=4242)
+    hooks.make_handler("kanban_task_completed")(task_id=plan_card, board="default", summary="outline written")
+    hooks.make_handler("kanban_task_claimed")(task_id=feature_card, board="default", assignee="runa")
     return {"project_id": project_id, "workflow_id": wid, "cards": [t["id"] for t in BOARD.tasks]}
 
 

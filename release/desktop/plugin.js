@@ -823,6 +823,19 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "replay.start": "Replay",
+  "replay.stop": "Live view",
+  "replay.hint": "Step through the node states as the event log recorded them — nothing is run again",
+  "replay.loading": "Reading this plan’s event log …",
+  "replay.failed": "The event log could not be read: {error}",
+  "replay.empty": "The event log has not seen a node change for this plan yet.",
+  "replay.back": "One step back",
+  "replay.forward": "One step forward",
+  "replay.play": "Play",
+  "replay.pause": "Pause",
+  "replay.scrubber": "Position in the plan’s history",
+  "replay.step": "step {n} of {of} · {time} · {type} → {node}: {state}",
+  "replay.note": "A look back at what this plugin’s log recorded; nothing is executed again. What it never saw (a gateway that was not running) is not filled in.",
   "revisions.button": "rev {n} ▾",
   "revisions.hint": "The plan’s revisions: why each was stored, what changed, which existing cards it touches",
   "revisions.title": "Revisions of this plan ({total})",
@@ -1474,6 +1487,19 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "replay.start": "Verlauf",
+  "replay.stop": "Live-Ansicht",
+  "replay.hint": "Die Knotenzustände durchgehen, wie das Ereignisprotokoll sie aufgezeichnet hat — nichts wird erneut ausgeführt",
+  "replay.loading": "Das Ereignisprotokoll dieses Plans wird gelesen …",
+  "replay.failed": "Das Ereignisprotokoll ließ sich nicht lesen: {error}",
+  "replay.empty": "Das Protokoll hat für diesen Plan noch keinen Knotenwechsel gesehen.",
+  "replay.back": "Einen Schritt zurück",
+  "replay.forward": "Einen Schritt vor",
+  "replay.play": "Abspielen",
+  "replay.pause": "Anhalten",
+  "replay.scrubber": "Position im Verlauf des Plans",
+  "replay.step": "Schritt {n} von {of} · {time} · {type} → {node}: {state}",
+  "replay.note": "Ein Rückblick auf das, was das Protokoll dieses Plugins aufgezeichnet hat; nichts wird erneut ausgeführt. Was es nie gesehen hat (ein Gateway, das nicht lief), wird nicht ergänzt.",
   "revisions.button": "Rev. {n} ▾",
   "revisions.hint": "Die Revisionen des Plans: warum jede gespeichert wurde, was sich geändert hat, welche bestehenden Karten sie betrifft",
   "revisions.title": "Revisionen dieses Plans ({total})",
@@ -2618,6 +2644,62 @@ function readExport(text) {
   const notIncluded = Array.isArray(d.not_included) ? d.not_included.map(String) : [];
   const { ok: _ok, ...document2 } = d;
   return { ok: true, document: document2, name, plans: plans.length, revisions, notIncluded };
+}
+
+// src/replay.ts
+function stateFor(event, current) {
+  switch (event.type) {
+    case "orchestrator.task.created": {
+      const status = event.payload?.status;
+      return typeof status === "string" && status ? status : "ready";
+    }
+    case "orchestrator.task.create_failed":
+      return "failed";
+    case "kanban.task.claimed":
+    case "kanban.worker.spawned":
+      return "running";
+    case "kanban.task.blocked":
+      return "blocked";
+    case "kanban.task.completed":
+      return "done";
+    case "kanban.task.updated": {
+      const status = event.payload?.status;
+      return typeof status === "string" && status ? status : null;
+    }
+    case "kanban.worker.exited":
+    case "kanban.worker.stale_claim":
+      return current === "done" ? null : "waiting";
+    default:
+      return null;
+  }
+}
+function nodeOf(event, cardToNode) {
+  if (event.node_id) return event.node_id;
+  return event.kanban_task_id ? cardToNode[event.kanban_task_id] ?? null : null;
+}
+function replayStates(events, cardToNode, upTo) {
+  const states = {};
+  for (const event of [...events].sort((a, b) => a.id - b.id)) {
+    if (event.id > upTo) break;
+    const node = nodeOf(event, cardToNode);
+    if (!node) continue;
+    const next = stateFor(event, states[node]);
+    if (next) states[node] = next;
+  }
+  return states;
+}
+function replayFrames(events, cardToNode) {
+  const frames = [];
+  const states = {};
+  for (const event of [...events].sort((a, b) => a.id - b.id)) {
+    const node = nodeOf(event, cardToNode);
+    if (!node) continue;
+    const next = stateFor(event, states[node]);
+    if (!next || next === states[node]) continue;
+    states[node] = next;
+    frames.push({ ...event, node, state: next });
+  }
+  return frames;
 }
 
 // src/host-sessions.ts
@@ -4450,6 +4532,24 @@ function DryRunCard({ api, workflowId }) {
     }
   );
 }
+var REPLAY_MAX = 5e3;
+async function readPlanLog(api, workflowId) {
+  const out = [];
+  let after = 0;
+  for (; ; ) {
+    const page = await api.events({ workflowId, after, limit: 500 });
+    out.push(...page.events.map((e) => ({
+      id: e.id,
+      ts: e.ts,
+      type: e.type,
+      node_id: e.node_id,
+      kanban_task_id: e.kanban_task_id,
+      payload: e.payload
+    })));
+    if (!page.has_more || page.events.length === 0 || out.length >= REPLAY_MAX) return out;
+    after = page.next_cursor;
+  }
+}
 function RevisionsPanel({ api, workflowId, head, onClose }) {
   const t = useT();
   const [read] = useResource(() => api.revisions(workflowId), [workflowId, head]);
@@ -4517,6 +4617,44 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   const fillMode = inSlot || full;
   const [showRevisions, setShowRevisions] = useState2(false);
   const headRevision = current?.head?.revision ?? 0;
+  const [replaying, setReplaying] = useState2(false);
+  const [replayLog, setReplayLog] = useState2(null);
+  const [step, setStep] = useState2(0);
+  const [playing, setPlaying] = useState2(false);
+  const cardToNode = useMemo2(
+    () => Object.fromEntries((detail.data?.bindings ?? []).map((b) => [b.kanban_task_id, b.node_id])),
+    [detail.data?.bindings]
+  );
+  const frames = useMemo2(() => replayLog ? replayFrames(replayLog.events, cardToNode) : [], [replayLog, cardToNode]);
+  useEffect2(() => {
+    if (!replaying || workflowId === null) return void 0;
+    let alive = true;
+    setReplayLog(null);
+    readPlanLog(api, workflowId).then((events) => {
+      if (alive) {
+        setReplayLog({ events, error: null });
+        setStep(Number.MAX_SAFE_INTEGER);
+      }
+    }).catch((error) => {
+      if (alive) setReplayLog({ events: [], error: error instanceof Error ? error.message : String(error) });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [replaying, workflowId, api]);
+  const at = frames.length === 0 ? -1 : Math.min(step, frames.length - 1);
+  const atFirst = at <= 0;
+  const atLast = at >= frames.length - 1;
+  useEffect2(() => {
+    if (!playing) return void 0;
+    if (atLast) {
+      setPlaying(false);
+      return void 0;
+    }
+    const timer = setTimeout(() => setStep(at + 1), 800);
+    return () => clearTimeout(timer);
+  }, [playing, at, atLast]);
+  const replayProjection = replaying && replayLog && at >= 0 ? Object.entries(replayStates(replayLog.events, cardToNode, frames[at].id)).map(([node_id, derived_state]) => ({ node_id, derived_state })) : null;
   return /* @__PURE__ */ jsx2("div", { ref: fsRef, style: full ? { height: "100%", background: C.window, padding: "0.75rem", boxSizing: "border-box", display: "flex", flexDirection: "column" } : inSlot ? { height: "100%", minHeight: 0, display: "flex", flexDirection: "column" } : void 0, children: /* @__PURE__ */ jsx2(FillSlot.Provider, { value: fillMode, children: /* @__PURE__ */ jsxs2(
     Card,
     {
@@ -4581,6 +4719,21 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
               },
               children: t(full ? "zoom.fullscreenExit" : "zoom.fullscreen")
             }
+          ),
+          /* @__PURE__ */ jsx2(
+            Button,
+            {
+              variant: replaying ? "outline" : "ghost",
+              size: "xs",
+              type: "button",
+              "aria-pressed": replaying,
+              title: t("replay.hint"),
+              onClick: () => {
+                setPlaying(false);
+                setReplaying(!replaying);
+              },
+              children: t(replaying ? "replay.stop" : "replay.start")
+            }
           )
         ] }),
         /* @__PURE__ */ jsx2(Badge, { tone: board.tone, children: board.text }),
@@ -4603,14 +4756,86 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
       ] }),
       children: [
         fsError && /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("zoom.fullscreenFailed", { error: fsError }) }),
+        replaying && /* @__PURE__ */ jsx2("div", { "data-replay": true, style: { ...S.cardBody, borderBottom: LINE, flex: "0 0 auto" }, children: replayLog === null ? /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("replay.loading") }) : replayLog.error ? /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("replay.failed", { error: replayLog.error }) }) : frames.length === 0 ? /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("replay.empty") }) : /* @__PURE__ */ jsxs2(Fragment, { children: [
+          /* @__PURE__ */ jsxs2("div", { style: { display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }, children: [
+            /* @__PURE__ */ jsx2(
+              Button,
+              {
+                variant: "ghost",
+                size: "xs",
+                type: "button",
+                "aria-label": t("replay.back"),
+                disabled: atFirst,
+                onClick: () => {
+                  setPlaying(false);
+                  setStep(Math.max(0, at - 1));
+                },
+                children: "◀"
+              }
+            ),
+            /* @__PURE__ */ jsx2(
+              Button,
+              {
+                variant: "outline",
+                size: "xs",
+                type: "button",
+                onClick: () => {
+                  if (!playing && atLast) setStep(0);
+                  setPlaying(!playing);
+                },
+                children: t(playing ? "replay.pause" : "replay.play")
+              }
+            ),
+            /* @__PURE__ */ jsx2(
+              Button,
+              {
+                variant: "ghost",
+                size: "xs",
+                type: "button",
+                "aria-label": t("replay.forward"),
+                disabled: atLast,
+                onClick: () => {
+                  setPlaying(false);
+                  setStep(Math.min(frames.length - 1, at + 1));
+                },
+                children: "▶"
+              }
+            ),
+            /* @__PURE__ */ jsx2(
+              "input",
+              {
+                type: "range",
+                className: "desktop-input-chrome",
+                "aria-label": t("replay.scrubber"),
+                min: 0,
+                max: frames.length - 1,
+                value: at,
+                style: { flex: "1 1 12rem", minWidth: 120 },
+                onChange: (e) => {
+                  setPlaying(false);
+                  setStep(Number(e.target.value));
+                }
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsx2("div", { "data-replay-step": true, style: { ...S.mono, fontSize: 12, marginTop: "0.3rem" }, children: t("replay.step", {
+            n: at + 1,
+            of: frames.length,
+            time: frames[at].ts.slice(11, 19),
+            type: frames[at].type,
+            node: frames[at].node,
+            state: frames[at].state
+          }) }),
+          /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.15rem" }, children: t("replay.note") })
+        ] }) }),
         showRevisions && workflowId !== null && /* @__PURE__ */ jsx2(RevisionsPanel, { api, workflowId, head: headRevision, onClose: () => setShowRevisions(false) }),
         /* @__PURE__ */ jsx2("div", { style: fillMode ? { ...S.cardBody, padding: "1rem", flex: "1 1 auto", minHeight: 240, display: "flex", flexDirection: "column" } : { ...S.cardBody, overflowX: "auto", padding: "1rem" }, children: /* @__PURE__ */ jsx2(
           GraphCanvas,
           {
             fill: fillMode,
             graph: toCanvasGraph(detail.data?.head_graph ?? null),
-            projection: toCanvasProjection(detail.data?.projection ?? []),
-            activity: nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps),
+            projection: replayProjection ?? toCanvasProjection(detail.data?.projection ?? []),
+            activity: replayProjection ? {} : nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps),
             zoom,
             onScale: setDrawnScale,
             selectedId: nodeId,

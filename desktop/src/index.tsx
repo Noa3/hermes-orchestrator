@@ -88,6 +88,7 @@ import { decide, markKey, nextDelaySeconds } from './notify'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
 import { SIDE_BOUNDS, clampSides, matchesProject, readSides, sameSetting, toggleAgent, type SettingValue, type StudioSides } from './studio'
 import { exportFileName, readExport, type ExportPreview } from './transfer'
+import { replayFrames, replayStates, type ReplayEvent } from './replay'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
 import {
@@ -2171,6 +2172,20 @@ function DryRunCard({ api, workflowId }: { api: Api; workflowId: string | null }
 }
 
 /** The plan drawn: the head revision with each node's state as the board reports it, plus its validation. */
+/** The whole event log of one plan, paged by cursor (at most `REPLAY_MAX` events): what a replay folds. */
+const REPLAY_MAX = 5000
+async function readPlanLog(api: Api, workflowId: string): Promise<ReplayEvent[]> {
+  const out: ReplayEvent[] = []
+  let after = 0
+  for (;;) {
+    const page = await api.events({ workflowId, after, limit: 500 })
+    out.push(...page.events.map((e) => ({ id: e.id, ts: e.ts, type: e.type, node_id: e.node_id,
+      kanban_task_id: e.kanban_task_id, payload: e.payload })))
+    if (!page.has_more || page.events.length === 0 || out.length >= REPLAY_MAX) return out
+    after = page.next_cursor
+  }
+}
+
 /** The plan's revisions, newest first: why each was stored, what it changed, and which existing cards it touches
  *  (a revision never alters a card that was already made). A read, opened from the canvas's revision button. */
 function RevisionsPanel({ api, workflowId, head, onClose }: { api: Api; workflowId: string; head: number; onClose: () => void }): JSX.Element {
@@ -2260,6 +2275,35 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   const fillMode = inSlot || full
   const [showRevisions, setShowRevisions] = useState(false)
   const headRevision = current?.head?.revision ?? 0
+  // Replay: the node states as the event log saw them, stepped through with a scrubber. A read, never a re-run.
+  const [replaying, setReplaying] = useState(false)
+  const [replayLog, setReplayLog] = useState<{ events: ReplayEvent[]; error: string | null } | null>(null)
+  const [step, setStep] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const cardToNode = useMemo(() => Object.fromEntries((detail.data?.bindings ?? []).map((b) => [b.kanban_task_id, b.node_id])),
+    [detail.data?.bindings])
+  const frames = useMemo(() => (replayLog ? replayFrames(replayLog.events, cardToNode) : []), [replayLog, cardToNode])
+  useEffect(() => {
+    if (!replaying || workflowId === null) return undefined
+    let alive = true
+    setReplayLog(null)
+    readPlanLog(api, workflowId)
+      .then((events) => { if (alive) { setReplayLog({ events, error: null }); setStep(Number.MAX_SAFE_INTEGER) } })
+      .catch((error: unknown) => { if (alive) setReplayLog({ events: [], error: error instanceof Error ? error.message : String(error) }) })
+    return () => { alive = false }
+  }, [replaying, workflowId, api])
+  const at = frames.length === 0 ? -1 : Math.min(step, frames.length - 1)
+  const atFirst = at <= 0
+  const atLast = at >= frames.length - 1
+  useEffect(() => {
+    if (!playing) return undefined
+    if (atLast) { setPlaying(false); return undefined }
+    const timer = setTimeout(() => setStep(at + 1), 800)
+    return () => clearTimeout(timer)
+  }, [playing, at, atLast])
+  const replayProjection = replaying && replayLog && at >= 0
+    ? Object.entries(replayStates(replayLog.events, cardToNode, frames[at]!.id)).map(([node_id, derived_state]) => ({ node_id, derived_state }))
+    : null
 
   return (
     <div ref={fsRef} style={full
@@ -2291,6 +2335,10 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
                 }}>
                 {t(full ? 'zoom.fullscreenExit' : 'zoom.fullscreen')}
               </Button>
+              <Button variant={replaying ? 'outline' : 'ghost'} size="xs" type="button" aria-pressed={replaying}
+                title={t('replay.hint')} onClick={() => { setPlaying(false); setReplaying(!replaying) }}>
+                {t(replaying ? 'replay.stop' : 'replay.start')}
+              </Button>
             </span>
           )}
           <Badge tone={board.tone}>{board.text}</Badge>{' '}
@@ -2304,6 +2352,34 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
       }
     >
       {fsError && <div style={S.empty}>{t('zoom.fullscreenFailed', { error: fsError })}</div>}
+      {replaying && (
+        <div data-replay style={{ ...S.cardBody, borderBottom: LINE, flex: '0 0 auto' }}>
+          {replayLog === null ? <div style={S.empty}>{t('replay.loading')}</div>
+            : replayLog.error ? <div style={S.empty}>{t('replay.failed', { error: replayLog.error })}</div>
+              : frames.length === 0 ? <div style={S.empty}>{t('replay.empty')}</div> : (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <Button variant="ghost" size="xs" type="button" aria-label={t('replay.back')} disabled={atFirst}
+                      onClick={() => { setPlaying(false); setStep(Math.max(0, at - 1)) }}>◀</Button>
+                    <Button variant="outline" size="xs" type="button"
+                      onClick={() => { if (!playing && atLast) setStep(0); setPlaying(!playing) }}>
+                      {t(playing ? 'replay.pause' : 'replay.play')}
+                    </Button>
+                    <Button variant="ghost" size="xs" type="button" aria-label={t('replay.forward')} disabled={atLast}
+                      onClick={() => { setPlaying(false); setStep(Math.min(frames.length - 1, at + 1)) }}>▶</Button>
+                    <input type="range" className="desktop-input-chrome" aria-label={t('replay.scrubber')}
+                      min={0} max={frames.length - 1} value={at} style={{ flex: '1 1 12rem', minWidth: 120 }}
+                      onChange={(e) => { setPlaying(false); setStep(Number(e.target.value)) }} />
+                  </div>
+                  <div data-replay-step style={{ ...S.mono, fontSize: 12, marginTop: '0.3rem' }}>
+                    {t('replay.step', { n: at + 1, of: frames.length, time: frames[at]!.ts.slice(11, 19),
+                      type: frames[at]!.type, node: frames[at]!.node, state: frames[at]!.state })}
+                  </div>
+                  <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.15rem' }}>{t('replay.note')}</div>
+                </>
+              )}
+        </div>
+      )}
       {showRevisions && workflowId !== null && (
         <RevisionsPanel api={api} workflowId={workflowId} head={headRevision} onClose={() => setShowRevisions(false)} />
       )}
@@ -2313,8 +2389,8 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
         <GraphCanvas
           fill={fillMode}
           graph={toCanvasGraph(detail.data?.head_graph ?? null)}
-          projection={toCanvasProjection(detail.data?.projection ?? [])}
-          activity={nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps)}
+          projection={replayProjection ?? toCanvasProjection(detail.data?.projection ?? [])}
+          activity={replayProjection ? {} : nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps)}
           zoom={zoom}
           onScale={setDrawnScale}
           selectedId={nodeId}

@@ -713,6 +713,38 @@ async function scenario(page, base, seeded) {
     return 'revision 2 with its reason, the changed title, and its impact on the finished card; revision 1 marked as the first'
   })
 
+  await attempt('replay: the scrubber walks the node states the hooks recorded, and nothing runs again', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 5`, 10000)
+    const before = (await (await fetch(`${base}/api/plugins/hermes-orchestrator/status`)).json()).event_cursor
+    await page.click(byText('button', 'Verlauf'))
+    await page.waitFor(`document.querySelector('[data-replay-step]')`, 10000)
+    const nodeLabel = (title) => `([...document.querySelectorAll('svg g[role="button"]')].find((g) => (g.getAttribute('aria-label') || '').startsWith(${JSON.stringify(title)})) || {}).getAttribute?.('aria-label') || ''`
+    const last = await page.js(`document.querySelector('[data-replay-step]').textContent`)
+    const m = /Schritt (\d+) von (\d+)/.exec(last)
+    if (!m || m[1] !== m[2]) throw new Error(`not at the last step: ${last}`)
+    const planEnd = await page.js(nodeLabel('Plan the release notes'))
+    const featuresEnd = await page.js(nodeLabel('Write the feature section'))
+    if (!/done/.test(planEnd) || !/running/.test(featuresEnd)) throw new Error(`last step: ${planEnd} | ${featuresEnd}`)
+    await page.shot('canvas-replay-de.png')
+    // Back to the first step: the feature node had no state yet.
+    await page.js(`(() => { const r = document.querySelector('input[type=range][aria-label="Position im Verlauf des Plans"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(r, '0');
+      r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`/Schritt 1 von/.test(document.querySelector('[data-replay-step]').textContent)`, 5000)
+    const featuresStart = await page.js(nodeLabel('Write the feature section'))
+    if (/running|done|ready/.test(featuresStart)) throw new Error(`step 1 already has a feature state: ${featuresStart}`)
+    const after = (await (await fetch(`${base}/api/plugins/hermes-orchestrator/status`)).json()).event_cursor
+    if (typeof before !== 'number' || after !== before) throw new Error(`the replay wrote events: cursor ${before} -> ${after}`)
+    await page.click(byText('button', 'Live-Ansicht'))
+    return `${m[2]} steps from the hooks' events; last: plan done, features running; step 1: features without a state; `
+      + `event cursor ${before} -> ${after} (a replay writes nothing)`
+  })
+
   // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------
   await attempt('a plan at the size limit (57 nodes) is drawn within 1.5 s and stays readable', async () => {
     // The largest plan the Validator admits (V5: 60 nodes, depth 24, fan-out 4), stored through the RPC door.
