@@ -861,6 +861,52 @@ async function scenario(page, base, seeded) {
     return `${crumb.trim()} · ${state.trim()} · pill "${pill.trim()}" opens Needs Attention; the item names the waiting step and what follows`
   })
 
+  await attempt('the end of a plan: a person says the result needs changes, then accepts it, completes it, and reads the report', async () => {
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const plan = { nodes: [{ id: 'doc', type: 'task', title: 'Write the changelog', assignee: 'runa', acceptance: ['lists every fix'] },
+      { id: 'end', type: 'terminal', title: 'Done' }], edges: [{ source: 'doc', target: 'end' }] }
+    const defined = await rpc('define_workflow', { key: 'verdict-plan', title: 'Changelog plan', graph: plan, confirmed: true })
+    if (!defined?.ok) throw new Error(`define: ${JSON.stringify(defined).slice(0, 200)}`)
+    const wid = defined.workflow_id
+    const created = await rpc('create_tasks', { workflow_id: wid, node_ids: ['doc'], assignees: { doc: 'runa' }, confirmed: true })
+    const card = created?.effect?.created?.[0]?.task_id ?? created?.created?.[0]?.task_id
+    await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: card, status: 'running' }) })
+    await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: card, status: 'done' }) })
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await chooseWorkflow(wid)
+    await page.waitFor(`document.querySelector('[data-head-title]')?.textContent.includes('Changelog plan')`, 10000)
+    await page.click(byText('button', 'Abschließen'))
+    await page.waitFor(`!!document.querySelector('[data-acceptance-control]')`, 10000)
+    // First: changes needed, with a note.
+    await page.click(`[...document.querySelectorAll('[data-acceptance-control] button')].find((b) => b.textContent.trim() === 'Änderungen nötig')`)
+    await page.js(`(() => { const el = document.querySelector('[data-acceptance-control] textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'The 0.5.21 fixes are missing.');
+      el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await page.click(tickFor('/record_verdict/'))
+    await page.click(sendButton('/record_verdict/'))
+    await page.waitFor(`document.querySelector('[data-verdict-now]')?.textContent.includes('The 0.5.21 fixes are missing.')`, 10000)
+    // Then: the fixed result is accepted.
+    await page.click(`[...document.querySelectorAll('[data-acceptance-control] button')].find((b) => b.textContent.trim() === ${JSON.stringify('Antwort ausblenden')})`)
+    await page.waitFor(`!!document.querySelector('[data-acceptance-control] [role=checkbox]')`, 10000)
+    await page.click(`[...document.querySelectorAll('[data-acceptance-control] button')].find((b) => b.textContent.trim() === 'Abnehmen')`)
+    await page.click(tickFor('/record_verdict/'))
+    await page.click(sendButton('/record_verdict/'))
+    await page.waitFor(`/Von .* für Revision 1 abgenommen/.test(document.querySelector('[data-verdict-now]')?.textContent ?? '')`, 10000)
+    await page.click(tickFor('/workflow_complete/'))
+    await page.click(sendButton('/workflow_complete/'))
+    await page.waitFor(`document.querySelector('[data-closing-report]')?.textContent.includes('von einer Person abgenommen')`, 15000)
+    const report = await page.js(`document.querySelector('[data-closing-report]').innerText`)
+    for (const want of ['Write the changelog', 'runa', 'lists every fix', '1/1']) {
+      if (!report.includes(want)) throw new Error(`report lacks ${want}: ${report.replace(/\s+/g, ' ').slice(0, 300)}`)
+    }
+    await page.shot('closing-report-de.png')
+    const detail = await (await fetch(`${base}/api/plugins/hermes-orchestrator/workflows/${wid}`)).json()
+    if (detail.verdict_history.length !== 2 || detail.status !== 'completed') throw new Error(`history ${detail.verdict_history.length}, status ${detail.status}`)
+    return `changes needed (with a note) → accepted → completed; the report names the step, its bot and criteria; 2 verdicts in the history`
+  })
+
   await attempt('the project plan reads as phases: numbered, marked, counted, with the revision and a bar', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))

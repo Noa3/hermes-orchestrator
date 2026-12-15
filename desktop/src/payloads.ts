@@ -109,6 +109,13 @@ export function backupNowParams(): Record<string, unknown> {
   return { confirmed: true }
 }
 
+/** A person's verdict on the end result; a note is sent only when there is one (changes need it, the backend checks). */
+export function recordVerdictParams(input: { workflowId: string; verdict: 'accepted' | 'changes_needed'; note?: string }): Record<string, unknown> {
+  const params: Record<string, unknown> = { workflow_id: input.workflowId, verdict: input.verdict, confirmed: true }
+  if (input.note && input.note.trim()) params.note = input.note.trim()
+  return params
+}
+
 /** One advisor check now: the shown plan only, or every plan when none is shown. */
 export function advisorRunParams(input: { workflowId: string | null }): Record<string, unknown> {
   return input.workflowId ? { workflow_id: input.workflowId, confirmed: true } : { confirmed: true }

@@ -111,6 +111,7 @@ RPC_BACKUP_NOW = "backup_now"
 RPC_RETRY_STEP = "retry_step"
 RPC_PROJECT_DUPLICATE = "project_duplicate"
 RPC_WORKFLOW_COMPLETE = "workflow_complete"
+RPC_RECORD_VERDICT = "record_verdict"
 RPC_SETTINGS_SET = "settings_set"
 RPC_PROJECT_PLAN_START = "project_plan_start"
 RPC_PROJECT_PLAN_RECORD = "project_plan_record"
@@ -150,6 +151,7 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_PROJECT_LINK,
     RPC_PROJECT_UNLINK,
     RPC_WORKFLOW_COMPLETE,
+    RPC_RECORD_VERDICT,
     RPC_SETTINGS_SET,
     RPC_PROJECT_PLAN_START,
     RPC_PROJECT_PLAN_RECORD,

@@ -16,6 +16,7 @@ import { AttentionView } from '../features/attention'
 import { CompleteControl, Inspector, PauseControl, PolicyControl } from '../features/inspector'
 import { MetricCards, OrderPanel, PlanPanel } from '../features/plan'
 import { ProgressCard } from '../features/progress'
+import { AcceptanceControl, ClosingReportView } from '../features/acceptance'
 import { FirstStepsCard, ProjectBar } from '../features/projects'
 import { DiagnosticsCard, NotSetUpHere, OrchestratorChoiceCard, SettingsPane } from '../features/settings'
 import { ActivityCard, CanvasCard, CreateWorkflowForm, DryRunCard, SaveTemplateControl } from '../features/workflow'
@@ -496,7 +497,17 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
                   pausedMeans={pausedMeans} intent={openAction} />
               )}
               {openAction === 'policy' && <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />}
-              {openAction === 'complete' && <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />}
+              {openAction === 'complete' && selectedWorkflow && (
+                // The end of a plan: the person's verdict on the result first, then completing it, then the closing
+                // report built from records (1.0.0 R9).
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  <AcceptanceControl api={api} workflowId={selectedWorkflow.workflow_id} verdict={detail.data?.verdict ?? null}
+                    onRecorded={() => { reloadDetail(); reloadStatus() }} />
+                  <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />
+                  <ClosingReportView api={api} workflowId={selectedWorkflow.workflow_id}
+                    refreshKey={`${selectedWorkflow.status}|${detail.data?.verdict?.id ?? 0}|${log.cursor}`} />
+                </div>
+              )}
               {openAction === 'template' && <SaveTemplateControl key={selectedWorkflow?.workflow_id ?? 'none'} api={api} workflow={selectedWorkflow} />}
             </div>
           </Card>

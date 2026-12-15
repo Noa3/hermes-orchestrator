@@ -362,9 +362,77 @@ def workflow_detail(workflow_id: str) -> dict[str, Any]:
                 "recent_decisions": store_mod.recent_decisions(conn, workflow_id),
                 "events": events_mod.counts(conn, workflow_id=workflow_id),
                 "why_agent": _why_agent(conn, workflow_id, row.get("head_graph"), int(head or 0)),
+                # A person's verdict on the end result (1.0.0 R9): the latest counts, the history stays.
+                "verdict": _verdict(store_mod.verdicts(conn, workflow_id, limit=1)),
+                "verdict_history": store_mod.verdicts(conn, workflow_id),
             }
     except Exception as exc:
         return _fail(exc, gap="the workflow could not be read")
+
+
+def _iso(value: Any) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def _verdict(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The latest verdict with what it is: a person's statement, not a fact read from the board."""
+    if not rows:
+        return None
+    return {**rows[0], "basis": "a person's statement on the page about this revision, recorded as said; not a "
+                                "check this plugin ran"}
+
+
+def closing_report(workflow_id: str) -> dict[str, Any]:
+    """The closing report (HP.15, 1.0.0 R9), built from records only: the goal, each step with its bot, state,
+    acceptance criteria and the board's own times, the recoveries performed, what stays open, and the verdict.
+    Nothing is summarised by a model; a value nobody recorded is ``None``, never filled in."""
+    try:
+        with db_mod.db() as conn:
+            row = store_mod.get_workflow(conn, workflow_id)
+            if row is None:
+                return {"ok": False, "error": f"no workflow {workflow_id!r}"}
+            graph = model.Graph.from_dict(row["head_graph"]) if row.get("head_graph") else model.Graph((), ())
+            bindings = {str(b["node_id"]): b for b in _bindings(conn, workflow_id)}
+            projection = {str(p["node_id"]): p for p in _projection(conn, workflow_id)}
+            project = conn.execute(
+                "SELECT p.project_id, p.name, p.goal FROM project_workflow l JOIN project p ON p.project_id = l.project_id"
+                " WHERE l.workflow_id = ? ORDER BY l.linked_at LIMIT 1", (workflow_id,)).fetchone()
+            recoveries = int(conn.execute("SELECT COUNT(*) FROM attempt WHERE workflow_id = ? AND recovery = 1",
+                                          (workflow_id,)).fetchone()[0])
+            open_items = int(conn.execute("SELECT COUNT(*) FROM attention WHERE workflow_id = ? AND state = 'open'",
+                                          (workflow_id,)).fetchone()[0])
+            verdict = _verdict(store_mod.verdicts(conn, workflow_id, limit=1))
+            head = int((row.get("head_revision") or {}).get("revision") or 0)
+    except Exception as exc:
+        return _fail(exc, gap="the closing report could not read our tables")
+    board_rows = {}
+    if bindings:
+        snap = kanban_view.tasks_snapshot([str(b["kanban_task_id"]) for b in bindings.values()], board=row.get("board"))
+        board_rows = snap.get("tasks") or {}
+    steps = []
+    for node in graph.nodes:
+        if not node.is_task:
+            continue
+        bound = bindings.get(node.id)
+        card = board_rows.get(str(bound["kanban_task_id"])) if bound else None
+        steps.append({
+            "node_id": node.id, "title": node.title or node.id, "phase": node.phase, "assignee": node.assignee,
+            "acceptance": list(node.acceptance), "expected_result": node.expected_result,
+            "kanban_task_id": bound["kanban_task_id"] if bound else None,
+            "state": (projection.get(node.id) or {}).get("derived_state"),
+            "started_at": _iso(model.host_timestamp((card or {}).get("started_at"))) if card else None,
+            "completed_at": _iso(model.host_timestamp((card or {}).get("completed_at"))) if card else None,
+        })
+    return {
+        "ok": True, "workflow_id": workflow_id, "title": row.get("title"), "revision": head,
+        "status": row.get("status"),
+        "project": ({"id": project["project_id"], "name": project["name"], "goal": project["goal"]} if project else None),
+        "steps": steps,
+        "done": sum(1 for s in steps if s["state"] == "done"), "total": len(steps),
+        "recoveries": recoveries, "open_items": open_items, "verdict": verdict,
+        "basis": "our own records (plan, bindings, projection, attempts, attention, verdicts) and one read-only board "
+                 "read for the times; the workers' own output is not read — open the cards for it",
+    }
 
 
 def _why_agent(conn, workflow_id: str, head_graph: Any, head: int) -> dict[str, dict[str, Any]]:

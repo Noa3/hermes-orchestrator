@@ -55,6 +55,14 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   plan) and **what happens after your answer** — one of a fixed set of outcomes worded per language (your reply goes
   to the worker as a comment; try again or change; unblock on the board; store a corrected plan; recreate the card;
   check the board; a person decides). `views.attention` (`waiting_steps`, `after_answer`); 4 tests; harness.
+* **A person says whether the result is right, and a plan ends with a report** (R9; A17, HP.15). *Complete* now
+  opens with **Is the result right?** — *Accept*, or *Changes needed* with a note — recorded with a confirmed click
+  as a person's statement about the revision (`record_verdict`, table `acceptance`, schema 7, event
+  `orchestrator.verdict.recorded`); the latest counts, earlier ones stay in the history. There is no agent tool for
+  it: an agent accepting its own work would be no check. Completing returns, and the panel shows, the **closing
+  report**, built from records only: the goal, every step with its bot, state, acceptance criteria, how long it took
+  and its card, the recoveries performed, what stays open, and the verdict (`GET /workflows/{id}/report`). 9 tests
+  (red first), 26 keys in nine languages, a harness check walking changes needed → accepted → completed → report.
 
 ### Fixed
 

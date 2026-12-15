@@ -33,6 +33,7 @@ import {
   templateSaveParams,
   backupNowParams,
   advisorRunParams,
+  recordVerdictParams,
   advisorJobEnableParams,
   retryStepParams,
   templateDeleteParams,
@@ -421,6 +422,29 @@ export type EventsPayload = {
 
 import type { WhyAgent } from './stepview'
 
+/** A person's verdict on the end result (1.0.0 R9): a human statement, kept as one. */
+export type Verdict = { id: number; verdict: 'accepted' | 'changes_needed'; note: string; decided_by: string; door: string;
+  revision: number; decided_at: string; basis?: string }
+
+/** `GET /workflows/{id}/report` (views.closing_report): built from records only. */
+export type ClosingReport = {
+  ok: boolean
+  workflow_id: string
+  title: string | null
+  revision: number
+  status: string | null
+  project: { id: string; name: string; goal: string } | null
+  steps: Array<{ node_id: string; title: string; phase: string | null; assignee: string | null; acceptance: string[];
+    expected_result: string | null; kanban_task_id: string | null; state: string | null; started_at: string | null;
+    completed_at: string | null }>
+  done: number
+  total: number
+  recoveries: number
+  open_items: number
+  verdict: Verdict | null
+  basis: string
+}
+
 export type DetailPayload = {
   ok: boolean
   plugin_version: string
@@ -442,6 +466,8 @@ export type DetailPayload = {
   verification?: { items: VerificationItem[]; read_at: string | null; gaps: string[] }
   /** Per work node: who does it and on what evidence (views._why_agent, 1.0.0 R5). */
   why_agent?: Record<string, WhyAgent>
+  verdict?: Verdict | null
+  verdict_history?: Verdict[]
 }
 
 export type Finding = {
@@ -873,6 +899,8 @@ export type Api = {
   workerTrails(input: { taskIds: string[]; board?: string | null }): Promise<WorkerTrailsPayload>
   projectExport(projectId: string): Promise<Record<string, unknown> & { ok: boolean; error?: string }>
   diagnostics(): Promise<DiagnosticsPayload>
+  /** The closing report (1.0.0 R9). */
+  report(workflowId: string): Promise<ClosingReport>
   /** The advisor's read model: last sweep, open items, the recovery budget per plan, the job and the cron door. */
   advisor(input: { workflowId: string | null }): Promise<AdvisorPayload>
   revisions(workflowId: string): Promise<RevisionsPayload>
@@ -916,6 +944,7 @@ export function makeApi(ctx: PluginContext): Api {
       }),
     workerTrail: (input) => call<WorkerTrailPayload>(ctx, '/worker-trail', { task_id: input.taskId, board: input.board ?? undefined }),
     diagnostics: () => call<DiagnosticsPayload>(ctx, '/diagnostics'),
+    report: (workflowId) => call<ClosingReport>(ctx, `/workflows/${encodeURIComponent(workflowId)}/report`),
     advisor: (input) => call<AdvisorPayload>(ctx, '/advisor', { workflow_id: input.workflowId ?? undefined }),
     revisions: (workflowId) => call<RevisionsPayload>(ctx, `/workflows/${encodeURIComponent(workflowId)}/revisions`),
     templates: () => call<TemplatesPayload>(ctx, '/templates'),
@@ -947,6 +976,7 @@ export const RPC = {
   templateSave: `plugin.${PLUGIN_ID}.template_save`,
   backupNow: `plugin.${PLUGIN_ID}.backup_now`,
   advisorRun: `plugin.${PLUGIN_ID}.advisor_run`,
+  recordVerdict: `plugin.${PLUGIN_ID}.record_verdict`,
   advisorJob: `plugin.${PLUGIN_ID}.advisor_job`,
   retryStep: `plugin.${PLUGIN_ID}.retry_step`,
   templateDelete: `plugin.${PLUGIN_ID}.template_delete`,
@@ -1062,6 +1092,8 @@ export const mutations = {
   templateSave: (input: { workflowId: string; name: string; description?: string }) => send(RPC.templateSave, templateSaveParams(input)),
   backupNow: () => send(RPC.backupNow, backupNowParams()),
   advisorRun: (input: { workflowId: string | null }) => send(RPC.advisorRun, advisorRunParams(input)),
+  recordVerdict: (input: { workflowId: string; verdict: 'accepted' | 'changes_needed'; note?: string }) =>
+    send(RPC.recordVerdict, recordVerdictParams(input)),
   advisorJobEnable: () => send(RPC.advisorJob, advisorJobEnableParams()),
   retryStep: (input: { workflowId: string; nodeId: string }) => send(RPC.retryStep, retryStepParams(input)),
   templateDelete: (input: { templateId: string }) => send(RPC.templateDelete, templateDeleteParams(input)),

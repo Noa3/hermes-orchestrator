@@ -276,6 +276,22 @@ CREATE TABLE IF NOT EXISTS project_run (
 CREATE INDEX IF NOT EXISTS project_run_project ON project_run (project_id, created_at);
 """)))
 
+# 7 — a person's verdict on a workflow's end result (1.0.0 R9, A17). A human statement, kept as one: who said it,
+# through which door, about which revision, and when. Append-only; the latest row is the verdict that counts.
+MIGRATIONS.append((7, "acceptance verdicts", _migration("""
+CREATE TABLE IF NOT EXISTS acceptance (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    workflow_id TEXT NOT NULL,
+    verdict     TEXT NOT NULL,                -- accepted|changes_needed
+    note        TEXT NOT NULL DEFAULT '',
+    decided_by  TEXT NOT NULL,
+    door        TEXT NOT NULL,                -- ui: only a person records a verdict
+    revision    INTEGER NOT NULL,
+    decided_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS acceptance_workflow ON acceptance (workflow_id, id);
+""")))
+
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 

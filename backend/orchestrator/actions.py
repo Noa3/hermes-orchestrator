@@ -2770,6 +2770,56 @@ def project_unlink(*, origin: Origin, project_id: str, workflow_id: str) -> dict
                    effect={"project_id": project_id, "workflow_id": workflow_id})
 
 
+NOTE_MAX = 2000
+
+
+def record_verdict(*, origin: Origin, workflow_id: str, verdict: str, note: str | None = None) -> dict[str, Any]:
+    """A person says whether the end result is right (1.0.0 R9, A17): ``accepted``, or ``changes_needed`` with a note.
+
+    Stored as what it is — a human statement about one revision, with who said it and through which door — and
+    never inferred from the board. Only the page's door records one: an agent accepting its own work would be no
+    check at all, so there is no tool for this verb and the tool door is refused here too."""
+    action = "record_verdict"
+    if origin.door != policy_mod.DOOR_UI or not origin.confirmed:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason="only a person records a verdict, with a confirmed click on the page; an agent's say-so "
+                              "about its own work is not a check")
+    verdict = str(verdict or "").strip()
+    text = str(note or "").strip()
+    if verdict not in store_mod.VERDICTS:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason=f"verdict must be one of {', '.join(store_mod.VERDICTS)}; nothing was recorded")
+    if verdict == "changes_needed" and not text:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason="changes needed: say which in the note, so the next round knows what to fix; nothing "
+                              "was recorded")
+    if len(text) > NOTE_MAX:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason=f"the note is longer than {NOTE_MAX} characters; nothing was recorded")
+
+    def run(conn):
+        row = store_mod.get_workflow(conn, workflow_id)
+        if row is None:
+            return None
+        head = int((row.get("head_revision") or {}).get("revision") or 0)
+        recorded = store_mod.record_verdict(conn, workflow_id=workflow_id, verdict=verdict, note=text,
+                                            decided_by=origin.actor, door=origin.door, revision=head)
+        events_mod.append_event(conn, source=origin.event_source, source_ref=origin.source_ref,
+                                type="orchestrator.verdict.recorded", workflow_id=workflow_id, actor=origin.actor,
+                                reason=f"{verdict} for revision {head}" + (f": {text[:200]}" if text else ""),
+                                payload={"verdict": verdict, "revision": head, "acceptance_id": recorded["id"]})
+        return recorded
+
+    recorded = db_mod.with_write(run)
+    if recorded is None:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason=f"no workflow {workflow_id!r} in this plugin's database; nothing was recorded")
+    return _result(origin, action, ok=True, workflow_id=workflow_id,
+                   reason=(f"recorded: {'accepted' if verdict == 'accepted' else 'changes needed'} for revision "
+                           f"{recorded['revision']} — a person's statement, kept as one"),
+                   effect={"verdict": recorded, "kanban_writes": "none — a verdict is our row"})
+
+
 def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = None) -> dict[str, Any]:
     """Declare a workflow finished — and say out loud what is unfinished *or unknown*.
 
@@ -2841,5 +2891,7 @@ def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = 
                    workflow_id=workflow_id, gaps=gaps,
                    effect={"status": "completed", "open_cards": done["open"],
                            "never_read": done["never_read"],
-                           "bound_cards": done["bound"], "cards_read": done["read"]})
+                           "bound_cards": done["bound"], "cards_read": done["read"],
+                           # The closing report (HP.15), built from records only — the same read GET serves.
+                           "report": views_mod.closing_report(workflow_id)})
 

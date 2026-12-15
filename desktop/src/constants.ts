@@ -30,6 +30,7 @@ export const VERB = {
   templateSave: bare(RPC.templateSave),
   backupNow: bare(RPC.backupNow),
   advisorRun: bare(RPC.advisorRun),
+  recordVerdict: bare(RPC.recordVerdict),
   advisorJob: bare(RPC.advisorJob),
   retryStep: bare(RPC.retryStep),
   templateDelete: bare(RPC.templateDelete),

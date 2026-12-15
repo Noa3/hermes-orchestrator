@@ -20,6 +20,7 @@ import {
   settingsSetParams,
   advisorJobEnableParams,
   advisorRunParams,
+  recordVerdictParams,
 } from '../src/payloads'
 
 // These tests live outside `src/` on purpose: `src/` is what `tsc --noEmit` type-checks against the
@@ -162,4 +163,10 @@ test('a check of the shown plan names it; with none shown it checks every plan; 
 
 test('turning the scheduled check on is the enable action, confirmed; there is no disable verb to send', () => {
   assert.deepEqual(advisorJobEnableParams(), { action: 'enable', confirmed: true })
+})
+
+test('a verdict carries its literal confirmation, and a note only when there is one', () => {
+  assert.deepEqual(recordVerdictParams({ workflowId: 'w', verdict: 'accepted' }), { workflow_id: 'w', verdict: 'accepted', confirmed: true })
+  assert.deepEqual(recordVerdictParams({ workflowId: 'w', verdict: 'changes_needed', note: '  add install  ' }),
+    { workflow_id: 'w', verdict: 'changes_needed', confirmed: true, note: 'add install' })
 })
