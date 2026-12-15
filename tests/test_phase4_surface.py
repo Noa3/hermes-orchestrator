@@ -468,6 +468,10 @@ class SurfaceCase(unittest.TestCase):
         via_route = api.http_validate({"caller": "agent"}, {"workflow_id": wid})[1]
         via_rpc = rpc.validate_revision_handler({"workflow_id": wid, "caller": "agent"})
         via_tool = json.loads(tools.validate_handler({"workflow_id": wid, "caller": "agent"}))
+        # Each door says when it checked; three calls in a row may straddle a second, so that one field is taken
+        # out (after checking it is there) and everything else is compared whole.
+        for body in (via_route, via_rpc, via_tool):
+            self.assertRegex(body.pop("checked_at"), r"^\d{4}-\d\d-\d\dT")
         self.assertEqual(via_route, via_rpc)
         self.assertEqual(via_rpc, via_tool)
 

@@ -9,6 +9,13 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **Re-planning you can follow.** The revision badge on the canvas is now a button (*Rev. 2 ▾*) that lists the
+  plan's revisions, newest first: the reason each was stored with (the planner's or your `note`), what it changed
+  against the one before — nodes added, removed, changed with the field names, edges — and its impact: changed or
+  removed nodes that already have a card, with the sentence that a revision never changes a card. A read,
+  `GET /workflows/{id}/revisions` (`revisions.py`, 5 tests; without the impact computation one fails); harness:
+  a second revision renames a finished node, and the panel shows its reason, the changed title and the card.
+
 * **A minimap and fullscreen for the plan.** In the studio the canvas is now its own scroll area, the height of
   its column. When the plan is larger than that, a small map in its corner shows the whole plan in the nodes'
   state colours with a frame around what is visible; a click there brings that part into view. When the whole

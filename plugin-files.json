@@ -88,6 +88,10 @@
       "dest": "orchestrator/registry.py"
     },
     {
+      "source": "backend/orchestrator/revisions.py",
+      "dest": "orchestrator/revisions.py"
+    },
+    {
       "source": "backend/orchestrator/rpc.py",
       "dest": "orchestrator/rpc.py"
     },

@@ -2171,6 +2171,53 @@ function DryRunCard({ api, workflowId }: { api: Api; workflowId: string | null }
 }
 
 /** The plan drawn: the head revision with each node's state as the board reports it, plus its validation. */
+/** The plan's revisions, newest first: why each was stored, what it changed, and which existing cards it touches
+ *  (a revision never alters a card that was already made). A read, opened from the canvas's revision button. */
+function RevisionsPanel({ api, workflowId, head, onClose }: { api: Api; workflowId: string; head: number; onClose: () => void }): JSX.Element {
+  const t = useT()
+  const [read] = useResource(() => api.revisions(workflowId), [workflowId, head])
+  const rows = read.data?.revisions ?? []
+  const names = (list: Array<{ id: string; title: string }>): string => list.map((n) => n.title || n.id).join(', ')
+  return (
+    <div data-revisions style={{ ...S.cardBody, borderBottom: LINE, maxHeight: 280, overflowY: 'auto', flex: '0 0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.3rem' }}>
+        <strong style={{ flex: 1 }}>{t('revisions.title', { total: read.data?.total ?? '…' })}</strong>
+        <Button variant="ghost" size="xs" type="button" onClick={onClose}>{t('project.importClose')}</Button>
+      </div>
+      {read.data === null && <ReadState read={read} label={t('revisions.title', { total: '…' })} />}
+      {rows.map((r) => {
+        const c = r.change
+        const parts = [
+          c.added.length > 0 ? t('revisions.added', { count: c.added.length, names: names(c.added) }) : '',
+          c.removed.length > 0 ? t('revisions.removed', { count: c.removed.length, names: names(c.removed) }) : '',
+          ...c.changed.map((n) => t('revisions.changed', { name: n.title || n.id, fields: n.fields.join(', ') })),
+          c.edges_added + c.edges_removed > 0 ? t('revisions.edges', { added: c.edges_added, removed: c.edges_removed }) : '',
+        ].filter(Boolean)
+        return (
+          <div key={r.revision} data-revision={r.revision} style={{ padding: '0.35rem 0', borderTop: LINE }}>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
+              <Badge tone={r.revision === head ? 'accent' : 'plain'}>{t('revisions.rev', { n: r.revision })}</Badge>
+              <span style={{ ...S.mono, fontSize: 11, color: C.textMuted }}>
+                {r.created_at.slice(0, 16).replace('T', ' ')} · {r.created_by} · {r.nodes} {t('revisions.nodes')}
+              </span>
+            </div>
+            {r.reason && <div style={{ marginTop: '0.15rem', whiteSpace: 'pre-wrap' }}>{r.reason}</div>}
+            <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.1rem' }}>
+              {r.revision === rows[rows.length - 1]?.revision && rows.length === (read.data?.total ?? 0)
+                ? t('revisions.first') : parts.length > 0 ? parts.join(' · ') : t('revisions.same')}
+            </div>
+            {r.impact.length > 0 && (
+              <div style={{ color: C.yellow, fontSize: 12, marginTop: '0.1rem' }}>
+                {t('revisions.impact', { list: r.impact.map((i) => `${i.node_id} → ${i.task_id}`).join(', ') })}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }: {
   api: Api
   status: Load<StatusPayload>
@@ -2211,6 +2258,8 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   }, [])
   const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled === true
   const fillMode = inSlot || full
+  const [showRevisions, setShowRevisions] = useState(false)
+  const headRevision = current?.head?.revision ?? 0
 
   return (
     <div ref={fsRef} style={full
@@ -2244,11 +2293,20 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
               </Button>
             </span>
           )}
-          <Badge tone={board.tone}>{board.text}</Badge> <Badge tone="plain">rev {current?.head?.revision ?? 0}</Badge>
+          <Badge tone={board.tone}>{board.text}</Badge>{' '}
+          {workflowId !== null && headRevision > 0 ? (
+            <Button variant={showRevisions ? 'outline' : 'ghost'} size="xs" type="button" aria-expanded={showRevisions}
+              title={t('revisions.hint')} onClick={() => setShowRevisions(!showRevisions)}>
+              {t('revisions.button', { n: headRevision })}
+            </Button>
+          ) : <Badge tone="plain">rev {headRevision}</Badge>}
         </span>
       }
     >
       {fsError && <div style={S.empty}>{t('zoom.fullscreenFailed', { error: fsError })}</div>}
+      {showRevisions && workflowId !== null && (
+        <RevisionsPanel api={api} workflowId={workflowId} head={headRevision} onClose={() => setShowRevisions(false)} />
+      )}
       <div style={fillMode
         ? { ...S.cardBody, padding: '1rem', flex: '1 1 auto', minHeight: 240, display: 'flex', flexDirection: 'column' }
         : { ...S.cardBody, overflowX: 'auto', padding: '1rem' }}>

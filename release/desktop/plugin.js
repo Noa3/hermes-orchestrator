@@ -823,6 +823,18 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "revisions.button": "rev {n} ▾",
+  "revisions.hint": "The plan’s revisions: why each was stored, what changed, which existing cards it touches",
+  "revisions.title": "Revisions of this plan ({total})",
+  "revisions.rev": "revision {n}",
+  "revisions.nodes": "nodes",
+  "revisions.first": "The first revision: the plan as it was first stored.",
+  "revisions.same": "Same nodes and edges as the revision before.",
+  "revisions.added": "+{count} ({names})",
+  "revisions.removed": "−{count} ({names})",
+  "revisions.changed": "changed: {name} ({fields})",
+  "revisions.edges": "edges +{added} / −{removed}",
+  "revisions.impact": "Touches nodes that already have a card: {list}. A revision never changes a card — it stays as it was made.",
   "zoom.fullscreen": "Fullscreen",
   "zoom.fullscreenExit": "Exit fullscreen",
   "zoom.fullscreenHint": "Show only the plan, on the whole screen (Esc leaves)",
@@ -1462,6 +1474,18 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "revisions.button": "Rev. {n} ▾",
+  "revisions.hint": "Die Revisionen des Plans: warum jede gespeichert wurde, was sich geändert hat, welche bestehenden Karten sie betrifft",
+  "revisions.title": "Revisionen dieses Plans ({total})",
+  "revisions.rev": "Revision {n}",
+  "revisions.nodes": "Knoten",
+  "revisions.first": "Die erste Revision: der Plan, wie er zuerst gespeichert wurde.",
+  "revisions.same": "Dieselben Knoten und Kanten wie die Revision davor.",
+  "revisions.added": "+{count} ({names})",
+  "revisions.removed": "−{count} ({names})",
+  "revisions.changed": "geändert: {name} ({fields})",
+  "revisions.edges": "Kanten +{added} / −{removed}",
+  "revisions.impact": "Betrifft Knoten, die schon eine Karte haben: {list}. Eine Revision ändert nie eine Karte — sie bleibt, wie sie angelegt wurde.",
   "zoom.fullscreen": "Vollbild",
   "zoom.fullscreenExit": "Vollbild beenden",
   "zoom.fullscreenHint": "Nur den Plan zeigen, auf dem ganzen Bildschirm (Esc beendet)",
@@ -2839,6 +2863,7 @@ function makeApi(ctx) {
     }),
     workerTrail: (input) => call(ctx, "/worker-trail", { task_id: input.taskId, board: input.board ?? void 0 }),
     diagnostics: () => call(ctx, "/diagnostics"),
+    revisions: (workflowId) => call(ctx, `/workflows/${encodeURIComponent(workflowId)}/revisions`),
     projectExport: (projectId) => call(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call(ctx, "/worker-trail", { task_ids: input.taskIds.join(","), board: input.board ?? void 0 }),
     mutate: mutations
@@ -4425,6 +4450,45 @@ function DryRunCard({ api, workflowId }) {
     }
   );
 }
+function RevisionsPanel({ api, workflowId, head, onClose }) {
+  const t = useT();
+  const [read] = useResource(() => api.revisions(workflowId), [workflowId, head]);
+  const rows = read.data?.revisions ?? [];
+  const names = (list) => list.map((n) => n.title || n.id).join(", ");
+  return /* @__PURE__ */ jsxs2("div", { "data-revisions": true, style: { ...S.cardBody, borderBottom: LINE, maxHeight: 280, overflowY: "auto", flex: "0 0 auto" }, children: [
+    /* @__PURE__ */ jsxs2("div", { style: { display: "flex", alignItems: "baseline", gap: "0.5rem", marginBottom: "0.3rem" }, children: [
+      /* @__PURE__ */ jsx2("strong", { style: { flex: 1 }, children: t("revisions.title", { total: read.data?.total ?? "…" }) }),
+      /* @__PURE__ */ jsx2(Button, { variant: "ghost", size: "xs", type: "button", onClick: onClose, children: t("project.importClose") })
+    ] }),
+    read.data === null && /* @__PURE__ */ jsx2(ReadState, { read, label: t("revisions.title", { total: "…" }) }),
+    rows.map((r) => {
+      const c = r.change;
+      const parts2 = [
+        c.added.length > 0 ? t("revisions.added", { count: c.added.length, names: names(c.added) }) : "",
+        c.removed.length > 0 ? t("revisions.removed", { count: c.removed.length, names: names(c.removed) }) : "",
+        ...c.changed.map((n) => t("revisions.changed", { name: n.title || n.id, fields: n.fields.join(", ") })),
+        c.edges_added + c.edges_removed > 0 ? t("revisions.edges", { added: c.edges_added, removed: c.edges_removed }) : ""
+      ].filter(Boolean);
+      return /* @__PURE__ */ jsxs2("div", { "data-revision": r.revision, style: { padding: "0.35rem 0", borderTop: LINE }, children: [
+        /* @__PURE__ */ jsxs2("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx2(Badge, { tone: r.revision === head ? "accent" : "plain", children: t("revisions.rev", { n: r.revision }) }),
+          /* @__PURE__ */ jsxs2("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted }, children: [
+            r.created_at.slice(0, 16).replace("T", " "),
+            " · ",
+            r.created_by,
+            " · ",
+            r.nodes,
+            " ",
+            t("revisions.nodes")
+          ] })
+        ] }),
+        r.reason && /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.15rem", whiteSpace: "pre-wrap" }, children: r.reason }),
+        /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.1rem" }, children: r.revision === rows[rows.length - 1]?.revision && rows.length === (read.data?.total ?? 0) ? t("revisions.first") : parts2.length > 0 ? parts2.join(" · ") : t("revisions.same") }),
+        r.impact.length > 0 && /* @__PURE__ */ jsx2("div", { style: { color: C.yellow, fontSize: 12, marginTop: "0.1rem" }, children: t("revisions.impact", { list: r.impact.map((i) => `${i.node_id} → ${i.task_id}`).join(", ") }) })
+      ] }, r.revision);
+    })
+  ] });
+}
 function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, reloadReport, nodeId, onSelectNode }) {
   const t = useT();
   const workflows = status.data?.workflows ?? [];
@@ -4451,6 +4515,8 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   }, []);
   const canFullscreen = typeof document !== "undefined" && document.fullscreenEnabled === true;
   const fillMode = inSlot || full;
+  const [showRevisions, setShowRevisions] = useState2(false);
+  const headRevision = current?.head?.revision ?? 0;
   return /* @__PURE__ */ jsx2("div", { ref: fsRef, style: full ? { height: "100%", background: C.window, padding: "0.75rem", boxSizing: "border-box", display: "flex", flexDirection: "column" } : inSlot ? { height: "100%", minHeight: 0, display: "flex", flexDirection: "column" } : void 0, children: /* @__PURE__ */ jsx2(FillSlot.Provider, { value: fillMode, children: /* @__PURE__ */ jsxs2(
     Card,
     {
@@ -4519,13 +4585,25 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
         ] }),
         /* @__PURE__ */ jsx2(Badge, { tone: board.tone, children: board.text }),
         " ",
-        /* @__PURE__ */ jsxs2(Badge, { tone: "plain", children: [
+        workflowId !== null && headRevision > 0 ? /* @__PURE__ */ jsx2(
+          Button,
+          {
+            variant: showRevisions ? "outline" : "ghost",
+            size: "xs",
+            type: "button",
+            "aria-expanded": showRevisions,
+            title: t("revisions.hint"),
+            onClick: () => setShowRevisions(!showRevisions),
+            children: t("revisions.button", { n: headRevision })
+          }
+        ) : /* @__PURE__ */ jsxs2(Badge, { tone: "plain", children: [
           "rev ",
-          current?.head?.revision ?? 0
+          headRevision
         ] })
       ] }),
       children: [
         fsError && /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("zoom.fullscreenFailed", { error: fsError }) }),
+        showRevisions && workflowId !== null && /* @__PURE__ */ jsx2(RevisionsPanel, { api, workflowId, head: headRevision, onClose: () => setShowRevisions(false) }),
         /* @__PURE__ */ jsx2("div", { style: fillMode ? { ...S.cardBody, padding: "1rem", flex: "1 1 auto", minHeight: 240, display: "flex", flexDirection: "column" } : { ...S.cardBody, overflowX: "auto", padding: "1rem" }, children: /* @__PURE__ */ jsx2(
           GraphCanvas,
           {

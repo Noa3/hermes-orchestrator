@@ -687,6 +687,32 @@ async function scenario(page, base, seeded) {
       + `fullscreen ${fullHeight} px tall, left again`
   })
 
+  await attempt('re-planning is visible: the revision button lists why, what changed, and the card it touches', async () => {
+    const head = await (await fetch(`${base}/api/plugins/hermes-orchestrator/workflows/${seeded.workflow_id}`)).json()
+    const graph = JSON.parse(JSON.stringify(head.head_graph))
+    graph.nodes.find((n) => n.id === 'plan').title = 'Plan the release notes'
+    const stored = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
+      method: 'plugin.hermes-orchestrator.define_workflow',
+      params: { key: 'release-notes-0.5', graph, note: 'Planungsschritt präziser benannt', confirmed: true } }) })).json()).result
+    if (!stored?.ok || stored.revision !== 2) throw new Error(`revision 2 not stored: ${JSON.stringify(stored).slice(0, 200)}`)
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Rev. 2 ▾')`, 10000)
+    await page.click(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Rev. 2 ▾')`)
+    await page.waitFor(`document.querySelector('[data-revisions] [data-revision="2"]')`, 10000)
+    const text = await page.js(`document.querySelector('[data-revisions] [data-revision="2"]').textContent`)
+    for (const want of ['Planungsschritt präziser benannt', 'geändert: Plan the release notes (title)', 'plan → ']) {
+      if (!text.includes(want)) throw new Error(`revision 2 lacks "${want}": ${text.slice(0, 300)}`)
+    }
+    const first = await page.js(`document.querySelector('[data-revisions] [data-revision="1"]').textContent`)
+    if (!first.includes('Die erste Revision')) throw new Error(`revision 1: ${first.slice(0, 200)}`)
+    await page.shot('canvas-revisions-de.png')
+    return 'revision 2 with its reason, the changed title, and its impact on the finished card; revision 1 marked as the first'
+  })
+
   // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------
   await attempt('a plan at the size limit (57 nodes) is drawn within 1.5 s and stays readable', async () => {
     // The largest plan the Validator admits (V5: 60 nodes, depth 24, fan-out 4), stored through the RPC door.

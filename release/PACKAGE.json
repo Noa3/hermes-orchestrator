@@ -25,7 +25,7 @@
     },
     {
       "path": "orchestrator/api.py",
-      "sha256": "a02cf75c0a1b888ebaee6571817373747adba587ccdb0911fdfdb1253e4cc89e"
+      "sha256": "70d43ed1acc2a80ef9acdc3ebdbdad25577b3023b0a60cf227415fac14380ee7"
     },
     {
       "path": "orchestrator/db.py",
@@ -88,6 +88,10 @@
       "sha256": "23cfe277cd2d72eee4d36dc328fd140464a8f7327a6f2c27bfced62fc377ebd3"
     },
     {
+      "path": "orchestrator/revisions.py",
+      "sha256": "26409bc84a5b73bb8acabc6c8f0d7567ee21ee84f2cae11e9c354487357ba817"
+    },
+    {
       "path": "orchestrator/rpc.py",
       "sha256": "a207a20c90d353bbbb73350e3b56e963922eebec3ce96b909b7a2f83c2b820c5"
     },
@@ -137,7 +141,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "25205dd013075f0ebd7ba60f106194737385814a113be1b1558b6b89be601b7d"
+      "sha256": "c7301e81c1b3d45c8f4f69bc609cdd0e9d55f3d255272f4def4e5e7d1f5f69f5"
     }
   ]
 }

@@ -220,6 +220,26 @@ export type WorkflowSummary = {
   }
 }
 
+/** `GET /workflows/{id}/revisions` (revisions.py): newest first, each with its reason, change and impact. */
+export type RevisionRow = {
+  revision: number
+  created_at: string
+  created_by: string
+  content_hash: string
+  nodes: number
+  reason: string
+  change: {
+    added: Array<{ id: string; title: string }>
+    removed: Array<{ id: string; title: string }>
+    changed: Array<{ id: string; title: string; fields: string[] }>
+    edges_added: number
+    edges_removed: number
+  }
+  /** Changed or removed nodes that already have a card — a revision never alters a card. */
+  impact: Array<{ node_id: string; task_id: string }>
+}
+export type RevisionsPayload = { ok: boolean; workflow_id: string; revisions: RevisionRow[]; total: number; note: string; error?: string }
+
 /** `GET /diagnostics` (diagnostics.py): a redacted support bundle. */
 export interface DiagnosticsPayload {
   ok: boolean
@@ -778,6 +798,7 @@ export type Api = {
   workerTrails(input: { taskIds: string[]; board?: string | null }): Promise<WorkerTrailsPayload>
   projectExport(projectId: string): Promise<Record<string, unknown> & { ok: boolean; error?: string }>
   diagnostics(): Promise<DiagnosticsPayload>
+  revisions(workflowId: string): Promise<RevisionsPayload>
   policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>
 }
 
@@ -816,6 +837,7 @@ export function makeApi(ctx: PluginContext): Api {
       }),
     workerTrail: (input) => call<WorkerTrailPayload>(ctx, '/worker-trail', { task_id: input.taskId, board: input.board ?? undefined }),
     diagnostics: () => call<DiagnosticsPayload>(ctx, '/diagnostics'),
+    revisions: (workflowId) => call<RevisionsPayload>(ctx, `/workflows/${encodeURIComponent(workflowId)}/revisions`),
     projectExport: (projectId) =>
       call<Record<string, unknown> & { ok: boolean; error?: string }>(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call<WorkerTrailsPayload>(ctx, '/worker-trail', { task_ids: input.taskIds.join(','), board: input.board ?? undefined }),

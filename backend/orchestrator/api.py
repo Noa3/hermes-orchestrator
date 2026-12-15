@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from . import diagnostics, transfer, views, worker_trail
+from . import diagnostics, revisions, transfer, views, worker_trail
 from .version import PLUGIN_ID, VERSION
 
 #: Mount prefix used by the host. We declare paths relative to it and never hardcode a port or host.
@@ -132,6 +132,16 @@ def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return (200, body) if body.get("ok") else (503, body)
 
 
+def http_revisions(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """A plan's revisions, newest first: reason, change against the previous one, impact on existing cards."""
+    try:
+        limit = int(query.get("limit") or revisions.MAX_REVISIONS)
+    except (TypeError, ValueError):
+        limit = revisions.MAX_REVISIONS
+    body = revisions.history(path.get("workflow_id") or "", limit=limit)
+    return (200, body) if body.get("ok") else (404 if body.get("not_found") else 400, body)
+
+
 def http_diagnostics(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     """The diagnostics bundle: versions, counts, probes and recent problems, redacted for sharing."""
     return 200, diagnostics.bundle()
@@ -205,6 +215,9 @@ ROUTES: tuple[dict[str, Any], ...] = (
                 "computed without writing anything."},
     {"method": "GET", "path": "/agents", "handler": http_agents, "params": (), "degradable": True,
      "summary": "Agent registry: host profiles as capability, board assignees as presence."},
+    {"method": "GET", "path": "/workflows/{workflow_id}/revisions", "handler": http_revisions,
+     "params": ("workflow_id", "limit"),
+     "summary": "The plan's revisions, newest first: the reason, what changed, and which existing cards it touches."},
     {"method": "GET", "path": "/diagnostics", "handler": http_diagnostics, "params": (),
      "summary": "A redacted support bundle: versions, data size and row counts, probes, recent problems."},
     {"method": "GET", "path": "/projects/{project_id}/export", "handler": http_project_export, "params": ("project_id",),
