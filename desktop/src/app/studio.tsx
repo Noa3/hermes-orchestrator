@@ -15,6 +15,7 @@ import { AgentsPane, BoardPane, HostSessionsCards, HostStateCard, SessionPane } 
 import { AttentionView } from '../features/attention'
 import { CompleteControl, Inspector, PauseControl, PolicyControl } from '../features/inspector'
 import { MetricCards, OrderPanel, PlanPanel } from '../features/plan'
+import { ProgressCard } from '../features/progress'
 import { FirstStepsCard, ProjectBar } from '../features/projects'
 import { DiagnosticsCard, NotSetUpHere, OrchestratorChoiceCard, SettingsPane } from '../features/settings'
 import { ActivityCard, CanvasCard, CreateWorkflowForm, DryRunCard, SaveTemplateControl } from '../features/workflow'
@@ -543,6 +544,10 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
                 revision={selectedWorkflow?.head?.revision ?? null} />
             </Slot>
             <Slot grow={2}>
+              <ProgressCard api={api} workflowId={effectiveId} detail={detail.data} lifecycle={selectedWorkflow?.lifecycle?.state ?? null}
+                onSelectNode={selectNode} onOpenAttention={() => setTab('attention')} />
+            </Slot>
+            <Slot grow={2}>
               <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
             </Slot>
           </div>
@@ -567,6 +572,8 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
           <div style={{ gridArea: 'right', minWidth: 0 }}>
             <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode}
                 revision={selectedWorkflow?.head?.revision ?? null} />
+            <ProgressCard api={api} workflowId={effectiveId} detail={detail.data} lifecycle={selectedWorkflow?.lifecycle?.state ?? null}
+              onSelectNode={selectNode} onOpenAttention={() => setTab('attention')} />
             <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
           </div>
         </div>

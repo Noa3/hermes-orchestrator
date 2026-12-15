@@ -95,8 +95,9 @@ export function useResource<T>(load: () => Promise<T>, deps: readonly unknown[],
     load().then(
       (data) => {
         if (!gate.current.isCurrent(ticket)) return
-        const gaps = (data as { gaps?: unknown; honesty?: { gaps?: unknown } }).gaps
-        const honest = (data as { honesty?: { gaps?: unknown } }).honesty?.gaps
+        // A load may answer null on purpose (nothing selected to read); it has no gaps then.
+        const gaps = (data as { gaps?: unknown } | null)?.gaps
+        const honest = (data as { honesty?: { gaps?: unknown } } | null)?.honesty?.gaps
         setState({
           data,
           loading: false,

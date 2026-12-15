@@ -232,6 +232,15 @@ const hasText = (text) => `document.body.innerText.includes(${JSON.stringify(tex
 const sendButton = (pattern) => `[...document.querySelectorAll('button')].find((e) => /senden|send/.test(e.textContent) && ${pattern}.test(e.textContent))`
 const tickFor = (pattern) => `(() => { let n = ${sendButton(pattern)}; while (n && !n.querySelector('[role=checkbox]')) n = n.parentElement; return n && n.querySelector('[role=checkbox]') })()`
 
+// Pick a workflow in the header's chooser, after waiting until that option exists: right after a navigation the list
+// is still loading, and setting the value of a select that is not there yet throws "Illegal invocation".
+async function chooseWorkflow(id) {
+  await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(id)}]')`, 10000)
+  await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(id)});
+    sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+}
+
 // --- scenario -----------------------------------------------------------------------------------------------
 const results = []
 function check(name, ok, detail = '') {
@@ -699,9 +708,7 @@ async function scenario(page, base, seeded) {
   await attempt('the plan as a list: rows in flow order with bot, state and card; a click selects the step', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(seeded.workflow_id)
     await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 5`, 10000)
     await page.click(`document.querySelector('[role="group"][aria-label="Den Plan zeigen als"] button:nth-child(2)')`)
     await page.waitFor(`document.querySelector('[data-plan-list] tbody tr')`, 5000)
@@ -751,9 +758,7 @@ async function scenario(page, base, seeded) {
   await attempt('the canvas reads like the mockup: the orchestrator on top, pills for control nodes, an activity box', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(seeded.workflow_id)
     await page.waitFor(`!!document.querySelector('[data-canvas-root]')`, 10000)
     const rootLabel = await page.js(`document.querySelector('[data-canvas-root]').getAttribute('aria-label')`)
     if (!/Planung & Orchestrierung/.test(rootLabel)) throw new Error(`root: ${rootLabel}`)
@@ -787,9 +792,7 @@ async function scenario(page, base, seeded) {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
     await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(wid)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(wid)
     await page.waitFor(`!!document.querySelector('[data-plan-phases]')`, 10000)
     await page.click(`[...document.querySelectorAll('[data-plan-phases] button')].find((b) => b.textContent.includes('Draft the guide'))`)
     await page.waitFor(`!!document.querySelector('[data-step-summary]')`, 10000)
@@ -815,18 +818,30 @@ async function scenario(page, base, seeded) {
     const comment = state.board_calls.filter((c) => c.tool === 'kanban_comment' && c.args.body === 'Keep it under 200 words.')
     if (comment.length !== 1 || comment[0].args.task_id !== card) throw new Error(`kanban_comment calls with the text: ${JSON.stringify(comment)}`)
     // Back to the shared plan, as the next checks expect.
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(seeded.workflow_id)
     return `why: ${why.replace(/\s+/g, ' ').slice(0, 80)} · ${criteria.length} criteria · times in the activity · one kanban_comment on ${card}`
+  })
+
+  await attempt('the timeline draws what ran (measured, up to now) and the next action points at one thing to do', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await chooseWorkflow(seeded.workflow_id)
+    await page.waitFor(`!!document.querySelector('[data-timeline] [data-lane="Research"]')`, 10000)
+    const lanes = await page.js(`[...document.querySelectorAll('[data-timeline] [data-lane]')].map((l) => [l.dataset.lane, !!l.querySelector('span[title]')])`)
+    const research = lanes.find(([name]) => name === 'Research')
+    if (!research || !research[1]) throw new Error(`the finished Research phase has no bar: ${JSON.stringify(lanes)}`)
+    const review = lanes.find(([name]) => name === 'Review')
+    if (review && review[1]) throw new Error('a phase that never started has a bar — that would be a forecast')
+    const next = await page.js(`document.querySelector('[data-next-action]').innerText`)
+    if (!/Läuft:|Kann starten:|Antworten:|Gerade braucht nichts/.test(next)) throw new Error(`next action: ${next}`)
+    await page.shot('timeline-next-de.png')
+    return `lanes ${lanes.map(([n, bar]) => `${n}${bar ? '▮' : '·'}`).join(' ')} · next: ${next.replace(/\s+/g, ' ').slice(0, 90)}`
   })
 
   await attempt('the project plan reads as phases: numbered, marked, counted, with the revision and a bar', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(seeded.workflow_id)
     await page.waitFor(`!!document.querySelector('[data-plan-phases] [data-phase="Writing"]')`, 10000)
     const phases = await page.js(`[...document.querySelectorAll('[data-plan-phases] [data-phase]')].map((g) => g.dataset.phase)`)
     if (JSON.stringify(phases) !== JSON.stringify(['Research', 'Writing', 'Review'])) throw new Error(`phases: ${JSON.stringify(phases)}`)
@@ -881,9 +896,7 @@ async function scenario(page, base, seeded) {
     const pick = async () => {
       await page.goto(studio)
       await page.waitFor(hasText('Verifizierter Fortschritt'))
-      await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
-        sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+      await chooseWorkflow(seeded.workflow_id)
       await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 5`, 10000)
     }
     const box = (title) => `(() => { const g = [...document.querySelectorAll('svg g[role="button"]')].find((n) => (n.getAttribute('aria-label') || '').startsWith(${JSON.stringify(title)})); const r = g.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) } })()`
@@ -920,9 +933,7 @@ async function scenario(page, base, seeded) {
     if (!stored?.ok) throw new Error(`not stored: ${JSON.stringify(stored).slice(0, 200)}`)
     await page.goto(studio)
     await page.waitFor(`document.querySelector('select[aria-label="Workflow"] option[value="${stored.workflow_id}"]')`, 10000)
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(stored.workflow_id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(stored.workflow_id)
     await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 20`, 10000)
     await page.waitFor(`document.querySelector('[data-minimap]')`, 5000)
     const before = await page.js(`(() => { const el = ${scroller}; return el.scrollLeft + el.scrollTop })()`)
@@ -951,9 +962,7 @@ async function scenario(page, base, seeded) {
     if (!stored?.ok || stored.revision !== 2) throw new Error(`revision 2 not stored: ${JSON.stringify(stored).slice(0, 200)}`)
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(seeded.workflow_id)
     await page.waitFor(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Rev. 2 ▾')`, 10000)
     await page.click(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Rev. 2 ▾')`)
     await page.waitFor(`document.querySelector('[data-revisions] [data-revision="2"]')`, 10000)
@@ -970,9 +979,7 @@ async function scenario(page, base, seeded) {
   await attempt('replay: the scrubber walks what the hooks AND the board recorded, and nothing runs again', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(seeded.workflow_id)
     await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 5`, 10000)
     const before = (await (await fetch(`${base}/api/plugins/hermes-orchestrator/status`)).json()).event_cursor
     await page.click(byText('button', 'Verlauf'))
@@ -1039,9 +1046,7 @@ async function scenario(page, base, seeded) {
     const templates = async () => (await (await fetch(`${base}/api/plugins/hermes-orchestrator/templates`)).json()).templates
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(seeded.workflow_id)
     // Save the seeded plan as a template.
     await page.click(byText('button', 'Als Vorlage'))
     await page.waitFor(`!!(${field('Name der Vorlage')})`)
@@ -1099,9 +1104,7 @@ async function scenario(page, base, seeded) {
     await page.goto(studio)
     await page.waitFor(`document.querySelector('select[aria-label="Workflow"] option[value="${id}"]')`, 10000)
     const started = Date.now()
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(id)
     await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 57`, 10000)
     const drawnMs = Date.now() - started
     // The zoom group's pressed button (Einpassen · N %); the Graph/Liste toggle before it has aria-pressed too.
@@ -1235,9 +1238,7 @@ async function scenario(page, base, seeded) {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
     // Needs Attention lists the selected plan's items; an earlier check left another plan selected.
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(seeded.workflow_id)
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Needs Attention'))`)
     await page.waitFor(`document.querySelector('[data-retry-step]')`, 10000)
     await page.shot('attention-retry-de.png')
@@ -1269,9 +1270,7 @@ async function scenario(page, base, seeded) {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
     await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(wid)});
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(wid)
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Needs Attention'))`)
     await page.waitFor(`!!document.querySelector('[data-advisor]')`, 10000)
     await page.click(byText('button', 'Jetzt prüfen'))

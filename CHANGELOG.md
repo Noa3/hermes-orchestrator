@@ -38,9 +38,18 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   instruction**, a comment on the step's card through the confirmed `handoff` door (*it does not stop or restart
   the step*). The technical rows (ids, lease, basis …) moved into *Technical details*. 29 keys in nine languages;
   harness check (why, criteria, times, one `kanban_comment` with the text).
+* **Timeline and next action** (R6, the mockup's lower right). The timeline draws what actually ran: a bar per
+  phase from its first step's start to its last step's end as the board recorded them, a phase still at work ends
+  at *now* (dashed line), a phase that never started has no bar — there is no forecast. *Next action* names the one
+  thing to do, in the order a person has to act: an answer only they can give (with *Answer*, to Needs Attention),
+  accepting a finished plan, a paused plan, the steps that can start now (every step before them done), what
+  runs — each with *Show*. `desktop/src/timeline.ts` (5 tests); harness check; 19 keys in nine languages.
 
 ### Fixed
 
+* **A read that answers nothing no longer crashes the page.** `useResource` read `gaps` from a `null` answer.
+* **The harness picks a workflow only once its option exists** (`chooseWorkflow`): setting the chooser right after
+  a navigation raced the list and failed now and then.
 * **A card Hermes gave up on reads as failed** (A15). Hermes force-trips a card on its own bounded policy (a
   timeout, the iteration budget) and parks it after one failure: blocked, no block kind. It read as *blocked* —
   waiting — so a step that had run out of budget looked like one waiting for something. Now: blocked, no kind, a
