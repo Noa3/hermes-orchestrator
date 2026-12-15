@@ -25,7 +25,7 @@ test.afterAll(async () => {
   await rig?.teardown()
 })
 
-test('features tour: templates, revisions, replay, fullscreen, allowed agents, emergency stop, duplicate — in the real app', async () => {
+test('features tour: templates, revisions, replay, list, fullscreen, settings, emergency stop, duplicate — in the real app', async () => {
   test.setTimeout(10 * 60_000)
   const page = () => rig.page()
   const visible = (text: string | RegExp) => page().getByText(text).filter({ visible: true }).first()
@@ -68,6 +68,19 @@ test('features tour: templates, revisions, replay, fullscreen, allowed agents, e
     await page().getByRole('button', { name: 'Live view', exact: true }).click()
   })
 
+  await test.step('the plan as a list, and back to the graph', async () => {
+    await page().getByRole('group', { name: 'Show the plan as' }).getByRole('button', { name: 'List', exact: true }).click()
+    const rows = page().locator('[data-plan-list] tbody tr')
+    await expect(rows).toHaveCount(4)
+    await expect(rows.first()).toHaveAttribute('data-row', 'repro')
+    await expect(page().locator('[data-plan-list]')).toContainText('3 not started')
+    await rows.nth(1).click()
+    await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true')
+    await shot(page(), 'tour-02a-list')
+    await page().getByRole('group', { name: 'Show the plan as' }).getByRole('button', { name: 'Graph', exact: true }).click()
+    await expect(page().locator('[data-plan-list]')).toHaveCount(0)
+  })
+
   await test.step('fullscreen in Electron, and back', async () => {
     await page().getByRole('button', { name: 'Fullscreen', exact: true }).click()
     await page().waitForFunction(() => document.fullscreenElement !== null, undefined, { timeout: 10_000 })
@@ -103,6 +116,19 @@ test('features tour: templates, revisions, replay, fullscreen, allowed agents, e
     await expect(visible(/now: default/)).toBeVisible()
     await expect(page().locator('[data-diagnostics]')).toContainText(/hermes-orchestrator 0\.\d+\.\d+ · schema \d+ · Hermes/)
     await shot(page(), 'tour-04-settings')
+  })
+
+  await test.step('Settings: what each bot is for, and quiet hours — a bad value refused, a good one stored', async () => {
+    const setting = (label: RegExp) => page().locator('div').filter({ has: page().locator('strong', { hasText: label }) }).last()
+    await setting(/^What each bot is for$/).getByRole('button', { name: 'Change' }).click()
+    await page().getByRole('textbox', { name: /^What each bot is for/ }).fill('default: builds and reviews everything')
+    await confirmAndSend(page(), /Send settings_set/)
+    await expect(visible(/now: default: builds and reviews everything/)).toBeVisible()
+    await setting(/^Quiet hours for desktop notifications$/).getByRole('button', { name: 'Change' }).click()
+    await page().getByRole('textbox', { name: /^Quiet hours for desktop notifications/ }).fill('late')
+    await confirmAndSend(page(), /Send settings_set/)
+    await expect(visible(/write HH:MM-HH:MM/)).toBeVisible()
+    await shot(page(), 'tour-04a-quiet-refused')
   })
 
   await test.step('a project duplicated through its "More …" menu', async () => {

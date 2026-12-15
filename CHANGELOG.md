@@ -5,6 +5,14 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Tests
+
+* The real-app features tour also clicks the plan's list view (four rows from *Reproduce the bug*, a row
+  selected) and the two new settings: *What each bot is for* stored, a broken *quiet hours* value refused with
+  its reason. Passes in the real Hermes Desktop (~35 s).
+
 ## 0.5.15 — quiet hours, the plan as a list, V15 without a dead end
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the
