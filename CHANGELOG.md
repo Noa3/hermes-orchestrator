@@ -9,6 +9,16 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **Workflow templates.** *Neuer Workflow* starts from a template if you like: four are built in (one task, build
+  with review, research and report, bug fix) and your own follow. *Als Vorlage* in the header keeps the selected
+  plan's current graph — no cards, no autonomy, no project — as one JSON file in the plugin's data folder
+  (`templates/tpl_….json`, written atomically, so it can be copied to another bot by hand). A template only fills
+  the form; nothing is stored until the form is sent. Key and title follow the chosen template until you type
+  your own. Your own templates can be deleted from the picker; built-in ones cannot. Saving and deleting are
+  confirmed clicks with an audit event; a saved graph passes the Validator. `templates.py` (5 tests, red first),
+  `GET /templates`, RPC `template_save` / `template_delete`; harness: save the seeded plan, start a new workflow
+  from it (and see a built-in one fill the form), delete it again.
+
 * **First steps for a new install.** Until the first plan exists, the canvas's place shows a checklist read from
   this bot — the backend answers, one bot is the orchestrator (recommended), a Kanban board exists, bots can do the
   work, autonomy (optional), the first project, a plan for it — each done, open or unknown, with an arrow on what is

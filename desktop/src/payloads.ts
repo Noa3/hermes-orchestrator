@@ -98,6 +98,16 @@ export function renameProjectParams(input: { projectId: string; name: string }):
   return { project_id: input.projectId, name: input.name.trim(), confirmed: true }
 }
 
+export function templateSaveParams(input: { workflowId: string; name: string; description?: string }): Record<string, unknown> {
+  const params: Record<string, unknown> = { workflow_id: input.workflowId, name: input.name.trim(), confirmed: true }
+  if (input.description && input.description.trim()) params.description = input.description.trim()
+  return params
+}
+
+export function templateDeleteParams(input: { templateId: string }): Record<string, unknown> {
+  return { template_id: input.templateId, confirmed: true }
+}
+
 export function pauseAllParams(input: { paused: boolean }): Record<string, unknown> {
   return { paused: input.paused, confirmed: true }
 }

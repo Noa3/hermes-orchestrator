@@ -22,7 +22,7 @@ Hermes' dispatcher hands each card to a worker. The tab shows the plan, the work
 
 | Tab | What you do there |
 | --- | --- |
-| **Workflow** | The plan as a graph you pan, zoom and fit, with a minimap for large plans and fullscreen; each node's state and its worker's latest tool call. *Rev. N* lists why the plan changed and what that touched; *Verlauf* replays its history. The inspector shows a node's card, dependencies, recent tool calls and a button to open the worker's session. Start, pause, resume, dry-run, change the autonomy, complete. |
+| **Workflow** | The plan as a graph you pan, zoom and fit, with a minimap for large plans and fullscreen; each node's state and its worker's latest tool call. *Rev. N* lists why the plan changed and what that touched; *Verlauf* replays its history. A new workflow can start from a template; *Als Vorlage* keeps a plan as one. The inspector shows a node's card, dependencies, recent tool calls and a button to open the worker's session. Start, pause, resume, dry-run, change the autonomy, complete. |
 | **Projects** | Create a project with a description and press *Plan & build*; search; export, import, duplicate, rename, link a plan, archive, delete. |
 | **Board & import** | The Kanban board as it is, and turning it into a plan. |
 | **Agents** | The bots this Hermes has and who works on what. |
@@ -63,8 +63,8 @@ second bot; updating from the databases of 0.1.0, 0.3.0 and 0.4.0; a clean Ubunt
 (the official Hermes installer, this plugin installed as below, real agent turns through its tools).
 
 **Not built or not proven:** no visual graph editor (a plan comes from planning, an import, or JSON); the replay
-shows the current graph with the states the log recorded, not each moment's own graph; no model router or fallback across providers, no workflow templates; pause, cancel and retry of a
-single card do not exist because Hermes offers no such door; macOS is untested. Every requirement, with its
+shows the current graph with the states the log recorded, not each moment's own graph; no model router or fallback across providers; pause, cancel and retry of a
+single card do not exist because Hermes offers no such door; built-in templates are four, not thirteen; macOS is untested. Every requirement, with its
 status and evidence, is in [`REQUIREMENTS.md`](REQUIREMENTS.md).
 
 ## Requirements

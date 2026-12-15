@@ -30,6 +30,8 @@ import {
   renameProjectParams,
   importProjectParams,
   pauseAllParams,
+  templateSaveParams,
+  templateDeleteParams,
   duplicateProjectParams,
   restoreProjectParams,
   setPolicyParams,
@@ -219,6 +221,10 @@ export type WorkflowSummary = {
     basis: string
   }
 }
+
+/** `GET /templates` (templates.py): built-in templates first, then your own. */
+export type TemplateRow = { id: string; name: string; description: string; graph: { nodes: unknown[]; edges: unknown[] }; builtin: boolean; created_at: string | null }
+export type TemplatesPayload = { ok: boolean; templates: TemplateRow[]; folder: string; gaps: string[] }
 
 /** `GET /workflows/{id}/revisions` (revisions.py): newest first, each with its reason, change and impact. */
 export type RevisionRow = {
@@ -799,6 +805,7 @@ export type Api = {
   projectExport(projectId: string): Promise<Record<string, unknown> & { ok: boolean; error?: string }>
   diagnostics(): Promise<DiagnosticsPayload>
   revisions(workflowId: string): Promise<RevisionsPayload>
+  templates(): Promise<TemplatesPayload>
   policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>
 }
 
@@ -838,6 +845,7 @@ export function makeApi(ctx: PluginContext): Api {
     workerTrail: (input) => call<WorkerTrailPayload>(ctx, '/worker-trail', { task_id: input.taskId, board: input.board ?? undefined }),
     diagnostics: () => call<DiagnosticsPayload>(ctx, '/diagnostics'),
     revisions: (workflowId) => call<RevisionsPayload>(ctx, `/workflows/${encodeURIComponent(workflowId)}/revisions`),
+    templates: () => call<TemplatesPayload>(ctx, '/templates'),
     projectExport: (projectId) =>
       call<Record<string, unknown> & { ok: boolean; error?: string }>(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call<WorkerTrailsPayload>(ctx, '/worker-trail', { task_ids: input.taskIds.join(','), board: input.board ?? undefined }),
@@ -862,6 +870,8 @@ export const RPC = {
   projectRename: `plugin.${PLUGIN_ID}.project_rename`,
   projectImport: `plugin.${PLUGIN_ID}.project_import`,
   pauseAll: `plugin.${PLUGIN_ID}.pause_all`,
+  templateSave: `plugin.${PLUGIN_ID}.template_save`,
+  templateDelete: `plugin.${PLUGIN_ID}.template_delete`,
   projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
   projectRestore: `plugin.${PLUGIN_ID}.project_restore`,
@@ -971,6 +981,8 @@ export const mutations = {
   projectRename: (input: { projectId: string; name: string }) =>
     send(RPC.projectRename, renameProjectParams(input)),
   pauseAll: (input: { paused: boolean }) => send(RPC.pauseAll, pauseAllParams(input)),
+  templateSave: (input: { workflowId: string; name: string; description?: string }) => send(RPC.templateSave, templateSaveParams(input)),
+  templateDelete: (input: { templateId: string }) => send(RPC.templateDelete, templateDeleteParams(input)),
   projectImport: (input: { document: Record<string, unknown>; name?: string }) =>
     send(RPC.projectImport, importProjectParams(input)),
   projectDuplicate: (input: { projectId: string; name?: string }) =>

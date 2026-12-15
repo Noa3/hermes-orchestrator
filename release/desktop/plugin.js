@@ -823,6 +823,19 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "action.template": "Save as template",
+  "template.saveHint": "Keep this plan’s graph as a template for new workflows",
+  "template.saveWhat": "Keeps the current revision’s graph — no cards, no autonomy, no project — as a file in the plugin’s data folder.",
+  "template.name": "Template name",
+  "template.description": "What it is for (optional)",
+  "template.nameRequired": "Name the template first",
+  "template.ack.save": "I understand this saves the plan’s graph as the template “{name}” (a file in the plugin’s data folder).",
+  "template.pick": "Start from a template",
+  "template.none": "— none: write the graph yourself —",
+  "template.builtin": "{name} (built in)",
+  "template.noDescription": "No description.",
+  "template.delete": "Delete this template",
+  "template.ack.delete": "I understand this deletes the template “{name}” for good; plans made from it stay as they are.",
   "first.title": "First steps",
   "first.count": "{done} of {of} in place",
   "first.intro": "What the orchestrator needs before it can plan and build — read from this bot, nothing to fill in twice. The arrow marks what is next.",
@@ -1525,6 +1538,19 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "action.template": "Als Vorlage",
+  "template.saveHint": "Den Graphen dieses Plans als Vorlage für neue Workflows behalten",
+  "template.saveWhat": "Behält den Graphen der aktuellen Revision — keine Karten, keine Autonomie, kein Projekt — als Datei im Datenordner des Plugins.",
+  "template.name": "Name der Vorlage",
+  "template.description": "Wofür sie gedacht ist (optional)",
+  "template.nameRequired": "Gib der Vorlage zuerst einen Namen",
+  "template.ack.save": "Ich verstehe, dass dies den Graphen des Plans als Vorlage „{name}“ speichert (eine Datei im Datenordner des Plugins).",
+  "template.pick": "Mit einer Vorlage beginnen",
+  "template.none": "— keine: den Graphen selbst schreiben —",
+  "template.builtin": "{name} (eingebaut)",
+  "template.noDescription": "Keine Beschreibung.",
+  "template.delete": "Diese Vorlage löschen",
+  "template.ack.delete": "Ich verstehe, dass dies die Vorlage „{name}“ endgültig löscht; daraus entstandene Pläne bleiben, wie sie sind.",
   "first.title": "Erste Schritte",
   "first.count": "{done} von {of} erledigt",
   "first.intro": "Was der Orchestrator braucht, bevor er planen und bauen kann — von diesem Bot gelesen, nichts doppelt einzutragen. Der Pfeil zeigt, was als Nächstes kommt.",
@@ -2289,6 +2315,14 @@ function createProjectParams(input) {
 function renameProjectParams(input) {
   return { project_id: input.projectId, name: input.name.trim(), confirmed: true };
 }
+function templateSaveParams(input) {
+  const params = { workflow_id: input.workflowId, name: input.name.trim(), confirmed: true };
+  if (input.description && input.description.trim()) params.description = input.description.trim();
+  return params;
+}
+function templateDeleteParams(input) {
+  return { template_id: input.templateId, confirmed: true };
+}
 function pauseAllParams(input) {
   return { paused: input.paused, confirmed: true };
 }
@@ -3043,6 +3077,7 @@ function makeApi(ctx) {
     workerTrail: (input) => call(ctx, "/worker-trail", { task_id: input.taskId, board: input.board ?? void 0 }),
     diagnostics: () => call(ctx, "/diagnostics"),
     revisions: (workflowId) => call(ctx, `/workflows/${encodeURIComponent(workflowId)}/revisions`),
+    templates: () => call(ctx, "/templates"),
     projectExport: (projectId) => call(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call(ctx, "/worker-trail", { task_ids: input.taskIds.join(","), board: input.board ?? void 0 }),
     mutate: mutations
@@ -3062,6 +3097,8 @@ var RPC = {
   projectRename: `plugin.${PLUGIN_ID}.project_rename`,
   projectImport: `plugin.${PLUGIN_ID}.project_import`,
   pauseAll: `plugin.${PLUGIN_ID}.pause_all`,
+  templateSave: `plugin.${PLUGIN_ID}.template_save`,
+  templateDelete: `plugin.${PLUGIN_ID}.template_delete`,
   projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
   projectRestore: `plugin.${PLUGIN_ID}.project_restore`,
@@ -3131,6 +3168,8 @@ var mutations = {
   projectCreate: (input) => send(RPC.projectCreate, createProjectParams(input)),
   projectRename: (input) => send(RPC.projectRename, renameProjectParams(input)),
   pauseAll: (input) => send(RPC.pauseAll, pauseAllParams(input)),
+  templateSave: (input) => send(RPC.templateSave, templateSaveParams(input)),
+  templateDelete: (input) => send(RPC.templateDelete, templateDeleteParams(input)),
   projectImport: (input) => send(RPC.projectImport, importProjectParams(input)),
   projectDuplicate: (input) => send(RPC.projectDuplicate, duplicateProjectParams(input)),
   projectArchive: (input) => send(RPC.projectArchive, archiveProjectParams(input)),
@@ -3169,6 +3208,8 @@ var VERB = {
   projectRename: bare(RPC.projectRename),
   projectImport: bare(RPC.projectImport),
   pauseAll: bare(RPC.pauseAll),
+  templateSave: bare(RPC.templateSave),
+  templateDelete: bare(RPC.templateDelete),
   projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
   projectRestore: bare(RPC.projectRestore),
@@ -4469,6 +4510,56 @@ var GRAPH_TEMPLATE = `{
   ],
   "edges": [{"source": "n1", "target": "end"}]
 }`;
+function DeleteTemplate({ name, busy, onDelete }) {
+  const t = useT();
+  const [ack, setAck] = useState2(false);
+  return /* @__PURE__ */ jsx2(
+    ConfirmControl,
+    {
+      ack,
+      onAck: setAck,
+      disabled: null,
+      busy,
+      buttonLabel: t("send.verb", { verb: VERB.templateDelete }),
+      onClick: onDelete,
+      children: t("template.ack.delete", { name })
+    }
+  );
+}
+function SaveTemplateControl({ api, workflow }) {
+  const t = useT();
+  const mutation = useMutation();
+  const [ack, setAck] = useState2(false);
+  const [name, setName] = useState2(workflow?.title || workflow?.key || "");
+  const [description, setDescription] = useState2("");
+  if (!workflow) return /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("action.needsWorkflow") });
+  if (mutation.outcome.phase === "settled") return /* @__PURE__ */ jsx2(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+    mutation.reset();
+    setAck(false);
+  } });
+  return /* @__PURE__ */ jsxs2(Fragment, { children: [
+    /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, marginBottom: "0.3rem" }, children: t("template.saveWhat") }),
+    /* @__PURE__ */ jsx2(Field, { label: t("template.name"), value: name, onChange: (v2) => {
+      setName(v2);
+      setAck(false);
+    } }),
+    /* @__PURE__ */ jsx2(Field, { label: t("template.description"), value: description, onChange: setDescription }),
+    /* @__PURE__ */ jsx2(
+      ConfirmControl,
+      {
+        ack,
+        onAck: setAck,
+        busy: mutation.outcome.phase === "running",
+        disabled: name.trim() === "" ? t("template.nameRequired") : null,
+        buttonLabel: t("send.verb", { verb: VERB.templateSave }),
+        onClick: () => {
+          void mutation.run(() => api.mutate.templateSave({ workflowId: workflow.workflow_id, name, description }), `${VERB.templateSave} ${name.trim()}`);
+        },
+        children: t("template.ack.save", { name: name.trim() })
+      }
+    )
+  ] });
+}
 function CreateWorkflowForm({ api, onReload, onClose }) {
   const t = useT();
   const mutation = useMutation();
@@ -4477,12 +4568,73 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
   const [title, setTitle] = useState2("");
   const [text, setText] = useState2(GRAPH_TEMPLATE);
   const [error, setError] = useState2(null);
+  const [templates, reloadTemplates] = useResource(() => api.templates(), []);
+  const [picked, setPicked] = useState2("");
+  const [ownKey, setOwnKey] = useState2(false);
+  const [ownTitle, setOwnTitle] = useState2(false);
+  const [deleting, setDeleting] = useState2(false);
+  const removal = useMutation();
+  const chosen = (templates.data?.templates ?? []).find((tpl) => tpl.id === picked) ?? null;
   const busy = mutation.outcome.phase === "running";
   const settled = mutation.outcome.phase === "settled";
   const trimmedKey = key2.trim();
   return /* @__PURE__ */ jsxs2("div", { style: S.cardBody, children: [
-    /* @__PURE__ */ jsx2(Field, { label: t("create.key"), value: key2, onChange: setKey, placeholder: "release-notes-bot" }),
-    /* @__PURE__ */ jsx2(Field, { label: t("create.title"), value: title, onChange: setTitle, placeholder: t("define.titlePlaceholder") }),
+    /* @__PURE__ */ jsxs2("label", { style: { display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.4rem" }, children: [
+      /* @__PURE__ */ jsx2("span", { children: t("template.pick") }),
+      /* @__PURE__ */ jsxs2(
+        "select",
+        {
+          className: "desktop-input-chrome",
+          "aria-label": t("template.pick"),
+          style: S.select,
+          value: picked,
+          onChange: (e) => {
+            const tpl = (templates.data?.templates ?? []).find((x) => x.id === e.target.value) ?? null;
+            setPicked(e.target.value);
+            setDeleting(false);
+            removal.reset();
+            if (tpl) {
+              setText(JSON.stringify(tpl.graph, null, 2));
+              if (!ownTitle) setTitle(tpl.name);
+              if (!ownKey) setKey(tpl.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+              setAck(false);
+            }
+          },
+          children: [
+            /* @__PURE__ */ jsx2("option", { value: "", children: t("template.none") }),
+            (templates.data?.templates ?? []).map((tpl) => /* @__PURE__ */ jsx2("option", { value: tpl.id, children: tpl.builtin ? t("template.builtin", { name: tpl.name }) : tpl.name }, tpl.id))
+          ]
+        }
+      ),
+      chosen && !chosen.builtin && /* @__PURE__ */ jsx2(Button, { variant: "ghost", size: "xs", type: "button", onClick: () => {
+        setDeleting(!deleting);
+        removal.reset();
+      }, children: t("template.delete") })
+    ] }),
+    chosen && /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginBottom: "0.3rem" }, children: chosen.description || t("template.noDescription") }),
+    deleting && chosen && !chosen.builtin && (removal.outcome.phase === "settled" ? /* @__PURE__ */ jsx2(MutationOutcomeView, { outcome: removal.outcome, onDismiss: () => {
+      removal.reset();
+      setDeleting(false);
+      setPicked("");
+      reloadTemplates();
+    } }) : /* @__PURE__ */ jsx2(
+      DeleteTemplate,
+      {
+        name: chosen.name,
+        busy: removal.outcome.phase === "running",
+        onDelete: () => {
+          void removal.run(() => api.mutate.templateDelete({ templateId: chosen.id }), `${VERB.templateDelete} ${chosen.id}`);
+        }
+      }
+    )),
+    /* @__PURE__ */ jsx2(Field, { label: t("create.key"), value: key2, onChange: (v2) => {
+      setKey(v2);
+      setOwnKey(true);
+    }, placeholder: "release-notes-bot" }),
+    /* @__PURE__ */ jsx2(Field, { label: t("create.title"), value: title, onChange: (v2) => {
+      setTitle(v2);
+      setOwnTitle(true);
+    }, placeholder: t("define.titlePlaceholder") }),
     /* @__PURE__ */ jsx2(Field, { label: t("create.graph"), value: text, onChange: setText, multiline: true }),
     error !== null && /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("create.invalid", { error }) }),
     settled ? /* @__PURE__ */ jsxs2(Fragment, { children: [
@@ -6621,6 +6773,18 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           {
             type: "button",
             size: "sm",
+            variant: openAction === "template" ? "secondary" : "outline",
+            disabled: noWorkflow,
+            title: noWorkflow ? t("action.needsWorkflow") : t("template.saveHint"),
+            onClick: () => toggle("template"),
+            children: t("action.template")
+          }
+        ),
+        /* @__PURE__ */ jsx2(
+          Button,
+          {
+            type: "button",
+            size: "sm",
             variant: openAction === "complete" ? "secondary" : readyToComplete ? "default" : "outline",
             disabled: noWorkflow,
             title: noWorkflow ? t("action.needsWorkflow") : void 0,
@@ -6646,10 +6810,10 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     readyToComplete && openAction !== "complete" && /* @__PURE__ */ jsx2("div", { "data-ready-note": true, style: { marginTop: "0.6rem", fontSize: 13, color: C.textMuted }, children: t("studio.readyToComplete") }),
     openAction === "dry" && /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx2(DryRunCard, { api, workflowId: effectiveId }) }),
     openAction === "new" && /* @__PURE__ */ jsx2("div", { style: { ...S.card, marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx2(CreateWorkflowForm, { api, onReload: reloadStatus, onClose: () => setOpenAction(null) }) }),
-    (openAction === "pause" || openAction === "resume" || openAction === "policy" || openAction === "complete") && /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx2(
+    (openAction === "pause" || openAction === "resume" || openAction === "policy" || openAction === "complete" || openAction === "template") && /* @__PURE__ */ jsx2("div", { style: { marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx2(
       Card,
       {
-        title: openAction === "pause" ? t("action.pause") : openAction === "resume" ? t("action.resume") : openAction === "policy" ? t("action.policy") : t("action.complete"),
+        title: openAction === "pause" ? t("action.pause") : openAction === "resume" ? t("action.resume") : openAction === "policy" ? t("action.policy") : openAction === "template" ? t("action.template") : t("action.complete"),
         right: /* @__PURE__ */ jsx2(Button, { type: "button", variant: "ghost", size: "xs", onClick: () => setOpenAction(null), children: t("project.close") }),
         children: /* @__PURE__ */ jsxs2("div", { style: S.cardBody, children: [
           (openAction === "pause" || openAction === "resume") && /* @__PURE__ */ jsx2(
@@ -6664,7 +6828,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             openAction
           ),
           openAction === "policy" && /* @__PURE__ */ jsx2(PolicyControl, { api, workflow: selectedWorkflow, reloadStatus }),
-          openAction === "complete" && /* @__PURE__ */ jsx2(CompleteControl, { api, workflow: selectedWorkflow, reloadStatus })
+          openAction === "complete" && /* @__PURE__ */ jsx2(CompleteControl, { api, workflow: selectedWorkflow, reloadStatus }),
+          openAction === "template" && /* @__PURE__ */ jsx2(SaveTemplateControl, { api, workflow: selectedWorkflow }, selectedWorkflow?.workflow_id ?? "none")
         ] })
       }
     ) }),

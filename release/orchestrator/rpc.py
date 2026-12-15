@@ -25,6 +25,7 @@ from . import advisor as advisor_mod
 from . import db as db_mod
 from . import policy as policy_mod
 from . import store as store_mod
+from . import templates as templates_mod
 from . import transfer as transfer_mod
 from . import views
 from .actions import Origin
@@ -34,7 +35,7 @@ from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_
                       RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_PROJECT_ARCHIVE,
                       RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_LINK, RPC_PROJECT_PLAN_RECORD,
                       RPC_PROJECT_PLAN_START, RPC_PROJECT_RENAME,
-                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_PROJECT_IMPORT, RPC_PROJECT_DUPLICATE, RPC_PAUSE_ALL,
+                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_PROJECT_IMPORT, RPC_PROJECT_DUPLICATE, RPC_PAUSE_ALL, RPC_TEMPLATE_SAVE, RPC_TEMPLATE_DELETE,
                       RPC_READ, RPC_RECONCILE, RPC_SETTINGS_SET,
                       RPC_STATUS, RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
 from . import api as api_mod
@@ -300,6 +301,26 @@ def project_rename_handler(params: dict[str, Any] | None = None, *, session_id: 
     return actions_mod.rename_project(
         origin=Origin.ui(rpc=RPC_PROJECT_RENAME, confirmed=True, session_id=session_id),
         project_id=project_id, name=name)
+
+
+def template_save_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                          ) -> dict[str, Any]:
+    """Save a plan's head graph as a template file (needs a confirmed click)."""
+    params = params or {}
+    return templates_mod.save_template(
+        origin=Origin.ui(rpc=RPC_TEMPLATE_SAVE, confirmed=params.get("confirmed") is True, session_id=session_id),
+        name=_str(params, "name"), description=_str(params, "description"),
+        workflow_id=_str(params, "workflow_id") or None,
+        graph=params.get("graph") if isinstance(params.get("graph"), dict) else None)
+
+
+def template_delete_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
+                            ) -> dict[str, Any]:
+    """Delete one of your own templates (needs a confirmed click; built-in ones stay)."""
+    params = params or {}
+    return templates_mod.delete_template(
+        origin=Origin.ui(rpc=RPC_TEMPLATE_DELETE, confirmed=params.get("confirmed") is True, session_id=session_id),
+        template_id=_str(params, "template_id"))
 
 
 def pause_all_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
@@ -600,6 +621,10 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
      "Open a project — this plugin's own row; it touches no board, no file and no profile"),
     (RPC_PROJECT_RENAME, project_rename_handler,
      "Rename a project (needs a confirmed click; writes our row and an event)"),
+    (RPC_TEMPLATE_SAVE, template_save_handler,
+     "Save a plan's graph as a template file (needs a confirmed click; the graph passes the Validator)"),
+    (RPC_TEMPLATE_DELETE, template_delete_handler,
+     "Delete one of your own templates (needs a confirmed click; built-in templates cannot be deleted)"),
     (RPC_PAUSE_ALL, pause_all_handler,
      "Emergency stop: pause every open plan at once, or resume exactly the plans it paused (needs a confirmed "
      "click; writes our rows only; running workers finish their turn)"),

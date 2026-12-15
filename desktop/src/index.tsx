@@ -158,6 +158,8 @@ const VERB = {
   projectRename: bare(RPC.projectRename),
   projectImport: bare(RPC.projectImport),
   pauseAll: bare(RPC.pauseAll),
+  templateSave: bare(RPC.templateSave),
+  templateDelete: bare(RPC.templateDelete),
   projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
   projectRestore: bare(RPC.projectRestore),
@@ -1912,6 +1914,42 @@ const GRAPH_TEMPLATE = `{
  *    verbatim, and on any settled answer the caller re-reads `/status` so the list above shows what the
  *    database now says rather than what we hoped.
  */
+/** The confirmation for deleting one of your own templates. */
+function DeleteTemplate({ name, busy, onDelete }: { name: string; busy: boolean; onDelete: () => void }): JSX.Element {
+  const t = useT()
+  const [ack, setAck] = useState(false)
+  return (
+    <ConfirmControl ack={ack} onAck={setAck} disabled={null} busy={busy}
+      buttonLabel={t('send.verb', { verb: VERB.templateDelete })} onClick={onDelete}>
+      {t('template.ack.delete', { name })}
+    </ConfirmControl>
+  )
+}
+
+/** Save the selected plan's current graph as a template file. */
+function SaveTemplateControl({ api, workflow }: { api: Api; workflow: { workflow_id: string; title?: string | null; key?: string | null } | null }): JSX.Element {
+  const t = useT()
+  const mutation = useMutation()
+  const [ack, setAck] = useState(false)
+  const [name, setName] = useState(workflow?.title || workflow?.key || '')
+  const [description, setDescription] = useState('')
+  if (!workflow) return <div style={S.empty}>{t('action.needsWorkflow')}</div>
+  if (mutation.outcome.phase === 'settled') return <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAck(false) }} />
+  return (
+    <>
+      <div style={{ color: C.textMuted, marginBottom: '0.3rem' }}>{t('template.saveWhat')}</div>
+      <Field label={t('template.name')} value={name} onChange={(v) => { setName(v); setAck(false) }} />
+      <Field label={t('template.description')} value={description} onChange={setDescription} />
+      <ConfirmControl ack={ack} onAck={setAck} busy={mutation.outcome.phase === 'running'}
+        disabled={name.trim() === '' ? t('template.nameRequired') : null}
+        buttonLabel={t('send.verb', { verb: VERB.templateSave })}
+        onClick={() => { void mutation.run(() => api.mutate.templateSave({ workflowId: workflow.workflow_id, name, description }), `${VERB.templateSave} ${name.trim()}`) }}>
+        {t('template.ack.save', { name: name.trim() })}
+      </ConfirmControl>
+    </>
+  )
+}
+
 function CreateWorkflowForm({ api, onReload, onClose }: {
   api: Api
   onReload: () => void
@@ -1924,6 +1962,15 @@ function CreateWorkflowForm({ api, onReload, onClose }: {
   const [title, setTitle] = useState('')
   const [text, setText] = useState(GRAPH_TEMPLATE)
   const [error, setError] = useState<string | null>(null)
+  // Templates fill this form; nothing is stored until it is sent.
+  const [templates, reloadTemplates] = useResource(() => api.templates(), [])
+  const [picked, setPicked] = useState('')
+  // Key and title follow the chosen template until the person types either one.
+  const [ownKey, setOwnKey] = useState(false)
+  const [ownTitle, setOwnTitle] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const removal = useMutation()
+  const chosen = (templates.data?.templates ?? []).find((tpl) => tpl.id === picked) ?? null
 
   const busy = mutation.outcome.phase === 'running'
   const settled = mutation.outcome.phase === 'settled'
@@ -1931,8 +1978,41 @@ function CreateWorkflowForm({ api, onReload, onClose }: {
 
   return (
     <div style={S.cardBody}>
-      <Field label={t('create.key')} value={key} onChange={setKey} placeholder="release-notes-bot" />
-      <Field label={t('create.title')} value={title} onChange={setTitle} placeholder={t('define.titlePlaceholder')} />
+      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
+        <span>{t('template.pick')}</span>
+        <select className="desktop-input-chrome" aria-label={t('template.pick')} style={S.select} value={picked}
+          onChange={(e) => {
+            const tpl = (templates.data?.templates ?? []).find((x) => x.id === e.target.value) ?? null
+            setPicked(e.target.value)
+            setDeleting(false)
+            removal.reset()
+            if (tpl) {
+              setText(JSON.stringify(tpl.graph, null, 2))
+              if (!ownTitle) setTitle(tpl.name)
+              if (!ownKey) setKey(tpl.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''))
+              setAck(false)
+            }
+          }}>
+          <option value="">{t('template.none')}</option>
+          {(templates.data?.templates ?? []).map((tpl) => (
+            <option key={tpl.id} value={tpl.id}>{tpl.builtin ? t('template.builtin', { name: tpl.name }) : tpl.name}</option>
+          ))}
+        </select>
+        {chosen && !chosen.builtin && (
+          <Button variant="ghost" size="xs" type="button" onClick={() => { setDeleting(!deleting); removal.reset() }}>
+            {t('template.delete')}
+          </Button>
+        )}
+      </label>
+      {chosen && <div style={{ color: C.textMuted, fontSize: 12, marginBottom: '0.3rem' }}>{chosen.description || t('template.noDescription')}</div>}
+      {deleting && chosen && !chosen.builtin && (
+        removal.outcome.phase === 'settled'
+          ? <MutationOutcomeView outcome={removal.outcome} onDismiss={() => { removal.reset(); setDeleting(false); setPicked(''); reloadTemplates() }} />
+          : <DeleteTemplate name={chosen.name} busy={removal.outcome.phase === 'running'}
+              onDelete={() => { void removal.run(() => api.mutate.templateDelete({ templateId: chosen.id }), `${VERB.templateDelete} ${chosen.id}`) }} />
+      )}
+      <Field label={t('create.key')} value={key} onChange={(v) => { setKey(v); setOwnKey(true) }} placeholder="release-notes-bot" />
+      <Field label={t('create.title')} value={title} onChange={(v) => { setTitle(v); setOwnTitle(true) }} placeholder={t('define.titlePlaceholder')} />
       <Field label={t('create.graph')} value={text} onChange={setText} multiline />
       {error !== null && <div style={S.empty}>{t('create.invalid', { error })}</div>}
       {settled ? (
@@ -4384,7 +4464,7 @@ function EmergencyPanel({ api, counts, onDone, onClose }: {
   )
 }
 
-type HeaderAction = 'dry' | 'new' | 'pause' | 'resume' | 'policy' | 'complete'
+type HeaderAction = 'dry' | 'new' | 'pause' | 'resume' | 'policy' | 'complete' | 'template'
 
 /** Grid areas per layout: the canvas gets the room, the side columns stay readable (handoff V2 § 7). */
 const STUDIO_GRID: Record<StudioColumns, React.CSSProperties> = {
@@ -4635,6 +4715,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
           <Button type="button" size="sm" variant={openAction === 'policy' ? 'secondary' : 'outline'}
             disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
             onClick={() => toggle('policy')}>{t('action.policy')}</Button>
+          <Button type="button" size="sm" variant={openAction === 'template' ? 'secondary' : 'outline'}
+            disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : t('template.saveHint')}
+            onClick={() => toggle('template')}>{t('action.template')}</Button>
           <Button type="button" size="sm"
             variant={openAction === 'complete' ? 'secondary' : readyToComplete ? 'default' : 'outline'}
             disabled={noWorkflow} title={noWorkflow ? t('action.needsWorkflow') : undefined}
@@ -4658,11 +4741,11 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
           <CreateWorkflowForm api={api} onReload={reloadStatus} onClose={() => setOpenAction(null)} />
         </div>
       )}
-      {(openAction === 'pause' || openAction === 'resume' || openAction === 'policy' || openAction === 'complete') && (
+      {(openAction === 'pause' || openAction === 'resume' || openAction === 'policy' || openAction === 'complete' || openAction === 'template') && (
         <div style={{ marginTop: '0.75rem' }}>
           <Card
             title={openAction === 'pause' ? t('action.pause') : openAction === 'resume' ? t('action.resume')
-              : openAction === 'policy' ? t('action.policy') : t('action.complete')}
+              : openAction === 'policy' ? t('action.policy') : openAction === 'template' ? t('action.template') : t('action.complete')}
             right={<Button type="button" variant="ghost" size="xs" onClick={() => setOpenAction(null)}>{t('project.close')}</Button>}
           >
             <div style={S.cardBody}>
@@ -4672,6 +4755,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
               )}
               {openAction === 'policy' && <PolicyControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />}
               {openAction === 'complete' && <CompleteControl api={api} workflow={selectedWorkflow} reloadStatus={reloadStatus} />}
+              {openAction === 'template' && <SaveTemplateControl key={selectedWorkflow?.workflow_id ?? 'none'} api={api} workflow={selectedWorkflow} />}
             </div>
           </Card>
         </div>

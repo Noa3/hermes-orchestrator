@@ -771,6 +771,56 @@ async function scenario(page, base, seeded) {
     }
   })
 
+  await attempt('templates: a plan saved as a template starts a new workflow, a built-in one fills the form, your own can go', async () => {
+    const field = (label) => `[...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith(${JSON.stringify(label)}))?.querySelector('input, textarea')`
+    const type = (label, text) => page.js(`(() => { const el = ${field(label)}; const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(text)}); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    const pick = (value) => page.js(`(() => { const sel = document.querySelector('select[aria-label="Mit einer Vorlage beginnen"]');
+      const option = [...sel.options].find((o) => o.textContent === ${JSON.stringify(value)});
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, option.value);
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    const templates = async () => (await (await fetch(`${base}/api/plugins/hermes-orchestrator/templates`)).json()).templates
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    // Save the seeded plan as a template.
+    await page.click(byText('button', 'Als Vorlage'))
+    await page.waitFor(`!!(${field('Name der Vorlage')})`)
+    await type('Name der Vorlage', 'Notizen-Ablauf')
+    await page.click(tickFor('/template_save/'))
+    await page.click(sendButton('/template_save/'))
+    await page.waitFor(hasText('saved template'), 10000)
+    const own = (await templates()).filter((x) => !x.builtin)
+    if (own.length !== 1 || own[0].name !== 'Notizen-Ablauf') throw new Error(`own templates: ${JSON.stringify(own.map((x) => x.name))}`)
+    // A new workflow from it: the form is filled, nothing is stored until it is sent.
+    await page.click(byText('button', 'Neuer Workflow'))
+    await page.waitFor(`!!document.querySelector('select[aria-label="Mit einer Vorlage beginnen"]')`)
+    await page.waitFor(`[...document.querySelector('select[aria-label="Mit einer Vorlage beginnen"]').options].some((o) => o.textContent === 'Bug fix (eingebaut)')`, 5000)
+    await pick('Bug fix (eingebaut)')
+    if (!(await page.js(`${field('Plan als JSON')}.value.includes('Reproduce the bug')`))) throw new Error('the built-in template did not fill the graph')
+    await pick('Notizen-Ablauf')
+    if (!(await page.js(`${field('Plan als JSON')}.value.includes('Plan the release notes')`))) throw new Error('the own template did not fill the graph')
+    const key = await page.js(`${field('Schlüssel')}.value`)
+    if (key !== 'notizen-ablauf') throw new Error(`the key did not follow the chosen template: ${key}`)
+    await page.shot('templates-new-workflow-de.png')
+    await page.click(tickFor('/define_workflow/'))
+    await page.click(sendButton('/define_workflow/'))
+    await page.waitFor(hasText('stored revision 1'), 10000)
+    const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/status`)).json()
+    const made = status.workflows.find((w) => w.key === key)
+    if (!made) throw new Error(`no workflow with key ${key}`)
+    // Delete the own template again.
+    await pick('Notizen-Ablauf')
+    await page.click(byText('button', 'Diese Vorlage löschen'))
+    await page.click(tickFor('/template_delete/'))
+    await page.click(sendButton('/template_delete/'))
+    await page.waitFor(hasText('deleted template'), 10000)
+    if ((await templates()).some((x) => !x.builtin)) throw new Error('the template is still listed after deleting it')
+    return `saved "Notizen-Ablauf" -> a new workflow "${key}" from it (built-in "Bug fix" filled the form too) -> deleted again`
+  })
+
   // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------
   await attempt('a plan at the size limit (57 nodes) is drawn within 1.5 s and stays readable', async () => {
     // The largest plan the Validator admits (V5: 60 nodes, depth 24, fan-out 4), stored through the RPC door.

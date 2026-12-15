@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from . import diagnostics, revisions, transfer, views, worker_trail
+from . import diagnostics, revisions, templates, transfer, views, worker_trail
 from .version import PLUGIN_ID, VERSION
 
 #: Mount prefix used by the host. We declare paths relative to it and never hardcode a port or host.
@@ -132,6 +132,11 @@ def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return (200, body) if body.get("ok") else (503, body)
 
 
+def http_templates(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """Built-in templates and your own, each with its graph."""
+    return 200, templates.list_templates()
+
+
 def http_revisions(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     """A plan's revisions, newest first: reason, change against the previous one, impact on existing cards."""
     try:
@@ -218,6 +223,8 @@ ROUTES: tuple[dict[str, Any], ...] = (
     {"method": "GET", "path": "/workflows/{workflow_id}/revisions", "handler": http_revisions,
      "params": ("workflow_id", "limit"),
      "summary": "The plan's revisions, newest first: the reason, what changed, and which existing cards it touches."},
+    {"method": "GET", "path": "/templates", "handler": http_templates, "params": (),
+     "summary": "Workflow templates: the built-in ones and your own (one file each in the data folder), with graphs."},
     {"method": "GET", "path": "/diagnostics", "handler": http_diagnostics, "params": (),
      "summary": "A redacted support bundle: versions, data size and row counts, probes, recent problems."},
     {"method": "GET", "path": "/projects/{project_id}/export", "handler": http_project_export, "params": ("project_id",),

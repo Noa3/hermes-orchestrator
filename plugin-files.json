@@ -104,6 +104,10 @@
       "dest": "orchestrator/store.py"
     },
     {
+      "source": "backend/orchestrator/templates.py",
+      "dest": "orchestrator/templates.py"
+    },
+    {
       "source": "backend/orchestrator/tools.py",
       "dest": "orchestrator/tools.py"
     },
