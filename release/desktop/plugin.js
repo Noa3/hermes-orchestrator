@@ -264,7 +264,7 @@ var ar = {
   "policy.title": "الاستقلالية",
   "policy.current": "الاستقلالية السارية (أُعيدت قراءتها): {mode}",
   "policy.noWorkflow": "لم يُحدَّد سير عمل — الاستقلالية لكل سير عمل على حدة",
-  "policy.noChange": "اختر وضعًا غير الوضع الساري؛ إرسال الوضع نفسه لن يكتب سوى صف تدقيق",
+  "policy.noChange": "غيّر الوضع أو حدًا أولًا؛ إرسال ما هو سارٍ بالفعل لن يكتب سوى صف تدقيق",
   "policy.send": "إرسال policy_set ({mode})",
   "policy.ack": "أفهم أن هذا يغيّر ما يجوز لـ {plugin} فعله دون أن يسألني مجددًا: من «{from}» إلى «{to}». لا يمكنه منح صلاحيات يحجبها Hermes نفسه، ولا يسمح أبدًا لوكيل برفع استقلاليته بنفسه.",
   "policy.mode.manual": "يدوي — اسأل قبل كل خطوة",
@@ -1158,7 +1158,7 @@ var de = {
   "policy.title": "Autonomie",
   "policy.current": "geltende Autonomie (neu gelesen): {mode}",
   "policy.noWorkflow": "kein Workflow gewählt — Autonomie gilt pro Workflow",
-  "policy.noChange": "wähle einen anderen Modus als den geltenden; denselben Modus zu senden schriebe nur eine Audit-Zeile",
+  "policy.noChange": "zuerst den Modus oder eine Grenze ändern; das bereits Geltende zu senden schriebe nur eine Audit-Zeile",
   "policy.send": "policy_set senden ({mode})",
   "policy.ack": 'Ich verstehe, dass sich damit ändert, was {plugin} ohne erneute Nachfrage tun darf: von „{from}" zu „{to}". Es erweitert keine Rechte, die Hermes selbst verweigert, und niemals darf ein Agent seine eigene Autonomie erhöhen.',
   "policy.mode.manual": "Manual — vor jedem Schritt fragen",
@@ -2057,7 +2057,7 @@ var en = {
   "policy.title": "Autonomy",
   "policy.current": "autonomy in force (re-read): {mode}",
   "policy.noWorkflow": "no workflow selected — autonomy is per workflow",
-  "policy.noChange": "pick a mode other than the one in force; sending the same mode would only write an audit row",
+  "policy.noChange": "change the mode or a limit first; sending what is already in force would only write an audit row",
   "policy.send": "Send policy_set ({mode})",
   "policy.ack": "I understand this changes what {plugin} may do without asking me again: from “{from}” to “{to}”. It cannot grant permissions Hermes itself withholds, and it never lets an agent raise its own autonomy.",
   "policy.mode.manual": "Manual — ask before every step",
@@ -2964,7 +2964,7 @@ var es = {
   "policy.title": "Autonomía",
   "policy.current": "autonomía vigente (releída): {mode}",
   "policy.noWorkflow": "ningún flujo de trabajo seleccionado — la autonomía es por flujo de trabajo",
-  "policy.noChange": "elige un modo distinto del vigente; enviar el mismo modo solo escribiría una fila de auditoría",
+  "policy.noChange": "cambia primero el modo o un límite; enviar lo que ya está vigente solo escribiría una fila de auditoría",
   "policy.send": "Enviar policy_set ({mode})",
   "policy.ack": "Entiendo que esto cambia lo que {plugin} puede hacer sin volver a preguntarme: de “{from}” a “{to}”. No puede conceder permisos que el propio Hermes niega, y nunca deja que un agente aumente su propia autonomía.",
   "policy.mode.manual": "Manual — preguntar antes de cada paso",
@@ -3871,7 +3871,7 @@ var fr = {
   "policy.title": "Autonomie",
   "policy.current": "autonomie en vigueur (relue) : {mode}",
   "policy.noWorkflow": "aucun workflow sélectionné — l’autonomie se règle par workflow",
-  "policy.noChange": "choisissez un mode différent de celui en vigueur ; envoyer le même mode n’écrirait qu’une ligne d’audit",
+  "policy.noChange": "modifiez d’abord le mode ou une limite ; envoyer ce qui est déjà en vigueur n’écrirait qu’une ligne d’audit",
   "policy.send": "Envoyer policy_set ({mode})",
   "policy.ack": "Je comprends que cela modifie ce que {plugin} peut faire sans me redemander : de « {from} » à « {to} ». Cela ne peut pas accorder des permissions que Hermes lui-même refuse, et ne permet jamais à un agent d’augmenter sa propre autonomie.",
   "policy.mode.manual": "Manuel — demander avant chaque étape",
@@ -4778,7 +4778,7 @@ var ja = {
   "policy.title": "自律性",
   "policy.current": "有効な自律性（再読み取り）：{mode}",
   "policy.noWorkflow": "ワークフローが選択されていません — 自律性はワークフローごとです",
-  "policy.noChange": "現在有効なものとは別のモードを選んでください。同じモードを送信しても監査行が書き込まれるだけです",
+  "policy.noChange": "まずモードか上限を変更してください。現在の設定をそのまま送っても監査行が書かれるだけです",
   "policy.send": "policy_set を送信（{mode}）",
   "policy.ack": "これにより {plugin} が再確認なしに行えることが「{from}」から「{to}」に変わることを理解しました。Hermes 自体が許可しない権限を与えることはできず、エージェントが自身の自律性を引き上げることも決してできません。",
   "policy.mode.manual": "手動 — すべてのステップの前に確認",
@@ -5685,7 +5685,7 @@ var ru = {
   "policy.title": "Автономия",
   "policy.current": "действующая автономия (перечитано): {mode}",
   "policy.noWorkflow": "рабочий процесс не выбран — автономия задаётся для каждого рабочего процесса",
-  "policy.noChange": "выберите режим, отличный от действующего; отправка того же режима лишь запишет строку аудита",
+  "policy.noChange": "сначала измените режим или лимит; отправка уже действующих значений лишь добавит строку аудита",
   "policy.send": "Отправить policy_set ({mode})",
   "policy.ack": "Я понимаю, что это меняет то, что {plugin} может делать, не спрашивая меня снова: с «{from}» на «{to}». Это не может дать разрешений, которые не даёт сам Hermes, и никогда не позволяет агенту повысить собственную автономию.",
   "policy.mode.manual": "Вручную — спрашивать перед каждым шагом",
@@ -6592,7 +6592,7 @@ var zh = {
   "policy.title": "自主度",
   "policy.current": "生效的自主度（重新读取）：{mode}",
   "policy.noWorkflow": "未选择工作流 — 自主度按工作流设置",
-  "policy.noChange": "请选择与当前生效模式不同的模式；发送相同模式只会写入一条审计记录",
+  "policy.noChange": "请先更改模式或某个限制；发送当前已生效的设置只会写入一条审计记录",
   "policy.send": "发送 policy_set（{mode}）",
   "policy.ack": "我了解这会更改 {plugin} 无需再次询问我即可执行的操作范围：从“{from}”改为“{to}”。它无法授予 Hermes 本身不给予的权限，也绝不允许智能体提升自己的自主度。",
   "policy.mode.manual": "手动 — 每一步前都询问",
@@ -7499,7 +7499,7 @@ var zhHant = {
   "policy.title": "自主權",
   "policy.current": "目前生效的自主權（重新讀取）：{mode}",
   "policy.noWorkflow": "未選擇工作流程——自主權是以工作流程為單位",
-  "policy.noChange": "請選擇與目前生效模式不同的模式；送出相同模式只會寫入一列稽核紀錄",
+  "policy.noChange": "請先變更模式或某個限制；傳送目前已生效的設定只會寫入一筆稽核記錄",
   "policy.send": "送出 policy_set（{mode}）",
   "policy.ack": "我了解這會變更 {plugin} 無需再次詢問我即可執行的範圍：從「{from}」改為「{to}」。它無法授予 Hermes 本身不給的權限，也絕不允許代理提高自己的自主權。",
   "policy.mode.manual": "手動——每一步之前都先詢問",
@@ -9988,7 +9988,7 @@ import "react/jsx-runtime";
 import "@hermes/plugin-sdk";
 
 // src/version.ts
-var VERSION = "0.5.22";
+var VERSION = "1.0.0";
 
 // src/constants.ts
 var bare = (method) => method.replace(`plugin.${PLUGIN_ID}.`, "");

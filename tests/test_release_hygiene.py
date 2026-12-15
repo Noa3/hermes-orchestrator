@@ -28,7 +28,7 @@ class ReleaseHygiene(unittest.TestCase):
         self.assertTrue(files, "the release directory is built")
         found = []
         for path in files:
-            text = path.read_text(encoding="utf-8", errors="replace")
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
             for pattern in (HOME_DIR, PRIVATE_NET, MAIL):
                 for match in pattern.finditer(text):
                     found.append(f"{path.relative_to(ROOT)}: {match.group(0)}")
@@ -36,9 +36,9 @@ class ReleaseHygiene(unittest.TestCase):
 
     def test_the_check_scripts_default_to_nobodys_model_port_or_vm(self) -> None:
         for name in ("check.sh", "check-windows.sh"):
-            text = (ROOT / "tools" / "vm" / name).read_text(encoding="utf-8")
+            text = (ROOT / "tools" / "vm" / name).read_text(encoding="utf-8-sig")
             self.assertIsNone(DEFAULTED.search(text), f"{name} defaults {DEFAULTED.search(text)}")
-        ps1 = (ROOT / "tools" / "vm" / "check-windows.ps1").read_text(encoding="utf-8")
+        ps1 = (ROOT / "tools" / "vm" / "check-windows.ps1").read_text(encoding="utf-8-sig")
         self.assertNotRegex(ps1, r"\[string\]\$Model = '[^']")
 
     def test_the_guard_would_have_caught_what_it_guards(self) -> None:

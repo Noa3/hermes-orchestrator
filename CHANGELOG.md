@@ -5,7 +5,14 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
-## Unreleased (1.0.0 in progress — PLAN.md *Release 1.0.0*)
+## 1.0.0 — a plan you can follow, answer, accept and close
+
+The screen from the mockup, with only real data behind it: the plan as a graph under the orchestrator bot, each
+step saying what its worker does now; an inspector that says why a bot was chosen; phases, a timeline of what
+actually ran, and the one next action; Needs Attention that says which steps wait and what follows an answer;
+limits a person sets; and at the end a person's verdict and a closing report. What 1.0.0 does not promise, and why
+(it needs host interfaces a plugin does not have), is in PLAN.md *Release 1.0.0*. After installing, restart the
+gateway once.
 
 ### Added
 
