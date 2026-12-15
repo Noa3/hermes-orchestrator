@@ -2,7 +2,8 @@
 # Official Hermes (PowerShell installer) when it is missing, this plugin installed the way the README says, the
 # plugin doctor, and — when the host's model is tunnelled to 127.0.0.1:$ModelPort — two real agent turns through
 # the plugin's tools; the plan is then read straight from the plugin database.
-param([string]$Source, [int]$ModelPort = 47831, [string]$Model = 'nvfp4-nvfp4', [switch]$WithModel)
+param([string]$Source, [int]$ModelPort = 0, [string]$Model = '', [switch]$WithModel)
+if ($WithModel -and ($ModelPort -le 0 -or -not $Model)) { throw '-WithModel needs -ModelPort and -Model' }
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 function Step($text) { "`n== $text" }

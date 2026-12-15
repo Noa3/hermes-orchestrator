@@ -3,7 +3,7 @@
  * worker, inside the real Hermes Desktop — no script decides what the plan says.
  *
  * Opt-in, because it needs a model and takes minutes:
- *   ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:47831/v1 ORCH_E2E_REAL_MODEL=nvfp4-nvfp4 \
+ *   ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:<port>/v1 ORCH_E2E_REAL_MODEL=<model> \
  *     npm --prefix desktop run e2e -- --grep real-model
  * Use a local or otherwise free endpoint; the sandbox sends no API key (OPENAI_API_KEY is a placeholder).
  *

@@ -5,7 +5,7 @@
  * must hand the card to a real worker on its tick, and that worker must do the work and close the card.
  *
  * Opt-in, like the other real-model spec (it needs a model and takes minutes):
- *   ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:47831/v1 ORCH_E2E_REAL_MODEL=nvfp4-nvfp4 \
+ *   ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:<port>/v1 ORCH_E2E_REAL_MODEL=<model> \
  *     npm --prefix desktop run e2e -- --grep real-autonomous
  * Use a local or otherwise free endpoint; the sandbox sends no API key.
  *

@@ -971,12 +971,12 @@ Closed later, by the plugin mining in step 3 (see `PLUGIN_MINING.md` and `notes/
 ## Findings from the 1.0.3 design update (measured on the running host)
 
 The desktop app was redesigned after the first audit. Everything below was re-measured against the installed
-build (`/home/noa3/.hermes/hermes-agent`, commit `0d1146454c1f`, displayVersion `1.0.3`), not against notes.
+build (`~/.hermes/hermes-agent`, commit `0d1146454c1f`, displayVersion `1.0.3`), not against notes.
 
 1. **A desktop plugin's half is loaded from the APP root, not a profile.**
    `apps/desktop/electron/desktop-plugins-root.ts:1-15` states it outright — "Profiles are agents; anything
    discovered through a profile's folder appeared and disappeared with the active profile" — and the root is
-   `<HERMES_HOME>/desktop-plugins`, where the running gateway's `HERMES_HOME` is `/home/noa3/.hermes`
+   `<HERMES_HOME>/desktop-plugins`, where the running gateway's `HERMES_HOME` is `~/.hermes`
    (`/proc/<gateway pid>/environ`). A half written to `profiles/<name>/desktop-plugins/` is lifted by a
    one-time migration at best; it is never the live path. `install.sh` therefore derives the app root.
 2. **The navigation contract our pane uses still holds in the redesign.**

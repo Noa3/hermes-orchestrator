@@ -193,6 +193,35 @@ class Limits:
         return crossed
 
 
+#: The limits a person may set on the page (1.0.0 R10): whole numbers, enforced by the engine, with the bounds the
+#: server checks. Everything else in :class:`Limits` stays at its default or is set by the plan's own definition —
+#: token and cost budgets in particular, because no such figures reach a plugin to enforce them against.
+SETTABLE_LIMITS: tuple[dict[str, Any], ...] = (
+    {"key": "max_parallel_tasks", "min": 1, "max": 100},
+    {"key": "max_agents", "min": 1, "max": 100},
+    {"key": "max_fan_out", "min": 1, "max": 100},
+    {"key": "max_nodes", "min": 1, "max": 500},
+    {"key": "max_automatic_retries", "min": 0, "max": 10},
+    {"key": "max_automatic_recoveries_per_workflow", "min": 0, "max": 50},
+    {"key": "blocked_attention_window_s", "min": 0, "max": 7 * 24 * 3600},
+)
+
+
+def check_settable(changes: Mapping[str, Any]) -> list[str]:
+    """Why each requested limit change is refused (empty: all valid). Whole numbers only — a bool is not one."""
+    bounds = {spec["key"]: spec for spec in SETTABLE_LIMITS}
+    problems: list[str] = []
+    for key, value in changes.items():
+        spec = bounds.get(key)
+        if spec is None:
+            problems.append(f"{key} is not a limit that can be set here ({', '.join(bounds)})")
+        elif type(value) is not int:
+            problems.append(f"{key} must be a whole number, not {value!r}")
+        elif not spec["min"] <= value <= spec["max"]:
+            problems.append(f"{key} must be between {spec['min']} and {spec['max']}, not {value}")
+    return problems
+
+
 @dataclass(frozen=True)
 class Decision:
     action: str

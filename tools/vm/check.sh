@@ -2,20 +2,21 @@
 # The clean-machine check: a throw-away Ubuntu 24.04 cloud VM, the official Hermes installer, and this plugin
 # installed the way the README tells a person to — `hermes plugins install <repo>#release --enable` — from this
 # checkout's COMMITTED state (served to the guest over smart HTTP, like GitHub). Then Hermes' own plugin doctor,
-# and, when a local OpenAI-compatible model answers on the host (Strata by default), two real agent turns: one
+# and, when you name a local OpenAI-compatible model on the host (MODEL_PORT and MODEL), two real agent turns: one
 # reads through the plugin's tool, one stores a plan through it; the plan is then read straight from the guest's
-# plugin database.
+# plugin database. Without them the agent turns are skipped and said so.
 #
 #   tools/vm/check.sh            # state in ~/VMs/hermes-orchestrator-vm (VM_DIR overrides); ~600 MB image once
 #   tools/vm/check.sh --reset    # throw the guest disk away first: a fresh machine
+#   MODEL_PORT=8000 MODEL=my-model tools/vm/check.sh   # with the agent turns, against http://127.0.0.1:8000/v1
 #
 # Nothing listens beyond 127.0.0.1; the guest reaches the host as 10.0.2.2. No API key is sent anywhere.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 VM_DIR="${VM_DIR:-$HOME/VMs/hermes-orchestrator-vm}"
-MODEL_PORT="${MODEL_PORT:-47831}"
-MODEL="${MODEL:-nvfp4-nvfp4}"
+MODEL_PORT="${MODEL_PORT:-}"
+MODEL="${MODEL:-}"
 export VM_DIR
 
 step() { printf '\n== %s\n' "$*"; }
@@ -40,7 +41,7 @@ G 'command -v hermes >/dev/null || curl -fsSL https://hermes-agent.nousresearch.
 step "the plugin, as the README says (from the served repo instead of GitHub)"
 G 'hermes plugins remove hermes-orchestrator >/dev/null 2>&1; rm -rf ~/.hermes/plugin-data/hermes-orchestrator; hermes plugins install "http://10.0.2.2:8814/hermes-orchestrator.git#release" --enable 2>&1 | grep -E "Installed|enabled|Error|rror:" ; hermes plugins doctor hermes-orchestrator 2>&1 | tail -3'
 
-if curl -fsS -m 3 "http://127.0.0.1:$MODEL_PORT/v1/models" >/dev/null 2>&1; then
+if [[ -n "$MODEL_PORT" && -n "$MODEL" ]] && curl -fsS -m 3 "http://127.0.0.1:$MODEL_PORT/v1/models" >/dev/null 2>&1; then
   step "two real agent turns through the plugin's tools (model $MODEL, tunnelled from the host)"
   T() { ssh -i "$VM_DIR/id_ed25519" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
         -R "$MODEL_PORT:127.0.0.1:$MODEL_PORT" tester@127.0.0.1 "export PATH=\$HOME/.local/bin:\$PATH; $1" 2>&1 | grep -v 'Jobsteuerung\|Prozessgruppe' || true; }
@@ -50,7 +51,7 @@ if curl -fsS -m 3 "http://127.0.0.1:$MODEL_PORT/v1/models" >/dev/null 2>&1; then
   step "the plan, read straight from the guest's plugin database"
   G 'python3 -c "import sqlite3,os; c=sqlite3.connect(os.path.expanduser(\"~/.hermes/plugin-data/hermes-orchestrator/data.db\")); print(c.execute(\"select key, title, status from workflow\").fetchall())"'
 else
-  step "no model on 127.0.0.1:$MODEL_PORT — the agent turns are skipped (install and doctor still ran)"
+  step "no model named (MODEL_PORT, MODEL) or none answering on 127.0.0.1:${MODEL_PORT:-?} — the agent turns are skipped (install and doctor still ran)"
 fi
 
 step "done — stop the guest with: VM_DIR=$VM_DIR $HERE/run-vm.sh stop"

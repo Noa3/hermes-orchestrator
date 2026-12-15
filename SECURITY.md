@@ -46,7 +46,10 @@ follow:
 **An agent calling a tool is not a person.** `explicit_user_confirmation` is unreachable from the tool
 door, so Manual mode answers with the unmet requirement instead of accepting a model's word. The advisor
 and any agent caller are refused the scheduling action in every mode. Pausing is RPC-only for the same
-reason: there is no `orchestrator_set_pause`.
+reason: there is no `orchestrator_set_pause`. Accepting work is page-only too: there is no tool for
+`record_verdict`, and the action refuses every door but the page's — an agent's word about its own work is no
+check. A verdict is stored as what it is, a person's statement about one revision, never as a verification this
+plugin ran (`tests/test_acceptance.py`).
 
 **What `confirmed: true` proves — and what it does not.** Hermes serves a plugin RPC method to *any client the
 gateway authenticated*: its own docstring says a plugin method "carries the trust of a plugin tool"

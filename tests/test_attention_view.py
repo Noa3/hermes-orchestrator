@@ -280,14 +280,14 @@ class AttentionView(unittest.TestCase):
         conn.execute("ALTER TABLE tasks ADD COLUMN workspace_path TEXT")
         conn.execute("UPDATE tasks SET result=?, body=?, workspace_path=?, workspace_kind='scratch'"
                      " WHERE id='t-1'",
-                     (canary, canary, "/home/noa3/private/repo"))
+                     (canary, canary, "/home/someone/private/repo"))
         conn.commit()
         conn.close()
 
         detail = views.workflow_detail(self.alpha["id"])
         blob = json.dumps(detail)
         self.assertNotIn(canary, blob, "result and body stay on the board")
-        self.assertNotIn("/home/noa3/private", blob, "workspace_path is never read either")
+        self.assertNotIn("/home/someone/private", blob, "workspace_path is never read either")
         for column in ("result", "body", "workspace_path"):
             self.assertIn(column, detail["verification"]["columns_never_read"])
         # The host's own default for an unprovisioned card, seen live: `workspace_kind='scratch'`.

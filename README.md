@@ -154,6 +154,27 @@ the gateway writes; the newest five are kept). To restore one: stop that bot's g
 `data.db` in the data directory, delete `data.db-wal` and `data.db-shm` beside it if they exist, and start the
 gateway again. A single project travels as a file instead: *Projects ▸ More … ▸ Export*.
 
+## First steps
+
+`alpha` above stands for the bot you make the orchestrator; any profile name works.
+
+1. **Choose the orchestrator.** Open the **Orchestrator** tab. Until a bot is chosen the header says so; pick one
+   under *Settings ▸ Plugins ▸ Orchestrator* (or the tab's own Settings).
+2. **Create a project.** *Projects ▸ New project*: a name and a goal. **Plan & build** lets the orchestrator bot
+   write the plan — a real model turn on your configured provider, which may cost tokens. You can also start from a
+   template, import JSON, or adopt an existing Kanban board (*Board & Import*).
+3. **Read the plan.** *Workflow* shows it as a graph under the orchestrator and as numbered phases. Select a step:
+   the inspector says what it is, **why this bot**, and what counts as done.
+4. **Let it run.** The autonomy decides who starts cards: in *Manual* you start a step from the inspector, in
+   *Autonomous* the orchestrator bot does within the limits you set (*Autonomy*). Every write from the page asks for
+   a confirmation. Cards go to Hermes' Kanban board; Hermes' dispatcher hands them to the bots named on them.
+5. **Watch and answer.** Each step card says what its worker does now; *Open live session* shows the worker
+   itself. The timeline shows what ran; *Next action* names the one thing that is up to you. **Needs Attention**
+   holds what only you can decide — a worker's question, a failed step, a card blocked too long — with the options
+   and what follows your answer. *Pause* stops new cards (running ones finish); *Emergency stop* pauses every plan.
+6. **Finish.** *Complete ▸ Is the result right?* — *Accept*, or *Changes needed* with a note — then complete the
+   plan and read the closing report: every step, its bot, how long it took, the recoveries, and your verdict.
+
 ## Languages
 
 The pane speaks **whatever language you chose for Hermes Desktop** — there is no language control in the

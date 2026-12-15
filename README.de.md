@@ -166,6 +166,31 @@ die Sicherung über `data.db` im Datenordner kopieren, daneben liegende `data.db
 falls vorhanden, und das Gateway wieder starten. Ein einzelnes Projekt reist stattdessen als Datei:
 *Projekte ▸ Mehr … ▸ Exportieren*.
 
+## Erste Schritte
+
+`alpha` oben steht für den Bot, den du zum Orchestrator machst; jeder Profilname geht.
+
+1. **Orchestrator wählen.** Öffne den Tab **Orchestrator**. Solange kein Bot gewählt ist, sagt der Kopf das; wähle
+   einen unter *Einstellungen ▸ Plugins ▸ Orchestrator* (oder in den Einstellungen des Tabs).
+2. **Projekt anlegen.** *Projekte ▸ Neues Projekt*: ein Name und ein Ziel. **Planen & bauen** lässt den
+   Orchestrator-Bot den Plan schreiben — ein echter Modellaufruf bei deinem eingestellten Anbieter, der Tokens
+   kosten kann. Du kannst auch mit einer Vorlage beginnen, JSON importieren oder ein bestehendes Kanban-Board
+   übernehmen (*Board & Import*).
+3. **Plan lesen.** *Workflow* zeigt ihn als Graph unter dem Orchestrator und als nummerierte Phasen. Wähle einen
+   Schritt: Der Inspektor sagt, was er ist, **warum dieser Bot** und was als erledigt gilt.
+4. **Laufen lassen.** Die Autonomie entscheidet, wer Karten startet: In *Manuell* startest du einen Schritt im
+   Inspektor, in *Autonom* tut es der Orchestrator-Bot innerhalb der Grenzen, die du setzt (*Autonomie*). Jeder
+   Schreibvorgang aus der Seite fragt nach einer Bestätigung. Karten landen auf Hermes' Kanban-Board; Hermes'
+   Dispatcher gibt sie an die Bots, die darauf stehen.
+5. **Zusehen und antworten.** Jede Schrittkarte sagt, was ihr Worker gerade tut; *Live-Sitzung öffnen* zeigt den
+   Worker selbst. Die Zeitleiste zeigt, was lief; *Nächste Aktion* nennt die eine Sache, die bei dir liegt.
+   **Needs Attention** sammelt, was nur du entscheiden kannst — die Frage eines Workers, einen fehlgeschlagenen
+   Schritt, eine zu lange blockierte Karte — mit den Optionen und dem, was nach deiner Antwort folgt. *Pausieren*
+   stoppt neue Karten (laufende werden fertig); der *Notstopp* hält jeden Plan an.
+6. **Abschließen.** *Abschließen ▸ Ist das Ergebnis richtig?* — *Abnehmen* oder *Änderungen nötig* mit einer
+   Notiz — dann den Plan abschließen und den Abschlussbericht lesen: jeder Schritt, sein Bot, wie lange er
+   brauchte, die Wiederherstellungen und dein Urteil.
+
 ## Sprachen
 
 Die Oberfläche spricht **die Sprache, die du für Hermes Desktop gewählt hast** — im Orchestrator-Tab gibt

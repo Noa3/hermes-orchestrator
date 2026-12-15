@@ -207,7 +207,7 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                     "updated_at": row.get("updated_at"),
                     "head": dict(head_row) if head_row else None,
                     "policy": {k: store_mod.get_policy(conn, wid)[k]
-                               for k in ("mode", "unattended", "source")},
+                               for k in ("mode", "unattended", "source", "limits")},
                     "events": events_mod.counts(conn, workflow_id=wid),
                     "bindings": bindings_now,
                     "projection": projection_rows,
@@ -568,6 +568,8 @@ def policy_view(mode: str | None = None) -> dict[str, Any]:
         "modes": list(policy_mod.MODES),
         "table": table,
         "default_limits": json.loads(policy_mod.Limits().to_json()),
+        # What a person may set on the page, with the bounds the server checks (1.0.0 R10).
+        "settable": [{**spec, "default": getattr(policy_mod.Limits(), spec["key"])} for spec in policy_mod.SETTABLE_LIMITS],
         "stored": stored,
         "hard_limits": ["approval prompts are never answered (I5)",
                         "Kanban task state and leases are never written (I2)",

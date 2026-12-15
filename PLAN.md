@@ -391,7 +391,7 @@ result was checked. Hermes Kanban stays the only scheduler (ARCHITECTURE.md § 9
 | R8 | Needs Attention answers § 12 | each item says which steps wait on it and what happens after the answer, beside problem, cause, what was tried, options and recommendation | done |
 | R9 | Acceptance and closing report | a person records the verdict on the end result (accepted, or changes needed with a note) — a human statement, labelled so; completing shows a report built from records: goal, steps and who did them, times, recoveries, open items, verdict (A17, HP.15) | done |
 | R10 | Limits a person can set | the autonomy panel edits the per-plan limits that are enforced (parallel cards, automatic retries per step, recoveries per plan), validated on the server | done |
-| R11 | Release hygiene | no personal hosts, ports or paths in shipped files or tool defaults; README install and first steps for a stranger; LICENSE/notices; docs agree with the code | open |
+| R11 | Release hygiene | no personal hosts, ports or paths in shipped files or tool defaults; README install and first steps for a stranger; LICENSE/notices; docs agree with the code | done |
 | R12 | Release proof | all gates, harness, the five E2E specs, the real-model E2E (local Strata), clean Ubuntu VM and Windows 11 checks on the 1.0.0 package; version 1.0.0, tag, push, merge to main, installed in alpha | open |
 
 ## Working rules

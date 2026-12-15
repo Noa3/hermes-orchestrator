@@ -23,7 +23,7 @@ Credential rule, as in live_smoke: tickets are single-use and go into the WebSoc
 one request header only; this script never prints them.
 
 Usage:
-    python3 tools/live_plan.py --home ~/.hermes --model nvfp4-nvfp4 --provider strata-local \\
+    python3 tools/live_plan.py --home ~/.hermes --model <model> --provider <provider> \\
         --name "Release notes" --goal "Write release notes for 0.5 from CHANGELOG.md"
 Exit code 0 only when every step matched its expectation.
 """

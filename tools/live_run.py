@@ -22,7 +22,7 @@ What it leaves behind: the project, the completed workflow, one done card on the
 Credential rule as in live_smoke: tickets are single-use and never printed.
 
 Usage:
-    python3 tools/live_run.py --home ~/.hermes/profiles/alpha --assignee code --expect-model nvfp4-nvfp4
+    python3 tools/live_run.py --home ~/.hermes/profiles/<profile> --assignee <worker-profile> --expect-model <model>
 """
 from __future__ import annotations
 

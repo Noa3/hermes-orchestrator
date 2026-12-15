@@ -275,6 +275,22 @@ var ar = {
   "policy.mode.short.assisted": "مُساعَد",
   "policy.mode.short.autonomous": "مستقل",
   "policy.mode.short.unattended": "دون إشراف",
+  "limit.max_parallel_tasks.label": "بطاقات في وقت واحد",
+  "limit.max_parallel_tasks.hint": "كم بطاقة من الخطة يمكن أن تعمل في الوقت نفسه",
+  "limit.max_agents.label": "بوتات في وقت واحد",
+  "limit.max_agents.hint": "كم بوتًا يمكنه العمل على هذه الخطة في الوقت نفسه",
+  "limit.max_fan_out.label": "فروع لكل تفرّع",
+  "limit.max_fan_out.hint": "كم خطوة يمكن لتفرّع واحد أن يبدأها جنبًا إلى جنب",
+  "limit.max_nodes.label": "خطوات في الخطة",
+  "limit.max_nodes.hint": "أكبر خطة يمكن أن يحتويها سير العمل هذا",
+  "limit.max_automatic_retries.label": "إعادات تلقائية لكل خطوة",
+  "limit.max_automatic_retries.hint": "الحد الأعلى لسماح الخطوة؛ 0 يعني أنه لا يُعاد أي شيء دون شخص",
+  "limit.max_automatic_recoveries_per_workflow.label": "عمليات استرداد تلقائية لكل خطة",
+  "limit.max_automatic_recoveries_per_workflow.hint": "بعد ذلك، تذهب كل مشكلة أخرى إلى «يحتاج إلى انتباه»",
+  "limit.blocked_attention_window_s.label": "ثوانٍ محظورة قبل إنشاء عنصر",
+  "limit.blocked_attention_window_s.hint": "كم يمكن أن تبقى البطاقة محظورة قبل أن تصبح عنصرًا في «يحتاج إلى انتباه»",
+  "policy.limitInvalid": "أعداد صحيحة ضمن حدودها فقط: {limits}",
+  "policy.ackLimits": "ويغيّر أيضًا: {limits}.",
   "head.mode": "الوضع: {mode}",
   "head.attention": "{count} تحتاج إلى انتباه",
   "head.attentionOne": "1 يحتاج إلى انتباه",
@@ -1153,6 +1169,22 @@ var de = {
   "policy.mode.short.assisted": "Assistiert",
   "policy.mode.short.autonomous": "Autonom",
   "policy.mode.short.unattended": "Unbeaufsichtigt",
+  "limit.max_parallel_tasks.label": "Karten gleichzeitig",
+  "limit.max_parallel_tasks.hint": "Wie viele Karten des Plans gleichzeitig unterwegs sein dürfen",
+  "limit.max_agents.label": "Bots gleichzeitig",
+  "limit.max_agents.hint": "Wie viele Bots gleichzeitig an diesem Plan arbeiten dürfen",
+  "limit.max_fan_out.label": "Zweige pro Verzweigung",
+  "limit.max_fan_out.hint": "Wie viele Schritte eine Verzweigung nebeneinander starten darf",
+  "limit.max_nodes.label": "Schritte im Plan",
+  "limit.max_nodes.hint": "Der größte Plan, den dieser Workflow haben darf",
+  "limit.max_automatic_retries.label": "Automatische Wiederholungen pro Schritt",
+  "limit.max_automatic_retries.hint": "Die Obergrenze für die Erlaubnis eines Schritts; 0 heißt: ohne Person wird nichts wiederholt",
+  "limit.max_automatic_recoveries_per_workflow.label": "Automatische Wiederherstellungen pro Plan",
+  "limit.max_automatic_recoveries_per_workflow.hint": "Danach geht jedes weitere Problem an Needs Attention",
+  "limit.blocked_attention_window_s.label": "Sekunden blockiert bis zum Eintrag",
+  "limit.blocked_attention_window_s.hint": "Wie lange eine Karte blockiert sein darf, bevor daraus ein Needs-Attention-Eintrag wird",
+  "policy.limitInvalid": "Nur ganze Zahlen innerhalb der Grenzen: {limits}",
+  "policy.ackLimits": "Außerdem ändert sich: {limits}.",
   "head.mode": "Modus: {mode}",
   "head.attention": "{count} brauchen Aufmerksamkeit",
   "head.attentionOne": "1 braucht Aufmerksamkeit",
@@ -2036,6 +2068,22 @@ var en = {
   "policy.mode.short.assisted": "Assisted",
   "policy.mode.short.autonomous": "Autonomous",
   "policy.mode.short.unattended": "Unattended",
+  "limit.max_parallel_tasks.label": "Cards at once",
+  "limit.max_parallel_tasks.hint": "How many of the plan’s cards may be out at the same time",
+  "limit.max_agents.label": "Bots at once",
+  "limit.max_agents.hint": "How many bots may work on this plan at the same time",
+  "limit.max_fan_out.label": "Branches per split",
+  "limit.max_fan_out.hint": "How many steps one split may start side by side",
+  "limit.max_nodes.label": "Steps in the plan",
+  "limit.max_nodes.hint": "The largest plan this workflow may hold",
+  "limit.max_automatic_retries.label": "Automatic retries per step",
+  "limit.max_automatic_retries.hint": "The ceiling for a step’s own allowance; 0 means nothing is retried without a person",
+  "limit.max_automatic_recoveries_per_workflow.label": "Automatic recoveries per plan",
+  "limit.max_automatic_recoveries_per_workflow.hint": "After this many, every further problem goes to Needs Attention",
+  "limit.blocked_attention_window_s.label": "Seconds blocked before an item",
+  "limit.blocked_attention_window_s.hint": "How long a card may sit blocked before it becomes a Needs Attention item",
+  "policy.limitInvalid": "Whole numbers within their bounds only: {limits}",
+  "policy.ackLimits": "It also changes: {limits}.",
   "head.mode": "Mode: {mode}",
   "head.attention": "{count} need attention",
   "head.attentionOne": "1 needs attention",
@@ -2927,6 +2975,22 @@ var es = {
   "policy.mode.short.assisted": "Asistido",
   "policy.mode.short.autonomous": "Autónomo",
   "policy.mode.short.unattended": "Desatendido",
+  "limit.max_parallel_tasks.label": "Tarjetas a la vez",
+  "limit.max_parallel_tasks.hint": "Cuántas tarjetas del plan pueden estar en curso a la vez",
+  "limit.max_agents.label": "Bots a la vez",
+  "limit.max_agents.hint": "Cuántos bots pueden trabajar en este plan a la vez",
+  "limit.max_fan_out.label": "Ramas por división",
+  "limit.max_fan_out.hint": "Cuántos pasos puede iniciar una división en paralelo",
+  "limit.max_nodes.label": "Pasos en el plan",
+  "limit.max_nodes.hint": "El plan más grande que puede tener este workflow",
+  "limit.max_automatic_retries.label": "Reintentos automáticos por paso",
+  "limit.max_automatic_retries.hint": "El tope para el permiso de un paso; 0 significa que nada se reintenta sin una persona",
+  "limit.max_automatic_recoveries_per_workflow.label": "Recuperaciones automáticas por plan",
+  "limit.max_automatic_recoveries_per_workflow.hint": "Después, cada problema adicional va a Necesita atención",
+  "limit.blocked_attention_window_s.label": "Segundos bloqueada antes de un elemento",
+  "limit.blocked_attention_window_s.hint": "Cuánto tiempo puede estar bloqueada una tarjeta antes de convertirse en un elemento de Necesita atención",
+  "policy.limitInvalid": "Solo números enteros dentro de sus límites: {limits}",
+  "policy.ackLimits": "También cambia: {limits}.",
   "head.mode": "Modo: {mode}",
   "head.attention": "{count} necesitan atención",
   "head.attentionOne": "1 necesita atención",
@@ -3818,6 +3882,22 @@ var fr = {
   "policy.mode.short.assisted": "Assisté",
   "policy.mode.short.autonomous": "Autonome",
   "policy.mode.short.unattended": "Sans surveillance",
+  "limit.max_parallel_tasks.label": "Cartes simultanées",
+  "limit.max_parallel_tasks.hint": "Combien de cartes du plan peuvent être en cours en même temps",
+  "limit.max_agents.label": "Bots simultanés",
+  "limit.max_agents.hint": "Combien de bots peuvent travailler sur ce plan en même temps",
+  "limit.max_fan_out.label": "Branches par division",
+  "limit.max_fan_out.hint": "Combien d’étapes une division peut lancer côte à côte",
+  "limit.max_nodes.label": "Étapes dans le plan",
+  "limit.max_nodes.hint": "Le plus grand plan que ce workflow peut contenir",
+  "limit.max_automatic_retries.label": "Nouvelles tentatives auto par étape",
+  "limit.max_automatic_retries.hint": "Le plafond de l’autorisation d’une étape ; 0 signifie que rien n’est relancé sans une personne",
+  "limit.max_automatic_recoveries_per_workflow.label": "Récupérations auto par plan",
+  "limit.max_automatic_recoveries_per_workflow.hint": "Au-delà, chaque problème suivant va dans À traiter",
+  "limit.blocked_attention_window_s.label": "Secondes bloquées avant un élément",
+  "limit.blocked_attention_window_s.hint": "Combien de temps une carte peut rester bloquée avant de devenir un élément À traiter",
+  "policy.limitInvalid": "Nombres entiers dans leurs bornes uniquement : {limits}",
+  "policy.ackLimits": "Cela modifie aussi : {limits}.",
   "head.mode": "Mode : {mode}",
   "head.attention": "{count} à traiter",
   "head.attentionOne": "1 à traiter",
@@ -4709,6 +4789,22 @@ var ja = {
   "policy.mode.short.assisted": "アシスト",
   "policy.mode.short.autonomous": "自律",
   "policy.mode.short.unattended": "無人",
+  "limit.max_parallel_tasks.label": "同時カード数",
+  "limit.max_parallel_tasks.hint": "プランのカードを同時にいくつ出せるか",
+  "limit.max_agents.label": "同時ボット数",
+  "limit.max_agents.hint": "このプランで同時に作業できるボット数",
+  "limit.max_fan_out.label": "分岐あたりの枝数",
+  "limit.max_fan_out.hint": "1 つの分岐で並行開始できるステップ数",
+  "limit.max_nodes.label": "プランのステップ数",
+  "limit.max_nodes.hint": "このワークフローが持てる最大のプラン",
+  "limit.max_automatic_retries.label": "ステップあたりの自動再試行",
+  "limit.max_automatic_retries.hint": "ステップ自身の許可の上限。0 なら人なしでは再試行しません",
+  "limit.max_automatic_recoveries_per_workflow.label": "プランあたりの自動復旧",
+  "limit.max_automatic_recoveries_per_workflow.hint": "これを超えると以降の問題はすべて「要対応」へ",
+  "limit.blocked_attention_window_s.label": "項目作成までのブロック秒数",
+  "limit.blocked_attention_window_s.hint": "カードが「要対応」項目になるまでブロックされていてよい時間",
+  "policy.limitInvalid": "範囲内の整数のみ：{limits}",
+  "policy.ackLimits": "次も変更します：{limits}。",
   "head.mode": "モード：{mode}",
   "head.attention": "要対応 {count} 件",
   "head.attentionOne": "要対応 1 件",
@@ -5600,6 +5696,22 @@ var ru = {
   "policy.mode.short.assisted": "С подтверждением",
   "policy.mode.short.autonomous": "Автономно",
   "policy.mode.short.unattended": "Без присмотра",
+  "limit.max_parallel_tasks.label": "Карточек одновременно",
+  "limit.max_parallel_tasks.hint": "Сколько карточек плана может быть в работе одновременно",
+  "limit.max_agents.label": "Ботов одновременно",
+  "limit.max_agents.hint": "Сколько ботов может работать над планом одновременно",
+  "limit.max_fan_out.label": "Ветвей на разветвление",
+  "limit.max_fan_out.hint": "Сколько шагов может запустить одно разветвление параллельно",
+  "limit.max_nodes.label": "Шагов в плане",
+  "limit.max_nodes.hint": "Наибольший план, который может содержать этот workflow",
+  "limit.max_automatic_retries.label": "Автоповторов на шаг",
+  "limit.max_automatic_retries.hint": "Предел для разрешения шага; 0 — без человека ничего не повторяется",
+  "limit.max_automatic_recoveries_per_workflow.label": "Автовосстановлений на план",
+  "limit.max_automatic_recoveries_per_workflow.hint": "После этого каждая следующая проблема уходит в «Требует внимания»",
+  "limit.blocked_attention_window_s.label": "Секунд в блоке до элемента",
+  "limit.blocked_attention_window_s.hint": "Сколько карточка может быть заблокирована, прежде чем станет элементом «Требует внимания»",
+  "policy.limitInvalid": "Только целые числа в допустимых пределах: {limits}",
+  "policy.ackLimits": "Также изменится: {limits}.",
   "head.mode": "Режим: {mode}",
   "head.attention": "Требуют внимания: {count}",
   "head.attentionOne": "Требует внимания: 1",
@@ -6491,6 +6603,22 @@ var zh = {
   "policy.mode.short.assisted": "辅助",
   "policy.mode.short.autonomous": "自主",
   "policy.mode.short.unattended": "无人值守",
+  "limit.max_parallel_tasks.label": "同时卡片数",
+  "limit.max_parallel_tasks.hint": "计划中可同时进行的卡片数",
+  "limit.max_agents.label": "同时机器人数",
+  "limit.max_agents.hint": "可同时处理此计划的机器人数",
+  "limit.max_fan_out.label": "每次分支的数量",
+  "limit.max_fan_out.hint": "一次分支可并行启动的步骤数",
+  "limit.max_nodes.label": "计划中的步骤数",
+  "limit.max_nodes.hint": "此工作流可容纳的最大计划",
+  "limit.max_automatic_retries.label": "每步自动重试次数",
+  "limit.max_automatic_retries.hint": "步骤自身许可的上限；0 表示无人确认不重试",
+  "limit.max_automatic_recoveries_per_workflow.label": "每个计划的自动恢复次数",
+  "limit.max_automatic_recoveries_per_workflow.hint": "超过后，后续问题都进入“需要处理”",
+  "limit.blocked_attention_window_s.label": "阻塞多少秒后生成事项",
+  "limit.blocked_attention_window_s.hint": "卡片阻塞多久后成为“需要处理”事项",
+  "policy.limitInvalid": "仅限范围内的整数：{limits}",
+  "policy.ackLimits": "同时更改：{limits}。",
   "head.mode": "模式：{mode}",
   "head.attention": "{count} 项需要处理",
   "head.attentionOne": "1 项需要处理",
@@ -7382,6 +7510,22 @@ var zhHant = {
   "policy.mode.short.assisted": "輔助",
   "policy.mode.short.autonomous": "自主",
   "policy.mode.short.unattended": "無人值守",
+  "limit.max_parallel_tasks.label": "同時卡片數",
+  "limit.max_parallel_tasks.hint": "計畫中可同時進行的卡片數",
+  "limit.max_agents.label": "同時機器人數",
+  "limit.max_agents.hint": "可同時處理此計畫的機器人數",
+  "limit.max_fan_out.label": "每次分支的數量",
+  "limit.max_fan_out.hint": "一次分支可並行啟動的步驟數",
+  "limit.max_nodes.label": "計畫中的步驟數",
+  "limit.max_nodes.hint": "此工作流程可容納的最大計畫",
+  "limit.max_automatic_retries.label": "每步自動重試次數",
+  "limit.max_automatic_retries.hint": "步驟自身許可的上限；0 表示無人確認不重試",
+  "limit.max_automatic_recoveries_per_workflow.label": "每個計畫的自動復原次數",
+  "limit.max_automatic_recoveries_per_workflow.hint": "超過後，後續問題都進入「需要處理」",
+  "limit.blocked_attention_window_s.label": "封鎖多少秒後產生事項",
+  "limit.blocked_attention_window_s.hint": "卡片封鎖多久後成為「需要處理」事項",
+  "policy.limitInvalid": "僅限範圍內的整數：{limits}",
+  "policy.ackLimits": "同時變更：{limits}。",
   "head.mode": "模式：{mode}",
   "head.attention": "{count} 項需要處理",
   "head.attentionOne": "1 項需要處理",
@@ -11357,7 +11501,7 @@ function startAttentionWatch(ctx) {
 }
 
 // src/features/inspector.tsx
-import { Button as Button6, SegmentedControl as SegmentedControl2 } from "@hermes/plugin-sdk";
+import { Button as Button6, Input as Input2, SegmentedControl as SegmentedControl2 } from "@hermes/plugin-sdk";
 import { useEffect as useEffect4, useMemo as useMemo3, useState as useState8 } from "react";
 import "react/jsx-runtime";
 
@@ -11655,16 +11799,31 @@ function PolicyControl({ api, workflow, reloadStatus }) {
   const [ack, setAck] = useState8(false);
   const current = workflow?.policy.mode ?? null;
   const [mode, setMode] = useState8(current ?? "manual");
+  const [table] = useResource(() => api.policy(), []);
+  const settable = table.data?.settable ?? [];
+  const stored = workflow?.policy.limits ?? {};
+  const [edits, setEdits] = useState8({});
   useEffect4(() => {
     setAck(false);
     setMode(current ?? "manual");
+    setEdits({});
     mutation.reset();
-  }, [workflow?.workflow_id, current]);
+  }, [workflow?.workflow_id, current, JSON.stringify(stored)]);
   if (workflow === null) {
     return /* @__PURE__ */ jsx7(Badge, { tone: "plain", children: t("policy.noWorkflow") });
   }
   const busy = mutation.outcome.phase === "running";
-  const unchanged = current !== null && mode === current;
+  const changed = {};
+  const invalid = [];
+  for (const spec of settable) {
+    const raw = edits[spec.key];
+    if (raw === void 0 || raw.trim() === String(stored[spec.key] ?? spec.default)) continue;
+    const value = Number(raw);
+    if (!/^\d+$/.test(raw.trim()) || value < spec.min || value > spec.max) invalid.push(spec.key);
+    else changed[spec.key] = value;
+  }
+  const unchanged = current !== null && mode === current && Object.keys(changed).length === 0;
+  const limitText = Object.entries(changed).map(([k, v2]) => `${t(`limit.${k}.label`)} ${String(stored[k] ?? "—")} → ${v2}`).join(", ");
   return /* @__PURE__ */ jsxs7("span", { style: { display: "inline-flex", flexDirection: "column", gap: "0.3rem" }, children: [
     /* @__PURE__ */ jsx7(Badge, { tone: "plain", children: t("policy.current", { mode: current ?? "unknown" }) }),
     /* @__PURE__ */ jsx7("span", { style: { display: "inline-flex", gap: "0.3rem", alignItems: "center" }, children: /* @__PURE__ */ jsx7(
@@ -11683,25 +11842,64 @@ function PolicyControl({ api, workflow, reloadStatus }) {
         children: POLICY_MODES.map((m) => /* @__PURE__ */ jsx7("option", { value: m, children: t(`policy.mode.${m}`) }, m))
       }
     ) }),
+    settable.length > 0 && /* @__PURE__ */ jsx7("div", { "data-limits": true, style: {
+      display: "grid",
+      gridTemplateColumns: "minmax(12rem, auto) 6rem",
+      gap: "0.3rem 0.6rem",
+      alignItems: "center",
+      marginTop: "0.3rem",
+      maxWidth: 520
+    }, children: settable.map((spec) => /* @__PURE__ */ jsxs7("label", { style: { display: "contents" }, children: [
+      /* @__PURE__ */ jsx7("span", { style: { fontSize: 13 }, title: t(`limit.${spec.key}.hint`), children: t(`limit.${spec.key}.label`) }),
+      /* @__PURE__ */ jsx7(
+        Input2,
+        {
+          type: "number",
+          min: spec.min,
+          max: spec.max,
+          step: 1,
+          disabled: busy,
+          "aria-label": t(`limit.${spec.key}.label`),
+          "data-limit": spec.key,
+          "aria-invalid": invalid.includes(spec.key) || void 0,
+          value: edits[spec.key] ?? String(stored[spec.key] ?? spec.default),
+          onChange: (e) => {
+            setEdits({ ...edits, [spec.key]: e.target.value });
+            setAck(false);
+            mutation.reset();
+          }
+        }
+      )
+    ] }, spec.key)) }),
     mutation.outcome.phase === "settled" && /* @__PURE__ */ jsx7("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }),
-    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsx7(
+    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsxs7(
       ConfirmControl,
       {
         ack,
         onAck: setAck,
-        disabled: unchanged ? t("policy.noChange") : null,
+        disabled: invalid.length > 0 ? t("policy.limitInvalid", { limits: invalid.map((k) => t(`limit.${k}.label`)).join(", ") }) : unchanged ? t("policy.noChange") : null,
         busy,
         buttonLabel: t("policy.send", { mode }),
         onClick: () => {
           void mutation.run(
-            () => api.mutate.setPolicy({ workflowId: workflow.workflow_id, mode }),
+            () => api.mutate.setPolicy({
+              workflowId: workflow.workflow_id,
+              mode,
+              ...Object.keys(changed).length > 0 ? { limits: changed } : {}
+            }),
             `${VERB.setPolicy} for ${workflow.workflow_id}`
           ).then(() => {
             setAck(false);
             reloadStatus();
           });
         },
-        children: t("policy.ack", { plugin: PLUGIN_ID, from: current ?? "unknown", to: mode })
+        children: [
+          t("policy.ack", { plugin: PLUGIN_ID, from: current ?? "unknown", to: mode }),
+          limitText && /* @__PURE__ */ jsxs7(Fragment7, { children: [
+            " ",
+            t("policy.ackLimits", { limits: limitText })
+          ] })
+        ]
       }
     )
   ] });
@@ -12598,7 +12796,7 @@ function ClosingReportView({ api, workflowId, refreshKey }) {
 }
 
 // src/features/projects.tsx
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Button as Button10, host as host6, Input as Input2 } from "@hermes/plugin-sdk";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Button as Button10, host as host6, Input as Input3 } from "@hermes/plugin-sdk";
 import { useEffect as useEffect6, useRef as useRef3, useState as useState10, useSyncExternalStore as useSyncExternalStore2 } from "react";
 import "react/jsx-runtime";
 
@@ -12914,7 +13112,7 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
         ] }),
         allRows.length > 1 && /* @__PURE__ */ jsxs11("div", { style: { ...S.cardBody, display: "flex", gap: "0.6rem", alignItems: "center", flexWrap: "wrap" }, children: [
           /* @__PURE__ */ jsx11("div", { style: { flex: "1 1 16rem", maxWidth: 420 }, children: /* @__PURE__ */ jsx11(
-            Input2,
+            Input3,
             {
               size: "sm",
               type: "search",
@@ -14857,7 +15055,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             children: emergency.open > 0 ? t("emergency.button") : t("emergency.resumeButton")
           }
         ),
-        /* @__PURE__ */ jsx14(Button13, { variant: "ghost", size: "sm", type: "button", onClick: () => {
+        /* @__PURE__ */ jsx14(Button13, { "data-head-reload": true, variant: "ghost", size: "sm", type: "button", onClick: () => {
           reloadStatus();
           reloadHealth();
           reloadDetail();

@@ -124,7 +124,7 @@ revision; projects and settings. When a release adds a schema version, add a fix
 ### The autonomous promise with a real model (opt-in)
 
 ```
-ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:47831/v1 ORCH_E2E_REAL_MODEL=nvfp4-nvfp4 \
+ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:<port>/v1 ORCH_E2E_REAL_MODEL=<model> \
   npm --prefix desktop run e2e -- --grep real-autonomous
 ```
 
@@ -228,7 +228,7 @@ which shares the machine's checkout).
 **With a real model** — opt-in, minutes, a local or otherwise free endpoint (no API key is sent):
 
 ```bash
-ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:47831/v1 ORCH_E2E_REAL_MODEL=nvfp4-nvfp4 \
+ORCH_E2E_REAL_MODEL_URL=http://127.0.0.1:<port>/v1 ORCH_E2E_REAL_MODEL=<model> \
   npm --prefix desktop run e2e -- --grep real-model
 ```
 

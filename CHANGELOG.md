@@ -69,6 +69,18 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   The server checks them (`policy.SETTABLE_LIMITS`, `check_settable`: whole numbers within bounds, unknown names
   refused, nothing written on a refusal) and the audit row carries the limits before and after. Token and cost
   budgets are not offered: no such figures reach a plugin to enforce them against.
+* **First steps for a stranger** (R11): the README (EN/DE) walks from choosing the orchestrator to the closing
+  report, in the page's own words, and says what costs tokens.
+
+### Changed
+
+* **The check scripts default to nobody's machine** (R11). `tools/vm/check.sh` and `check-windows.sh` used one
+  person's local model, port and Windows VM when nothing was set; a model is now used only when `MODEL_PORT` and
+  `MODEL` name it (otherwise the agent turns are skipped and said so), and the Windows check needs `WIN_VM_DIR` and
+  `WIN_USER`. Examples in tool docstrings, E2E headers and TESTING use placeholders; COMPATIBILITY says `~/.hermes`.
+  `tests/test_release_hygiene.py` keeps it so: no home directory, private address or mail address in `release/`,
+  and no defaulted model, port or VM in the check scripts (red against the old scripts).
+* **SECURITY.md** says that accepting work is page-only and stored as a statement, not a verification.
 
 ### Fixed
 
