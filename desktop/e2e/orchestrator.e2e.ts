@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, openOrchestrator, sendButton, shot, test, waitForPaneEntry } from './rig.ts'
+import { confirmAndSend, createRig, expect, openOrchestrator, sendButton, shot, test, waitForPaneEntry, waitForPluginDiscovery } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 const PLUGIN = 'hermes-orchestrator'
@@ -163,6 +163,9 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
         },
       }],
     }])
+    // As in orchestrator.autonomous.e2e.ts: a planner turn inside the gateway's startup plugin discovery can find
+    // the tool missing from the registry. Seen once in this spec at 1.0.2 ("never stored a plan").
+    console.log(`plugin discovery runs before planning: ${await waitForPluginDiscovery(page(), rig.sandbox.hermesHome)}`)
     await page().getByRole('button', { name: 'Plan & build' }).first().click()
     await confirmAndSend(page(), /Send project_plan_start/)
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())

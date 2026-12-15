@@ -241,6 +241,25 @@ function sandboxProcesses(root: string): number[] {
   return found
 }
 
+/** Wait until the gateway's startup plugin discovery has settled. Hermes re-runs discovery several times in the
+ *  first seconds after a start and rebuilds the tool registry each time; a planner turn whose tool call lands inside
+ *  the last run is told "Tool 'orchestrator_define_workflow' does not exist" and ends without a plan. A person does
+ *  not plan within seconds of launch; a spec does, so it waits for eight quiet seconds (agent.log). Returns the
+ *  number of discovery runs seen. */
+export async function waitForPluginDiscovery(page: any, hermesHome: string, timeoutMs = 120_000): Promise<number> {
+  const log = path.join(hermesHome, 'logs', 'agent.log')
+  const runs = (): number => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').match(/Plugin discovery complete/g)?.length ?? 0 : 0)
+  let last = -1
+  let quietSince = Date.now()
+  for (const until = Date.now() + timeoutMs; Date.now() < until;) {
+    const now = runs()
+    if (now !== last) { last = now; quietSince = Date.now() }
+    if (now > 0 && Date.now() - quietSince >= 8_000) break
+    await page.waitForTimeout(1_000)
+  }
+  return last
+}
+
 /** What a worker wrote under `name`, read from where Hermes keeps it, not from the file system.
  *  A card's scratch workspace is deleted when the card completes (hermes_cli/kanban_db.py complete_task →
  *  _cleanup_workspace), so a NOTE.md the worker wrote and checked is gone by the time a test looks for it. What
