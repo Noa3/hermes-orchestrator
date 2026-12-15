@@ -422,6 +422,14 @@ ADVISOR_SWEEP_SCHEMA = {
 
 
 def advisor_sweep_handler(args: dict[str, Any] | None = None, **_kw: Any) -> str:
+    # The sweep acts for every plan with the schedule's authority (automatic retries within each plan's budget). A
+    # Kanban worker or a delegated child has a narrower scope than that, so it may not start one.
+    kind, task = actions_mod._calling_agent(actions_mod.Origin.tool(tool=TOOL_ADVISOR_SWEEP))
+    if kind in ("worker", "delegate"):
+        who = f"a Kanban worker on card {task!r}" if kind == "worker" else "an agent another agent started"
+        return _dumps({"ok": False, "action": TOOL_ADVISOR_SWEEP,
+                       "reason": f"{who} may not run the advisor for every plan; the scheduled job or a person can",
+                       "gaps": [actions_mod.WORKER_SCOPE_NOTE]})
     try:
         return _dumps(advisor_mod.sweep_answer(advisor_mod.sweep_now(trigger="cron"), action=TOOL_ADVISOR_SWEEP))
     except Exception as exc:

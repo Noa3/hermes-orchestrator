@@ -5,6 +5,33 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased (1.0.2 — stability and release validation, MASTER_ROADMAP.md)
+
+### Fixed
+
+* **CI on `main` was red for every release since 0.5.21**, and the releases were made on local gates alone.
+  `test_install_profile`'s "desktop half at the app root" test used the repository's own `desktop/dist`, so it passed
+  where a developer had built the pane and failed in CI's backend job, which builds none (run 49504038256). Both
+  install tests now copy a checkout of their own, one with a built pane and one without; the first also checks that
+  the pane lands at the app root and not in the bot, which it never did. CI now also rebuilds the release package in
+  the job that built the pane and fails when `release/` differs from the source, installs the locked toolchain
+  (`npm ci`), and runs the name gate over `tools/` as locally.
+
+### Security
+
+* **A Kanban worker or an agent another agent started could act in any plan.** Planning agents were bound to their
+  project; workers and delegated children were not, so text a worker read could steer it into another project's
+  cards, and any session could run the advisor — automatic retries in every plan. Now a worker acts only in the
+  plan its card belongs to (nothing, if no plan of ours bound the card; no new plans; no advisor run), and a
+  delegated child reads but does not act. Recognised through Hermes' public plugin API
+  (`hermes_cli.plugin_session.session_source` / `in_delegated_child`) and the worker's own card variable
+  (`tests/test_agent_scope.py`, nine tests, six red first). SECURITY.md states the remaining boundary: an ordinary
+  chat with the orchestrator bot acts with the plan's mode, and no plugin can tell a person's instruction from one
+  the model picked up.
+* **Fewer private Hermes imports.** `hermes plugins validate` lists imports outside Hermes' public plugin API as
+  breakable on any release. The Hermes version is now read through the public `hermes_user_agent()` (Diagnostics,
+  Preflight). Seven remain, each without a public alternative today; they are listed in MASTER_ROADMAP.md (M102-6).
+
 ## 1.0.1 — a second unblock reaches the board
 
 Found by checking 1.0.0 on the running gateway. After installing, restart the gateway once.

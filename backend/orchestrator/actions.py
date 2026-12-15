@@ -916,9 +916,90 @@ def _planner_project(origin: Origin) -> str | None:
     return str(row["project_id"]) if row else None
 
 
+#: The worker's card, as Hermes' dispatcher sets it in the worker's interpreter after verifying the claim
+#: (``gateway/session_kanban.py`` ``bind_worker_context``); and the marker Hermes leaves in a process a delegated
+#: child started (``agent/delegation_context.py``), read directly only where Hermes' public API is absent (CI).
+WORKER_TASK_ENV = "HERMES_KANBAN_TASK"
+DELEGATED_CHILD_ENV = "HERMES_DELEGATED_CHILD_CONTEXT"
+
+
+def _calling_agent(origin: Origin) -> tuple[str, str | None]:
+    """Which kind of agent session is calling a tool: ``("worker", card)`` for a Kanban worker the dispatcher started
+    (``card`` is ``None`` when the session says it is one but names no card), ``("delegate", None)`` for an agent
+    another agent started, ``("session", None)`` for an ordinary agent session, ``("person", None)`` for the page.
+
+    Hermes' public plugin API answers the first two questions (``hermes_cli.plugin_session.session_source`` and
+    ``in_delegated_child``, both in ``hermes_cli/data/plugin_api.json``); the card is the worker's own variable.
+    Every doubt resolves to the narrower answer."""
+    if origin.door != policy_mod.DOOR_TOOL:
+        return "person", None
+    try:
+        from hermes_cli.plugin_session import in_delegated_child, session_source  # public plugin API
+        child = bool(in_delegated_child(include_subprocesses=True))
+        kanban_session = session_source() == "kanban"
+    except Exception:  # no Hermes in this process (CI): Hermes' own marker, read directly
+        child = bool(os.environ.get(DELEGATED_CHILD_ENV))
+        kanban_session = False
+    if child:
+        return "delegate", None
+    task = (os.environ.get(WORKER_TASK_ENV) or "").strip()
+    if task:
+        return "worker", task
+    if kanban_session:
+        return "worker", None
+    return "session", None
+
+
+def _worker_workflows(task_id: str) -> list[str]:
+    """The plans a worker's card is bound to (normally one)."""
+    with db_mod.db() as conn:
+        return [str(r[0]) for r in conn.execute(
+            "SELECT DISTINCT workflow_id FROM node_task_binding WHERE kanban_task_id = ?", (task_id,)).fetchall()]
+
+
+def _outside_own_scope(origin: Origin, action: str, *, workflow_id: str | None = None,
+                       new_workflow: bool = False) -> dict[str, Any] | None:
+    """A refusal when a Kanban worker or a delegated child reaches past what it may touch; ``None`` otherwise.
+
+    A worker acts only inside the plan its card belongs to: text it read must not steer it into another project.
+    A delegated child answers its parent and carries no project of its own, so it may read but not act."""
+    kind, task = _calling_agent(origin)
+    if kind == "delegate":
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason="an agent another agent started answers its parent and may read this plugin's plans "
+                              "but not change them; the agent that started it, or a person, can; nothing was changed",
+                       gaps=[WORKER_SCOPE_NOTE])
+    if kind != "worker":
+        return None
+    own = _worker_workflows(str(task)) if task else []
+    if task is None:
+        why = "the session is a Kanban worker's but names no card, so it may read but not act"
+    elif not own:
+        why = f"no plan of this plugin bound card {task!r}, so its worker may read but not act"
+    elif new_workflow:
+        why = f"a worker acts inside its own plan ({', '.join(own)}) and does not start new ones"
+    elif workflow_id and workflow_id not in own:
+        why = f"its card belongs to {', '.join(own)}, not to {workflow_id!r}"
+    else:
+        return None
+    return _result(origin, action, ok=False, workflow_id=workflow_id,
+                   reason=f"this call comes from a Kanban worker on card {task!r}: {why}; nothing was changed",
+                   gaps=[WORKER_SCOPE_NOTE])
+
+
+#: Said with every refusal of the worker and delegated-child scope above.
+WORKER_SCOPE_NOTE = ("Hermes marks a Kanban worker's session with the card it owns and an agent another agent started "
+                     "as a delegated child (hermes_cli.plugin_session); this plugin narrows both, so text a worker read "
+                     "cannot steer it into another plan")
+
+
 def _outside_own_project(origin: Origin, action: str, *, workflow_id: str | None = None,
                          project_id: str | None = None) -> dict[str, Any] | None:
-    """A refusal when a planning agent reaches past its own project; ``None`` when it may go on."""
+    """A refusal when a planning agent reaches past its own project, or a worker or delegated child past its scope;
+    ``None`` when it may go on."""
+    scoped = _outside_own_scope(origin, action, workflow_id=workflow_id)
+    if scoped is not None:
+        return scoped
     own = _planner_project(origin)
     if own is None:
         return None
@@ -983,6 +1064,12 @@ def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
                               " nothing was stored",
                        gaps=gaps, effect=dict(_DEFINITION_EFFECT))
     slug = str(board or "").strip() or None
+    with db_mod.db() as conn:
+        named = conn.execute("SELECT id FROM workflow WHERE key = ?", (key,)).fetchone()
+    scoped = _outside_own_scope(origin, action, workflow_id=str(named["id"]) if named else None,
+                                new_workflow=named is None)
+    if scoped is not None:
+        return scoped
     # A planning agent we started stores plans in its own project only: a plan without a project lands there, a
     # different project is refused, and a key that already names another project's plan gets no revision from it.
     own = _planner_project(origin)

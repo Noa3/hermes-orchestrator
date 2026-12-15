@@ -17,7 +17,7 @@
     },
     {
       "path": "orchestrator/actions.py",
-      "sha256": "03d7ce92a7b0115faa1f54bd1896acf3ca867af45d78ab759295c75abafba9e3"
+      "sha256": "3b1955d2831259f260cae5372772a3b4a13f2ebc4a22700a1882def652882ec3"
     },
     {
       "path": "orchestrator/advisor.py",
@@ -33,7 +33,7 @@
     },
     {
       "path": "orchestrator/diagnostics.py",
-      "sha256": "a53b73ebb66e98c62509c9e10240829196c147655e7cd9f95336176731dc8dbb"
+      "sha256": "0ddb0c92bd819f561153f4b82873b614cf3b1626d401b748d540827d4d9832af"
     },
     {
       "path": "orchestrator/dryrun.py",
@@ -81,7 +81,7 @@
     },
     {
       "path": "orchestrator/preflight.py",
-      "sha256": "403117ea3560a7483d2dbcc25c678d703e809fa50b2e282a539363e3d6965135"
+      "sha256": "15661d84a37ad7734a0055e155679223b6ee00f8091cb1a867e9119fa02e54d9"
     },
     {
       "path": "orchestrator/reconcile.py",
@@ -113,7 +113,7 @@
     },
     {
       "path": "orchestrator/tools.py",
-      "sha256": "11d48fdaee2e976d8581c64d918990935f05c3386070251263d9bf973566c7dd"
+      "sha256": "dfd7c83f8df3fb537696b0b33c6fd692a6a7dab3a530b55f387587827b477d62"
     },
     {
       "path": "orchestrator/transfer.py",

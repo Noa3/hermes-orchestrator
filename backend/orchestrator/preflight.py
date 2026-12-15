@@ -61,12 +61,13 @@ def check_host_version() -> dict[str, Any]:
     sources: list[str] = []
     current = ""
     try:
-        import hermes_cli  # allow-listed import
+        from hermes_cli.version_info import hermes_user_agent  # public plugin API (hermes_cli/data/plugin_api.json)
 
-        current = str(getattr(hermes_cli, "__version__", "") or "")
-        sources.append("hermes_cli.__version__ (hermes_cli/__init__.py:6, lazy from install-stamp.json)")
+        agent = str(hermes_user_agent() or "")
+        current = agent.split("/", 1)[1] if "/" in agent else ""
+        sources.append("hermes_cli.version_info.hermes_user_agent() (the public version accessor)")
     except Exception as exc:
-        sources.append(f"hermes_cli.__version__ raised {type(exc).__name__}")
+        sources.append(f"hermes_cli.version_info.hermes_user_agent raised {type(exc).__name__}")
     if not current:
         env = os.environ.get("HERMES_VERSION", "").strip()
         if env:

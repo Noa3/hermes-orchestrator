@@ -72,8 +72,9 @@ class InstallIntoABot(unittest.TestCase):
     def install_from(self, root: Path, *args: str) -> subprocess.CompletedProcess:
         env = {k: v for k, v in os.environ.items() if not k.startswith("HERMES_")}
         env.update(HOME=str(self.home))
-        return subprocess.run(["bash", str(root / "install.sh"), *args], env=env, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=60, cwd=root)
+        command = ["bash", str(root / "install.sh"), *args]
+        return subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=60, cwd=root)
 
     def test_the_backend_lands_in_the_bot_and_the_desktop_half_at_the_app_root(self) -> None:
         out = self.install_from(self.checkout(with_pane=True), "--profile", "alpha")
@@ -83,7 +84,7 @@ class InstallIntoABot(unittest.TestCase):
         self.assertFalse((root / "plugins" / "hermes-orchestrator").exists())
         # The pane extends the app, not one bot: it goes to the app root, never into the profile.
         pane = root / "desktop-plugins" / "hermes-orchestrator" / "plugin.js"
-        self.assertEqual(pane.read_text(encoding="utf-8"), "// built pane stand-in\n")
+        self.assertEqual(pane.read_text(encoding="utf-8-sig"), "// built pane stand-in\n")
         self.assertFalse((root / "profiles" / "alpha" / "desktop-plugins").exists())
         self.assertIn("hermes --profile alpha plugins enable hermes-orchestrator", out.stdout)
         self.assertIn("Settings ▸ Plugins ▸ Orchestrator", out.stdout)

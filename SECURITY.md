@@ -51,6 +51,25 @@ reason: there is no `orchestrator_set_pause`. Accepting work is page-only too: t
 check. A verdict is stored as what it is, a person's statement about one revision, never as a verification this
 plugin ran (`tests/test_acceptance.py`).
 
+**Which agent is calling decides how far it may reach** (`tests/test_agent_scope.py`). Five kinds of caller reach
+the plugin, and only the page's door can confirm anything:
+
+| Caller | How it is recognised | What it may change |
+| --- | --- | --- |
+| A person on the page | the RPC door with the literal `confirmed: true` (see below for what that proves) | what the plan's mode allows a person |
+| A planning agent the orchestrator started | its session is recorded on the project's planning run | its own project only |
+| A Kanban worker | its session's launch source is `kanban` (`hermes_cli.plugin_session.session_source`) and the dispatcher set the card it owns in the worker's interpreter after verifying the claim (`HERMES_KANBAN_TASK`) | the plan its card belongs to; nothing, if no plan of ours bound the card; it may not start a new plan or run the advisor for every plan |
+| An agent another agent started | `hermes_cli.plugin_session.in_delegated_child(include_subprocesses=True)` | nothing — it reads, its parent or a person acts |
+| An ordinary chat with the orchestrator bot | none of the above | what the plan's mode allows the tool door |
+
+The last row is the boundary that remains. An ordinary chat with the orchestrator bot is a person's conversation, so
+it is narrowed by the mode alone: Manual refuses every tool-door write, Assisted and Autonomous allow what their table
+says. If that chat reads text a worker wrote (a card's result, a file) and the model follows an instruction hidden
+in it, it acts with the chat's authority. What contains it: Manual is the default, the tool door can never confirm,
+a person's step (verdict, pause, autonomy, limits) has no tool at all, and every write is logged with its door and
+session. What does not: telling a person's instruction apart from an instruction the model picked up — no plugin
+can, because both arrive as the same model's tool call.
+
 **What `confirmed: true` proves — and what it does not.** Hermes serves a plugin RPC method to *any client the
 gateway authenticated*: its own docstring says a plugin method "carries the trust of a plugin tool"
 (`gateway/session_plugin_rpc.py`). The desktop window is such a client; so is anything else that holds a gateway

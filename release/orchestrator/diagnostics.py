@@ -37,11 +37,14 @@ def _home_free(path: Path | str) -> str:
 
 
 def _hermes_version() -> str | None:
+    """The running Hermes' release, through its public plugin API (``hermes_cli.version_info.hermes_user_agent``,
+    listed in ``hermes_cli/data/plugin_api.json``: ``"hermes-cli/<base version>"``)."""
     try:
-        from hermes_cli import __version__  # allow-listed host import
+        from hermes_cli.version_info import hermes_user_agent  # public plugin API
+        agent = str(hermes_user_agent())
     except Exception:
         return None
-    return str(__version__)
+    return agent.split("/", 1)[1] if "/" in agent else None
 
 
 def bundle() -> dict[str, Any]:
