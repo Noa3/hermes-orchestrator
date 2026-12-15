@@ -103,6 +103,7 @@ RPC_PROJECT_IMPORT = "project_import"
 RPC_PAUSE_ALL = "pause_all"
 RPC_TEMPLATE_SAVE = "template_save"
 RPC_TEMPLATE_DELETE = "template_delete"
+RPC_BACKUP_NOW = "backup_now"
 RPC_PROJECT_DUPLICATE = "project_duplicate"
 RPC_WORKFLOW_COMPLETE = "workflow_complete"
 RPC_SETTINGS_SET = "settings_set"
@@ -134,6 +135,7 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_PAUSE_ALL,
     RPC_TEMPLATE_SAVE,
     RPC_TEMPLATE_DELETE,
+    RPC_BACKUP_NOW,
     RPC_PROJECT_IMPORT,
     RPC_PROJECT_DUPLICATE,
     RPC_PROJECT_ARCHIVE,

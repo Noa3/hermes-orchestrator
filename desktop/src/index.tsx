@@ -160,6 +160,7 @@ const VERB = {
   projectImport: bare(RPC.projectImport),
   pauseAll: bare(RPC.pauseAll),
   templateSave: bare(RPC.templateSave),
+  backupNow: bare(RPC.backupNow),
   templateDelete: bare(RPC.templateDelete),
   projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
@@ -1653,6 +1654,10 @@ function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
   const t = useT()
   const [read, reload] = useResource(() => api.diagnostics(), [])
   const [saved, setSaved] = useState<string | null>(null)
+  // A copy of the database on request: a confirmed click, then the card reads its backups again.
+  const [backingUp, setBackingUp] = useState(false)
+  const [backupAck, setBackupAck] = useState(false)
+  const backup = useMutation()
   const data = read.data
   const save = (): void => {
     if (!data) return
@@ -1673,6 +1678,8 @@ function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
         <Button variant="ghost" size="sm" type="button" onClick={() => { setSaved(null); reload() }}>{t('pane.reload')}</Button>
         <Button variant="outline" size="sm" type="button" disabled={!data} title={data ? t('diag.saveHint') : t('diag.loading')}
           onClick={save}>{t('diag.save')}</Button>
+        <Button variant={backingUp ? 'secondary' : 'outline'} size="sm" type="button" title={t('backup.hint')}
+          onClick={() => { setBackingUp(!backingUp); setBackupAck(false); backup.reset() }}>{t('backup.button')}</Button>
       </span>
     }>
       {data === null ? <ReadState read={read} label={t('diag.title')} /> : (
@@ -1701,6 +1708,19 @@ function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
             </div>
           ))}
           {saved && <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.35rem' }}>{t('diag.saved', { file: saved })}</div>}
+          {backingUp && (
+            <div data-backup style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: LINE }}>
+              {backup.outcome.phase === 'settled'
+                ? <MutationOutcomeView outcome={backup.outcome} onDismiss={() => { backup.reset(); setBackingUp(false); setBackupAck(false) }} />
+                : (
+                  <ConfirmControl ack={backupAck} onAck={setBackupAck} disabled={null} busy={backup.outcome.phase === 'running'}
+                    buttonLabel={t('send.verb', { verb: VERB.backupNow })}
+                    onClick={() => { void backup.run(() => api.mutate.backupNow(), VERB.backupNow).then(() => reload()) }}>
+                    {t('backup.ack', { dir: data.data.directory })}
+                  </ConfirmControl>
+                )}
+            </div>
+          )}
           <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.35rem' }}>{t('diag.note')}</div>
         </div>
       )}

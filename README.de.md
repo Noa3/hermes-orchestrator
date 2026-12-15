@@ -158,6 +158,13 @@ einmal neu starten; der Versionshinweis im Tab sagt, wenn das erreichte Backend 
 *update available* (der veröffentlichte Ordner hat kein `.git` zum Vergleichen); `update` ist trotzdem der
 richtige Befehl.
 
+**Sicherungen.** Bevor ein Update die Datenbank ändert, landet eine Kopie in `backups/` daneben (die neuesten
+drei). *Einstellungen ▸ Diagnose ▸ Jetzt sichern* legt jederzeit eine an (SQLites Online-Sicherung, stimmig auch
+während das Gateway schreibt; die neuesten fünf bleiben). Zum Wiederherstellen: das Gateway dieses Bots stoppen,
+die Sicherung über `data.db` im Datenordner kopieren, daneben liegende `data.db-wal` und `data.db-shm` löschen,
+falls vorhanden, und das Gateway wieder starten. Ein einzelnes Projekt reist stattdessen als Datei:
+*Projekte ▸ Mehr … ▸ Exportieren*.
+
 ## Sprachen
 
 Die Oberfläche spricht **die Sprache, die du für Hermes Desktop gewählt hast** — im Orchestrator-Tab gibt

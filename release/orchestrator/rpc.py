@@ -23,6 +23,8 @@ from typing import Any, Callable
 from . import actions as actions_mod
 from . import advisor as advisor_mod
 from . import db as db_mod
+from . import events as events_mod
+from . import migrations as migrations_mod
 from . import policy as policy_mod
 from . import store as store_mod
 from . import templates as templates_mod
@@ -35,7 +37,7 @@ from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_
                       RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_PROJECT_ARCHIVE,
                       RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_LINK, RPC_PROJECT_PLAN_RECORD,
                       RPC_PROJECT_PLAN_START, RPC_PROJECT_RENAME,
-                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_PROJECT_IMPORT, RPC_PROJECT_DUPLICATE, RPC_PAUSE_ALL, RPC_TEMPLATE_SAVE, RPC_TEMPLATE_DELETE,
+                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_PROJECT_IMPORT, RPC_PROJECT_DUPLICATE, RPC_PAUSE_ALL, RPC_TEMPLATE_SAVE, RPC_TEMPLATE_DELETE, RPC_BACKUP_NOW,
                       RPC_READ, RPC_RECONCILE, RPC_SETTINGS_SET,
                       RPC_STATUS, RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
 from . import api as api_mod
@@ -301,6 +303,24 @@ def project_rename_handler(params: dict[str, Any] | None = None, *, session_id: 
     return actions_mod.rename_project(
         origin=Origin.ui(rpc=RPC_PROJECT_RENAME, confirmed=True, session_id=session_id),
         project_id=project_id, name=name)
+
+
+def backup_now_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None) -> dict[str, Any]:
+    """Copy the plugin database into its backups folder now (needs a confirmed click; audited)."""
+    params = params or {}
+    if params.get("confirmed") is not True:
+        return {"ok": False, "action": "backup.now", "error": "a backup needs a ticked acknowledgement (confirmed must be true)",
+                "reason": "a backup needs a ticked acknowledgement (confirmed must be true)"}
+    out = migrations_mod.backup_now()
+    if not out.get("ok"):
+        return {"ok": False, "action": "backup.now", "error": str(out.get("error")), "reason": str(out.get("error"))}
+    origin = Origin.ui(rpc=RPC_BACKUP_NOW, confirmed=True, session_id=session_id)
+    db_mod.with_write(lambda conn: events_mod.append_event(
+        conn, source=origin.event_source, source_ref=origin.source_ref, type="backup.created", actor=origin.actor,
+        reason=f"backed up the database to {out['folder']}/{out['file']}", payload={"file": out["file"], "bytes": out["bytes"]}))
+    return {"ok": True, "action": "backup.now", "reason": f"copied the database to {out['folder']}/{out['file']} "
+            f"({out['bytes']} bytes); the newest {migrations_mod.MANUAL_BACKUPS_KEPT} copies are kept",
+            "effect": {"file": out["file"], "bytes": out["bytes"], "folder": out["folder"]}}
 
 
 def template_save_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
@@ -621,6 +641,8 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
      "Open a project — this plugin's own row; it touches no board, no file and no profile"),
     (RPC_PROJECT_RENAME, project_rename_handler,
      "Rename a project (needs a confirmed click; writes our row and an event)"),
+    (RPC_BACKUP_NOW, backup_now_handler,
+     "Copy the plugin database into its backups folder now (needs a confirmed click; the newest five are kept)"),
     (RPC_TEMPLATE_SAVE, template_save_handler,
      "Save a plan's graph as a template file (needs a confirmed click; the graph passes the Validator)"),
     (RPC_TEMPLATE_DELETE, template_delete_handler,

@@ -147,6 +147,12 @@ says when the backend it reaches is older than the pane. `hermes plugins check-u
 installed from `#release` as *provenance drift* rather than *update available* (the published folder has no
 `.git` to compare); `update` is still the command.
 
+**Backups.** Before an update changes the database, a copy goes to `backups/` next to it (the newest three).
+*Settings ▸ Diagnostics ▸ Back up now* makes one whenever you like (SQLite's online backup, consistent while
+the gateway writes; the newest five are kept). To restore one: stop that bot's gateway, copy the backup over
+`data.db` in the data directory, delete `data.db-wal` and `data.db-shm` beside it if they exist, and start the
+gateway again. A single project travels as a file instead: *Projects ▸ More … ▸ Export*.
+
 ## Languages
 
 The pane speaks **whatever language you chose for Hermes Desktop** — there is no language control in the

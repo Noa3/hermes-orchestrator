@@ -306,6 +306,43 @@ def _database_file(conn: sqlite3.Connection) -> Path | None:
     return None
 
 
+#: How many copies made on request are kept (the newest); separate from the copies before migrations.
+MANUAL_BACKUPS_KEPT = 5
+
+
+def backup_now(*, stamp: str | None = None) -> dict[str, object]:
+    """A copy of the plugin database on request, next to the copies taken before migrations: SQLite's online
+    backup (consistent while the gateway writes), named ``<db>-manual-<UTC time>.db``; the newest
+    ``MANUAL_BACKUPS_KEPT`` are kept, and the migration copies are never touched. Restoring is a file copy with
+    the gateway stopped (README)."""
+    from . import db as db_mod  # local: db imports this module
+    conn = db_mod.connect()
+    try:
+        source = _database_file(conn)
+        if source is None:
+            return {"ok": False, "error": "the database has no file (an in-memory database cannot be backed up)"}
+        folder = source.parent / BACKUP_DIR
+        when = stamp or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        target = folder / f"{source.stem}-manual-{when}.db"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            copy = sqlite3.connect(target)
+            try:
+                conn.backup(copy)
+            finally:
+                copy.close()
+        except Exception as exc:
+            return {"ok": False, "error": f"the copy failed: {type(exc).__name__}: {exc}"}
+    finally:
+        conn.close()
+    for old in sorted(folder.glob(f"{source.stem}-manual-*.db"), key=lambda p: p.name, reverse=True)[MANUAL_BACKUPS_KEPT:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return {"ok": True, "file": target.name, "bytes": target.stat().st_size, "folder": BACKUP_DIR}
+
+
 def backup_before_migrating(conn: sqlite3.Connection, version: int) -> Path | None:
     """Copy an existing database before a migration changes it: SQLite's online backup, so the copy is
     consistent even while another process reads. A new database (version 0) has nothing to lose and is not

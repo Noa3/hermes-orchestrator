@@ -7,6 +7,17 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Added
+
+* **Back up now.** *Settings ▸ Diagnostics ▸ Back up now* copies the plugin database into `backups/` next to it
+  after a confirmed click — SQLite's online backup, consistent while the gateway writes — as
+  `<db>-manual-<UTC time>.db`; the newest five are kept, and the copies taken before migrations are never touched.
+  Audited as `backup.created`. The card's backup line now names the newest copy by time (manual and migration
+  copies interleave by name) and says both kinds. README EN/DE: how to restore (stop the gateway, copy the file
+  over `data.db`, drop `-wal`/`-shm`). `backup_now` RPC; 3 tests (red first: the copy opens, passes
+  `integrity_check` and holds the plan; five kept; migration copies untouched); harness: the click, the answer,
+  and the card naming the new copy.
+
 ### Tests
 
 * The real-app features tour also clicks the plan's list view (four rows from *Reproduce the bug*, a row

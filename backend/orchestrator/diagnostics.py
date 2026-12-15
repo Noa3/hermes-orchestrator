@@ -90,7 +90,10 @@ def bundle() -> dict[str, Any]:
                  "rows": counts,
                  # Copies kept before a migration changed the database (migrations.backup_before_migrating).
                  "migration_backups": [{"file": f.name, "bytes": f.stat().st_size}
-                                       for f in sorted((db_file.parent / migrations_mod.BACKUP_DIR).glob("*.db"))]
+                                       # oldest first, by time: manual copies and the ones before migrations
+                                       # interleave, so the name alone does not say which is newest
+                                       for f in sorted((db_file.parent / migrations_mod.BACKUP_DIR).glob("*.db"),
+                                                       key=lambda f: (f.stat().st_mtime, f.name))]
                  if (db_file.parent / migrations_mod.BACKUP_DIR).is_dir() else [],
                  "last_backup": dict(migrations_mod.LAST_BACKUP) or None},
         "probes": [{"id": c.get("id"), "status": c.get("status"), "detail": str(c.get("detail") or "")[:200]}

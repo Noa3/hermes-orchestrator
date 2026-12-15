@@ -823,6 +823,9 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "backup.button": "Back up now",
+  "backup.hint": "Copy the plugin’s database into its backups folder now",
+  "backup.ack": "I understand this copies the plugin’s database into backups/ under {dir}; the newest five copies are kept. Restoring is a file copy with the gateway stopped (README).",
   "view.group": "Show the plan as",
   "view.graph": "Graph",
   "view.list": "List",
@@ -935,8 +938,8 @@ var en = {
   "diag.size": "{mb} MB in {dir}",
   "diag.probes": "probes: {ok} ok, {other} not ok",
   "diag.noProblems": "No problem in the last 2000 events.",
-  "diag.noBackups": "No copy before a migration yet — one is made when an update changes the database.",
-  "diag.backups": "{count} copy/copies kept from before a migration, the newest: {newest} (in backups/ next to the database).",
+  "diag.noBackups": "No backup yet — one is made when an update changes the database, or now with “Back up now”.",
+  "diag.backups": "{count} backup(s) kept (before migrations and on request), the newest: {newest} (in backups/ next to the database).",
   "diag.problems": "{count} problem(s) in the last 2000 events — the newest:",
   "diag.saved": "Offered as {file}.",
   "diag.note": "Not in the file: plans, prompts, task bodies, comments, payloads, tickets and keys; your home folder is written as ~. A problem’s reason can name a plan or a card by its title — read it before you share the file.",
@@ -1555,6 +1558,9 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "backup.button": "Jetzt sichern",
+  "backup.hint": "Die Datenbank des Plugins jetzt in ihren Sicherungsordner kopieren",
+  "backup.ack": "Ich verstehe, dass dies die Datenbank des Plugins nach backups/ unter {dir} kopiert; die neuesten fünf Kopien bleiben. Wiederherstellen ist ein Dateikopieren bei gestopptem Gateway (README).",
   "view.group": "Den Plan zeigen als",
   "view.graph": "Graph",
   "view.list": "Liste",
@@ -1667,8 +1673,8 @@ var de = {
   "diag.size": "{mb} MB in {dir}",
   "diag.probes": "Prüfungen: {ok} in Ordnung, {other} nicht",
   "diag.noProblems": "Kein Problem in den letzten 2000 Ereignissen.",
-  "diag.noBackups": "Noch keine Kopie vor einer Migration — sie entsteht, wenn ein Update die Datenbank ändert.",
-  "diag.backups": "{count} Kopie(n) von vor einer Migration aufbewahrt, die neueste: {newest} (in backups/ neben der Datenbank).",
+  "diag.noBackups": "Noch keine Sicherung — sie entsteht, wenn ein Update die Datenbank ändert, oder jetzt mit „Jetzt sichern“.",
+  "diag.backups": "{count} Sicherung(en) aufbewahrt (vor Migrationen und auf Wunsch), die neueste: {newest} (in backups/ neben der Datenbank).",
   "diag.problems": "{count} Problem(e) in den letzten 2000 Ereignissen — die neuesten:",
   "diag.saved": "Als {file} angeboten.",
   "diag.note": "Nicht in der Datei: Pläne, Prompts, Aufgabentexte, Kommentare, Nutzdaten, Tickets und Schlüssel; dein Home-Ordner steht als ~. Der Grund eines Problems kann einen Plan oder eine Karte beim Titel nennen — lies ihn, bevor du die Datei teilst.",
@@ -2348,6 +2354,9 @@ function createProjectParams(input) {
 }
 function renameProjectParams(input) {
   return { project_id: input.projectId, name: input.name.trim(), confirmed: true };
+}
+function backupNowParams() {
+  return { confirmed: true };
 }
 function templateSaveParams(input) {
   const params = { workflow_id: input.workflowId, name: input.name.trim(), confirmed: true };
@@ -3201,6 +3210,7 @@ var RPC = {
   projectImport: `plugin.${PLUGIN_ID}.project_import`,
   pauseAll: `plugin.${PLUGIN_ID}.pause_all`,
   templateSave: `plugin.${PLUGIN_ID}.template_save`,
+  backupNow: `plugin.${PLUGIN_ID}.backup_now`,
   templateDelete: `plugin.${PLUGIN_ID}.template_delete`,
   projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
@@ -3272,6 +3282,7 @@ var mutations = {
   projectRename: (input) => send(RPC.projectRename, renameProjectParams(input)),
   pauseAll: (input) => send(RPC.pauseAll, pauseAllParams(input)),
   templateSave: (input) => send(RPC.templateSave, templateSaveParams(input)),
+  backupNow: () => send(RPC.backupNow, backupNowParams()),
   templateDelete: (input) => send(RPC.templateDelete, templateDeleteParams(input)),
   projectImport: (input) => send(RPC.projectImport, importProjectParams(input)),
   projectDuplicate: (input) => send(RPC.projectDuplicate, duplicateProjectParams(input)),
@@ -3312,6 +3323,7 @@ var VERB = {
   projectImport: bare(RPC.projectImport),
   pauseAll: bare(RPC.pauseAll),
   templateSave: bare(RPC.templateSave),
+  backupNow: bare(RPC.backupNow),
   templateDelete: bare(RPC.templateDelete),
   projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
@@ -4363,6 +4375,9 @@ function DiagnosticsCard({ api }) {
   const t = useT();
   const [read, reload] = useResource(() => api.diagnostics(), []);
   const [saved, setSaved] = useState2(null);
+  const [backingUp, setBackingUp] = useState2(false);
+  const [backupAck, setBackupAck] = useState2(false);
+  const backup = useMutation();
   const data = read.data;
   const save = () => {
     if (!data) return;
@@ -4392,6 +4407,21 @@ function DiagnosticsCard({ api }) {
         title: data ? t("diag.saveHint") : t("diag.loading"),
         onClick: save,
         children: t("diag.save")
+      }
+    ),
+    /* @__PURE__ */ jsx2(
+      Button,
+      {
+        variant: backingUp ? "secondary" : "outline",
+        size: "sm",
+        type: "button",
+        title: t("backup.hint"),
+        onClick: () => {
+          setBackingUp(!backingUp);
+          setBackupAck(false);
+          backup.reset();
+        },
+        children: t("backup.button")
       }
     )
   ] }), children: data === null ? /* @__PURE__ */ jsx2(ReadState, { read, label: t("diag.title") }) : /* @__PURE__ */ jsxs2("div", { "data-diagnostics": true, style: S.cardBody, children: [
@@ -4425,6 +4455,24 @@ function DiagnosticsCard({ api }) {
       p.reason
     ] }, p.event)),
     saved && /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.35rem" }, children: t("diag.saved", { file: saved }) }),
+    backingUp && /* @__PURE__ */ jsx2("div", { "data-backup": true, style: { marginTop: "0.5rem", paddingTop: "0.5rem", borderTop: LINE }, children: backup.outcome.phase === "settled" ? /* @__PURE__ */ jsx2(MutationOutcomeView, { outcome: backup.outcome, onDismiss: () => {
+      backup.reset();
+      setBackingUp(false);
+      setBackupAck(false);
+    } }) : /* @__PURE__ */ jsx2(
+      ConfirmControl,
+      {
+        ack: backupAck,
+        onAck: setBackupAck,
+        disabled: null,
+        busy: backup.outcome.phase === "running",
+        buttonLabel: t("send.verb", { verb: VERB.backupNow }),
+        onClick: () => {
+          void backup.run(() => api.mutate.backupNow(), VERB.backupNow).then(() => reload());
+        },
+        children: t("backup.ack", { dir: data.data.directory })
+      }
+    ) }),
     /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.35rem" }, children: t("diag.note") })
   ] }) });
 }

@@ -725,6 +725,21 @@ async function scenario(page, base, seeded) {
     return `${rows.length} rows from "plan" on (plan ${plan[2]} on ${plan[3]}, features ${features[2]} for ${features[1]} on ${features[3]}; each state as on the canvas); "${summary}"; a click selected features; back to the graph`
   })
 
+  await attempt('Settings ▸ Diagnose: "Jetzt sichern" copies the database, and the card names that copy as the newest', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
+    await page.waitFor(`document.querySelector('[data-diagnostics]')`, 10000)
+    await page.click(byText('button', 'Jetzt sichern'))
+    await page.click(tickFor('/backup_now/'))
+    await page.click(sendButton('/backup_now/'))
+    await page.waitFor(hasText('copied the database to backups/'), 10000)
+    await page.waitFor(`/-manual-\\d{8}T\\d{6}Z\\.db/.test(document.querySelector('[data-diagnostics]').textContent)`, 10000)
+    const line = await page.js(`[...document.querySelectorAll('[data-diagnostics] div')].map((d) => d.textContent).find((x) => /-manual-/.test(x) && x.length < 200)`)
+    await page.shot('settings-backup-de.png')
+    return `answered with the copy; the card now says: ${line}`
+  })
+
   await attempt('the canvas: a minimap only when the plan is larger than its panel, a click there moves the view, and fullscreen', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
