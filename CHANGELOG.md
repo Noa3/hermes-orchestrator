@@ -5,6 +5,18 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **First steps for a new install.** Until the first plan exists, the canvas's place shows a checklist read from
+  this bot — the backend answers, one bot is the orchestrator (recommended), a Kanban board exists, bots can do the
+  work, autonomy (optional), the first project, a plan for it — each done, open or unknown, with an arrow on what is
+  next and a button where a click helps (choose the bot / open Settings / create a project). The open steps name the
+  real Hermes commands (`hermes kanban init`, `hermes profile create`). Pure logic in `onboarding.ts` (4 tests, red
+  first); harness: a second, empty server shows backend, board and bots done, the project as next step, and its
+  button opens the Projects tab.
+
 ## 0.5.12 — replay, revisions with reason and impact, minimap and fullscreen
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

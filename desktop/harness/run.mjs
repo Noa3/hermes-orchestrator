@@ -92,9 +92,9 @@ async function buildHarness() {
 }
 
 // --- serve --------------------------------------------------------------------------------------------------
-async function startServer(port) {
+async function startServer(port, seed = 'studio') {
   const child = spawn('python3', [join(repo, 'tools', 'pane_server.py'), '--port', String(port), '--static', dist,
-    '--seed', 'studio'], { stdio: ['ignore', 'pipe', 'pipe'] })
+    '--seed', seed], { stdio: ['ignore', 'pipe', 'pipe'] })
   let stderr = ''
   child.stderr.on('data', (d) => { stderr += d })
   const ready = await new Promise((resolve, reject) => {
@@ -743,6 +743,32 @@ async function scenario(page, base, seeded) {
     await page.click(byText('button', 'Live-Ansicht'))
     return `${m[2]} steps from the hooks' events; last: plan done, features running; step 1: features without a state; `
       + `event cursor ${before} -> ${after} (a replay writes nothing)`
+  })
+
+  await attempt('first run: on a fresh install the canvas place shows the first steps, and the next one is a real button', async () => {
+    // A second server with nothing in it: what a person sees right after installing.
+    const freshPort = Number(new URL(base).port) + 1
+    const { child: fresh } = await startServer(freshPort, 'empty')
+    try {
+      await page.goto(`http://127.0.0.1:${freshPort}/?locale=de&theme=dark`)
+      await page.waitFor(`document.querySelector('[data-first-steps]')`, 15000)
+      await page.waitFor(`document.querySelector('[data-step="agents"]').dataset.state !== 'unknown' && document.querySelector('[data-step="board"]').dataset.state !== 'unknown'`, 10000)
+      const states = await page.js(`Object.fromEntries([...document.querySelectorAll('[data-first-steps] [data-step]')].map((e) => [e.dataset.step, e.dataset.state]))`)
+      for (const [key, want] of [['backend', 'done'], ['board', 'done'], ['agents', 'done'], ['project', 'open'], ['plan', 'open']]) {
+        if (states[key] !== want) throw new Error(`${key}: ${states[key]} (all: ${JSON.stringify(states)})`)
+      }
+      const next = await page.js(`(() => { const row = [...document.querySelectorAll('[data-first-steps] [data-step]')].find((e) => e.textContent.includes('Dein erstes Projekt')); return row && row.querySelector('button') && row.querySelector('button').textContent })()`)
+      if (next !== 'Projekt anlegen') throw new Error(`the project step's button: ${next}`)
+      await page.shot('first-steps-de.png')
+      await page.click(byText('button', 'Projekt anlegen'))
+      await page.waitFor(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.getAttribute('aria-selected') === 'true' || b.dataset.state === 'active')?.textContent.trim().startsWith('Projekte')`, 5000)
+      return `fresh install: ${Object.entries(states).map(([k, v]) => `${k} ${v}`).join(', ')}; "Projekt anlegen" opened the Projects tab`
+    } finally {
+      // Back to the seeded server before the empty one stops, so no later check inherits its requests.
+      await page.goto(studio)
+      await page.waitFor(hasText('Verifizierter Fortschritt'), 10000).catch(() => undefined)
+      fresh.kill()
+    }
   })
 
   // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------

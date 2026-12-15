@@ -823,6 +823,44 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "first.title": "First steps",
+  "first.count": "{done} of {of} in place",
+  "first.intro": "What the orchestrator needs before it can plan and build — read from this bot, nothing to fill in twice. The arrow marks what is next.",
+  "first.allDone": "Everything is in place. Pick a plan above, or create a project and let it be planned.",
+  "first.kind.recommended": "recommended",
+  "first.kind.optional": "optional",
+  "first.backend.title": "The orchestrator backend answers",
+  "first.backend.done": "This bot runs the backend; reads and writes go there.",
+  "first.backend.open": "Not reachable from here. Install the plugin into this bot (README) and restart its gateway once.",
+  "first.backend.unknown": "—",
+  "first.bot.title": "One bot is the orchestrator",
+  "first.bot.done": "Chosen: the tab talks to that bot from every chat.",
+  "first.bot.open": "Not chosen: the tab follows whichever bot’s chat is in focus. Choose one under Settings.",
+  "first.bot.unknown": "Can be judged once the backend answers.",
+  "first.bot.go": "Choose the bot",
+  "first.board.title": "A Kanban board exists",
+  "first.board.done": "Hermes reports a board the work can go to.",
+  "first.board.open": "No board yet: run hermes kanban init (or hermes kanban boards create <name>) once.",
+  "first.board.unknown": "Can be judged once the backend answers.",
+  "first.agents.title": "Bots that can do the work",
+  "first.agents.done": "Hermes reports bots that tasks can be assigned to.",
+  "first.agents.open": "No bot reported: create one with hermes profile create <name>.",
+  "first.agents.unknown": "Can be judged once the backend answers.",
+  "first.autonomy.title": "How much it may do on its own",
+  "first.autonomy.done": "Set by you under Settings.",
+  "first.autonomy.open": "Still the built-in Manual: every start needs your click. Change it under Settings if you want more.",
+  "first.autonomy.unknown": "Can be judged once the backend answers.",
+  "first.autonomy.go": "Open Settings",
+  "first.project.title": "Your first project",
+  "first.project.done": "A project exists.",
+  "first.project.open": "Name it and describe what should be built, in a sentence or two.",
+  "first.project.unknown": "Can be judged once the backend answers.",
+  "first.project.go": "Create a project",
+  "first.plan.title": "A plan for it",
+  "first.plan.done": "A plan exists — pick it above to see and start it.",
+  "first.plan.open": "Press Plan & build on the project, or switch on “Plan automatically” in Settings before creating it.",
+  "first.plan.unknown": "Can be judged once the backend answers.",
+  "first.plan.go": "To the projects",
   "replay.start": "Replay",
   "replay.stop": "Live view",
   "replay.hint": "Step through the node states as the event log recorded them — nothing is run again",
@@ -1487,6 +1525,44 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "first.title": "Erste Schritte",
+  "first.count": "{done} von {of} erledigt",
+  "first.intro": "Was der Orchestrator braucht, bevor er planen und bauen kann — von diesem Bot gelesen, nichts doppelt einzutragen. Der Pfeil zeigt, was als Nächstes kommt.",
+  "first.allDone": "Alles ist bereit. Wähle oben einen Plan, oder lege ein Projekt an und lass es planen.",
+  "first.kind.recommended": "empfohlen",
+  "first.kind.optional": "optional",
+  "first.backend.title": "Das Orchestrator-Backend antwortet",
+  "first.backend.done": "Dieser Bot betreibt das Backend; Lesen und Schreiben gehen dorthin.",
+  "first.backend.open": "Von hier nicht erreichbar. Installiere das Plugin in diesen Bot (README) und starte sein Gateway einmal neu.",
+  "first.backend.unknown": "—",
+  "first.bot.title": "Ein Bot ist der Orchestrator",
+  "first.bot.done": "Gewählt: Der Tab spricht aus jedem Chat mit diesem Bot.",
+  "first.bot.open": "Nicht gewählt: Der Tab folgt dem Bot, dessen Chat im Fokus ist. Wähle einen unter Einstellungen.",
+  "first.bot.unknown": "Lässt sich beurteilen, sobald das Backend antwortet.",
+  "first.bot.go": "Bot wählen",
+  "first.board.title": "Ein Kanban-Board ist vorhanden",
+  "first.board.done": "Hermes meldet ein Board, auf das die Arbeit gehen kann.",
+  "first.board.open": "Noch kein Board: einmal hermes kanban init (oder hermes kanban boards create <Name>) ausführen.",
+  "first.board.unknown": "Lässt sich beurteilen, sobald das Backend antwortet.",
+  "first.agents.title": "Bots, die die Arbeit tun",
+  "first.agents.done": "Hermes meldet Bots, denen Aufgaben zugewiesen werden können.",
+  "first.agents.open": "Kein Bot gemeldet: einen mit hermes profile create <Name> anlegen.",
+  "first.agents.unknown": "Lässt sich beurteilen, sobald das Backend antwortet.",
+  "first.autonomy.title": "Wie viel er selbst tun darf",
+  "first.autonomy.done": "Von dir unter Einstellungen festgelegt.",
+  "first.autonomy.open": "Noch das eingebaute Manuell: Jeder Start braucht deinen Klick. Unter Einstellungen änderbar, wenn du mehr willst.",
+  "first.autonomy.unknown": "Lässt sich beurteilen, sobald das Backend antwortet.",
+  "first.autonomy.go": "Einstellungen öffnen",
+  "first.project.title": "Dein erstes Projekt",
+  "first.project.done": "Ein Projekt existiert.",
+  "first.project.open": "Gib ihm einen Namen und beschreibe in ein, zwei Sätzen, was gebaut werden soll.",
+  "first.project.unknown": "Lässt sich beurteilen, sobald das Backend antwortet.",
+  "first.project.go": "Projekt anlegen",
+  "first.plan.title": "Ein Plan dafür",
+  "first.plan.done": "Ein Plan existiert — wähle ihn oben, um ihn zu sehen und zu starten.",
+  "first.plan.open": "Drücke beim Projekt „Planen & bauen“, oder schalte vor dem Anlegen „Automatisch planen“ in den Einstellungen ein.",
+  "first.plan.unknown": "Lässt sich beurteilen, sobald das Backend antwortet.",
+  "first.plan.go": "Zu den Projekten",
   "replay.start": "Verlauf",
   "replay.stop": "Live-Ansicht",
   "replay.hint": "Die Knotenzustände durchgehen, wie das Ereignisprotokoll sie aufgezeichnet hat — nichts wird erneut ausgeführt",
@@ -2700,6 +2776,27 @@ function replayFrames(events, cardToNode) {
     frames.push({ ...event, node, state: next });
   }
   return frames;
+}
+
+// src/onboarding.ts
+function firstSteps(f) {
+  const reachable = f.backend === "ok";
+  const raw = [
+    { key: "backend", kind: "required", ok: reachable },
+    { key: "bot", kind: "recommended", ok: f.orchestratorChosen },
+    { key: "board", kind: "required", ok: f.boards > 0 },
+    { key: "agents", kind: "required", ok: f.agents > 0 },
+    { key: "autonomy", kind: "optional", ok: f.autonomySet },
+    { key: "project", kind: "required", ok: f.projects > 0 },
+    { key: "plan", kind: "required", ok: f.workflows > 0 }
+  ];
+  let nextGiven = false;
+  return raw.map(({ key: key2, kind, ok }) => {
+    const state = key2 !== "backend" && !reachable ? "unknown" : ok ? "done" : "open";
+    const next = !nextGiven && kind === "required" && state !== "done";
+    if (next) nextGiven = true;
+    return { key: key2, kind, state, done: state === "done", next };
+  });
 }
 
 // src/host-sessions.ts
@@ -4531,6 +4628,66 @@ function DryRunCard({ api, workflowId }) {
       ]
     }
   );
+}
+function FirstStepsCard({ api, status, onGo }) {
+  const t = useT();
+  const chosen = useSyncExternalStore(orchestratorChoice.subscribe, orchestratorChoice.get);
+  const [agents] = useResource(() => api.agents(), []);
+  const [settings] = useResource(() => api.settings({ projectId: null }), []);
+  const [projects] = useResource(() => api.projects(), []);
+  const steps = firstSteps({
+    backend: status.data?.ok ? "ok" : "missing",
+    orchestratorChosen: chosen !== null,
+    boards: agents.data?.boards.length ?? 0,
+    agents: agents.data?.agents.length ?? 0,
+    autonomySet: (settings.data?.settings.find((s) => s.key === "default_autonomy")?.source ?? "default") !== "default",
+    projects: projects.data?.projects.length ?? 0,
+    workflows: status.data?.workflows.length ?? 0
+  });
+  const done = steps.filter((s) => s.done).length;
+  const action = (step) => {
+    if (step.done) return null;
+    if (step.key === "bot" || step.key === "autonomy") {
+      return /* @__PURE__ */ jsx2(Button, { variant: "outline", size: "xs", type: "button", onClick: () => onGo("settings"), children: t(`first.${step.key}.go`) });
+    }
+    if (step.key === "project" || step.key === "plan") {
+      return /* @__PURE__ */ jsx2(Button, { variant: "outline", size: "xs", type: "button", onClick: () => onGo("projects"), children: t(`first.${step.key}.go`) });
+    }
+    return null;
+  };
+  return /* @__PURE__ */ jsx2(Card, { title: t("first.title"), right: /* @__PURE__ */ jsx2(Badge, { tone: done === steps.length ? "live" : "plain", children: t("first.count", { done, of: steps.length }) }), children: /* @__PURE__ */ jsxs2("div", { "data-first-steps": true, style: S.cardBody, children: [
+    /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, marginBottom: "0.5rem" }, children: t(done === steps.length ? "first.allDone" : "first.intro") }),
+    steps.map((step) => /* @__PURE__ */ jsxs2(
+      "div",
+      {
+        "data-step": step.key,
+        "data-state": step.state,
+        style: {
+          display: "grid",
+          gridTemplateColumns: "1.4rem 1fr auto",
+          gap: "0.5rem",
+          alignItems: "start",
+          padding: "0.4rem 0",
+          borderTop: LINE
+        },
+        children: [
+          /* @__PURE__ */ jsx2("span", { "aria-hidden": true, style: { color: step.done ? C.green : step.next ? C.primary : C.textMuted, fontWeight: 600 }, children: step.done ? "✓" : step.state === "unknown" ? "?" : step.next ? "→" : "○" }),
+          /* @__PURE__ */ jsxs2("div", { children: [
+            /* @__PURE__ */ jsxs2("div", { style: { fontWeight: step.next ? 600 : 400 }, children: [
+              t(`first.${step.key}.title`),
+              step.kind !== "required" && /* @__PURE__ */ jsxs2("span", { style: { color: C.textMuted, fontWeight: 400 }, children: [
+                " · ",
+                t(`first.kind.${step.kind}`)
+              ] })
+            ] }),
+            /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12 }, children: t(`first.${step.key}.${step.done ? "done" : step.state === "unknown" ? "unknown" : "open"}`) })
+          ] }),
+          action(step)
+        ]
+      },
+      step.key
+    ))
+  ] }) });
 }
 var REPLAY_MAX = 5e3;
 async function readPlanLog(api, workflowId) {
@@ -6557,7 +6714,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         ) }),
         /* @__PURE__ */ jsx2(Slot, { grow: 2, children: /* @__PURE__ */ jsx2(ActivityCard, { log, nodeId: effectiveNode }) })
       ] }),
-      /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx2(Slot, { grow: 1, children: /* @__PURE__ */ jsx2(
+      /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx2(Slot, { grow: 1, children: effectiveId === null ? /* @__PURE__ */ jsx2(FirstStepsCard, { api, status, onGo: (next) => setTab(next) }) : /* @__PURE__ */ jsx2(
         CanvasCard,
         {
           api,
@@ -6589,7 +6746,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     ] }),
     tab === "graph" && columns !== "three" && // Narrower: the canvas first, the side panels under it, every panel at its natural height.
     /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: "0.9rem", alignItems: "start", ...STUDIO_GRID[columns] }, children: [
-      /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0 }, children: /* @__PURE__ */ jsx2(
+      /* @__PURE__ */ jsx2("div", { style: { gridArea: "canvas", minWidth: 0 }, children: effectiveId === null ? /* @__PURE__ */ jsx2(FirstStepsCard, { api, status, onGo: (next) => setTab(next) }) : /* @__PURE__ */ jsx2(
         CanvasCard,
         {
           api,

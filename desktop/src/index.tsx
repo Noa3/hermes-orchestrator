@@ -89,6 +89,7 @@ import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe }
 import { SIDE_BOUNDS, clampSides, matchesProject, readSides, sameSetting, toggleAgent, type SettingValue, type StudioSides } from './studio'
 import { exportFileName, readExport, type ExportPreview } from './transfer'
 import { replayFrames, replayStates, type ReplayEvent } from './replay'
+import { firstSteps, type FirstStep } from './onboarding'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
 import {
@@ -2172,6 +2173,66 @@ function DryRunCard({ api, workflowId }: { api: Api; workflowId: string | null }
 }
 
 /** The plan drawn: the head revision with each node's state as the board reports it, plus its validation. */
+/** First steps, in the canvas's place while no plan is selected: what is in place, what is next, and a button
+ *  where a click helps. Every state is read (status, agents, settings, projects); nothing is asked twice. */
+function FirstStepsCard({ api, status, onGo }: {
+  api: Api
+  status: Load<StatusPayload>
+  onGo: (tab: 'projects' | 'settings') => void
+}): JSX.Element {
+  const t = useT()
+  const chosen = useSyncExternalStore(orchestratorChoice.subscribe, orchestratorChoice.get)
+  const [agents] = useResource(() => api.agents(), [])
+  const [settings] = useResource(() => api.settings({ projectId: null }), [])
+  const [projects] = useResource(() => api.projects(), [])
+  const steps = firstSteps({
+    backend: status.data?.ok ? 'ok' : 'missing',
+    orchestratorChosen: chosen !== null,
+    boards: agents.data?.boards.length ?? 0,
+    agents: agents.data?.agents.length ?? 0,
+    autonomySet: (settings.data?.settings.find((s) => s.key === 'default_autonomy')?.source ?? 'default') !== 'default',
+    projects: projects.data?.projects.length ?? 0,
+    workflows: status.data?.workflows.length ?? 0,
+  })
+  const done = steps.filter((s) => s.done).length
+  const action = (step: FirstStep): JSX.Element | null => {
+    if (step.done) return null
+    if (step.key === 'bot' || step.key === 'autonomy') {
+      return <Button variant="outline" size="xs" type="button" onClick={() => onGo('settings')}>{t(`first.${step.key}.go`)}</Button>
+    }
+    if (step.key === 'project' || step.key === 'plan') {
+      return <Button variant="outline" size="xs" type="button" onClick={() => onGo('projects')}>{t(`first.${step.key}.go`)}</Button>
+    }
+    return null
+  }
+  return (
+    <Card title={t('first.title')} right={<Badge tone={done === steps.length ? 'live' : 'plain'}>{t('first.count', { done, of: steps.length })}</Badge>}>
+      <div data-first-steps style={S.cardBody}>
+        <div style={{ color: C.textMuted, marginBottom: '0.5rem' }}>{t(done === steps.length ? 'first.allDone' : 'first.intro')}</div>
+        {steps.map((step) => (
+          <div key={step.key} data-step={step.key} data-state={step.state}
+            style={{ display: 'grid', gridTemplateColumns: '1.4rem 1fr auto', gap: '0.5rem', alignItems: 'start',
+              padding: '0.4rem 0', borderTop: LINE }}>
+            <span aria-hidden style={{ color: step.done ? C.green : step.next ? C.primary : C.textMuted, fontWeight: 600 }}>
+              {step.done ? '✓' : step.state === 'unknown' ? '?' : step.next ? '→' : '○'}
+            </span>
+            <div>
+              <div style={{ fontWeight: step.next ? 600 : 400 }}>
+                {t(`first.${step.key}.title`)}
+                {step.kind !== 'required' && <span style={{ color: C.textMuted, fontWeight: 400 }}> · {t(`first.kind.${step.kind}`)}</span>}
+              </div>
+              <div style={{ color: C.textMuted, fontSize: 12 }}>
+                {t(`first.${step.key}.${step.done ? 'done' : step.state === 'unknown' ? 'unknown' : 'open'}`)}
+              </div>
+            </div>
+            {action(step)}
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
 /** The whole event log of one plan, paged by cursor (at most `REPLAY_MAX` events): what a replay folds. */
 const REPLAY_MAX = 5000
 async function readPlanLog(api: Api, workflowId: string): Promise<ReplayEvent[]> {
@@ -4674,8 +4735,10 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
           </div>
           <div style={{ gridArea: 'canvas', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <Slot grow={1}>
-              <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
-                report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />
+              {effectiveId === null
+                ? <FirstStepsCard api={api} status={status} onGo={(next) => setTab(next)} />
+                : <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
+                  report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />}
             </Slot>
           </div>
           <div ref={rightEl} style={{ gridArea: 'right', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.9rem', position: 'relative' }}>
@@ -4695,8 +4758,10 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
         // Narrower: the canvas first, the side panels under it, every panel at its natural height.
         <div style={{ display: 'grid', gap: '0.9rem', alignItems: 'start', ...STUDIO_GRID[columns] }}>
           <div style={{ gridArea: 'canvas', minWidth: 0 }}>
-            <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
-              report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />
+            {effectiveId === null
+              ? <FirstStepsCard api={api} status={status} onGo={(next) => setTab(next)} />
+              : <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
+                report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />}
           </div>
           <div style={{ gridArea: 'left', minWidth: 0 }}>
             <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode}
