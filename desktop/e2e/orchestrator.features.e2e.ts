@@ -54,7 +54,7 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     await confirmAndSend(page(), /Send define_workflow/)
     await expect(visible(/stored revision 2/)).toBeVisible()
     await page().getByRole('button', { name: 'Close' }).first().click()
-    await page().getByRole('button', { name: 'Reload', exact: true }).click()
+    await page().locator('[data-head-reload]').click()
     await page().getByRole('button', { name: /^rev 2/ }).click()
     await expect(visible('Revisions of this plan (2)')).toBeVisible()
     await expect(page().locator('[data-revision="2"]')).toContainText('+3 (')

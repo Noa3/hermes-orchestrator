@@ -398,7 +398,7 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
               {emergency.open > 0 ? t('emergency.button') : t('emergency.resumeButton')}
             </Button>
           )}
-          <Button variant="ghost" size="sm" type="button" onClick={() => { reloadStatus(); reloadHealth(); reloadDetail() }}>
+          <Button data-head-reload variant="ghost" size="sm" type="button" onClick={() => { reloadStatus(); reloadHealth(); reloadDetail() }}>
             {t('pane.reload')}
           </Button>
         </span>

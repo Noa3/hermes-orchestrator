@@ -133,7 +133,7 @@ test('autonomous: a project created with a description plans, starts, runs and f
   await test.step('the tab shows the finished plan', async () => {
     await page().getByRole('tab', { name: 'Workflow' }).click()
     await expect.poll(async () => {
-      await page().getByRole('button', { name: 'Reload', exact: true }).click()
+      await page().locator('[data-head-reload]').click()
       return page().getByText('100 %').filter({ visible: true }).count()
     }, { timeout: 60_000, intervals: [2_000], message: 'the tab never showed the finished card' }).toBeGreaterThan(0)
     await expect(page().getByText(/board: 1 of 1 done/i).filter({ visible: true }).first()).toBeVisible()
@@ -147,8 +147,11 @@ test('autonomous: a project created with a description plans, starts, runs and f
     await page().getByRole('button', { name: 'Complete', exact: true }).click()
     await confirmAndSend(page(), /Send workflow_complete/)
     await expect(page().getByText(/completed/).filter({ visible: true }).first()).toBeVisible()
-    await page().getByRole('button', { name: 'Reload', exact: true }).click()
+    // The header's reload (the closing report in the Complete panel has its own, since 1.0.0 R9).
+    await page().locator('[data-head-reload]').click()
     await expect(page().locator('[data-ready-note]')).toHaveCount(0)
+    // The end of the plan reads as one: the closing report names the step that ran.
+    await expect(page().locator('[data-closing-report]')).toBeVisible()
     await shot(page(), 'auto-03-completed')
     expect(rig.boardCards().map((c) => c.status)).toEqual(['done'])
   })

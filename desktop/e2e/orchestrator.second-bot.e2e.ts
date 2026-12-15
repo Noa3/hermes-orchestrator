@@ -121,7 +121,7 @@ test('second bot: the backend lives in alpha, the app serves default — every r
   await test.step('start the task: one card on the shared board, assigned from the pane', async () => {
     await page().getByRole('tab', { name: 'Workflow' }).click()
     await expect.poll(async () => {
-      await page().getByRole('button', { name: 'Reload', exact: true }).click()
+      await page().locator('[data-head-reload]').click()
       return page().locator('select option', { hasText: 'Second-bot flow' }).count()
     }, { timeout: 60_000, intervals: [2_000] }).toBeGreaterThan(0)
     await page().locator('select', { has: page().locator('option', { hasText: 'Second-bot flow' }) }).first()

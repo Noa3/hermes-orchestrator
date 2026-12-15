@@ -89,7 +89,7 @@ test('a real crash after Hermes made the card and before we bound it: after the 
     const aged = sql("UPDATE idempotency_key SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-20 minutes')"
       + " WHERE state = 'started' RETURNING op_id")
     expect(JSON.parse(aged).length, `claims aged: ${aged}`).toBe(1)
-    await page().getByRole('button', { name: 'Reload', exact: true }).click()
+    await page().locator('[data-head-reload]').click()
     const send = sendButton(page(), /Send create_tasks/)
     if (await send.count()) {
       await confirmAndSend(page(), /Send create_tasks/)

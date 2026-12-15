@@ -169,7 +169,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
       .toBeVisible({ timeout: 120_000 })
     // The agent's turn runs on after the click; the plan exists once its tool call went through.
     await expect.poll(async () => {
-      await page().getByRole('button', { name: 'Reload', exact: true }).click()
+      await page().locator('[data-head-reload]').click()
       return page().locator('select option', { hasText: 'E2E flow' }).count()
     }, { timeout: 180_000, intervals: [2_000], message: 'the planning agent never stored a plan' }).toBeGreaterThan(0)
     const asked = await rig.modelRequests()
@@ -211,7 +211,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     const cards = rig.boardCards()
     expect(cards, JSON.stringify(cards)).toHaveLength(1)
     // The first card pins the workflow to the board it landed on (I7), and the head says so.
-    await page().getByRole('button', { name: 'Reload', exact: true }).click()
+    await page().locator('[data-head-reload]').click()
     await expect(page().getByText(/^board default$/i).filter({ visible: true }).first()).toBeVisible()
     await shot(page(), '03-started')
   })
@@ -254,7 +254,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await expect.poll(() => rig.boardCards()[0]?.status, { timeout: 240_000, intervals: [2_000],
       message: 'the worker did not close the card' }).toBe('done')
     await expect.poll(async () => {
-      await page().getByRole('button', { name: 'Reload', exact: true }).click()
+      await page().locator('[data-head-reload]').click()
       return page().getByText('100 %').filter({ visible: true }).count()
     }, { timeout: 60_000, intervals: [2_000], message: 'the tab never showed the finished card' }).toBeGreaterThan(0)
     await expect(page().getByText(/board: 1 of 1 done/i).filter({ visible: true }).first()).toBeVisible()
@@ -274,7 +274,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await confirmAndSend(page(), /Send workflow_complete/)
     await expect(page().getByText(/completed/).filter({ visible: true }).first()).toBeVisible()
     // A finished plan has nothing left to pause: the button says so instead of reopening it (0.5.20).
-    await page().getByRole('button', { name: 'Reload', exact: true }).first().click()
+    await page().locator('[data-head-reload]').click()
     await expect(page().getByRole('button', { name: 'Pause', exact: true })).toBeDisabled()
     await shot(page(), '07-completed')
     const cards = rig.boardCards()

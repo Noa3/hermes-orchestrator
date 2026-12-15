@@ -23,12 +23,12 @@ echter Worker es gebaut hat: 100 %, und **Complete** wird angeboten — einen Pl
 
 | Tab | Was du dort tust |
 | --- | --- |
-| **Workflow** | Der Plan als Graph, den du verschiebst, zoomst und einpasst, von oben nach unten (oder von links nach rechts), mit Minimap für große Pläne und Vollbild, oder als Liste; der Zustand jedes Knotens und der letzte Werkzeugaufruf seines Workers. *Rev. N* zeigt, warum sich der Plan geändert hat und was das betrifft; *Verlauf* spielt seine Geschichte ab. Ein neuer Workflow kann mit einer Vorlage beginnen; *Als Vorlage* behält einen Plan als eine. Der Inspektor zeigt Karte, Abhängigkeiten und letzte Werkzeugaufrufe eines Knotens und öffnet die Sitzung des Workers. Starten, anhalten, fortsetzen, Probelauf, Autonomie ändern, abschließen. |
+| **Workflow** | Der Plan als Graph, den du verschiebst, zoomst und einpasst, von oben nach unten (oder von links nach rechts) unter dem Orchestrator-Bot, mit Minimap und Vollbild, oder als Liste. Jede Schrittkarte zeigt ihren Bot, ihren Zustand in Worten und was ihr Worker gerade tut (der letzte Werkzeugaufruf), worauf sie wartet oder wofür sie da ist. Links der Inspektor: der Schritt, **warum dieser Bot**, seine Abnahmekriterien, Live-Aktivität mit Uhrzeiten, *Live-Sitzung öffnen* und *Anweisung senden*. Rechts der Projektplan als nummerierte Phasen, eine Zeitleiste dessen, was tatsächlich lief, die **nächste Aktion** und die Reihenfolge. *Rev. N* zeigt, warum sich der Plan geändert hat; *Verlauf* spielt ihn ab. Starten, anhalten, fortsetzen, Probelauf, Autonomie und ihre Grenzen ändern, und am Ende: sagen, ob das Ergebnis stimmt, abschließen und den Abschlussbericht lesen. |
 | **Projekte** | Ein Projekt mit Beschreibung anlegen und *Planen & bauen* drücken; suchen; exportieren, importieren, duplizieren, umbenennen, einen Plan zuordnen, archivieren, löschen. |
 | **Board & Import** | Das Kanban-Board, wie es ist, und daraus einen Plan machen. |
 | **Agenten** | Die Bots dieses Hermes und wer woran arbeitet. |
 | **Sitzungen** | Laufende und gespeicherte Sitzungen. |
-| **Needs Attention** | Was nur ein Mensch entscheiden kann, jeweils an seine Karte gebunden; hier beantworten. Neue Einträge kommen auch als native Benachrichtigung. |
+| **Needs Attention** | Was nur ein Mensch entscheiden kann, jeweils an seine Karte gebunden: das Problem, seine Ursache, was versucht wurde, die Optionen, welche Schritte darauf warten und was nach deiner Antwort passiert; hier beantworten. Der **Advisor** darüber prüft die Pläne jetzt oder nach Zeitplan und versucht einen angehaltenen Schritt erneut, wo der Plan es erlaubt. Neue Einträge kommen auch als native Benachrichtigung. |
 | **Einstellungen** | Autonomie für neue Pläne, automatisches Planen, zusätzliche Anweisungen für den Planer, welcher Bot der Orchestrator ist, und *Diagnose* (eine Support-Datei ohne deine Inhalte). |
 
 Die obere Leiste nennt den Orchestrator-Bot, sagt, ob sein Backend antwortet, und trägt den **Notstopp**.
@@ -69,8 +69,9 @@ dieses Plugin wie unten installiert, echte Agenten-Durchläufe über seine Werkz
 
 **Nicht gebaut oder nicht belegt:** kein visueller Graph-Editor (ein Plan entsteht durch Planung, Import oder
 JSON); der Verlauf zeigt den aktuellen Graphen mit den aufgezeichneten Zuständen, nicht den Graphen des jeweiligen
-Moments; kein Modell-Router und kein Ausweichen über Anbieter hinweg; Anhalten,
-Abbrechen und Wiederholen einer einzelnen Karte gibt es nicht, weil Hermes dafür keine Tür anbietet;
+Moments; kein Modell-Router und kein Ausweichen über Anbieter hinweg; Anhalten oder
+Abbrechen einer einzelnen Karte gibt es nicht, weil Hermes dafür keine Tür anbietet (eine angehaltene Karte lässt sich
+erneut versuchen); Token- und Kostenbudgets sind deklariert, nicht gemessen, weil solche Zahlen kein Plugin erreichen;
 eingebaute Vorlagen gibt es vier, nicht dreizehn; macOS ist ungetestet. Jede Anforderung mit Stand und Nachweis steht in
 [`REQUIREMENTS.md`](REQUIREMENTS.md).
 

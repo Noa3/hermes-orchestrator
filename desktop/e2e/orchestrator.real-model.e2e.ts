@@ -67,7 +67,7 @@ test('real-model: a real agent plans the project and a real worker closes its ta
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())
       .toBeVisible({ timeout: 180_000 })
     await expect.poll(async () => {
-      await page().getByRole('button', { name: 'Reload', exact: true }).click()
+      await page().locator('[data-head-reload]').click()
       return page().locator('select option').count()
     }, { timeout: 15 * 60_000, intervals: [5_000], message: 'the real planner never stored a plan' }).toBeGreaterThan(0)
     planTitle = (await page().locator('select option').first().textContent())?.trim() ?? ''
@@ -96,7 +96,7 @@ test('real-model: a real agent plans the project and a real worker closes its ta
     let status = r.boardCards()[0]?.status
     while (!/^(done|review)$/.test(status ?? '') && Date.now() < deadline) {
       await page().waitForTimeout(5_000)
-      await page().getByRole('button', { name: 'Reload', exact: true }).click().catch(() => undefined)
+      await page().locator('[data-head-reload]').click().catch(() => undefined)
       const trail = await page().locator('[data-worker-trail]').first().textContent({ timeout: 1_000 }).catch(() => null)
       const card = await page().getByRole('button', { name: /, type task/ }).first().textContent({ timeout: 1_000 }).catch(() => null)
       status = r.boardCards()[0]?.status
@@ -120,7 +120,7 @@ test('real-model: a real agent plans the project and a real worker closes its ta
     const fs = await import('node:fs')
     for (const note of notes) console.log(`NOTE.md: ${note}: ${JSON.stringify(fs.readFileSync(note, 'utf8'))}`)
     expect(notes.length, 'the worker wrote NOTE.md').toBeGreaterThan(0)
-    await page().getByRole('button', { name: 'Reload', exact: true }).click()
+    await page().locator('[data-head-reload]').click()
     await shot(page(), 'real-02-worked')
   })
 })

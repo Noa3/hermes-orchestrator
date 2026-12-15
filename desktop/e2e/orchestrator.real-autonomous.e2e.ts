@@ -102,7 +102,7 @@ test('real-autonomous: a real agent plans AND starts the project on its own, and
     for (const note of notes) console.log(`NOTE.md: ${note}: ${JSON.stringify(fs.readFileSync(note, 'utf8'))}`)
     expect(notes.length, 'the worker wrote NOTE.md').toBeGreaterThan(0)
     await page().getByRole('tab', { name: 'Workflow' }).click()
-    await page().getByRole('button', { name: 'Reload', exact: true }).click()
+    await page().locator('[data-head-reload]').click()
     await shot(page(), 'real-auto-02-built')
   })
 })
