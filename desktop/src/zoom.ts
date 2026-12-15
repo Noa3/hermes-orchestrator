@@ -30,3 +30,33 @@ export function zoomStep(current: number, direction: 1 | -1): number {
   if (direction > 0) return ZOOM_STEPS.find((s) => s > current + 1e-6) ?? largest
   return [...ZOOM_STEPS].reverse().find((s) => s < current - 1e-6) ?? smallest
 }
+
+/** What the canvas's scroll box shows: its scroll offset, its visible size, and the drawn content's size. */
+export type CanvasView = { left: number; top: number; width: number; height: number; scrollWidth: number; scrollHeight: number }
+
+/** The minimap's drawing: the whole content scaled into the box (aspect kept), and the frame of what is visible —
+ *  or `null` when everything is visible already, so the minimap is not shown. */
+export type Minimap = { scale: number; width: number; height: number; frame: { x: number; y: number; width: number; height: number } }
+
+export function minimap(view: CanvasView, box: { width: number; height: number }): Minimap | null {
+  if (view.scrollWidth <= view.width + 1 && view.scrollHeight <= view.height + 1) return null
+  if (view.scrollWidth <= 0 || view.scrollHeight <= 0) return null
+  const scale = Math.min(box.width / view.scrollWidth, box.height / view.scrollHeight)
+  const r = (n: number): number => Math.round(n * 100) / 100
+  return {
+    scale,
+    width: r(view.scrollWidth * scale),
+    height: r(view.scrollHeight * scale),
+    frame: { x: r(view.left * scale), y: r(view.top * scale), width: r(Math.min(view.width, view.scrollWidth) * scale),
+      height: r(Math.min(view.height, view.scrollHeight) * scale) },
+  }
+}
+
+/** Where to scroll so the view is centred on a point clicked in the minimap, kept inside the content. */
+export function minimapScroll(map: Minimap, view: CanvasView, point: { x: number; y: number }): { left: number; top: number } {
+  const clamp = (n: number, max: number): number => Math.max(0, Math.min(max, Math.round(n)))
+  return {
+    left: clamp(point.x / map.scale - view.width / 2, view.scrollWidth - view.width),
+    top: clamp(point.y / map.scale - view.height / 2, view.scrollHeight - view.height),
+  }
+}

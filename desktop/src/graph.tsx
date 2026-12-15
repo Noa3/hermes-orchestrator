@@ -15,12 +15,12 @@
  * Determinism rule for this whole file: whenever the algorithm has a free choice, it takes the
  * lowest node id. A re-render must never shuffle the diagram.
  */
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import type { Translate } from './i18n'
 
 import { C, soft } from './theme'
-import { canvasScale, type CanvasZoom } from './zoom'
+import { canvasScale, minimap, minimapScroll, type CanvasView, type CanvasZoom } from './zoom'
 
 // ----------------------------------------------------------------------------------------------
 // Data contract (mirrors the Python read model; everything except nodes/edges is optional).
@@ -137,6 +137,10 @@ const WRAP: CSSProperties = {
   // A plan wider than the column at a readable scale scrolls here instead of shrinking past legibility.
   overflow: 'auto',
 }
+
+/** The minimap's room: the plan is scaled into this, keeping its shape. */
+const MINIMAP_BOX = { width: 168, height: 120 }
+const MINIMAP_PAD = 4
 
 const EMPTY_TEXT: CSSProperties = {
   fontSize: 12,
@@ -519,8 +523,10 @@ export function GraphCanvas(props: {
   onScale?: (scale: number) => void
   /** The pane's translator, so labels and screen-reader descriptions follow the Hermes language. */
   t: Translate
+  /** Fill the parent's height and scroll inside (the studio column, fullscreen); otherwise grow with the plan. */
+  fill?: boolean
 }): JSX.Element {
-  const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = 'fit', onScale, t } = props
+  const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = 'fit', onScale, t, fill = false } = props
 
   const layout = useMemo(() => {
     if (!graph) return null
@@ -542,16 +548,26 @@ export function GraphCanvas(props: {
   // The column's width, re-measured whenever it changes (a tab switch, a resized window), for "fit".
   const box = useRef<HTMLDivElement | null>(null)
   const [boxWidth, setBoxWidth] = useState(0)
+  // What the scroll box shows right now, for the minimap (zoom.ts decides whether there is one).
+  const [view, setView] = useState<CanvasView | null>(null)
+  const measure = useCallback(() => {
+    const el = box.current
+    if (!el) return
+    setView({ left: el.scrollLeft, top: el.scrollTop, width: el.clientWidth, height: el.clientHeight,
+      scrollWidth: el.scrollWidth, scrollHeight: el.scrollHeight })
+  }, [])
   const drawn = layout !== null
   useEffect(() => {
     const el = box.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver((entries) => setBoxWidth(entries[0]?.contentRect.width ?? 0))
+    const observer = new ResizeObserver((entries) => { setBoxWidth(entries[0]?.contentRect.width ?? 0); measure() })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [drawn])
+  }, [drawn, measure])
   const scale = layout ? canvasScale(zoom, boxWidth, layout.result.width) : 1
   useEffect(() => { onScale?.(scale) }, [scale, onScale])
+  // A new scale or plan changes the content's size without a resize of the box.
+  useEffect(() => { measure() }, [scale, layout, measure])
 
   // useId gives ':' characters, which are legal in an id attribute but hostile inside url(#…), so
   // the marker reference keeps only the safe characters. Two panes on screen must not share one id.
@@ -583,8 +599,12 @@ export function GraphCanvas(props: {
     }
   }
 
+  const map = view ? minimap(view, MINIMAP_BOX) : null
   return (
-    <div style={WRAP} ref={box} data-canvas-scale={scale.toFixed(2)}>
+    <div style={fill ? { position: 'relative', flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }
+      : { position: 'relative' }}>
+    <div style={fill ? { ...WRAP, flex: '1 1 auto', minHeight: 0 } : WRAP} ref={box} data-canvas-scale={scale.toFixed(2)}
+      onScroll={measure}>
       {result.cyclic ? (
         <div style={BADGE}>
           Cycle detected — one back edge is broken to place every node; this graph is not valid yet.
@@ -798,6 +818,32 @@ export function GraphCanvas(props: {
           })}
         </g>
       </svg>
+    </div>
+      {map && (
+        // The whole plan small, with a frame around what is visible; a click there brings that part into view.
+        <div data-minimap role="img" aria-label={t('minimap.label')} title={t('minimap.hint')}
+          onPointerDown={(event) => {
+            const el = box.current
+            if (!el || !view) return
+            const r = event.currentTarget.getBoundingClientRect()
+            const to = minimapScroll(map, view, { x: event.clientX - r.left - MINIMAP_PAD, y: event.clientY - r.top - MINIMAP_PAD })
+            el.scrollTo({ left: to.left, top: to.top })
+          }}
+          style={{ position: 'absolute', right: 10, bottom: 10, padding: MINIMAP_PAD, cursor: 'pointer',
+            width: map.width, height: map.height, boxSizing: 'content-box',
+            background: C.elevated, border: `1px solid ${C.stroke}`, borderRadius: 6, opacity: 0.95 }}>
+          <svg width={map.width} height={map.height} viewBox={`0 0 ${result.width} ${result.height}`}
+            preserveAspectRatio="none" style={{ display: 'block' }}>
+            {result.nodes.map((node) => (
+              <rect key={node.id} x={node.x - NODE_W / 2} y={node.y - NODE_H / 2} width={NODE_W} height={NODE_H} rx={10}
+                style={{ fill: stateColor(projectionRows.get(node.id)?.derived_state), opacity: 0.55 }} />
+            ))}
+          </svg>
+          <div style={{ position: 'absolute', left: MINIMAP_PAD + map.frame.x, top: MINIMAP_PAD + map.frame.y,
+            width: map.frame.width, height: map.frame.height, boxSizing: 'border-box',
+            border: `1.5px solid ${ACCENT}`, borderRadius: 3, pointerEvents: 'none' }} />
+        </div>
+      )}
     </div>
   )
 }

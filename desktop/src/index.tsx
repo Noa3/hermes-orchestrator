@@ -422,7 +422,13 @@ function useT(): Translate {
  *  in view. Cards nested inside that card are ordinary again. */
 const FillSlot = createContext(false)
 
-function Card({ title, right, children }: { title: string; right?: JSX.Element; children: React.ReactNode }): JSX.Element {
+function Card({ title, right, children, flexBody = false }: {
+  title: string
+  right?: JSX.Element
+  children: React.ReactNode
+  /** In a filled slot: lay the body out as a column, so one child (the canvas) can take the remaining height. */
+  flexBody?: boolean
+}): JSX.Element {
   const fill = useContext(FillSlot)
   if (!fill) {
     return (
@@ -441,7 +447,7 @@ function Card({ title, right, children }: { title: string; right?: JSX.Element; 
         <span>{title}</span>
         {right}
       </div>
-      <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+      <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', ...(flexBody ? { display: 'flex', flexDirection: 'column' } : {}) }}>
         <FillSlot.Provider value={false}>{children}</FillSlot.Provider>
       </div>
     </div>
@@ -2193,9 +2199,26 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   const [zoom, setZoom] = useState<CanvasZoom>('fit')
   const [drawnScale, setDrawnScale] = useState(1)
   const hasGraph = (detail.data?.head_graph?.nodes.length ?? 0) > 0
+  // Fullscreen: this panel alone fills the screen (the browser's Fullscreen API; Esc leaves it too).
+  const inSlot = useContext(FillSlot)
+  const fsRef = useRef<HTMLDivElement | null>(null)
+  const [full, setFull] = useState(false)
+  const [fsError, setFsError] = useState<string | null>(null)
+  useEffect(() => {
+    const changed = (): void => setFull(document.fullscreenElement !== null && document.fullscreenElement === fsRef.current)
+    document.addEventListener('fullscreenchange', changed)
+    return () => document.removeEventListener('fullscreenchange', changed)
+  }, [])
+  const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled === true
+  const fillMode = inSlot || full
 
   return (
+    <div ref={fsRef} style={full
+      ? { height: '100%', background: C.window, padding: '0.75rem', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }
+      : inSlot ? { height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' } : undefined}>
+    <FillSlot.Provider value={fillMode}>
     <Card
+      flexBody={fillMode}
       title={t('graph.graph')}
       right={
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
@@ -2209,14 +2232,28 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
               </Button>
               <Button variant="ghost" size="xs" type="button" aria-label={t('zoom.in')} title={t('zoom.in')}
                 onClick={() => setZoom(zoomStep(drawnScale, 1))}>+</Button>
+              <Button variant={full ? 'outline' : 'ghost'} size="xs" type="button" disabled={!canFullscreen}
+                aria-pressed={full}
+                title={canFullscreen ? t(full ? 'zoom.fullscreenExitHint' : 'zoom.fullscreenHint') : t('zoom.fullscreenUnavailable')}
+                onClick={() => {
+                  setFsError(null)
+                  const done = full ? document.exitFullscreen() : fsRef.current?.requestFullscreen()
+                  void done?.catch((error: unknown) => setFsError(error instanceof Error ? error.message : String(error)))
+                }}>
+                {t(full ? 'zoom.fullscreenExit' : 'zoom.fullscreen')}
+              </Button>
             </span>
           )}
           <Badge tone={board.tone}>{board.text}</Badge> <Badge tone="plain">rev {current?.head?.revision ?? 0}</Badge>
         </span>
       }
     >
-      <div style={{ ...S.cardBody, overflowX: 'auto', padding: '1rem' }}>
+      {fsError && <div style={S.empty}>{t('zoom.fullscreenFailed', { error: fsError })}</div>}
+      <div style={fillMode
+        ? { ...S.cardBody, padding: '1rem', flex: '1 1 auto', minHeight: 240, display: 'flex', flexDirection: 'column' }
+        : { ...S.cardBody, overflowX: 'auto', padding: '1rem' }}>
         <GraphCanvas
+          fill={fillMode}
           graph={toCanvasGraph(detail.data?.head_graph ?? null)}
           projection={toCanvasProjection(detail.data?.projection ?? [])}
           activity={nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps)}
@@ -2259,6 +2296,8 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
         </Button>
       </div>
     </Card>
+    </FillSlot.Provider>
+    </div>
   )
 }
 

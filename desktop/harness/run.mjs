@@ -648,6 +648,45 @@ async function scenario(page, base, seeded) {
     return `offered ${offered.length} bots; ticked runa in the pane -> a plan for vela refused (V14), for runa stored; reset`
   })
 
+  await attempt('the canvas: a minimap only when the plan is larger than its panel, a click there moves the view, and fullscreen', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`document.querySelector('[data-canvas-scale] svg')`)
+    const scroller = `document.querySelector('[data-canvas-scale]')`
+    // The seeded plan fits its panel at "fit": no minimap then.
+    const fits = await page.js(`(() => { const el = ${scroller}; return el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 })()`)
+    if (fits && await page.js(`!!document.querySelector('[data-minimap]')`)) throw new Error('a minimap although the whole plan is visible')
+    // A tall plan (20 steps in a row, inside V5's limits), stored through the RPC door, then chosen.
+    const nodes = Array.from({ length: 20 }, (_, i) => ({ id: `k${i}`, type: 'task', title: `Etappe ${i + 1}` }))
+    nodes.push({ id: 'end', type: 'terminal', title: 'Ziel' })
+    const edges = nodes.slice(1).map((n, i) => ({ source: nodes[i].id, target: n.id }))
+    const stored = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
+      method: 'plugin.hermes-orchestrator.define_workflow',
+      params: { key: 'kartenplan', title: 'Kartenplan', graph: { nodes, edges }, confirmed: true } }) })).json()).result
+    if (!stored?.ok) throw new Error(`not stored: ${JSON.stringify(stored).slice(0, 200)}`)
+    await page.goto(studio)
+    await page.waitFor(`document.querySelector('select[aria-label="Workflow"] option[value="${stored.workflow_id}"]')`, 10000)
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(stored.workflow_id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 20`, 10000)
+    await page.waitFor(`document.querySelector('[data-minimap]')`, 5000)
+    const before = await page.js(`(() => { const el = ${scroller}; return el.scrollLeft + el.scrollTop })()`)
+    await page.click(`document.querySelector('[data-minimap]')`)
+    await page.waitFor(`(() => { const el = ${scroller}; return el.scrollLeft + el.scrollTop > ${before} })()`, 5000)
+    const moved = await page.js(`(() => { const el = ${scroller}; return { left: el.scrollLeft, width: el.scrollWidth - el.clientWidth, top: el.scrollTop, height: el.scrollHeight - el.clientHeight } })()`)
+    await page.shot('canvas-minimap-de.png')
+
+    await page.click(byText('button', 'Vollbild'))
+    await page.waitFor(`document.fullscreenElement !== null && !!document.fullscreenElement.querySelector('[data-canvas-scale] svg')`, 5000)
+    const fullHeight = await page.js(`Math.round(document.fullscreenElement.getBoundingClientRect().height)`)
+    await page.shot('canvas-fullscreen-de.png')
+    await page.click(byText('button', 'Vollbild beenden'))
+    await page.waitFor(`document.fullscreenElement === null`, 5000)
+    return `no minimap while the plan fits; a 21-node plan -> minimap; a click scrolled to ${moved.left}/${moved.width} px across, ${moved.top}/${moved.height} px down; `
+      + `fullscreen ${fullHeight} px tall, left again`
+  })
+
   // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------
   await attempt('a plan at the size limit (57 nodes) is drawn within 1.5 s and stays readable', async () => {
     // The largest plan the Validator admits (V5: 60 nodes, depth 24, fan-out 4), stored through the RPC door.

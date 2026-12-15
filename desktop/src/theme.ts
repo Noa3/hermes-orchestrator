@@ -22,6 +22,8 @@ export const C = {
 
   /** Surfaces. */
   card: v('--ui-bg-card', 'transparent'),
+  /** The window's own background — opaque, for a panel shown fullscreen (the browser's backdrop is black). */
+  window: v('--ui-bg-chrome', 'Canvas'),
   elevated: v('--ui-bg-elevated', 'transparent'),
   input: v('--ui-bg-input', 'transparent'),
   subtle: v('--ui-bg-tertiary', 'rgba(128,128,128,0.08)'),

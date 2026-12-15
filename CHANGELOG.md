@@ -5,6 +5,19 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **A minimap and fullscreen for the plan.** In the studio the canvas is now its own scroll area, the height of
+  its column. When the plan is larger than that, a small map in its corner shows the whole plan in the nodes'
+  state colours with a frame around what is visible; a click there brings that part into view. When the whole
+  plan fits, there is no map. *Vollbild* (beside − / Fit / +) shows the plan panel alone on the whole screen
+  through the browser's Fullscreen API; Esc or *Vollbild beenden* leaves it; a window without that API gets the
+  button disabled with the reason. Geometry in `zoom.ts` (`minimap`, `minimapScroll`, 2 tests); harness: no map
+  while the seeded plan fits, a 21-node plan gets one, a click in its middle scrolled to 1413 of 2780 px, and
+  fullscreen filled 1080 px and was left again.
+
 ## 0.5.11 — allowed agents, diagnostics, a copy before every migration, native Windows
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

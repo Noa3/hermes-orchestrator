@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { MAX_FIT, MIN_FIT, ZOOM_STEPS, canvasScale, zoomStep } from '../src/zoom'
+import { MAX_FIT, MIN_FIT, ZOOM_STEPS, canvasScale, zoomStep, minimap, minimapScroll } from '../src/zoom'
 
 test('fit follows the column but never below the readable floor', () => {
   // A seven-node plan (~1400 px) in a 600 px column: before, 0.43; now the floor, and the canvas scrolls.
@@ -25,4 +25,24 @@ test('− and + walk the steps from whatever scale is drawn now', () => {
   assert.equal(zoomStep(0.857, -1), 0.8)
   assert.equal(zoomStep(ZOOM_STEPS[ZOOM_STEPS.length - 1], 1), ZOOM_STEPS[ZOOM_STEPS.length - 1])
   assert.equal(zoomStep(ZOOM_STEPS[0], -1), ZOOM_STEPS[0])
+})
+
+test('the minimap shows only when the canvas does not fit, and frames what is visible', () => {
+  const view = { left: 0, top: 0, width: 600, height: 400, scrollWidth: 600, scrollHeight: 400 }
+  assert.equal(minimap(view, { width: 160, height: 120 }), null)
+  const tall = { left: 0, top: 800, width: 600, height: 400, scrollWidth: 600, scrollHeight: 2000 }
+  const m = minimap(tall, { width: 160, height: 120 })!
+  assert.ok(m)
+  // The whole content fits the box, keeping its aspect: 2000 tall -> 120 px, so 600 wide -> 36 px.
+  assert.equal(m.width, 36)
+  assert.equal(m.height, 120)
+  assert.deepEqual(m.frame, { x: 0, y: 48, width: 36, height: 24 })
+})
+
+test('a click on the minimap centres the view there, kept inside the content', () => {
+  const tall = { left: 0, top: 0, width: 600, height: 400, scrollWidth: 600, scrollHeight: 2000 }
+  const m = minimap(tall, { width: 160, height: 120 })!
+  assert.deepEqual(minimapScroll(m, tall, { x: 18, y: 60 }), { left: 0, top: 800 })
+  assert.deepEqual(minimapScroll(m, tall, { x: 18, y: 0 }), { left: 0, top: 0 })
+  assert.deepEqual(minimapScroll(m, tall, { x: 18, y: 120 }), { left: 0, top: 1600 })
 })

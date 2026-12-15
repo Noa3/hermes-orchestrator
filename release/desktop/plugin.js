@@ -21,10 +21,10 @@ import {
   usePluginI18n,
   useValue
 } from "@hermes/plugin-sdk";
-import { createContext, useCallback, useContext, useEffect as useEffect2, useMemo as useMemo2, useRef as useRef2, useState as useState2, useSyncExternalStore } from "react";
+import { createContext, useCallback as useCallback2, useContext, useEffect as useEffect2, useMemo as useMemo2, useRef as useRef2, useState as useState2, useSyncExternalStore } from "react";
 
 // src/graph.tsx
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 // src/theme.ts
 var v = (name, fallback) => `var(${name}, ${fallback})`;
@@ -36,6 +36,8 @@ var C = {
   textFaint: v("--ui-text-quaternary", "rgba(128,128,128,0.75)"),
   /** Surfaces. */
   card: v("--ui-bg-card", "transparent"),
+  /** The window's own background — opaque, for a panel shown fullscreen (the browser's backdrop is black). */
+  window: v("--ui-bg-chrome", "Canvas"),
   elevated: v("--ui-bg-elevated", "transparent"),
   input: v("--ui-bg-input", "transparent"),
   subtle: v("--ui-bg-tertiary", "rgba(128,128,128,0.08)"),
@@ -83,6 +85,30 @@ function zoomStep(current, direction) {
   const largest = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? 1;
   if (direction > 0) return ZOOM_STEPS.find((s) => s > current + 1e-6) ?? largest;
   return [...ZOOM_STEPS].reverse().find((s) => s < current - 1e-6) ?? smallest;
+}
+function minimap(view, box) {
+  if (view.scrollWidth <= view.width + 1 && view.scrollHeight <= view.height + 1) return null;
+  if (view.scrollWidth <= 0 || view.scrollHeight <= 0) return null;
+  const scale = Math.min(box.width / view.scrollWidth, box.height / view.scrollHeight);
+  const r = (n) => Math.round(n * 100) / 100;
+  return {
+    scale,
+    width: r(view.scrollWidth * scale),
+    height: r(view.scrollHeight * scale),
+    frame: {
+      x: r(view.left * scale),
+      y: r(view.top * scale),
+      width: r(Math.min(view.width, view.scrollWidth) * scale),
+      height: r(Math.min(view.height, view.scrollHeight) * scale)
+    }
+  };
+}
+function minimapScroll(map, view, point) {
+  const clamp = (n, max) => Math.max(0, Math.min(max, Math.round(n)));
+  return {
+    left: clamp(point.x / map.scale - view.width / 2, view.scrollWidth - view.width),
+    top: clamp(point.y / map.scale - view.height / 2, view.scrollHeight - view.height)
+  };
 }
 
 // src/graph.tsx
@@ -143,6 +169,8 @@ var WRAP = {
   // A plan wider than the column at a readable scale scrolls here instead of shrinking past legibility.
   overflow: "auto"
 };
+var MINIMAP_BOX = { width: 168, height: 120 };
+var MINIMAP_PAD = 4;
 var EMPTY_TEXT = {
   fontSize: 12,
   lineHeight: 1.5,
@@ -406,7 +434,7 @@ function projectionByNode(rows) {
   return map;
 }
 function GraphCanvas(props) {
-  const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = "fit", onScale, t } = props;
+  const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = "fit", onScale, t, fill = false } = props;
   const layout = useMemo(() => {
     if (!graph) return null;
     const normalized = normalizeGraph(graph);
@@ -422,18 +450,37 @@ function GraphCanvas(props) {
   const [focusedId, setFocusedId] = useState(null);
   const box = useRef(null);
   const [boxWidth, setBoxWidth] = useState(0);
+  const [view, setView] = useState(null);
+  const measure = useCallback(() => {
+    const el = box.current;
+    if (!el) return;
+    setView({
+      left: el.scrollLeft,
+      top: el.scrollTop,
+      width: el.clientWidth,
+      height: el.clientHeight,
+      scrollWidth: el.scrollWidth,
+      scrollHeight: el.scrollHeight
+    });
+  }, []);
   const drawn = layout !== null;
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === "undefined") return void 0;
-    const observer = new ResizeObserver((entries) => setBoxWidth(entries[0]?.contentRect.width ?? 0));
+    const observer = new ResizeObserver((entries) => {
+      setBoxWidth(entries[0]?.contentRect.width ?? 0);
+      measure();
+    });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [drawn]);
+  }, [drawn, measure]);
   const scale = layout ? canvasScale(zoom, boxWidth, layout.result.width) : 1;
   useEffect(() => {
     onScale?.(scale);
   }, [scale, onScale]);
+  useEffect(() => {
+    measure();
+  }, [scale, layout, measure]);
   const markerId = `hermes-graph-arrow-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
   if (!layout) {
     return /* @__PURE__ */ jsx("div", { style: WRAP, children: /* @__PURE__ */ jsx("div", { style: EMPTY_TEXT, children: emptyReason && emptyReason.trim().length > 0 ? emptyReason : t("graphCanvas.empty") }) });
@@ -448,244 +495,322 @@ function GraphCanvas(props) {
       select(id);
     }
   };
-  return /* @__PURE__ */ jsxs("div", { style: WRAP, ref: box, "data-canvas-scale": scale.toFixed(2), children: [
-    result.cyclic ? /* @__PURE__ */ jsx("div", { style: BADGE, children: "Cycle detected — one back edge is broken to place every node; this graph is not valid yet." }) : null,
+  const map = view ? minimap(view, MINIMAP_BOX) : null;
+  return /* @__PURE__ */ jsxs("div", { style: fill ? { position: "relative", flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column" } : { position: "relative" }, children: [
     /* @__PURE__ */ jsxs(
-      "svg",
+      "div",
       {
-        viewBox: `0 0 ${result.width} ${result.height}`,
-        preserveAspectRatio: "xMidYMin meet",
-        role: "group",
-        "aria-label": t("graphCanvas.aria", { count: result.nodes.length }),
-        width: Math.round(result.width * scale),
-        height: Math.round(result.height * scale),
-        style: { display: "block", flex: "none", margin: "0 auto" },
+        style: fill ? { ...WRAP, flex: "1 1 auto", minHeight: 0 } : WRAP,
+        ref: box,
+        "data-canvas-scale": scale.toFixed(2),
+        onScroll: measure,
         children: [
-          /* @__PURE__ */ jsxs("defs", { children: [
-            /* @__PURE__ */ jsx("style", { children: `@keyframes hermes-graph-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
+          result.cyclic ? /* @__PURE__ */ jsx("div", { style: BADGE, children: "Cycle detected — one back edge is broken to place every node; this graph is not valid yet." }) : null,
+          /* @__PURE__ */ jsxs(
+            "svg",
+            {
+              viewBox: `0 0 ${result.width} ${result.height}`,
+              preserveAspectRatio: "xMidYMin meet",
+              role: "group",
+              "aria-label": t("graphCanvas.aria", { count: result.nodes.length }),
+              width: Math.round(result.width * scale),
+              height: Math.round(result.height * scale),
+              style: { display: "block", flex: "none", margin: "0 auto" },
+              children: [
+                /* @__PURE__ */ jsxs("defs", { children: [
+                  /* @__PURE__ */ jsx("style", { children: `@keyframes hermes-graph-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
             .hermes-graph-live { animation: hermes-graph-pulse 1.6s ease-in-out infinite }
             @media (prefers-reduced-motion: reduce) { .hermes-graph-live { animation: none } }` }),
-            /* @__PURE__ */ jsx(
-              "marker",
-              {
-                id: markerId,
-                viewBox: `0 0 ${ARROW} 6`,
-                markerWidth: ARROW,
-                markerHeight: 6,
-                refX: ARROW,
-                refY: 3,
-                orient: "auto-start-reverse",
-                markerUnits: "userSpaceOnUse",
-                children: /* @__PURE__ */ jsx("path", { d: `M0,0 L${ARROW},3 L0,6 Z`, style: { fill: EDGE_STROKE } })
-              }
-            )
-          ] }),
-          /* @__PURE__ */ jsx("g", { children: edges.map((edge) => /* @__PURE__ */ jsx(
-            "line",
-            {
-              x1: edge.x1,
-              y1: edge.y1,
-              x2: edge.x2,
-              y2: edge.y2,
-              style: { stroke: EDGE_STROKE },
-              strokeWidth: 1.2,
-              markerEnd: `url(#${markerId})`
-            },
-            edge.key
-          )) }),
-          /* @__PURE__ */ jsx("g", { children: edges.map((edge) => {
-            if (edge.label === null) return null;
-            const width = edge.label.length * CHAR_W + 6;
-            return /* @__PURE__ */ jsxs("g", { children: [
-              /* @__PURE__ */ jsx(
-                "rect",
-                {
-                  x: edge.lx - width / 2,
-                  y: edge.ly - 6,
-                  width,
-                  height: 12,
-                  rx: 3,
-                  style: { fill: LABEL_FILL }
-                }
-              ),
-              /* @__PURE__ */ jsx(
-                "text",
-                {
-                  x: edge.lx,
-                  y: edge.ly + 3,
-                  textAnchor: "middle",
-                  fill: "currentColor",
-                  style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.85 },
-                  children: edge.label
-                }
-              )
-            ] }, `label-${edge.key}`);
-          }) }),
-          /* @__PURE__ */ jsx("g", { children: result.nodes.map((node) => {
-            const row = projectionRows.get(node.id);
-            const color = stateColor(row?.derived_state);
-            const doing = activity?.[node.id] ?? null;
-            const isSelected = selectedId != null && selectedId === node.id;
-            const isFocused = focusedId === node.id && !isSelected;
-            const left = node.x - NODE_W / 2;
-            const top = node.y - NODE_H / 2;
-            const title = clip(node.title ?? node.id, TITLE_MAX);
-            const typeText = clip(node.type, CHIP_MAX);
-            const chipWidth = Math.min(NODE_W - 24, typeText.length * CHAR_W + 12);
-            const agentText = node.assignee ? clip(`@${node.assignee}`, Math.max(0, Math.floor((NODE_W - 30 - chipWidth) / CHAR_W) - 2)) : "";
-            const agentWidth = agentText.length > 1 ? agentText.length * CHAR_W + 12 : 0;
-            const stateParts = row ? [
-              row.derived_state ?? null,
-              row.lease_state ? t("graphCanvas.lease", { lease: row.lease_state }) : null
-            ].filter((part) => typeof part === "string" && part.length > 0) : [];
-            const stateText = clip(stateParts.join("  ·  "), STATE_MAX);
-            const lineText = doing ? clip(doing.text, LINE_MAX) : stateText;
-            const lineColor = doing && doing.tone !== "plain" ? TONE_COLORS[doing.tone] : color;
-            const describe = [
-              node.title ?? node.id,
-              t("graphCanvas.type", { type: node.type }),
-              node.assignee ? t("graphCanvas.agent", { agent: node.assignee }) : null,
-              row?.derived_state ? t("graphCanvas.state", { state: row.derived_state }) : null,
-              row?.lease_state && !doing ? t("graphCanvas.lease", { lease: row.lease_state }) : null,
-              doing ? doing.text : null,
-              isSelected ? t("graphCanvas.selected") : null
-            ].filter((part) => typeof part === "string" && part.length > 0).join(", ");
-            return /* @__PURE__ */ jsxs(
-              "g",
-              {
-                tabIndex: 0,
-                role: "button",
-                "aria-label": describe,
-                "aria-pressed": isSelected,
-                onClick: () => select(node.id),
-                onKeyDown: (event) => onKeyDown(event, node.id),
-                onFocus: () => setFocusedId(node.id),
-                onBlur: () => setFocusedId((current) => current === node.id ? null : current),
-                style: { cursor: "pointer", outline: "none" },
-                children: [
-                  isFocused ? /* @__PURE__ */ jsx(
-                    "rect",
-                    {
-                      x: left - 4,
-                      y: top - 4,
-                      width: NODE_W + 8,
-                      height: NODE_H + 8,
-                      rx: 9,
-                      fill: "none",
-                      style: { stroke: ACCENT },
-                      strokeWidth: 1.5,
-                      strokeDasharray: "3 3",
-                      opacity: 0.8
-                    }
-                  ) : null,
                   /* @__PURE__ */ jsx(
-                    "rect",
+                    "marker",
                     {
-                      x: left,
-                      y: top,
-                      width: NODE_W,
-                      height: NODE_H,
-                      rx: 6,
-                      style: { fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : C.stroke },
-                      strokeWidth: isSelected ? 2 : 1
+                      id: markerId,
+                      viewBox: `0 0 ${ARROW} 6`,
+                      markerWidth: ARROW,
+                      markerHeight: 6,
+                      refX: ARROW,
+                      refY: 3,
+                      orient: "auto-start-reverse",
+                      markerUnits: "userSpaceOnUse",
+                      children: /* @__PURE__ */ jsx("path", { d: `M0,0 L${ARROW},3 L0,6 Z`, style: { fill: EDGE_STROKE } })
                     }
-                  ),
-                  /* @__PURE__ */ jsx(
-                    "rect",
-                    {
-                      x: left + 1.5,
-                      y: top + 7,
-                      width: 3,
-                      height: NODE_H - 14,
-                      rx: 1.5,
-                      style: { fill: row?.derived_state ? color : C.stroke }
-                    }
-                  ),
-                  /* @__PURE__ */ jsx(
-                    "text",
-                    {
-                      x: left + 13,
-                      y: top + 20,
-                      fill: "currentColor",
-                      style: { fontSize: 11.5, fontWeight: 600 },
-                      children: title
-                    }
-                  ),
-                  /* @__PURE__ */ jsx(
-                    "rect",
-                    {
-                      x: left + 13,
-                      y: top + 28,
-                      width: chipWidth,
-                      height: 14,
-                      rx: 4,
-                      style: { fill: CHIP_FILL, stroke: CHIP_STROKE },
-                      strokeWidth: 0.8
-                    }
-                  ),
-                  /* @__PURE__ */ jsx(
-                    "text",
-                    {
-                      x: left + 13 + chipWidth / 2,
-                      y: top + 38,
-                      textAnchor: "middle",
-                      fill: "currentColor",
-                      style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.8 },
-                      children: typeText
-                    }
-                  ),
-                  agentWidth > 0 ? /* @__PURE__ */ jsxs("g", { children: [
+                  )
+                ] }),
+                /* @__PURE__ */ jsx("g", { children: edges.map((edge) => /* @__PURE__ */ jsx(
+                  "line",
+                  {
+                    x1: edge.x1,
+                    y1: edge.y1,
+                    x2: edge.x2,
+                    y2: edge.y2,
+                    style: { stroke: EDGE_STROKE },
+                    strokeWidth: 1.2,
+                    markerEnd: `url(#${markerId})`
+                  },
+                  edge.key
+                )) }),
+                /* @__PURE__ */ jsx("g", { children: edges.map((edge) => {
+                  if (edge.label === null) return null;
+                  const width = edge.label.length * CHAR_W + 6;
+                  return /* @__PURE__ */ jsxs("g", { children: [
                     /* @__PURE__ */ jsx(
                       "rect",
                       {
-                        x: left + 17 + chipWidth,
-                        y: top + 28,
-                        width: agentWidth,
-                        height: 14,
-                        rx: 7,
-                        style: { fill: soft(C.primary, 10), stroke: soft(C.primary, 35) },
-                        strokeWidth: 0.8
+                        x: edge.lx - width / 2,
+                        y: edge.ly - 6,
+                        width,
+                        height: 12,
+                        rx: 3,
+                        style: { fill: LABEL_FILL }
                       }
                     ),
                     /* @__PURE__ */ jsx(
                       "text",
                       {
-                        x: left + 17 + chipWidth + agentWidth / 2,
-                        y: top + 38,
+                        x: edge.lx,
+                        y: edge.ly + 3,
                         textAnchor: "middle",
                         fill: "currentColor",
-                        style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.9 },
-                        children: agentText
+                        style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.85 },
+                        children: edge.label
                       }
                     )
-                  ] }) : null,
-                  lineText.length > 0 ? /* @__PURE__ */ jsxs("g", { children: [
-                    /* @__PURE__ */ jsx(
-                      "circle",
-                      {
-                        cx: left + 17,
-                        cy: top + 59,
-                        r: 3.5,
-                        style: { fill: lineColor },
-                        className: doing?.live ? "hermes-graph-live" : void 0
-                      }
-                    ),
-                    /* @__PURE__ */ jsx(
-                      "text",
-                      {
-                        x: left + 25,
-                        y: top + 62,
-                        fill: "currentColor",
-                        style: { fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.85 },
-                        children: lineText
-                      }
-                    )
-                  ] }) : null
-                ]
-              },
-              node.id
-            );
-          }) })
+                  ] }, `label-${edge.key}`);
+                }) }),
+                /* @__PURE__ */ jsx("g", { children: result.nodes.map((node) => {
+                  const row = projectionRows.get(node.id);
+                  const color = stateColor(row?.derived_state);
+                  const doing = activity?.[node.id] ?? null;
+                  const isSelected = selectedId != null && selectedId === node.id;
+                  const isFocused = focusedId === node.id && !isSelected;
+                  const left = node.x - NODE_W / 2;
+                  const top = node.y - NODE_H / 2;
+                  const title = clip(node.title ?? node.id, TITLE_MAX);
+                  const typeText = clip(node.type, CHIP_MAX);
+                  const chipWidth = Math.min(NODE_W - 24, typeText.length * CHAR_W + 12);
+                  const agentText = node.assignee ? clip(`@${node.assignee}`, Math.max(0, Math.floor((NODE_W - 30 - chipWidth) / CHAR_W) - 2)) : "";
+                  const agentWidth = agentText.length > 1 ? agentText.length * CHAR_W + 12 : 0;
+                  const stateParts = row ? [
+                    row.derived_state ?? null,
+                    row.lease_state ? t("graphCanvas.lease", { lease: row.lease_state }) : null
+                  ].filter((part) => typeof part === "string" && part.length > 0) : [];
+                  const stateText = clip(stateParts.join("  ·  "), STATE_MAX);
+                  const lineText = doing ? clip(doing.text, LINE_MAX) : stateText;
+                  const lineColor = doing && doing.tone !== "plain" ? TONE_COLORS[doing.tone] : color;
+                  const describe = [
+                    node.title ?? node.id,
+                    t("graphCanvas.type", { type: node.type }),
+                    node.assignee ? t("graphCanvas.agent", { agent: node.assignee }) : null,
+                    row?.derived_state ? t("graphCanvas.state", { state: row.derived_state }) : null,
+                    row?.lease_state && !doing ? t("graphCanvas.lease", { lease: row.lease_state }) : null,
+                    doing ? doing.text : null,
+                    isSelected ? t("graphCanvas.selected") : null
+                  ].filter((part) => typeof part === "string" && part.length > 0).join(", ");
+                  return /* @__PURE__ */ jsxs(
+                    "g",
+                    {
+                      tabIndex: 0,
+                      role: "button",
+                      "aria-label": describe,
+                      "aria-pressed": isSelected,
+                      onClick: () => select(node.id),
+                      onKeyDown: (event) => onKeyDown(event, node.id),
+                      onFocus: () => setFocusedId(node.id),
+                      onBlur: () => setFocusedId((current) => current === node.id ? null : current),
+                      style: { cursor: "pointer", outline: "none" },
+                      children: [
+                        isFocused ? /* @__PURE__ */ jsx(
+                          "rect",
+                          {
+                            x: left - 4,
+                            y: top - 4,
+                            width: NODE_W + 8,
+                            height: NODE_H + 8,
+                            rx: 9,
+                            fill: "none",
+                            style: { stroke: ACCENT },
+                            strokeWidth: 1.5,
+                            strokeDasharray: "3 3",
+                            opacity: 0.8
+                          }
+                        ) : null,
+                        /* @__PURE__ */ jsx(
+                          "rect",
+                          {
+                            x: left,
+                            y: top,
+                            width: NODE_W,
+                            height: NODE_H,
+                            rx: 6,
+                            style: { fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : C.stroke },
+                            strokeWidth: isSelected ? 2 : 1
+                          }
+                        ),
+                        /* @__PURE__ */ jsx(
+                          "rect",
+                          {
+                            x: left + 1.5,
+                            y: top + 7,
+                            width: 3,
+                            height: NODE_H - 14,
+                            rx: 1.5,
+                            style: { fill: row?.derived_state ? color : C.stroke }
+                          }
+                        ),
+                        /* @__PURE__ */ jsx(
+                          "text",
+                          {
+                            x: left + 13,
+                            y: top + 20,
+                            fill: "currentColor",
+                            style: { fontSize: 11.5, fontWeight: 600 },
+                            children: title
+                          }
+                        ),
+                        /* @__PURE__ */ jsx(
+                          "rect",
+                          {
+                            x: left + 13,
+                            y: top + 28,
+                            width: chipWidth,
+                            height: 14,
+                            rx: 4,
+                            style: { fill: CHIP_FILL, stroke: CHIP_STROKE },
+                            strokeWidth: 0.8
+                          }
+                        ),
+                        /* @__PURE__ */ jsx(
+                          "text",
+                          {
+                            x: left + 13 + chipWidth / 2,
+                            y: top + 38,
+                            textAnchor: "middle",
+                            fill: "currentColor",
+                            style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.8 },
+                            children: typeText
+                          }
+                        ),
+                        agentWidth > 0 ? /* @__PURE__ */ jsxs("g", { children: [
+                          /* @__PURE__ */ jsx(
+                            "rect",
+                            {
+                              x: left + 17 + chipWidth,
+                              y: top + 28,
+                              width: agentWidth,
+                              height: 14,
+                              rx: 7,
+                              style: { fill: soft(C.primary, 10), stroke: soft(C.primary, 35) },
+                              strokeWidth: 0.8
+                            }
+                          ),
+                          /* @__PURE__ */ jsx(
+                            "text",
+                            {
+                              x: left + 17 + chipWidth + agentWidth / 2,
+                              y: top + 38,
+                              textAnchor: "middle",
+                              fill: "currentColor",
+                              style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.9 },
+                              children: agentText
+                            }
+                          )
+                        ] }) : null,
+                        lineText.length > 0 ? /* @__PURE__ */ jsxs("g", { children: [
+                          /* @__PURE__ */ jsx(
+                            "circle",
+                            {
+                              cx: left + 17,
+                              cy: top + 59,
+                              r: 3.5,
+                              style: { fill: lineColor },
+                              className: doing?.live ? "hermes-graph-live" : void 0
+                            }
+                          ),
+                          /* @__PURE__ */ jsx(
+                            "text",
+                            {
+                              x: left + 25,
+                              y: top + 62,
+                              fill: "currentColor",
+                              style: { fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.85 },
+                              children: lineText
+                            }
+                          )
+                        ] }) : null
+                      ]
+                    },
+                    node.id
+                  );
+                }) })
+              ]
+            }
+          )
+        ]
+      }
+    ),
+    map && // The whole plan small, with a frame around what is visible; a click there brings that part into view.
+    /* @__PURE__ */ jsxs(
+      "div",
+      {
+        "data-minimap": true,
+        role: "img",
+        "aria-label": t("minimap.label"),
+        title: t("minimap.hint"),
+        onPointerDown: (event) => {
+          const el = box.current;
+          if (!el || !view) return;
+          const r = event.currentTarget.getBoundingClientRect();
+          const to = minimapScroll(map, view, { x: event.clientX - r.left - MINIMAP_PAD, y: event.clientY - r.top - MINIMAP_PAD });
+          el.scrollTo({ left: to.left, top: to.top });
+        },
+        style: {
+          position: "absolute",
+          right: 10,
+          bottom: 10,
+          padding: MINIMAP_PAD,
+          cursor: "pointer",
+          width: map.width,
+          height: map.height,
+          boxSizing: "content-box",
+          background: C.elevated,
+          border: `1px solid ${C.stroke}`,
+          borderRadius: 6,
+          opacity: 0.95
+        },
+        children: [
+          /* @__PURE__ */ jsx(
+            "svg",
+            {
+              width: map.width,
+              height: map.height,
+              viewBox: `0 0 ${result.width} ${result.height}`,
+              preserveAspectRatio: "none",
+              style: { display: "block" },
+              children: result.nodes.map((node) => /* @__PURE__ */ jsx(
+                "rect",
+                {
+                  x: node.x - NODE_W / 2,
+                  y: node.y - NODE_H / 2,
+                  width: NODE_W,
+                  height: NODE_H,
+                  rx: 10,
+                  style: { fill: stateColor(projectionRows.get(node.id)?.derived_state), opacity: 0.55 }
+                },
+                node.id
+              ))
+            }
+          ),
+          /* @__PURE__ */ jsx("div", { style: {
+            position: "absolute",
+            left: MINIMAP_PAD + map.frame.x,
+            top: MINIMAP_PAD + map.frame.y,
+            width: map.frame.width,
+            height: map.frame.height,
+            boxSizing: "border-box",
+            border: `1.5px solid ${ACCENT}`,
+            borderRadius: 3,
+            pointerEvents: "none"
+          } })
         ]
       }
     )
@@ -698,6 +823,14 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "zoom.fullscreen": "Fullscreen",
+  "zoom.fullscreenExit": "Exit fullscreen",
+  "zoom.fullscreenHint": "Show only the plan, on the whole screen (Esc leaves)",
+  "zoom.fullscreenExitHint": "Back to the studio (Esc does the same)",
+  "zoom.fullscreenUnavailable": "This window does not allow fullscreen",
+  "zoom.fullscreenFailed": "Fullscreen was refused: {error}",
+  "minimap.label": "Overview of the whole plan; the frame is what you see",
+  "minimap.hint": "Click to bring that part of the plan into view",
   "settings.key.allowed_agents.label": "Allowed agents",
   "settings.key.allowed_agents.summary": "Which of Hermes’ bots the orchestrator may give work to. None ticked: every bot Hermes has. Checked on the server wherever work gets an assignee — a stored plan, an agent choice, each new card — and named in the planner’s brief.",
   "settings.agents.all": "every bot",
@@ -1329,6 +1462,14 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "zoom.fullscreen": "Vollbild",
+  "zoom.fullscreenExit": "Vollbild beenden",
+  "zoom.fullscreenHint": "Nur den Plan zeigen, auf dem ganzen Bildschirm (Esc beendet)",
+  "zoom.fullscreenExitHint": "Zurück ins Studio (Esc tut dasselbe)",
+  "zoom.fullscreenUnavailable": "Dieses Fenster erlaubt kein Vollbild",
+  "zoom.fullscreenFailed": "Vollbild wurde abgelehnt: {error}",
+  "minimap.label": "Übersicht über den ganzen Plan; der Rahmen ist, was du siehst",
+  "minimap.hint": "Klicken holt diesen Teil des Plans in den Blick",
   "settings.key.allowed_agents.label": "Erlaubte Agenten",
   "settings.key.allowed_agents.summary": "Welchen Bots von Hermes der Orchestrator Arbeit geben darf. Keiner angehakt: jedem Bot, den Hermes hat. Der Server prüft das überall, wo Arbeit einen Zuständigen bekommt — beim Speichern eines Plans, bei einer Agentenwahl, bei jeder neuen Karte — und das Briefing des Planers nennt die Liste.",
   "settings.agents.all": "jeder Bot",
@@ -3022,7 +3163,7 @@ function useT() {
   );
 }
 var FillSlot = createContext(false);
-function Card({ title, right, children }) {
+function Card({ title, right, children, flexBody = false }) {
   const fill = useContext(FillSlot);
   if (!fill) {
     return /* @__PURE__ */ jsxs2("div", { style: S.card, children: [
@@ -3038,7 +3179,7 @@ function Card({ title, right, children }) {
       /* @__PURE__ */ jsx2("span", { children: title }),
       right
     ] }),
-    /* @__PURE__ */ jsx2("div", { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto" }, children: /* @__PURE__ */ jsx2(FillSlot.Provider, { value: false, children }) })
+    /* @__PURE__ */ jsx2("div", { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", ...flexBody ? { display: "flex", flexDirection: "column" } : {} }, children: /* @__PURE__ */ jsx2(FillSlot.Provider, { value: false, children }) })
   ] });
 }
 function Slot({ grow, children }) {
@@ -3053,7 +3194,7 @@ function useResource(load, deps) {
       alive.current = false;
     };
   }, []);
-  const run = useCallback(() => {
+  const run = useCallback2(() => {
     setState((s) => ({ ...s, loading: true, error: null }));
     load().then(
       (data) => {
@@ -3084,7 +3225,7 @@ var IDLE_MUTATION = { phase: "idle", label: null, result: null, transportError: 
 function useMutation() {
   const [outcome, setOutcome] = useState2(IDLE_MUTATION);
   const inFlight = useRef2(false);
-  const run = useCallback(async (fn, label) => {
+  const run = useCallback2(async (fn, label) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setOutcome({ phase: "running", label, result: null, transportError: null });
@@ -3103,7 +3244,7 @@ function useMutation() {
     }
     setOutcome(settled);
   }, []);
-  const reset = useCallback(() => {
+  const reset = useCallback2(() => {
     if (inFlight.current) return;
     setOutcome(IDLE_MUTATION);
   }, []);
@@ -4299,9 +4440,21 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   const [zoom, setZoom] = useState2("fit");
   const [drawnScale, setDrawnScale] = useState2(1);
   const hasGraph = (detail.data?.head_graph?.nodes.length ?? 0) > 0;
-  return /* @__PURE__ */ jsxs2(
+  const inSlot = useContext(FillSlot);
+  const fsRef = useRef2(null);
+  const [full, setFull] = useState2(false);
+  const [fsError, setFsError] = useState2(null);
+  useEffect2(() => {
+    const changed = () => setFull(document.fullscreenElement !== null && document.fullscreenElement === fsRef.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+  const canFullscreen = typeof document !== "undefined" && document.fullscreenEnabled === true;
+  const fillMode = inSlot || full;
+  return /* @__PURE__ */ jsx2("div", { ref: fsRef, style: full ? { height: "100%", background: C.window, padding: "0.75rem", boxSizing: "border-box", display: "flex", flexDirection: "column" } : inSlot ? { height: "100%", minHeight: 0, display: "flex", flexDirection: "column" } : void 0, children: /* @__PURE__ */ jsx2(FillSlot.Provider, { value: fillMode, children: /* @__PURE__ */ jsxs2(
     Card,
     {
+      flexBody: fillMode,
       title: t("graph.graph"),
       right: /* @__PURE__ */ jsxs2("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3rem", flexWrap: "wrap" }, children: [
         hasGraph && /* @__PURE__ */ jsxs2("span", { role: "group", "aria-label": t("zoom.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
@@ -4345,6 +4498,23 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
               onClick: () => setZoom(zoomStep(drawnScale, 1)),
               children: "+"
             }
+          ),
+          /* @__PURE__ */ jsx2(
+            Button,
+            {
+              variant: full ? "outline" : "ghost",
+              size: "xs",
+              type: "button",
+              disabled: !canFullscreen,
+              "aria-pressed": full,
+              title: canFullscreen ? t(full ? "zoom.fullscreenExitHint" : "zoom.fullscreenHint") : t("zoom.fullscreenUnavailable"),
+              onClick: () => {
+                setFsError(null);
+                const done = full ? document.exitFullscreen() : fsRef.current?.requestFullscreen();
+                void done?.catch((error) => setFsError(error instanceof Error ? error.message : String(error)));
+              },
+              children: t(full ? "zoom.fullscreenExit" : "zoom.fullscreen")
+            }
           )
         ] }),
         /* @__PURE__ */ jsx2(Badge, { tone: board.tone, children: board.text }),
@@ -4355,9 +4525,11 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
         ] })
       ] }),
       children: [
-        /* @__PURE__ */ jsx2("div", { style: { ...S.cardBody, overflowX: "auto", padding: "1rem" }, children: /* @__PURE__ */ jsx2(
+        fsError && /* @__PURE__ */ jsx2("div", { style: S.empty, children: t("zoom.fullscreenFailed", { error: fsError }) }),
+        /* @__PURE__ */ jsx2("div", { style: fillMode ? { ...S.cardBody, padding: "1rem", flex: "1 1 auto", minHeight: 240, display: "flex", flexDirection: "column" } : { ...S.cardBody, overflowX: "auto", padding: "1rem" }, children: /* @__PURE__ */ jsx2(
           GraphCanvas,
           {
+            fill: fillMode,
             graph: toCanvasGraph(detail.data?.head_graph ?? null),
             projection: toCanvasProjection(detail.data?.projection ?? []),
             activity: nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps),
@@ -4397,7 +4569,7 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
         ) })
       ]
     }
-  );
+  ) }) });
 }
 function ActivityCard({ log, nodeId }) {
   const t = useT();
@@ -4574,7 +4746,7 @@ function OrderPanel({ graph, projection, nodeId, onSelectNode }) {
 function useElementWidth() {
   const [width, setWidth] = useState2(0);
   const observer = useRef2(null);
-  const ref = useCallback((el) => {
+  const ref = useCallback2((el) => {
     observer.current?.disconnect();
     observer.current = null;
     if (!el) return;
@@ -5605,7 +5777,7 @@ function OrchestratorChoiceCard() {
 function useRoomBelow(minimum, reserve) {
   const [room, setRoom] = useState2(0);
   const node = useRef2(null);
-  const measure = useCallback(() => {
+  const measure = useCallback2(() => {
     const el = node.current;
     if (!el) return;
     let area = el.parentElement;
@@ -5618,7 +5790,7 @@ function useRoomBelow(minimum, reserve) {
     const top = el.getBoundingClientRect().top + (area && area !== document.body ? area.scrollTop : window.scrollY);
     setRoom(Math.max(minimum, Math.floor(bottom - top - reserve)));
   }, [minimum, reserve]);
-  const ref = useCallback((el) => {
+  const ref = useCallback2((el) => {
     node.current = el;
     measure();
   }, [measure]);
