@@ -11,7 +11,7 @@
 #   emits / listens / hermes / depends - parsed with no runtime consumer (plugins_manifest.py:589)
 manifest_version: 2
 name: hermes-orchestrator
-version: 0.5.13
+version: 0.5.14
 label: Orchestrator
 description: "Visual multi-agent orchestration over the Hermes Kanban board: workflow DAGs, autonomy policy, Needs Attention, drift reconciliation and a bounded recovery advisor. Kanban stays the task engine."
 author: Paul Schindler-Saefkow

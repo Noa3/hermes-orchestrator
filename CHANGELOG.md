@@ -5,7 +5,12 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
-## Unreleased
+## 0.5.14 — roles, an independent review, the features tour
+
+Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the
+next session); after `install.sh`, restart the gateway once — the pane's version notice says when the running
+backend is older. **A plan stored before this version whose review node shares the assignee of the work it
+reviews is now refused by V15** when it is re-validated or a new revision is stored; choose another reviewer.
 
 ### Added
 
