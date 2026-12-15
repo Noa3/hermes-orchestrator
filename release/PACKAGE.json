@@ -17,11 +17,11 @@
     },
     {
       "path": "orchestrator/actions.py",
-      "sha256": "2895f17c0252b9696f6327339408a184824356ec4ffd2289fcbd0e496c5d20fe"
+      "sha256": "0a1cabc0a38a2530d34a1bff9f27d555bddab93b86b294b726fdd1b081b2d5ef"
     },
     {
       "path": "orchestrator/advisor.py",
-      "sha256": "fef7213e57756c1bdc2c7820ad5b80fa86934a4bd78f5b2beb5d9a4c21614916"
+      "sha256": "30a79f00178852f8c0f01c96874eb454542da1d4211438f72a0f26df71aa6b4b"
     },
     {
       "path": "orchestrator/api.py",
@@ -33,7 +33,7 @@
     },
     {
       "path": "orchestrator/diagnostics.py",
-      "sha256": "0ddb0c92bd819f561153f4b82873b614cf3b1626d401b748d540827d4d9832af"
+      "sha256": "4935694c36a502a20c247e75bd5c6a7b00c6b01cb754a23d5a2986c4edd4de57"
     },
     {
       "path": "orchestrator/dryrun.py",
@@ -41,7 +41,7 @@
     },
     {
       "path": "orchestrator/events.py",
-      "sha256": "385a36af0ee00cf94591491f8b00e7c4d64f3e7a58b300814a407cf64fa1fcd2"
+      "sha256": "abc9c277fdbb2814ee67d49d506846b2be33341ec0ea000ee5948c4ae74a141f"
     },
     {
       "path": "orchestrator/hooks.py",
@@ -49,7 +49,7 @@
     },
     {
       "path": "orchestrator/idempotency.py",
-      "sha256": "6b144912c6b8884217ddc558c58ae88bf522f509ba871171ffc602d8350bf93a"
+      "sha256": "4d3bcf034b26eff931f30d00d1397ffc07c74f4a79ae2d0cbde52369335d7da0"
     },
     {
       "path": "orchestrator/kanban_view.py",

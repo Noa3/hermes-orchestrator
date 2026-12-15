@@ -32,6 +32,11 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   together. The check is repeated inside the node's reservation, so two starts at once cannot both take the last
   place (two real processes, red first). The dry run shows the held steps (new line, all nine languages) and the
   limit's hint now says what it does. Not covered: a limit across several plans.
+* **Real agents, several of them (opt-in spec `real-multi`).** Two more bots, `writer` and `checker`, with their
+  roles in Settings; one *Plan & build* click in Autonomous. On Strata `nvfp4-nvfp4` the real planner stored two
+  independent writing steps for `writer` and a check for `checker` that waits on both; Hermes ran both writing
+  cards at the same time, the check only after both had finished; the checker read both files itself and accepted
+  (2.1 min). The spec proves it from the stored plan, the board and each bot's own session store.
 * **The real-model end-to-end specs looked for things that had moved.** They pressed a *New project* button the
   orchestrator choice no longer shows, expected the card's old tool-call wording, and searched the disk for the
   worker's file after Hermes had deleted the card's scratch workspace on completion (`kanban_db.complete_task` →
@@ -67,6 +72,15 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Security
 
+* **A credential quoted in a host message was stored verbatim.** Redaction removed keys by NAME (`token`, `api_key`,
+  `body` …) but kept text under ordinary keys: a Kanban tool's error ("401: invalid key sk-…"), a worker's
+  completion summary, a block reason. Shown red first: one key from a failed create reached the answer, the event
+  log (reason and payload), Needs Attention, the idempotency ledger and the diagnostics bundle. Every text bound
+  for storage or an answer now passes Hermes' own redactor (`agent.redact:redact_sensitive_text`, public API,
+  forced, sentinel form) and a fallback for the common shapes when Hermes is absent; the words around the
+  credential stay. `tests/test_secrets_redacted.py` searches every text column of every table, the bundle and the
+  answers after each entry point, with and without Hermes. Known limit: a credential in a shape neither redactor
+  knows is kept like any other text.
 * **A Kanban worker or an agent another agent started could act in any plan.** Planning agents were bound to their
   project; workers and delegated children were not, so text a worker read could steer it into another project's
   cards, and any session could run the advisor — automatic retries in every plan. Now a worker acts only in the

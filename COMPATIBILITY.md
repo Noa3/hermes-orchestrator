@@ -618,7 +618,8 @@ the UI stays decoration, never the permission.
   (`scripts/gen_plugin_api_docs.py`) (`plugin_api.json` `_comment`). Names we will build on:
   `plugins.plugin_storage`, `hermes_cli.plugin_events`, `hermes_cli.dashboard_auth`, `cron.plugin_api`,
   `cron.execution_identity`, `tools.registry`, `agent.plugin_llm`, `agent.subagent_lifecycle`,
-  `agent.secret_scope`, `agent.redact`, `agent.file_safety`, `hermes_cli.config`, `hermes_yaml`,
+  `agent.secret_scope`, `agent.redact` (used since 1.0.2: `redact_sensitive_text(text, force=True, file_read=True,
+  secret_file=True)` before anything host-supplied is stored, `orchestrator/events.py::scrub_text`), `agent.file_safety`, `hermes_cli.config`, `hermes_yaml`,
   `hermes_cli.plugins:PluginContext`, `hermes_cli.plugin_session` (`session_client`, `turn_client`,
   `turn_origin`, `session_viewers`, `active_clients`, `session_source`, `in_delegated_child`, `fork_origin`,
   `webhook_delivery_platforms`), `hermes_state` (`SessionDB`, `AsyncSessionDB`, `DEFAULT_DB_PATH`,

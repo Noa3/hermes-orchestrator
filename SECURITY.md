@@ -132,7 +132,20 @@ answerable from our database alone.
 Event payloads pass through `orchestrator/events.py::redact` before storage: keys matching known secret
 and credential markers are removed, free text is length-bounded, and nested values are reduced to scalars
 so a host row cannot smuggle a document into our log. We store no prompt text, no task bodies, and no
-conversation content.
+conversation content — but text the host hands over is kept, bounded: a worker's completion summary, a block
+reason, a Kanban tool's error message.
+
+Such text can quote a credential under an ordinary key ("401: invalid key sk-…", a worker summarising its own
+config). Since 1.0.2 every text bound for storage or for an answer passes through Hermes' own redactor
+(`agent.redact:redact_sensitive_text`, public plugin API, with `force=True` so a person's
+`security.redact_secrets: false` for chats does not open our records, and the sentinel form `«redacted:sk-…»`
+instead of a head/tail mask), and without Hermes through a small fallback for the common shapes (API keys,
+GitHub/Slack/AWS/Google tokens, `Bearer …`, `*_KEY=…`). The sinks: the event log (payload and reason), Needs
+Attention items, the idempotency ledger (result and error), attempt rows, every mutation answer, and the
+diagnostics bundle. `tests/test_secrets_redacted.py` brings a credential in through each entry point — a tool
+error on create, comment and unblock, a worker summary and a block reason from the hooks — and searches every
+text column of every table, the bundle and the answers; it passes with and without Hermes importable.
+Redaction is pattern-based: a credential in a shape neither redactor knows is stored like any other text.
 
 ## Known security gaps
 

@@ -271,7 +271,8 @@ def _result(origin: Origin, action: str, *, ok: bool, reason: str, workflow_id: 
     if effect is not None:
         out["effect"] = dict(effect)
     out.update({k: v for k, v in extra.items() if v is not None})
-    return out
+    # A host's error can quote a credential ("401: invalid key sk-…"); the answer is shown and logged, so it goes.
+    return events_mod.scrub(out)
 
 
 def _deny(origin: Origin, action: str, decision: policy_mod.Decision, *, workflow_id: str | None,
@@ -336,9 +337,12 @@ def open_attention(conn, *, workflow_id: str, node_id: str | None, kanban_task_i
         "INSERT INTO attention (workflow_id, node_id, kanban_task_id, cause_class, problem,"
         " observed_cause, tried, options, recommendation, mode_context, state, created_at)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)",
-        (workflow_id, node_id, kanban_task_id, cause_class, problem, observed_cause,
-         model.canonical_json([str(t) for t in tried]),
-         model.canonical_json([str(o) for o in options]), recommendation, mode_context,
+        (workflow_id, node_id, kanban_task_id, cause_class, events_mod.scrub_text(problem),
+         events_mod.scrub_text(observed_cause),
+         model.canonical_json([events_mod.scrub_text(str(t)) for t in tried]),
+         model.canonical_json([events_mod.scrub_text(str(o)) for o in options]),
+         events_mod.scrub_text(recommendation) if recommendation else recommendation,
+         events_mod.scrub_text(mode_context) if mode_context else mode_context,
          model.utc_now()))
     item_id = int(cur.lastrowid or 0)
     events_mod.append_event(

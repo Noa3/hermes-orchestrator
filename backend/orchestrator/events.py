@@ -21,6 +21,7 @@ is append-only until both land together.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -37,12 +38,59 @@ _REDACT_MARKERS = (
 )
 _MAX_REASON_CHARS = 400
 
+# Credential shapes, for when Hermes' own redactor cannot be imported (CI, a standalone run). With Hermes present its
+# redactor runs first and this only catches what it left.
+_FALLBACK_SECRETS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}"), "«redacted»"),
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}"), "«redacted»"),
+    (re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"), "«redacted»"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "«redacted»"),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{30,}"), "«redacted»"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{12,}"), r"\1 «redacted»"),
+    (re.compile(r"(?i)\b([A-Z0-9_]*(?:API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)[A-Z0-9_]*)\s*([=:])\s*['\"]?"
+                r"[^\s'\"&,;]{6,}['\"]?"), r"\1\2«redacted»"),
+)
+
+
+def scrub_text(text: str) -> str:
+    """The text with every credential in it replaced; the words around it stay readable.
+
+    Hermes' own redactor first (``agent.redact:redact_sensitive_text``, public plugin API): ``force`` because a
+    stored record is a boundary secrets must not cross even when a person switched redaction off for chats, and
+    ``file_read``/``secret_file`` for a sentinel nobody can mistake for a usable key instead of a head/tail mask.
+    """
+    if not text:
+        return text
+    out = str(text)
+    try:
+        from agent.redact import redact_sensitive_text  # allow-listed host import (plugin_api.json)
+        try:
+            out = redact_sensitive_text(out, force=True, file_read=True, secret_file=True)
+        except TypeError:  # an older Hermes without the sentinel flags
+            out = redact_sensitive_text(out, force=True)
+    except Exception:
+        pass
+    for pattern, replacement in _FALLBACK_SECRETS:
+        out = pattern.sub(replacement, out)
+    return out
+
+
+def scrub(value: Any) -> Any:
+    """:func:`scrub_text` over every string in a JSON-like value; other leaves stay as they are."""
+    if isinstance(value, str):
+        return scrub_text(value)
+    if isinstance(value, Mapping):
+        return {k: scrub(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [scrub(v) for v in value]
+    return value
+
 
 def _scalar(value: Any) -> Any:
     """Keep a nested leaf honest: numbers and bools stay numbers and bools, text is bounded."""
     if isinstance(value, (int, float, bool)) or value is None:
         return value
-    return str(value)[:120]
+    return scrub_text(str(value))[:120]
 
 
 def redact(payload: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -58,9 +106,9 @@ def redact(payload: Mapping[str, Any] | None) -> dict[str, Any]:
         if isinstance(value, (int, float, bool)) or value is None:
             out[key] = value
         elif isinstance(value, str):
-            out[key] = value[:_MAX_REASON_CHARS]
+            out[key] = scrub_text(value)[:_MAX_REASON_CHARS]
         elif isinstance(value, (list, tuple)):
-            out[key] = [str(v)[:120] for v in list(value)[:20]]
+            out[key] = [scrub_text(str(v))[:120] for v in list(value)[:20]]
         elif isinstance(value, Mapping):
             # Our own sweep records carry numbers inside sub-objects (cost, summary). Privacy
             # filtering must not turn those into nothing at all, so recurse one level.
@@ -74,6 +122,8 @@ def redact(payload: Mapping[str, Any] | None) -> dict[str, Any]:
 
 def append(conn: sqlite3.Connection, event: Event) -> int:
     """Append one event inside the caller's transaction. Returns the row id (the cursor)."""
+    if isinstance(getattr(event, "reason", None), str) and event.reason:
+        object.__setattr__(event, "reason", scrub_text(event.reason))
     columns = Event.columns()
     sql = f"INSERT INTO event ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})"
     cur = conn.execute(sql, event.to_row())
@@ -86,6 +136,8 @@ def append_event(conn: sqlite3.Connection, *, source: str, type: str, source_ref
     from .model import Honesty
 
     known = {k: fields.pop(k) for k in list(fields) if k in Event.__dataclass_fields__}
+    if isinstance(known.get("reason"), str):
+        known["reason"] = scrub_text(known["reason"])
     event = Event(
         ts=known.pop("ts", None) or _now(),
         source=source,

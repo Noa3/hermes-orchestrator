@@ -692,8 +692,8 @@ def sweep_one(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = False
                     "INSERT INTO attempt (workflow_id, node_id, kanban_task_id, run_id, outcome,"
                     " reason, recovery, evidence, observed_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)",
                     (attempt["workflow_id"], attempt["node_id"], attempt["kanban_task_id"],
-                     attempt["run_id"], attempt["outcome"], attempt["reason"],
-                     model.canonical_json(attempt["evidence"]), attempt["observed_at"]))
+                     attempt["run_id"], attempt["outcome"], events_mod.scrub_text(str(attempt["reason"] or "")) or None,
+                     model.canonical_json(events_mod.scrub(attempt["evidence"])), attempt["observed_at"]))
                 tally["attempts"] += 1
             tally["observations"] = _record_observations(tx, facts, [
                 str(p.get("kanban_task_id")) for p in facts["projection"].values()

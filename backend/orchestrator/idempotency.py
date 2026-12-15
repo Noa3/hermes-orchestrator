@@ -19,6 +19,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any, Mapping
 
+from .events import scrub, scrub_text
 from .model import canonical_json, sha256, utc_now
 
 
@@ -97,7 +98,7 @@ def begin(conn: sqlite3.Connection, *, op_id: str, caller: str, request: Mapping
 def complete(conn: sqlite3.Connection, op_id: str, result: Mapping[str, Any]) -> None:
     cur = conn.execute(
         "UPDATE idempotency_key SET state='done', result=?, completed_at=? WHERE op_id=? AND state='started'",
-        (_dump(result), utc_now(), op_id),
+        (_dump(scrub(result)), utc_now(), op_id),
     )
     if cur.rowcount == 0:
         raise UnknownOperation(f"no in-flight op_id {op_id} to complete")
@@ -106,7 +107,7 @@ def complete(conn: sqlite3.Connection, op_id: str, result: Mapping[str, Any]) ->
 def fail(conn: sqlite3.Connection, op_id: str, error: str) -> None:
     cur = conn.execute(
         "UPDATE idempotency_key SET state='failed', error=?, completed_at=? WHERE op_id=? AND state='started'",
-        (str(error)[:600], utc_now(), op_id),
+        (scrub_text(str(error))[:600], utc_now(), op_id),
     )
     if cur.rowcount == 0:
         raise UnknownOperation(f"no in-flight op_id {op_id} to fail")

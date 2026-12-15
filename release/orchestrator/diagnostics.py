@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import db as db_mod
+from . import events as events_mod
 from . import migrations as migrations_mod
 from . import paths as paths_mod
 from . import preflight as preflight_mod
@@ -116,6 +117,7 @@ def _redacted(value: Any) -> Any:
     """Every string in the bundle with the home directory written as ``~`` (probe details name paths too)."""
     if isinstance(value, str):
         home = os.path.expanduser("~")
+        value = events_mod.scrub_text(value)  # a credential a host message quoted
         return value.replace(home + os.sep, "~" + os.sep) if home and home != os.sep else value
     if isinstance(value, dict):
         return {k: _redacted(v) for k, v in value.items()}
