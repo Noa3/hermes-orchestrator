@@ -23,7 +23,7 @@ echter Worker es gebaut hat: 100 %, und **Complete** wird angeboten — einen Pl
 
 | Tab | Was du dort tust |
 | --- | --- |
-| **Workflow** | Der Plan als Graph, den du verschiebst, zoomst und einpasst; der Zustand jedes Knotens und der letzte Werkzeugaufruf seines Workers. Der Inspektor zeigt Karte, Abhängigkeiten und letzte Werkzeugaufrufe eines Knotens und öffnet die Sitzung des Workers. Starten, anhalten, fortsetzen, Probelauf, Autonomie ändern, abschließen. |
+| **Workflow** | Der Plan als Graph, den du verschiebst, zoomst und einpasst, mit Minimap für große Pläne und Vollbild; der Zustand jedes Knotens und der letzte Werkzeugaufruf seines Workers. *Rev. N* zeigt, warum sich der Plan geändert hat und was das betrifft; *Verlauf* spielt seine Geschichte ab. Der Inspektor zeigt Karte, Abhängigkeiten und letzte Werkzeugaufrufe eines Knotens und öffnet die Sitzung des Workers. Starten, anhalten, fortsetzen, Probelauf, Autonomie ändern, abschließen. |
 | **Projekte** | Ein Projekt mit Beschreibung anlegen und *Planen & bauen* drücken; suchen; exportieren, importieren, duplizieren, umbenennen, einen Plan zuordnen, archivieren, löschen. |
 | **Board & Import** | Das Kanban-Board, wie es ist, und daraus einen Plan machen. |
 | **Agenten** | Die Bots dieses Hermes und wer woran arbeitet. |
@@ -68,7 +68,8 @@ von 0.1.0, 0.3.0 und 0.4.0; eine frische Ubuntu-VM und **natives Windows 11** (o
 dieses Plugin wie unten installiert, echte Agenten-Durchläufe über seine Werkzeuge).
 
 **Nicht gebaut oder nicht belegt:** kein visueller Graph-Editor (ein Plan entsteht durch Planung, Import oder
-JSON), kein Replay-Schieberegler, kein Modell-Router und kein Ausweichen über Anbieter hinweg, keine
+JSON); der Verlauf zeigt den aktuellen Graphen mit den aufgezeichneten Zuständen, nicht den Graphen des jeweiligen
+Moments; kein Modell-Router und kein Ausweichen über Anbieter hinweg, keine
 Workflow-Vorlagen; Anhalten, Abbrechen und Wiederholen einer einzelnen Karte gibt es nicht, weil Hermes dafür
 keine Tür anbietet; macOS ist ungetestet. Jede Anforderung mit Stand und Nachweis steht in
 [`REQUIREMENTS.md`](REQUIREMENTS.md).
