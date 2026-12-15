@@ -16,6 +16,7 @@ from pathlib import Path
 from _support import REPO
 
 
+@unittest.skipUnless(shutil.which("bash"), "install.sh is a POSIX shell script (README: Linux/macOS, or WSL/Git Bash on Windows); on native Windows the plugin installs with hermes plugins install")
 class InstallIntoABot(unittest.TestCase):
     def setUp(self) -> None:
         self.home = Path(tempfile.mkdtemp(prefix="hermes-orchestrator-inst-"))

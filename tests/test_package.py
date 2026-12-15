@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -256,24 +257,26 @@ class ShippedFileSet(unittest.TestCase):
         self.assertNotIn("\nfrom .", text)
         self.assertIn("router", text)
 
+    @unittest.skipUnless(shutil.which("bash"), "install.sh is a POSIX shell script (README: Linux/macOS, or WSL/Git Bash on Windows); on native Windows the plugin installs with hermes plugins install")
     def test_installer_dry_run_writes_nothing(self):
         import os
         import tempfile
         with tempfile.TemporaryDirectory() as home:
             env = {**os.environ, "HERMES_HOME": home}
-            proc = subprocess.run([str(REPO / "install.sh"), "--dry-run"], capture_output=True,
-                                  text=True, cwd=REPO, env=env)
+            proc = subprocess.run(["bash", str(REPO / "install.sh"), "--dry-run"], capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace", cwd=REPO, env=env)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("would install", proc.stdout)
             self.assertEqual([p for p in Path(home).rglob("*") if p.is_file()], [],
                              "a dry run must not create files")
 
+    @unittest.skipUnless(shutil.which("bash"), "install.sh is a POSIX shell script (README: Linux/macOS, or WSL/Git Bash on Windows); on native Windows the plugin installs with hermes plugins install")
     def test_installer_dry_run_output_matches_the_real_install(self):
         import os
         import tempfile
         with tempfile.TemporaryDirectory() as home:
             env = {**os.environ, "HERMES_HOME": home}
-            real = subprocess.run([str(REPO / "install.sh")], capture_output=True, text=True, encoding="utf-8", errors="replace",
+            real = subprocess.run(["bash", str(REPO / "install.sh")], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                   cwd=REPO, env=env)
             self.assertEqual(real.returncode, 0, real.stderr)
             installed = sorted(p.relative_to(Path(home) / "plugins" / version.PLUGIN_ID).as_posix()

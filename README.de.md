@@ -11,66 +11,75 @@ sich das Board bewegt hat — ohne je ein zweiter Scheduler zu werden.
 
 ## Was du bekommst
 
-Einen Tab namens **Orchestrator** in der Navigation von Hermes Desktop, direkt neben Kanban, mit fünf
-Bereichen über echten Lesezugriffen:
+Einen Tab namens **Orchestrator** in Hermes Desktop. Du beschreibst ein Projekt in ein, zwei Sätzen; ein
+Hermes-Agent plant es als Workflow-Graph und startet es — im Rahmen der Autonomie, die du gewählt hast — auf
+dem Kanban-Board von Hermes, wo der Dispatcher von Hermes jede Karte einem Worker gibt. Der Tab zeigt den
+Plan, die Arbeit und was dich braucht.
 
-| Bereich | Was er zeigt | Woher die Daten kommen |
-| --- | --- | --- |
-| **Graph & Ereignisse** | Den Workflow als DAG von oben nach unten, den Zustand je Knoten und ein Live-Protokoll, das du seitenweise über einen Cursor liest | unser eigenes SQLite-Protokoll, per Cursor gepollt |
-| **Board & Import** | Das Kanban-Board so, wie es wirklich ist, plus eine Vorschau, worauf ein Import *validieren* würde | `kanban.db`, geöffnet mit `mode=ro` |
-| **Agenten** | Die Profile, die dieser Host tatsächlich hat, und wer welcher Aufgabe zugewiesen ist | Profilliste des Hosts + Zuweisungen auf dem Board |
-| **Sitzungen** | Aktive und gespeicherte Sitzungen | die Gateway-Aufrufe des Hosts selbst |
-| **Needs Attention** | Punkte, die eine Person entscheiden muss — jeder an die Aufgabe gebunden, die ihn ausgelöst hat | die sieben Detektoren des Advisors |
+![Der Orchestrator-Tab im echten Hermes Desktop, nachdem ein echtes lokales Modell ein Projekt mit einer Aufgabe geplant und ein echter Worker es gebaut hat](docs/screenshots/studio-real-app.png)
 
-Dazu ein Knoten-Inspektor: Klick auf einen Knoten und du siehst Zuweisung, Status, Lease, Abhängigkeiten
-und den nächsten Schritt. Die Oberfläche spricht **Deutsch und Englisch** und schaltet zur Laufzeit im Kopf
-der Seite um.
+*Der echte Hermes Desktop, nachdem ein echtes lokales Modell ein Projekt mit einer Aufgabe geplant und ein
+echter Worker es gebaut hat: 100 %, und **Complete** wird angeboten — einen Plan abzuschließen bleibt bei dir.*
 
-Das Plugin registriert **fünfzehn** RPC-Methoden und **acht** Agenten-Tools. Vier davon schreiben, der Rest
-liest: `status`, `events`, `preflight`, `reconcile` (passt die Kopf-Revision noch zum Board?) und `advisor`
-(was hängt, was hat es gekostet, wie viel Recovery-Budget ist übrig). Zwei Türen erzeugen einen Workflow —
-`define_workflow` speichert einen Plan, den du oder ein Agent verfasst hat, `import_board` übernimmt das
-Board, das die Vorschau zeigt — und zwei weitere sind bestätigungspflichtige Aktionen: `advisor_run` (ein
-Durchlauf jetzt) und `advisor_job` (der eine benannte Cron-Job, idempotent über seinen Namen, niemals durch
-das Laden des Plugins installiert). [`API.md`](API.md) listet alle mit ihren Ablehnungsregeln.
+| Tab | Was du dort tust |
+| --- | --- |
+| **Workflow** | Der Plan als Graph, den du verschiebst, zoomst und einpasst; der Zustand jedes Knotens und der letzte Werkzeugaufruf seines Workers. Der Inspektor zeigt Karte, Abhängigkeiten und letzte Werkzeugaufrufe eines Knotens und öffnet die Sitzung des Workers. Starten, anhalten, fortsetzen, Probelauf, Autonomie ändern, abschließen. |
+| **Projekte** | Ein Projekt mit Beschreibung anlegen und *Planen & bauen* drücken; suchen; exportieren, importieren, duplizieren, umbenennen, einen Plan zuordnen, archivieren, löschen. |
+| **Board & Import** | Das Kanban-Board, wie es ist, und daraus einen Plan machen. |
+| **Agenten** | Die Bots dieses Hermes und wer woran arbeitet. |
+| **Sitzungen** | Laufende und gespeicherte Sitzungen. |
+| **Needs Attention** | Was nur ein Mensch entscheiden kann, jeweils an seine Karte gebunden; hier beantworten. Neue Einträge kommen auch als native Benachrichtigung. |
+| **Einstellungen** | Autonomie für neue Pläne, automatisches Planen, zusätzliche Anweisungen für den Planer, welcher Bot der Orchestrator ist, und *Diagnose* (eine Support-Datei ohne deine Inhalte). |
+
+Die obere Leiste nennt den Orchestrator-Bot, sagt, ob sein Backend antwortet, und trägt den **Notstopp**.
+Der Tab folgt der Sprache (heute Englisch und Deutsch) und dem Theme von Hermes Desktop.
 
 ## Was es bewusst nicht tut
 
-Das ist wichtiger als die Funktionsliste, deshalb steht es nicht am Ende:
+Das ist wichtiger als die Funktionsliste, deshalb steht es nicht versteckt:
 
-- **Nichts hier dispatcht Arbeit.** Kanban besitzt Aufgaben, Abhängigkeiten und Claims. Pausieren stoppt
-  *dieses Plugin* daran, Kanban-Arbeit zu erzeugen oder zu ändern; es stoppt **nicht** Hermes' Dispatcher
-  beim Verteilen bereits fertiger Aufgaben. Diesen Motor zu übernehmen würde uns zum zweiten Scheduler
-  machen ([`ARCHITECTURE.md`](ARCHITECTURE.md) § 9).
-- **Vier Schreibzugriffe, nicht mehr:** `create_tasks`, `handoff` (Kommentar / Link / Review / Unblock),
-  `attention_reply`, `pause`. Jeder wird serverseitig gegen den Autonomie-Modus des Workflows entschieden,
-  jeder braucht eine gesetzte Bestätigung in der Oberfläche, und jeder ist wiederholungssicher. Ein String
-  `"false"` in einem Request-Body autorisiert nichts — die Handler verlangen literales `true`, und die
-  Testsuite schlägt fehl, wenn das zurückfällt.
-- **Kein Knopf erzeugt bisher den ersten Workflow.** `define_workflow` existiert als RPC-Methode und als
-  Agenten-Tool, und `import_board` kann eine Vorschau über die Leitung übernehmen — aber die Oberfläche
-  bietet für beides noch keine Schaltfläche, sodass eine Person ohne Konsole keinen Workflow starten kann.
-  `assign_agent` speichert eine Auswahl und `create_tasks` respektiert sie, aber es gibt keinen Picker.
-  Das sind die größten Lücken; beide sind als Findings A1/A5/A11 in [`REQUIREMENTS.md`](REQUIREMENTS.md)
-  geführt.
-- **Kein visueller Editor, kein Replay.** Der Graph zeigt Live-Zustand und wird nicht von der Seite aus
-  bearbeitet; `/events` blättert das Protokoll über einen Cursor, aber es gibt keinen Zeitregler.
-- **Kein aufgezeichneter Ende-zu-Ende-Lauf auf einem echten Board.** Das Backend antwortet auf einem
-  laufenden Gateway (`/health` und `/status` liefern echte Nutzlasten, geprüft), aber der ganze Kreislauf —
-  Workflow anlegen, Aufgaben erzeugen, Agenten arbeiten sehen — wurde noch nie von Anfang bis Ende
-  beobachtet. Dieses Repository behauptet kein Live-Verhalten, das es nicht gemessen hat.
+- **Hier wird keine Arbeit verteilt.** Das Kanban von Hermes besitzt Aufgaben, Abhängigkeiten und Claims, und
+  der Dispatcher von Hermes startet die Worker. Dieses Plugin legt die Karten an, die ein validierter Plan
+  beschreibt, und beobachtet. Anhalten — und der Notstopp — hindern *dieses Plugin* daran, Kanban-Arbeit
+  anzulegen oder zu ändern; sie halten weder den Dispatcher von Hermes davon ab, bereits bereite Karten zu
+  starten, noch einen Worker in seinem aktuellen Schritt. Der Tab sagt das vor dem Klick, und der Inspektor
+  öffnet die Sitzung des Workers, damit du ihn dort stoppen kannst. Diese Maschine zu übernehmen würde uns zu
+  einem zweiten Scheduler machen ([`ARCHITECTURE.md`](ARCHITECTURE.md) § 9).
+- **Keine stillen Schreibzugriffe.** Jede Änderung ist ein bestätigter Klick: ein Häkchen, das die Wirkung nennt,
+  dann ein Knopf, der die Methode nennt. Das Backend verlangt ein wörtliches `true`, das kein Agenten-Werkzeug
+  erzeugen kann. Was ein Agent selbst tun darf, entscheidet der Server anhand der Autonomie des Plans (Manuell,
+  Assistiert, Autonom), und nur ein Mensch kann sie ändern.
+- **Ein Planungs-Agent bleibt in seinem Projekt.** Die Sitzung, die das Briefing eines Projekts bekommen hat,
+  kann nur für dieses Projekt Pläne speichern, Arbeit starten und Einträge beantworten ([`SECURITY.md`](SECURITY.md)).
+- **Keine doppelte Arbeit.** Jede Karte entsteht unter einem Idempotenzschlüssel. Nach einem Absturz oder Neustart
+  bekommt derselbe Klick dieselbe Karte zurück statt einer zweiten — getestet mit einem echten Absturz in der
+  echten App.
+- **Keine Schreibzugriffe über HTTP.** Die REST-Routen sind nur GET; jeder Schreibzugriff ist eine RPC-Methode
+  ([`API.md`](API.md)).
 
-Der *Webapp*-Tab des Dashboards bleibt bewusst `hidden: true`: der Host würde ihn aus `entry` rendern
-(`web_server_dashboard.py:625`), und ein zweites Bundle zu liefern, das dieselbe Seite doppelt umsetzt, ist
-genau die Duplizierung, die dieses Projekt ablehnt. Der sichtbare Einstiegspunkt ist der eigene
-`routes`- + `sidebar.nav`-Beitrag des Desktop-Plugins.
+## Stand und Grenzen
+
+**Belegt**, mit den Nachweisen in [`TESTING.md`](TESTING.md): der ganze Weg im echten Hermes Desktop als
+End-to-End-Tests — Installation, Projekt, ein Plan, den eine echte Agenten-Sitzung speichert, Start (eine
+Karte), anhalten, fortsetzen, App und Backend neu gestartet, ein Worker schließt die Karte, abschließen; mit
+einem echten lokalen Modell der autonome Weg von einem Klick bis zur fertigen Karte; ein echter Absturz zwischen
+der Karte von Hermes und unserem Eintrag; der Orchestrator auf einem zweiten Bot; ein Update aus den Datenbanken
+von 0.1.0, 0.3.0 und 0.4.0; eine frische Ubuntu-VM und **natives Windows 11** (offizieller Hermes-Installer,
+dieses Plugin wie unten installiert, echte Agenten-Durchläufe über seine Werkzeuge).
+
+**Nicht gebaut oder nicht belegt:** kein visueller Graph-Editor (ein Plan entsteht durch Planung, Import oder
+JSON), kein Replay-Schieberegler, kein Modell-Router und kein Ausweichen über Anbieter hinweg, keine
+Workflow-Vorlagen; Anhalten, Abbrechen und Wiederholen einer einzelnen Karte gibt es nicht, weil Hermes dafür
+keine Tür anbietet; macOS ist ungetestet. Jede Anforderung mit Stand und Nachweis steht in
+[`REQUIREMENTS.md`](REQUIREMENTS.md).
 
 ## Voraussetzungen
 
 - Hermes Agent **≥ 1.0.2** (`requires_hermes` in `backend/plugin.yaml`) mit der Desktop-App — der Tab ist
   ein Desktop-Plugin.
 - Python 3.11+ auf dem Gateway-Host. **Nur Standardbibliothek**: `pip_dependencies` ist absichtlich leer.
-- Eine POSIX-Shell für `install.sh` (Linux/macOS oder WSL/Git Bash unter Windows).
+- Eine POSIX-Shell für `install.sh` (Linux/macOS oder WSL/Git Bash unter Windows). Unter nativem Windows nimm
+  die Zeile `hermes plugins install …#release` unten — geprüft auf Windows 11 mit dem PowerShell-Installer von Hermes.
 - Node.js ≥ 20 nur, wenn du die Desktop-Hälfte aus dem Quellcode baust.
 - Kanban ist **optional**: ohne Kanban sagt das Board-Pane das und alle anderen Bereiche funktionieren
   weiter.
@@ -188,12 +197,14 @@ färben den Orchestrator-Tab mit um.
 Kein pytest, kein Netz, keine Hermes-Installation nötig:
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_*.py'   # 366 Tests
+python3 -m unittest discover -s tests -p 'test_*.py'   # ~500 Tests, unter einer Minute; läuft auch unter Windows
 python3 tools/check_imports.py                         # keine Sockets/Threads/Subprozesse; Importe allow-listed
 python3 tools/check_names.py backend                   # kein Aufruf nennt etwas Undefiniertes
 npm --prefix desktop run typecheck
 npm --prefix desktop run check                         # das Bundle hält nur Host-Specifier external
 npm --prefix desktop test                              # jede desktop/test/*.test.ts (Payloads, i18n, Theme, …)
+npm --prefix desktop run harness                       # der gebaute Tab in Headless-Chromium gegen das echte Backend
+npm --prefix desktop run e2e                           # der echte Hermes Desktop in einer Sandbox (braucht einen Hermes-Checkout)
 ```
 
 Die Suite ist absichtlich hermetisch: sie pinnt `HERMES_HOME` und `HERMES_ORCHESTRATOR_DATA` auf ein
@@ -205,16 +216,22 @@ Profildatenbank berühren kann. `.github/workflows/ci.yml` fährt genau diese Be
 
 ```
 backend/plugin.yaml          Manifest (aus version.py generiert — nicht bearbeiten)
-backend/orchestrator/        der Motor: db, migrations, model, validate, policy, store, events,
-                             idempotency, kanban_view (nur lesend), preflight, views, api,
-                             actions (die Schreib-Engine), hooks, tools, rpc,
-                             reconcile (Plan-vs-Board-Drift) + advisor (Blocker, begrenzte Recovery)
+backend/orchestrator/        der Motor: db, migrations (mit Kopie vor jeder), model, validate, policy,
+                             store, events, idempotency, kanban_view (nur lesend), preflight, views, api,
+                             actions (die Schreib-Engine), hooks, tools, rpc, settings, planning (Briefings),
+                             dryrun, reconcile (Plan-vs-Board-Drift), advisor (Blocker, begrenzte Recovery),
+                             transfer (Export/Import), worker_trail, diagnostics
 backend/dashboard/           plugin_api.py + manifest.json — die HTTP-Tür, die der Host unter
                              /api/plugins/hermes-orchestrator einhängt
-desktop/src/                 die Oberfläche: index.tsx, graph.tsx, api.ts, i18n.ts, sdk.d.ts
+desktop/src/                 die Oberfläche: index.tsx, graph.tsx, api.ts, i18n.ts, sdk.d.ts, theme.ts und die
+                             getestete Logik dahinter (studio, worker, orchestrator, transfer, notify, scope, …)
+desktop/harness/             der gebaute Tab in Headless-Chromium gegen das echte Backend
+desktop/e2e/                 der echte Hermes Desktop in einer Sandbox: Hauptweg, autonom, Absturz, zweiter
+                             Bot, echtes Modell (optional)
 docs/screenshots/            nur echte Aufnahmen — niemals eine nachgebaute UI
-tools/                       gen_manifest.py (einzige Quelle der Dateiliste), check_imports.py,
-                             check_names.py
+tools/                       gen_manifest.py (einzige Quelle der Dateiliste), build_package.py (release/),
+                             check_imports.py, check_names.py, perf_check.py, make_upgrade_fixture.py,
+                             vm/ (Prüfungen auf frischen Maschinen: Ubuntu-VM, Windows-Gast)
 tests/                       unittest-Suite der Standardbibliothek gegen die deklarierte Oberfläche
 ```
 
@@ -225,7 +242,7 @@ tests/                       unittest-Suite der Standardbibliothek gegen die dek
 | du fragst, ob der Auftrag erfüllt ist | [`REQUIREMENTS.md`](REQUIREMENTS.md) — der Auftrag als nummerierte Anforderungen, jede mit Evidenz, Status und den Findings, die sagen, was fehlt |
 | du Verhalten änderst | [`ARCHITECTURE.md`](ARCHITECTURE.md) — Invarianten I1–I9 sind normativ, § 17 listet, was bewusst nicht gebaut ist |
 | du den genauen Host-Vertrag brauchst | [`COMPATIBILITY.md`](COMPATIBILITY.md) und [`PLUGIN_MINING.md`](PLUGIN_MINING.md) — jede Hermes-Aussage trägt Datei und Zeile |
-| du das Plugin aufrufst | [`API.md`](API.md) — 13 GET-Routen, 15 RPC-Methoden, 8 Tools, die Ereignistypen und was jede Tür ablehnt |
+| du das Plugin aufrufst | [`API.md`](API.md) — jede GET-Route, RPC-Methode und jedes Agenten-Werkzeug (ein Test schlägt fehl, wenn eines fehlt), die Ereignistypen und was jede Tür ablehnt |
 | du es für Produktion prüfst | [`SECURITY.md`](SECURITY.md) — Reichweite, Vertrauensgrenzen, Audit-Trail und die Sicherheitslücken, die wir nicht geschlossen haben |
 | du einen Test ergänzt oder fragst, was ungetestet ist | [`TESTING.md`](TESTING.md) — die geforderte Matrix mit Status je Kategorie |
 | etwas fehlgeschlagen ist | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) — geordnet nach der Meldung, die du tatsächlich gesehen hast |
@@ -233,7 +250,9 @@ tests/                       unittest-Suite der Standardbibliothek gegen die dek
 
 ## Ein Problem melden
 
-Bitte die Ausgabe von `GET /api/plugins/hermes-orchestrator/preflight` mitschicken: sie meldet jede
+Bitte die Datei aus **Einstellungen ▸ Diagnose ▸ Diagnose speichern** anhängen (Versionen, Größen, Prüfungen
+und die neuesten Probleme — keine Pläne, Prompts oder Schlüssel) oder die Ausgabe von
+`GET /api/plugins/hermes-orchestrator/preflight` mitschicken: sie meldet jede
 tatsächlich geprüfte Fähigkeit, die Evidenz für dieses Urteil und den Ersatzweg, der stattdessen genutzt
 wird. Ein Bericht, der damit beginnt, sagt, was gemessen wurde, statt was vermutet wird.
 

@@ -7,6 +7,33 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Tests
+
+* **"Created with a description, it plans and builds by itself", as an E2E in the real app.** The setting
+  *Plan automatically when a project is created* was wired in the pane but only its storage was tested. The
+  autonomous spec now turns it on (with Autonomous) and then only creates the project: the confirmation says a
+  planning session will start, the brief goes to a Hermes agent session, the plan is stored and started, the
+  gateway's dispatcher hands the card to a worker, 100 %, Complete — no *Plan & build* click (that button stays
+  covered by the main spec). Green on the first run, 60 s.
+* The clean-machine scripts ran `hermes plugins remove … -y`; `remove` takes no `-y`, so on a reused VM nothing
+  was removed and the "fresh" install reported *already exists*. Fixed in `check.sh` and `check-windows.ps1`.
+
+* **Native Windows 11.** Official Hermes via its PowerShell installer, this plugin installed as the README
+  says, the plugin doctor green (8 tools, 8 hooks), and real agent turns through the plugin's tools that read the
+  status and store a plan, read back from the Windows plugin database (`tools/vm/check-windows.sh`). The whole
+  unit suite passes there: 493 tests, OK. The first Windows run found 11 errors, all test-side: a test left a
+  SQLite handle open (Windows cannot delete an open file), and the `install.sh` tests ran without a `bash` or
+  started the script as if Windows knew shebangs — they now skip with the reason. Hermes' own Windows checker
+  finds nothing in backend/, tools/ or tests/ (34 findings fixed in tests and tools before).
+
+### Documentation
+
+* README (EN/DE) brought up to date: it still described five panes, fifteen methods, "four writes", no button for
+  a first workflow and a language switch in the header. Now: the seven tabs, what each does, a real screenshot
+  from the real-model run, what the plugin deliberately does not do, and an honest *Status and limits*. API.md
+  documented 15 of 31 RPC methods and 13 of 19 routes; it now names every door, and `tests/test_api_doc.py` fails
+  when a method, route or tool is missing (or a row names one that does not exist).
+
 ### Added
 
 * **A copy before every migration.** When an update has to change an existing database's schema, the plugin

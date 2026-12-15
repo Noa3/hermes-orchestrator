@@ -38,7 +38,7 @@ step "Hermes, as a person installs it (official installer, stable channel)"
 G 'command -v hermes >/dev/null || curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use --no-gateway-service >~/hermes-install.log 2>&1; hermes --version | head -1'
 
 step "the plugin, as the README says (from the served repo instead of GitHub)"
-G 'hermes plugins remove hermes-orchestrator -y >/dev/null 2>&1; rm -rf ~/.hermes/plugin-data/hermes-orchestrator; hermes plugins install "http://10.0.2.2:8814/hermes-orchestrator.git#release" --enable 2>&1 | grep -E "Installed|enabled|Error|rror:" ; hermes plugins doctor hermes-orchestrator 2>&1 | tail -3'
+G 'hermes plugins remove hermes-orchestrator >/dev/null 2>&1; rm -rf ~/.hermes/plugin-data/hermes-orchestrator; hermes plugins install "http://10.0.2.2:8814/hermes-orchestrator.git#release" --enable 2>&1 | grep -E "Installed|enabled|Error|rror:" ; hermes plugins doctor hermes-orchestrator 2>&1 | tail -3'
 
 if curl -fsS -m 3 "http://127.0.0.1:$MODEL_PORT/v1/models" >/dev/null 2>&1; then
   step "two real agent turns through the plugin's tools (model $MODEL, tunnelled from the host)"

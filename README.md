@@ -11,63 +11,69 @@ becoming a second scheduler.
 
 ## What you get
 
-A tab called **Orchestrator** in the Hermes Desktop navigation, next to Kanban, with five panes over real
-reads:
+A tab called **Orchestrator** in Hermes Desktop. Describe a project in a sentence or two; a Hermes agent plans
+it as a workflow graph, and — within the autonomy you chose — starts it on Hermes' own Kanban board, where
+Hermes' dispatcher hands each card to a worker. The tab shows the plan, the work, and what needs you.
 
-| Pane | What it shows | Where the data comes from |
-| --- | --- | --- |
-| **Graph & events** | The workflow as a top-down DAG, per-node state, and a live event log you can page by cursor | our own SQLite log, polled by cursor |
-| **Board & import** | The Kanban board as it really is, plus a preview of what importing it *would* validate to | `kanban.db` opened `mode=ro` |
-| **Agents** | The profiles this host actually has, and who is assigned to what | the host's profile list + assignees seen on the board |
-| **Sessions** | Live sessions and stored sessions | the host's own gateway calls |
-| **Needs Attention** | Items a person has to decide, each bound to the task that raised it | the advisor's seven detectors |
+![The Orchestrator tab in the real Hermes Desktop after a real local model planned a one-task project and a real worker built it](docs/screenshots/studio-real-app.png)
 
-Plus a node inspector: click a node and see its assignee, status, lease, dependencies and next step. The
-pane speaks **English and German** and switches at runtime from its header.
+*The real Hermes Desktop after a real local model planned a one-task project and a real worker built it:
+100 %, and **Complete** is offered — closing a plan stays with you.*
 
-The plugin registers **fifteen** RPC methods and **eight** agent tools. Four of those are writes, and the
-rest are reads: `status`, `events`, `preflight`, `reconcile` (does the head revision still match the
-board?) and `advisor` (what is stuck, what it cost, how much recovery budget is left). Two doors create a
-workflow — `define_workflow` stores a plan you or an agent authored, `import_board` commits the board the
-preview is showing — and two more are confirmed actions: `advisor_run` (one sweep now) and `advisor_job`
-(the single named cron job, idempotent by name, never installed by loading the plugin).
-[`API.md`](API.md) lists all of them with their refusal rules.
+| Tab | What you do there |
+| --- | --- |
+| **Workflow** | The plan as a graph you pan, zoom and fit; each node's state and its worker's latest tool call. The inspector shows a node's card, dependencies, recent tool calls and a button to open the worker's session. Start, pause, resume, dry-run, change the autonomy, complete. |
+| **Projects** | Create a project with a description and press *Plan & build*; search; export, import, duplicate, rename, link a plan, archive, delete. |
+| **Board & import** | The Kanban board as it is, and turning it into a plan. |
+| **Agents** | The bots this Hermes has and who works on what. |
+| **Sessions** | Live and stored sessions. |
+| **Needs Attention** | What only a person can decide, each tied to its card; answer it here. New items also arrive as a native notification. |
+| **Settings** | Autonomy for new plans, automatic planning, extra instructions for the planner, which bot is the orchestrator, and *Diagnose* (a support file without your content). |
+
+The top bar names the orchestrator bot, says whether its backend answers, and holds the **Emergency stop**.
+The tab follows Hermes Desktop's language (English and German today) and theme.
 
 ## What it deliberately does not do
 
 This matters more than the feature list, so it is not buried:
 
-- **Nothing here dispatches work.** Kanban owns tasks, dependencies and claims. Pausing stops *this
-  plugin* from creating or changing Kanban work; it does **not** stop Hermes' dispatcher from dispatching
-  tasks that are already ready. Taking that engine over would make us a second scheduler
-  ([`ARCHITECTURE.md`](ARCHITECTURE.md) § 9).
-- **Four writes, no more:** `create_tasks`, `handoff` (comment / link / review / unblock),
-  `attention_reply`, `pause`. Each is decided server-side against the workflow's autonomy mode, each needs
-  a ticked acknowledgement in the pane, and each is replay-safe. A string `"false"` in a request body
-  authorizes nothing — the handlers require literal `true`, and the suite fails if that regresses.
-- **No button creates the first workflow yet.** `define_workflow` exists as an RPC method and an agent
-  tool, and `import_board` can commit a preview over the wire — but the pane still offers no way to press
-  either, so a person without a console cannot start a workflow. `assign_agent` stores a pick and
-  `create_tasks` honours it, but there is no picker either. These are the biggest gaps; both are tracked
-  as findings A1/A5/A11 in [`REQUIREMENTS.md`](REQUIREMENTS.md).
-- **No visual editor, no replay.** The graph renders live state and is not edited from the page;
-  `/events` pages the log with a cursor but there is no scrubber.
-- **No recorded end-to-end run on a live board.** The backend answers on a running gateway (`/health` and
-  `/status` return real payloads, verified), but the whole loop — create a workflow, create its tasks,
-  watch agents work — has not been observed from start to finish. This repository claims no live-host
-  behaviour it has not measured.
+- **Nothing here dispatches work.** Hermes' Kanban owns tasks, dependencies and claims, and Hermes' dispatcher
+  starts the workers. This plugin creates the cards a validated plan describes, and watches. Pausing — and the
+  emergency stop — stop *this plugin* from creating or changing Kanban work; they do not stop Hermes'
+  dispatcher from starting cards that are already ready, nor a worker's current turn. The pane says so before
+  you click, and the inspector opens the worker's session so you can stop it there. Taking that engine over
+  would make us a second scheduler ([`ARCHITECTURE.md`](ARCHITECTURE.md) § 9).
+- **No silent writes.** Every change is a confirmed click: a checkbox that states the effect, then a button that
+  names the method. The backend requires a literal `true`, which no agent tool can produce. What an agent may do
+  on its own is decided server-side by the plan's autonomy (Manual, Assisted, Autonomous), and only a person can
+  change it.
+- **A planning agent stays in its project.** The session that received a project's brief can store plans, start
+  work and answer items for that project only ([`SECURITY.md`](SECURITY.md)).
+- **No duplicate work.** Each card is created under an idempotency key. After a crash or a restart the same click
+  gets the same card back instead of a second one — tested with a real crash in the real app.
+- **No writes over HTTP.** The REST routes are GET only; every write is an RPC method ([`API.md`](API.md)).
 
-The *webapp* dashboard tab stays `hidden: true` on purpose: the host would render it from `entry`
-(`web_server_dashboard.py:625`), and shipping a second bundle that implements the same page twice is
-exactly the duplication this project refuses. The visible entry point is the Desktop plugin's own
-`routes` + `sidebar.nav` contribution.
+## Status and limits
+
+**Proven**, with the evidence in [`TESTING.md`](TESTING.md): the whole path in the real Hermes Desktop as
+end-to-end tests — install, project, a plan stored by a real agent session, start (one card), pause, resume,
+app and backend restarted, a worker closing the card, complete; with a real local model, the autonomous path
+from one click to a finished card; a real crash between Hermes' card and our record; the orchestrator on a
+second bot; updating from the databases of 0.1.0, 0.3.0 and 0.4.0; a clean Ubuntu VM and **native Windows 11**
+(the official Hermes installer, this plugin installed as below, real agent turns through its tools).
+
+**Not built or not proven:** no visual graph editor (a plan comes from planning, an import, or JSON), no replay
+scrubber, no model router or fallback across providers, no workflow templates; pause, cancel and retry of a
+single card do not exist because Hermes offers no such door; macOS is untested. Every requirement, with its
+status and evidence, is in [`REQUIREMENTS.md`](REQUIREMENTS.md).
 
 ## Requirements
 
 - Hermes Agent **≥ 1.0.2** (`requires_hermes` in `backend/plugin.yaml`) with the desktop app — the tab is a
   desktop plugin.
 - Python 3.11+ on the gateway host. **Standard library only**: `pip_dependencies` is empty on purpose.
-- A POSIX shell for `install.sh` (Linux/macOS, or WSL/Git Bash on Windows).
+- A POSIX shell for `install.sh` (Linux/macOS, or WSL/Git Bash on Windows). On native Windows, use the
+  `hermes plugins install …#release` line below — checked on Windows 11 with Hermes' PowerShell installer.
 - Node.js ≥ 20 only if you build the desktop pane from source.
 - Kanban is **optional**: without it the board pane says so and every other pane keeps working.
 
@@ -179,12 +185,14 @@ follows it: light/dark mode, a different theme, and a live accent change repaint
 No pytest, no network, no Hermes install:
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_*.py'   # 366 tests
+python3 -m unittest discover -s tests -p 'test_*.py'   # ~500 tests, under a minute; also runs on Windows
 python3 tools/check_imports.py                         # no sockets/threads/subprocesses; imports allow-listed
 python3 tools/check_names.py backend                   # no call site names something undefined
 npm --prefix desktop run typecheck
 npm --prefix desktop run check                         # bundle keeps only host-provided specifiers external
 npm --prefix desktop test                              # every desktop/test/*.test.ts (payloads, i18n, theme, …)
+npm --prefix desktop run harness                       # the built pane in headless Chromium against the real backend
+npm --prefix desktop run e2e                           # the real Hermes Desktop in a sandbox (needs a Hermes checkout)
 ```
 
 The suite is hermetic on purpose: it pins `HERMES_HOME` and `HERMES_ORCHESTRATOR_DATA` to a scratch
@@ -195,16 +203,22 @@ directory and blanks the host storage modules, so a test run can never touch a r
 
 ```
 backend/plugin.yaml          manifest (generated from version.py — do not edit)
-backend/orchestrator/        the engine: db, migrations, model, validate, policy, store, events,
-                             idempotency, kanban_view (read-only), preflight, views, api,
-                             actions (the write engine), hooks, tools, rpc,
-                             reconcile (plan-vs-board drift) + advisor (blockers, bounded recovery)
+backend/orchestrator/        the engine: db, migrations (with a copy before each), model, validate, policy,
+                             store, events, idempotency, kanban_view (read-only), preflight, views, api,
+                             actions (the write engine), hooks, tools, rpc, settings, planning (briefs),
+                             dryrun, reconcile (plan-vs-board drift), advisor (blockers, bounded recovery),
+                             transfer (export/import), worker_trail, diagnostics
 backend/dashboard/           plugin_api.py + manifest.json — the HTTP door the host mounts at
                              /api/plugins/hermes-orchestrator
-desktop/src/                 the pane: index.tsx, graph.tsx, api.ts, i18n.ts, sdk.d.ts
+desktop/src/                 the pane: index.tsx, graph.tsx, api.ts, i18n.ts, sdk.d.ts, theme.ts, and the
+                             tested logic it uses (studio, worker, orchestrator, transfer, notify, scope, …)
+desktop/harness/             the built pane in headless Chromium against the real backend
+desktop/e2e/                 the real Hermes Desktop in a sandbox: main path, autonomous, crash, second bot,
+                             real model (opt-in)
 docs/screenshots/            real captures only — never a mocked UI
-tools/                       gen_manifest.py (single source of the file set), check_imports.py,
-                             check_names.py
+tools/                       gen_manifest.py (single source of the file set), build_package.py (release/),
+                             check_imports.py, check_names.py, perf_check.py, make_upgrade_fixture.py,
+                             vm/ (clean-machine checks: Ubuntu VM, Windows guest)
 tests/                       stdlib unittest suite; each test asserts against the declared surface
 ```
 
@@ -215,7 +229,7 @@ tests/                       stdlib unittest suite; each test asserts against th
 | You are asking whether this meets what was commissioned | [`REQUIREMENTS.md`](REQUIREMENTS.md) — the assignment as numbered requirements, each with evidence, status and the findings that say what is still missing |
 | You are changing behaviour | [`ARCHITECTURE.md`](ARCHITECTURE.md) — invariants I1–I9 are normative, § 17 lists what is deliberately not built |
 | You need the exact host contract | [`COMPATIBILITY.md`](COMPATIBILITY.md) and [`PLUGIN_MINING.md`](PLUGIN_MINING.md) — every Hermes claim carries a file and line |
-| You are calling the plugin | [`API.md`](API.md) — 13 GET routes, 15 RPC methods, 8 tools, the event types, and what each door refuses |
+| You are calling the plugin | [`API.md`](API.md) — every GET route, RPC method and agent tool (a test fails when one is missing), the event types, and what each door refuses |
 | You are reviewing it for production | [`SECURITY.md`](SECURITY.md) — reach, trust boundaries, audit trail, and the security gaps we did not fix |
 | You are adding a test, or asking what is untested | [`TESTING.md`](TESTING.md) — the mandated matrix with a status per category |
 | Something failed | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) — organised by the message you actually saw |
@@ -223,8 +237,9 @@ tests/                       stdlib unittest suite; each test asserts against th
 
 ## Reporting a problem
 
-Include the output of `GET /api/plugins/hermes-orchestrator/preflight`: it reports every capability it
-actually probed, the evidence for that verdict, and the fallback it will use instead. A report that starts
+Attach the file from **Settings ▸ Diagnose ▸ Save diagnostics** (versions, sizes, probes and the newest
+problems — no plans, prompts or keys), or the output of `GET /api/plugins/hermes-orchestrator/preflight`: it
+reports every capability it actually probed, the evidence for that verdict, and the fallback it will use instead. A report that starts
 from that document says what was measured rather than what was assumed.
 
 ## Licence

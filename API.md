@@ -40,7 +40,13 @@ convincing lie an orchestrator can tell.
 | GET | `/workflows` | — | Same read model as `/status` without the per-workflow detail |
 | GET | `/workflows/{workflow_id}` | — | Head revision, graph, stored policy, projection, and the agent choices: `assignments.active` (each marked `current` when it still speaks for the head revision) and `assignments.superseded`. Plus `progress` (as in `/status`) and `verification`: one entry per bound task — `board_status`, `derived_state`, `assignee`, `completed_at` (ISO, with `completed_at_raw` untouched as the board gave it), `workspace_kind`, `branch_name` and a `where_to_check` sentence — built from a fresh board read of `columns_read` only, with `columns_never_read` naming the columns this plugin does not read (`body`, `result`, `workspace_path`, `tenant`, `claim_lock`). The end of a run is answered with a pointer, not with the worker's output (§ 2) |
 | GET | `/workflows/{workflow_id}/validate` | `caller` | Re-validate the head revision with live probes, answering two questions in one body: `ok` is the **plan** (rules V1–V13), `policy.would_allow_apply` is the **moment** (mode, limits, and what a person still owes). `caller` names whose permission is being *asked about*; it grants nothing. **400** on an unknown `caller` or a missing id, **404** when the workflow or its revision is missing, **422** when the graph is invalid, **503** when our own database cannot be read |
+| GET | `/workflows/{workflow_id}/dry-run` | — | What a start would do — tasks, waves, agents, permissions, bottlenecks, risks — computed without writing anything |
 | GET | `/agents` | — | Host profiles as capability, board assignees as presence (degradable) |
+| GET | `/projects` | `include_archived` | Projects with their plan counts and progress; archived ones only when asked for. The board is read once per call, not once per project |
+| GET | `/projects/{project_id}/export` | — | One project as a file: its settings and every revision of every plan. No Kanban bindings, no autonomy, no events; the document lists what it leaves out (`not_included`). **404** for an unknown project |
+| GET | `/settings` | `project_id` | Every orchestrator setting with its effective value and where it came from (built-in, global, project) |
+| GET | `/worker-trail` | `task_id` or `task_ids`, `board` | Running cards' recent tool calls — names, running or done, duration; never arguments or results — read-only from each worker profile's session store. Several cards, one board read |
+| GET | `/diagnostics` | — | A redacted support bundle: versions, data size and row counts, every probe, the newest problem events, copies kept before migrations. No plans, prompts, payloads, tickets or keys; the home folder as `~` |
 | GET | `/board` | `board`, `status`, `assignee`, `limit`, `preview` | Read-only Kanban page plus what an import would validate into (degradable) |
 | GET | `/policy` | `mode` | The autonomy table as the engine enforces it, plus stored policies |
 | GET | `/attention` | `workflow_id`, `state`, `limit` | Needs Attention items, each with a live read of the task it points at |
@@ -70,6 +76,22 @@ Handlers are called as `handler(params, *, session_id, **kwargs)` and must retur
 | `handoff` | **write** | `workflow_id`, `verb` (`comment`/`link`/`review`/`unblock`), `node_id` or `kanban_task_id`, payload, `confirmed` | Only ever against a task bound to this workflow; the four verbs are the four the host actually offers |
 | `attention_reply` | **write** | `attention_id`, `text`, `resolve?`, `confirmed` | Posts a `kanban_comment` on the exact task that raised the item. Needs a task-bound item and a live host tool |
 | `pause` | **write** | `workflow_id`, `paused`, `reason?`, `confirmed` | Ours only: it stops *this plugin* from taking its next step — both Kanban doors, `create_tasks` and `handoff`, refuse with *"the workflow is paused"* before any Kanban call; ready tasks keep being dispatched by Hermes. Resuming restores the status the pause recorded (`orchestrator.control.paused` → `from_status`); with no readable pause record it falls back to `running` if the workflow ever created a card and `draft` if it never did, and says which in `effect.restore_note` |
+| `read` | read | `path` (with its query string) | Any GET route above through JSON-RPC (`host.requestProfile`), so the pane reaches the chosen orchestrator bot from another bot's chat. Reads only: a path that is not a GET route is refused |
+| `policy_set` | **write (ours only)** | `workflow_id`, `mode`, `limits?`, `confirmed` | Change a plan's autonomy (Manual / Assisted / Autonomous) and limits. Audited with the mode it came from; unreachable for an agent tool or the advisor |
+| `pause_all` | **write (ours only)** | `paused`, `confirmed` | The emergency stop: `true` pauses every open plan at once, `false` resumes exactly the plans it paused, each to its recorded status — a plan a person paused on purpose stays paused. It says what it does not stop: ready cards and a worker's current turn |
+| `workflow_complete` | **write (ours only)** | `workflow_id`, `reason?`, `confirmed` | Mark a plan completed; the answer names bound cards the last board read still shows unfinished |
+| `project_create` | **write (ours only)** | `name`, `goal?`, `description?`, `repo_path?`, `confirmed` | Open a project — our own row; no board, file or profile is touched |
+| `project_rename` | **write (ours only)** | `project_id`, `name`, `confirmed` | Rename a project |
+| `project_archive` | **write (ours only)** | `project_id`, `reason?`, `confirmed` | Take a project out of the list; nothing is deleted |
+| `project_restore` | **write (ours only)** | `project_id`, `confirmed` | Bring an archived project back |
+| `project_delete` | **write (ours only)** | `project_id`, `intent` = `"delete"`, `confirmed` | Delete a project and its links only; the plans survive and come back as `kept_workflows` |
+| `project_link` | **write (ours only)** | `project_id`, `workflow_id`, `confirmed` | Put a plan into a project; idempotent |
+| `project_unlink` | **write (ours only)** | `project_id`, `workflow_id`, `confirmed` | Take a plan out of a project; the plan is untouched |
+| `project_duplicate` | **write (ours only)** | `project_id`, `name?`, `confirmed` | A copy of a project and its plans — the import of its own export; the copies start as drafts in Manual, unbound |
+| `project_import` | **write (ours only)** | `document`, `name?`, `confirmed` | A new project from an export. Every graph of every revision is validated before anything is written, so a broken file leaves nothing behind; plans get new ids and keys (`<key>@<project>`), start as drafts in Manual, unbound; a `default_autonomy` override is not carried |
+| `settings_set` | **write (ours only)** | `key`, `value` or `reset`, `project_id?`, `confirmed` | Change or reset one orchestrator setting, globally or for one project; validated against the declared spec; unreachable for an agent |
+| `project_plan_start` | **write (ours only)** | `project_id`, `confirmed` | Record a planning run and return the brief for a new Hermes agent session; the pane opens the session through the host. That session is then bound to this project (see `SECURITY.md`) |
+| `project_plan_record` | **write (ours only)** | `run_id`, `state`, `session_id?`, `detail?`, `confirmed` | Record which session received a planning brief, or why sending it failed |
 | `reconcile` | read | `workflow_id?`, `board?` | Drift report, nothing repaired |
 | `advisor` | read | `workflow_id?`, `limit?` | The advisor's own read model |
 | `advisor_run` | **write (ours only)** | `workflow_id?`, `confirmed` | Runs one sweep now. Writes attention items, attempts, events and decisions — never a Kanban row, never a dispatch. Refusal text: `confirmed is required: a sweep reads the board again and opens Needs Attention items in our own log (it never edits a Kanban task)` |
@@ -81,8 +103,8 @@ do not delete rows another component owns.
 `define_workflow` and `import_board` are the answer to a question this file used to be unable to answer:
 how a workflow gets created at all. They are deliberately *not* the same door as `create_tasks` — "we
 agreed on a plan" and "the board now has work" are two claims, and only the second one touches anyone
-else's data. Neither has a pane button yet, so today they are reached by an agent tool, a script, or the
-console; the button is finding A5 in [`REQUIREMENTS.md`](REQUIREMENTS.md).
+else's data. Both have pane buttons: *New workflow* (with a JSON form validated before it is sent) and *Import*
+on the board tab; *Plan & build* has an agent store the plan through `define_workflow`.
 
 `confirmed` is only meaningful behind a button that stated its effect. An agent tool cannot produce it
 (see below), and the mode check happens server-side regardless of what the caller claims.
@@ -152,8 +174,8 @@ list is not proof of health.
 * No WebSocket and no server-push event: `ctx.socket` is inbound-only without a `@router.websocket` we
   do not mount, and the host emits no `kanban.*` gateway events (`COMPATIBILITY.md` § *Push, stated
   exactly*). The pane polls with a cursor, and says so in the UI.
-* No endpoint that changes the autonomy mode. The stored default is Manual; changing it means editing the
-  plugin's own database. A "become autonomous" button is not shipped in 0.1.0, on purpose.
+* No agent door that changes the autonomy mode. `policy_set` and `settings_set` are RPC methods behind a
+  confirmed click; no agent tool and no scheduled sweep reaches them, so an agent cannot raise what it may do.
 * No endpoint that creates, edits, reassigns, dispatches or deletes a Kanban task beyond the verbs above,
   and there is no general re-assign verb because the host has none — `kanban_request_review(reviewer=…)`
   is the closest thing and we call it only as `review`.

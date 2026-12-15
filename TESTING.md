@@ -27,7 +27,7 @@ so the installer is exercised rather than described. There is no `pip install` s
 backend has zero third-party dependencies, and the desktop dev dependencies are pinned
 (`desktop/package.json`).
 
-Current verified state on `feat/production-ready`: **493 tests, OK**; import gate **70 files, no forbidden
+Current verified state on `feat/production-ready`: **497 tests, OK**; import gate **70 files, no forbidden
 or unlisted imports**; manifest check silent (matching); desktop `tsc --noEmit`, `build`, `check` and
 **104 pane tests** green; browser harness **42/42**; desktop E2E **green** in the real app.
 
@@ -87,6 +87,23 @@ Flakiness, counted: of the last seven full runs (both install variants) six were
 *the planning agent never stored a plan*, its session ended its turn without our tool call — came right after a
 version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
 fixed.
+
+### Native Windows
+
+`tools/vm/check-windows.sh` (with `tools/vm/check-windows.ps1`) does on a Windows guest with OpenSSH what
+`check.sh` does on Ubuntu: official Hermes via its PowerShell installer, this plugin via
+`hermes plugins install <repo>#release --enable` from the committed HEAD, the plugin doctor, and two real
+agent turns through the plugin's tools (model tunnelled to the guest's own `127.0.0.1`, because Strata refuses
+the `10.0.2.2` host name). Last run, 2026-12-15, Windows 11 LTSC 24H2, Hermes Agent v1.0.4: doctor *OK: runtime
+discovery, manifest parsing, import, and registration passed*, 8 tools, 8 hooks; the agent answered *Plugin
+version 0.5.10; 0 workflows exist*, then stored `win-smoke` (revision 1), read back from
+`%LOCALAPPDATA%\hermes\plugin-data\hermes-orchestrator\data.db`. The whole unit suite ran there with the
+Python Hermes installs: **493 tests, OK** (16 skipped: the `install.sh` tests without a `bash`, and the ones that
+need a Linux-only tool). Hermes' own `scripts/check-windows-footguns.py` finds nothing in `backend/`, `tools/`
+or `tests/`.
+
+Windows PowerShell 5.1 drops double quotes inside an argument it hands to a native program; the check escapes
+them (`\"`) — a property of the shell, not of the plugin.
 
 ### Updating from an older release
 
@@ -159,8 +176,9 @@ binding; default has no plugin database.
 
 ### Autonomous, end to end — the promise in one path
 
-`desktop/e2e/orchestrator.autonomous.e2e.ts` (part of `npm run e2e`, ~1 min): Autonomous in Settings, a project
-with a description, one *Plan & build* click, then no further click: the agent stores and starts the plan
+`desktop/e2e/orchestrator.autonomous.e2e.ts` (part of `npm run e2e`, ~1 min): Autonomous and *Plan automatically
+when a project is created* in Settings, then a project created with a description — the last click; creating it
+starts the planning (the confirmation says so), no *Plan & build*: the agent stores and starts the plan
 through the plugin's tools, the gateway's own dispatcher (sandbox tick 5 s, `kanban.dispatch_interval_seconds`)
 hands the card to a worker, the worker closes it, the tab shows 100 %. It prints the agent's
 `orchestrator_create_tasks` answer, so a policy refusal names its reason. Before planning it waits for the

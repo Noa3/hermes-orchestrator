@@ -78,8 +78,12 @@ class SessionTrailTest(unittest.TestCase):
         before = self.db.read_bytes()
         worker_trail.session_trail(self.db, "s-1")
         self.assertEqual(self.db.read_bytes(), before)
-        with self.assertRaises(sqlite3.OperationalError):
-            worker_trail._open_ro(self.db).execute("DELETE FROM messages")
+        conn = worker_trail._open_ro(self.db)
+        try:
+            with self.assertRaises(sqlite3.OperationalError):
+                conn.execute("DELETE FROM messages")
+        finally:
+            conn.close()  # Windows cannot delete the scratch folder while a handle is open
 
     def test_a_missing_store_is_a_gap_not_an_error(self) -> None:
         trail = worker_trail.session_trail(Path(self.tmp.name) / "nope.db", "s-1")

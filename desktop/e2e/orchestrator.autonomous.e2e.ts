@@ -1,6 +1,7 @@
 /**
- * The promise in one path, in the REAL Hermes Desktop: a person sets Autonomous, creates a project with a name and a
- * description, clicks "Plan & build" once — and from there nothing else is clicked. The planning agent stores the
+ * The promise in one path, in the REAL Hermes Desktop: a person sets Autonomous and "Plan automatically" in Settings,
+ * then creates a project with a name and a description — and from there nothing else is clicked: creating it starts
+ * the planning (no "Plan & build"; that button is the main spec's path). The planning agent stores the
  * plan and starts its task through this plugin's tools (the policy allows it in Autonomous), Hermes' own dispatcher
  * in the gateway hands the card to a worker on its tick (nobody runs `kanban dispatch`), the worker closes it, and
  * the tab shows 100 %. The model is scripted (tools/mock_model.py): it does not think, it plays the calls a planner
@@ -27,7 +28,7 @@ test.afterAll(async () => {
   await rig?.teardown()
 })
 
-test('autonomous: one "Plan & build" click, and the project plans, starts, runs and finishes on its own — in the real app', async () => {
+test('autonomous: a project created with a description plans, starts, runs and finishes on its own — in the real app', async () => {
   test.setTimeout(15 * 60_000)
   const page = () => rig.page()
 
@@ -45,16 +46,16 @@ test('autonomous: one "Plan & build" click, and the project plans, starts, runs 
     await page().getByLabel('Autonomy for new plans', { exact: true }).selectOption('autonomous')
     await confirmAndSend(page(), /Send settings_set/)
     await expect(page().getByText(/now: Autonomous/).filter({ visible: true }).first()).toBeVisible()
-    await shot(page(), 'auto-01-settings')
   })
 
-  await test.step('create a project with a name and a description', async () => {
-    await page().getByRole('tab', { name: 'Projects' }).click()
-    await page().getByRole('button', { name: 'New project' }).click()
-    await page().getByLabel('Name').first().fill('Autonomous project')
-    await page().getByLabel(/What should be built/).fill('Write one short note. One task is enough.')
-    await confirmAndSend(page(), /Send project_create/)
-    await expect(page().getByText('Autonomous project').filter({ visible: true }).first()).toBeVisible()
+  await test.step('Settings: plan automatically when a project is created → on (one confirmed change)', async () => {
+    const label = 'Plan automatically when a project is created'
+    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: new RegExp(`^${label}$`) }) }).last()
+    await row.getByRole('button', { name: 'Change' }).click()
+    await page().getByLabel(label, { exact: true }).selectOption('on')
+    await confirmAndSend(page(), /Send settings_set/)
+    await expect(row.getByText(/now: on/i).first()).toBeVisible()
+    await shot(page(), 'auto-01-settings')
   })
 
   await test.step("wait until the gateway's startup plugin discovery has settled", async () => {
@@ -62,7 +63,7 @@ test('autonomous: one "Plan & build" click, and the project plans, starts, runs 
     // (agent.log "Plugin discovery complete: 57 → 59 → 60 found") and rebuilds the tool registry each time. A
     // planner turn whose tool call landed inside the last run was told "Tool 'orchestrator_define_workflow' does
     // not exist." — not "in this session", i.e. absent from the registry at that instant. A person does not click
-    // "Plan & build" within seconds of launch; this spec does, so it waits for the host to settle first.
+    // create a planned project within seconds of launch; this spec does, so it waits for the host to settle first.
     const log = path.join(rig.sandbox.hermesHome, 'logs', 'agent.log')
     const runs = (): number => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').match(/Plugin discovery complete/g)?.length ?? 0 : 0)
     let last = -1
@@ -77,7 +78,7 @@ test('autonomous: one "Plan & build" click, and the project plans, starts, runs 
     console.log(`plugin discovery runs before planning: ${last}`)
   })
 
-  await test.step('"Plan & build" — the last click', async () => {
+  await test.step('create the project with a description — the last click; planning starts by itself', async () => {
     // The scripted agent: store the plan, then start it with the workflow id the store answered; then the worker.
     await rig.script([
       { when: 'Orchestrator plan:', text: '', tool_calls: [{ name: 'orchestrator_define_workflow', arguments: {
@@ -95,10 +96,17 @@ test('autonomous: one "Plan & build" click, and the project plans, starts, runs 
       { when: 'E2E-WORKER-TOKEN', scope: 'all', text: '',
         tool_calls: [{ name: 'kanban_complete', arguments: { summary: 'closed by the scripted worker' } }] },
     ])
-    await page().getByRole('button', { name: 'Plan & build' }).first().click()
-    await confirmAndSend(page(), /Send project_plan_start/)
+    await page().getByRole('tab', { name: 'Projects' }).click()
+    await page().getByRole('button', { name: 'New project' }).click()
+    await page().getByLabel('Name').first().fill('Autonomous project')
+    await page().getByLabel(/What should be built/).fill('Write one short note. One task is enough.')
+    // The acknowledgement itself says that creating will start a planning session now.
+    await expect(page().getByText(/immediately starts a Hermes agent session/).filter({ visible: true }).first()).toBeVisible()
+    await confirmAndSend(page(), /Send project_create/)
+    await expect(page().getByText('Autonomous project').filter({ visible: true }).first()).toBeVisible()
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())
       .toBeVisible({ timeout: 120_000 })
+    // Not one "Plan & build" click: the run was started by creating the project.
   })
 
   await test.step('no further click: the agent starts the task, the gateway dispatches, the worker closes it', async () => {
