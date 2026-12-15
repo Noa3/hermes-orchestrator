@@ -44,7 +44,7 @@ jobs:
         run: python3 tools/check_imports.py
 
       - name: Name gate (no call site may name something undefined)
-        run: python3 tools/check_names.py backend
+        run: python3 tools/check_names.py backend tools
 
       - name: Tests
         working-directory: tests
@@ -86,9 +86,9 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install pinned toolchain
+      - name: Install the locked toolchain (npm ci fails when package.json and the lockfile disagree)
         working-directory: desktop
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Type check against the host's React types
         working-directory: desktop
@@ -112,3 +112,15 @@ jobs:
         # Payload builders, the i18n register guard, the planning hand-over sequence and the agent-state
         # mapping. Discovered by file name, so a new test file cannot be forgotten here.
         run: npm test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: The committed release package is what this source builds
+        # release/ is what `hermes plugins install …#release` installs. The backend job cannot compare it
+        # (it builds no pane, so test_build_package skips there); this job has just built the pane, so the
+        # whole package — pane included — is rebuilt here and must match the committed files byte for byte.
+        run: |
+          python3 tools/build_package.py --release --check
+          cd tests && python3 -m unittest test_build_package -v
