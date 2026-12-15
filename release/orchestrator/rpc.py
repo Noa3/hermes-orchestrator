@@ -39,7 +39,7 @@ from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_
                       RPC_PROJECT_PLAN_START, RPC_PROJECT_RENAME,
                       RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_PROJECT_IMPORT, RPC_PROJECT_DUPLICATE, RPC_PAUSE_ALL, RPC_TEMPLATE_SAVE, RPC_TEMPLATE_DELETE, RPC_BACKUP_NOW, RPC_RETRY_STEP,
                       RPC_READ, RPC_RECONCILE, RPC_SETTINGS_SET,
-                      RPC_STATUS, RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
+                      RPC_STATUS, RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE, RPC_RECORD_VERDICT)
 from . import api as api_mod
 from . import planning as planning_mod
 from . import settings as settings_mod
@@ -493,6 +493,23 @@ def complete_workflow_handler(params: dict[str, Any] | None = None, *,
         workflow_id=workflow_id, reason=_str(params, "reason") or None)
 
 
+def record_verdict_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None,
+                           **_kw: Any) -> dict[str, Any]:
+    """A person's verdict on the end result: ``accepted``, or ``changes_needed`` with a note (1.0.0 R9, A17).
+    The literal ``confirmed: true`` like every write; there is no agent tool for it."""
+    params = params or {}
+    workflow_id = _str(params, "workflow_id")
+    if not workflow_id:
+        return {"ok": False, "action": RPC_RECORD_VERDICT, "reason": "workflow_id is required", "error": "workflow_id is required"}
+    if params.get("confirmed") is not True:
+        return {"ok": False, "action": RPC_RECORD_VERDICT, "error": "explicit confirmation required",
+                "reason": "explicit confirmation required: a verdict is a person's statement, sent with the literal "
+                          "confirmed: true the page's button sends"}
+    return actions_mod.record_verdict(origin=Origin.ui(rpc=RPC_RECORD_VERDICT, confirmed=True, session_id=session_id),
+                                      workflow_id=workflow_id, verdict=_str(params, "verdict"),
+                                      note=_str(params, "note") or None)
+
+
 def settings_set_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None
                          ) -> dict[str, Any]:
     """Change (or reset) one orchestrator setting — a person's decision, validated against SPEC."""
@@ -700,6 +717,8 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
      "Take a plan out of a project; the plan itself is untouched and the answer says so"),
     (RPC_WORKFLOW_COMPLETE, complete_workflow_handler,
      "Mark a workflow completed and report the bound cards the last board read still shows unfinished"),
+    (RPC_RECORD_VERDICT, record_verdict_handler,
+     "Record a person's verdict on the end result: accepted, or changes needed with a note (confirmed click)"),
     (RPC_SETTINGS_SET, settings_set_handler,
      "Change or reset one orchestrator setting (confirmed click; validated against the declared spec;"
      " unreachable for an agent)"),

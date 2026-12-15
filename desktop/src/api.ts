@@ -212,7 +212,12 @@ export type EventRow = {
 
 export type EventCounts = { total: number; latest_cursor: number; by_type: Record<string, number> }
 
-export type PolicySummary = { mode: string; unattended: boolean | null; source: string | null }
+export type PolicySummary = { mode: string; unattended: boolean | null; source: string | null
+  /** The plan's enforced limits (1.0.0 R10); older backends send none. */
+  limits?: Record<string, number | null> }
+
+/** A limit a person may set on the page, with the bounds the server enforces (`policy.SETTABLE_LIMITS`). */
+export type SettableLimit = { key: string; min: number; max: number; default: number }
 
 export type WorkflowSummary = {
   workflow_id: string
@@ -906,7 +911,7 @@ export type Api = {
   revisions(workflowId: string): Promise<RevisionsPayload>
   templates(): Promise<TemplatesPayload>
   runs(workflowId: string): Promise<RunsPayload>
-  policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>
+  policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>>; settable?: SettableLimit[] }>
 }
 
 export function makeApi(ctx: PluginContext): Api {
@@ -935,7 +940,7 @@ export function makeApi(ctx: PluginContext): Api {
       call<ProjectsPayload>(ctx, '/projects', {
         include_archived: input.includeArchived ? '1' : '0',
       }),
-    policy: () => call<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>(ctx, '/policy'),
+    policy: () => call<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>>; settable?: SettableLimit[] }>(ctx, '/policy'),
     attention: (input = {}) =>
       call<AttentionPayload>(ctx, '/attention', {
         workflow_id: input.workflowId,

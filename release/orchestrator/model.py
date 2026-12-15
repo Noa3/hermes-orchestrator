@@ -92,13 +92,23 @@ class Node:
     max_automatic_retries: int = 0
     limits: dict[str, Any] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
+    # What a person reads about a step (1.0.0 R2). Optional, and written to the canonical JSON only when set, so a
+    # plan stored before these fields existed keeps its content hash — and the key Hermes sees for its cards.
+    phase: str | None = None              # the plan phase the step belongs to ("Research", "Implementation")
+    summary: str | None = None            # plain language: what this step is for
+    acceptance: tuple[str, ...] = ()      # checkable criteria; a worker's "done" is measured against these
+    expected_result: str | None = None    # the artefact or outcome the step should leave behind
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.acceptance, tuple):
+            object.__setattr__(self, "acceptance", tuple(self.acceptance or ()))
 
     @property
     def is_task(self) -> bool:
         return self.type in TASK_NODE_TYPES
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "id": self.id,
             "type": self.type,
             "title": self.title,
@@ -109,6 +119,15 @@ class Node:
             "limits": self.limits,
             "metadata": self.metadata,
         }
+        if self.phase:
+            out["phase"] = self.phase
+        if self.summary:
+            out["summary"] = self.summary
+        if self.acceptance:
+            out["acceptance"] = list(self.acceptance)
+        if self.expected_result:
+            out["expected_result"] = self.expected_result
+        return out
 
 
 @dataclass(frozen=True)

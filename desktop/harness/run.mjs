@@ -907,6 +907,41 @@ async function scenario(page, base, seeded) {
     return `changes needed (with a note) → accepted → completed; the report names the step, its bot and criteria; 2 verdicts in the history`
   })
 
+  await attempt('Autonomie: a person sets a limit; a wrong value keeps the button off; the rest of the limits stay', async () => {
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const plan = { nodes: [{ id: 'a', type: 'task', title: 'Limit me', assignee: 'runa' }, { id: 'end', type: 'terminal', title: 'Done' }],
+      edges: [{ source: 'a', target: 'end' }] }
+    const defined = await rpc('define_workflow', { key: 'limits-plan', title: 'Limits plan', graph: plan, confirmed: true })
+    const wid = defined.workflow_id
+    await rpc('policy_set', { workflow_id: wid, mode: 'manual', limits: { max_automatic_recoveries_per_workflow: 5 }, confirmed: true })
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await chooseWorkflow(wid)
+    await page.waitFor(`document.querySelector('[data-head-title]')?.textContent.includes('Limits plan')`, 10000)
+    await page.click(byText('button', 'Autonomie'))
+    await page.waitFor(`!!document.querySelector('[data-limits] input[data-limit="max_parallel_tasks"]')`, 10000)
+    const setField = (key, value) => page.js(`(() => { const el = document.querySelector('[data-limits] input[data-limit="${key}"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(String(value))});
+      el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await setField('max_parallel_tasks', 0)
+    await page.waitFor(hasText('Nur ganze Zahlen innerhalb der Grenzen'), 5000)
+    await setField('max_parallel_tasks', 2)
+    await page.waitFor(hasText('Außerdem ändert sich'), 5000)
+    await page.click(tickFor('/policy_set|senden/'))
+    await page.click(`[...document.querySelectorAll('button')].find((b) => /senden/.test(b.textContent) && /policy|manual|Manuell/i.test(b.textContent))`)
+    let limits = null
+    for (let i = 0; i < 40; i += 1) {
+      const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/status?workflow_id=${wid}`)).json()
+      limits = status.workflows[0].policy.limits
+      if (limits.max_parallel_tasks === 2) break
+      await new Promise((r) => setTimeout(r, 250))
+    }
+    if (limits.max_parallel_tasks !== 2 || limits.max_automatic_recoveries_per_workflow !== 5) throw new Error(`limits: ${JSON.stringify(limits)}`)
+    await page.shot('limits-de.png')
+    return `cards at once 2 (0 refused in the pane first), recoveries per plan still 5`
+  })
+
   await attempt('the project plan reads as phases: numbered, marked, counted, with the revision and a bar', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))

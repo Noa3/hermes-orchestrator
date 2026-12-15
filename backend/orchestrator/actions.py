@@ -2513,17 +2513,28 @@ def set_policy(*, origin: Origin, workflow_id: str, mode: str,
     if not decision.allowed or unmet:
         return _deny(origin, "policy.set", decision, workflow_id=workflow_id, unmet=unmet)
 
+    # Limits a person may set, checked before anything is written (1.0.0 R10); the rest of the plan's limits stay.
+    problems = policy_mod.check_settable(dict(limits or {}))
+    if problems:
+        return _result(origin, "policy.set", ok=False, workflow_id=workflow_id, decision=decision,
+                       reason="nothing changed: " + "; ".join(problems))
+
     def run(conn):
         before = store_mod.get_policy(conn, workflow_id)
+        # Merge, never replace: a change names only what it changes, and a mode change alone keeps the limits.
+        merged = {**json.loads(policy_mod.Limits.from_json(before.get("limits") or {}).to_json()), **dict(limits or {})}
         try:
-            updated = store_mod.set_policy(conn, workflow_id, mode=mode, limits=limits,
+            updated = store_mod.set_policy(conn, workflow_id, mode=mode, limits=merged,
                                            actor=origin.actor)
         except ValueError as exc:  # e.g. an unattended flag that contradicts the mode
             return {"ok": False, "reason": f"{type(exc).__name__}: {exc}"}
         events_mod.append_event(conn, source=origin.event_source, type="policy.set",
                                 source_ref=workflow_id, actor=origin.actor,
                                 payload={"before": before["mode"], "after": updated["mode"],
-                                         "limits": updated["limits"], "workflow_id": workflow_id})
+                                         "limits": updated["limits"],
+                                         "limits_before": json.loads(policy_mod.Limits.from_json(
+                                             before.get("limits") or {}).to_json()),
+                                         "workflow_id": workflow_id})
         return {"before": before["mode"], "after": updated["mode"], "limits": updated["limits"],
                 "unattended": updated["unattended"]}
 

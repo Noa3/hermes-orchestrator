@@ -1,6 +1,6 @@
 /** The node inspector and its controls: policy, pause, complete, create, hand off, assign.
  *  Split out of index.tsx unchanged (see the module map in index.tsx). */
-import { Button, host, SegmentedControl } from '@hermes/plugin-sdk'
+import { Button, host, Input, SegmentedControl } from '@hermes/plugin-sdk'
 import { useEffect, useMemo, useState } from 'react'
 import { type JSX } from 'react/jsx-runtime'
 import { type Translate } from '../i18n'
@@ -174,14 +174,20 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
   const [ack, setAck] = useState(false)
   const current = workflow?.policy.mode ?? null
   const [mode, setMode] = useState<string>(current ?? 'manual')
+  // The limits a person may set (1.0.0 R10), with their bounds as the server enforces them (`GET /policy` → settable).
+  const [table] = useResource(() => api.policy(), [])
+  const settable = table.data?.settable ?? []
+  const stored = workflow?.policy.limits ?? {}
+  const [edits, setEdits] = useState<Record<string, string>>({})
 
   // A different workflow, or a re-read that moved the mode, invalidates both the tick and the outcome:
   // an acknowledgement belongs to one target, and an outcome to the state it described.
   useEffect(() => {
     setAck(false)
     setMode(current ?? 'manual')
+    setEdits({})
     mutation.reset()
-  }, [workflow?.workflow_id, current])
+  }, [workflow?.workflow_id, current, JSON.stringify(stored)])
 
   if (workflow === null) {
     return (
@@ -190,7 +196,18 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
   }
 
   const busy = mutation.outcome.phase === 'running'
-  const unchanged = current !== null && mode === current
+  // What changes: only the limits whose field differs from the stored value, as whole numbers within bounds.
+  const changed: Record<string, number> = {}
+  const invalid: string[] = []
+  for (const spec of settable) {
+    const raw = edits[spec.key]
+    if (raw === undefined || raw.trim() === String(stored[spec.key] ?? spec.default)) continue
+    const value = Number(raw)
+    if (!/^\d+$/.test(raw.trim()) || value < spec.min || value > spec.max) invalid.push(spec.key)
+    else changed[spec.key] = value
+  }
+  const unchanged = current !== null && mode === current && Object.keys(changed).length === 0
+  const limitText = Object.entries(changed).map(([k, v]) => `${t(`limit.${k}.label`)} ${String(stored[k] ?? '—')} → ${v}`).join(', ')
 
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
@@ -212,6 +229,25 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
           ))}
         </select>
       </span>
+      {settable.length > 0 && (
+        <div data-limits style={{ display: 'grid', gridTemplateColumns: 'minmax(12rem, auto) 6rem', gap: '0.3rem 0.6rem',
+          alignItems: 'center', marginTop: '0.3rem', maxWidth: 520 }}>
+          {settable.map((spec) => (
+            <label key={spec.key} style={{ display: 'contents' }}>
+              <span style={{ fontSize: 13 }} title={t(`limit.${spec.key}.hint`)}>{t(`limit.${spec.key}.label`)}</span>
+              <Input type="number" min={spec.min} max={spec.max} step={1} disabled={busy}
+                aria-label={t(`limit.${spec.key}.label`)} data-limit={spec.key}
+                aria-invalid={invalid.includes(spec.key) || undefined}
+                value={edits[spec.key] ?? String(stored[spec.key] ?? spec.default)}
+                onChange={(e: { target: { value: string } }) => {
+                  setEdits({ ...edits, [spec.key]: e.target.value })
+                  setAck(false)
+                  mutation.reset()
+                }} />
+            </label>
+          ))}
+        </div>
+      )}
       {mutation.outcome.phase === 'settled' && (
         <div style={{ ...S.card, maxWidth: 620, marginBottom: 0 }}>
           <MutationOutcomeView outcome={mutation.outcome} onDismiss={mutation.reset} />
@@ -221,13 +257,15 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
         <ConfirmControl
           ack={ack}
           onAck={setAck}
-          disabled={unchanged ? t('policy.noChange') : null}
+          disabled={invalid.length > 0 ? t('policy.limitInvalid', { limits: invalid.map((k) => t(`limit.${k}.label`)).join(', ') })
+            : unchanged ? t('policy.noChange') : null}
           busy={busy}
           buttonLabel={t('policy.send', { mode })}
           onClick={() => {
             void mutation
               .run(
-                () => api.mutate.setPolicy({ workflowId: workflow.workflow_id, mode }),
+                () => api.mutate.setPolicy({ workflowId: workflow.workflow_id, mode,
+                  ...(Object.keys(changed).length > 0 ? { limits: changed } : {}) }),
                 `${VERB.setPolicy} for ${workflow.workflow_id}`,
               )
               // Re-read first, render second: the badge above must show what /status says now.
@@ -238,6 +276,7 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
           }}
         >
           {t('policy.ack', { plugin: PLUGIN_ID, from: current ?? 'unknown', to: mode })}
+          {limitText && <> {t('policy.ackLimits', { limits: limitText })}</>}
         </ConfirmControl>
       )}
     </span>

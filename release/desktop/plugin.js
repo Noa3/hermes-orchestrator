@@ -185,6 +185,35 @@ var ar = {
   "graph.selectWorkflow": "اختر سير عمل",
   // ── node inspector ──────────────────────────────────────────────────────────
   "inspector.title": "مفتش العقدة",
+  "step.attempt": "المحاولة {n}",
+  "step.assignment": "الإسناد",
+  "step.agent": "البوت: {agent}",
+  "step.ranAs": "جرت هذه المحاولة باسم {profile}",
+  "step.why": "لماذا هذا البوت؟",
+  "why.none": "لم تُسند هذه الخطوة إلى أحد بعد.",
+  "why.fromPlan": "تسمّي الخطة هذا البوت لهذه الخطوة.",
+  "why.chosenByPerson": "اختاره {who} للمراجعة {rev}.",
+  "why.chosenByAgent": "اختاره الوكيل {who} للمراجعة {rev}.",
+  "why.role": "دوره: {role}",
+  "why.noRole": "لا يوجد دور مكتوب له (الإعدادات ▸ وظيفة كل بوت).",
+  "why.allowed": "إنه ضمن القائمة المسموح بها.",
+  "why.notAllowed": "ليس ضمن القائمة المسموح بها ({list}): لن تُنشأ له بطاقة.",
+  "step.purpose": "الغرض من هذه الخطوة",
+  "step.result": "يجب أن يترك: {result}",
+  "step.activity": "النشاط المباشر",
+  "step.callNow": "{name} … (قيد التشغيل)",
+  "step.noLiveCalls": "لا يستدعي أي عامل أدوات الآن (آخر تشغيل: {status}).",
+  "step.noRunYet": "البطاقة موجودة؛ لم يتسلمها أي عامل بعد.",
+  "step.noCard": "لا توجد بطاقة بعد: لم تبدأ هذه الخطوة.",
+  "step.openLive": "فتح الجلسة المباشرة",
+  "step.openNoSession": "لا تذكر اللوحة جلسة عامل لهذه الخطوة بعد.",
+  "step.instruct": "إرسال تعليمات",
+  "step.instructHint": "كتابة تعليق على بطاقة هذه الخطوة؛ يقرأه عاملها",
+  "step.instructNoCard": "لا توجد بطاقة للكتابة عليها حتى تبدأ الخطوة.",
+  "step.instructPlaceholder": "ما الذي يجب أن يفعله العامل أو يعرفه؟",
+  "step.instructEmpty": "اكتب التعليمات أولًا.",
+  "step.instructAck": "أفهم أن هذا يضيف نصي كتعليق إلى البطاقة {task}، حيث يقرأه {agent} في دوره التالي؛ ولا يوقف الخطوة أو يعيد تشغيلها.",
+  "step.details": "التفاصيل التقنية",
   "inspector.noNode": "لم تُحدَّد أي عقدة. انقر عقدة في المخطط لترى ما تفعله.",
   "inspector.assignee": "المُسنَد إليه",
   "inspector.status": "الحالة",
@@ -242,6 +271,14 @@ var ar = {
   "policy.mode.assisted": "بمساعدة — تصرّف ثم أبلغ لأتمكن من الاعتراض",
   "policy.mode.autonomous": "مستقل — تصرّف ضمن الحدود أعلاه",
   "policy.mode.unattended": "دون مراقبة — المستشار المجدول فقط، بلا تعديلات",
+  "policy.mode.short.manual": "يدوي",
+  "policy.mode.short.assisted": "مُساعَد",
+  "policy.mode.short.autonomous": "مستقل",
+  "policy.mode.short.unattended": "دون إشراف",
+  "head.mode": "الوضع: {mode}",
+  "head.attention": "{count} تحتاج إلى انتباه",
+  "head.attentionOne": "1 يحتاج إلى انتباه",
+  "head.attentionHint": "فتح «يحتاج إلى انتباه» لهذه الخطة",
   // ── create a workflow ───────────────────────────────────────────────────────
   "create.new": "سير عمل جديد",
   "create.cancel": "إلغاء",
@@ -353,6 +390,16 @@ var ar = {
   "row.tried": "ما جُرِّب",
   "row.options": "الخيارات",
   "row.recommendation": "التوصية",
+  "row.waiting": "بانتظاره",
+  "row.afterAnswer": "بعد إجابتك",
+  "value.noStepWaits": "لم تُذكر أي خطوة من الخطة",
+  "after.reply_resumes": "يصل ردك إلى العامل كتعليق على بطاقته؛ ويمكنه المتابعة",
+  "after.retry_or_change": "أعد محاولة الخطوة، أو غيّر الخطوة أو بوتها",
+  "after.unblock_or_change": "البطاقة تنتظر على اللوحة: ألغِ حظرها هناك أو غيّر الخطة",
+  "after.fix_plan": "لم يُشغَّل شيء: احفظ مراجعة مصححة للخطة",
+  "after.recreate": "أنشئ بطاقة الخطوة مجددًا أو استوردها من اللوحة",
+  "after.check_board": "راجع اللوحة، ثم وفّق الخطة",
+  "after.decide": "يقرر شخص؛ لا شيء يحدث تلقائيًا",
   "row.modeContext": "سياق الوضع",
   "row.created": "أُنشئ",
   "row.taskNow": "المهمة الآن",
@@ -479,6 +526,36 @@ var ar = {
   "graphCanvas.lease": "عقد الإيجار {lease}",
   "graphCanvas.type": "النوع {type}",
   "graphCanvas.state": "الحالة {state}",
+  "node.state.planned": "مخطط لها",
+  "node.state.ready": "جاهزة",
+  "node.state.running": "قيد التشغيل",
+  "node.state.blocked": "محظورة",
+  "node.state.review": "قيد المراجعة",
+  "node.state.done": "منجزة",
+  "node.state.failed": "فشلت",
+  "node.state.cancelled": "ملغاة",
+  "node.state.unknown": "غير معروف",
+  "node.state.not_started": "لم تبدأ",
+  "node.toolcall": "استدعاء أداة: {tool}",
+  "node.blocked.needs_input": "بانتظار إجابة",
+  "node.blocked.dependency": "بانتظار خطوة أخرى",
+  "node.blocked.capability": "يحتاج إلى بوت أو أداة أخرى",
+  "node.blocked.transient": "متوقفة بسبب مشكلة عابرة",
+  "node.blocked.stopped": "توقفت بعد محاولات فاشلة",
+  "node.blocked.failed": "تخلى Hermes بعد الإخفاقات",
+  "node.blocked.other": "محظورة",
+  "lifecycle.draft": "مسودة",
+  "lifecycle.validated": "تم التحقق",
+  "lifecycle.running": "قيد التشغيل",
+  "lifecycle.waiting": "في الانتظار",
+  "lifecycle.blocked": "محظور",
+  "lifecycle.paused": "متوقف مؤقتًا",
+  "lifecycle.reviewing": "بانتظار القبول",
+  "lifecycle.completed": "مكتمل",
+  "lifecycle.failed": "فشل",
+  "lifecycle.abandoned": "متروك",
+  "canvas.root.subtitle": "التخطيط والتنسيق · {state}",
+  "canvas.root.unknown": "المنسق",
   "graphCanvas.selected": "محدَّدة",
   "studio.readyToComplete": "كل مهمة منجزة، كما تُبلغ اللوحة. «إكمال» يُغلق سير العمل — لا شيء يُغلقه من تلقاء نفسه.",
   "studio.resizeLeft": "غيّر حجم عمود المفتش — اسحب أو ← →؛ النقر المزدوج أو Enter يعيد الضبط",
@@ -585,6 +662,32 @@ var ar = {
   "complete.status": "الحالة (أُعيدت قراءتها): {status}",
   "complete.alreadyDone": "سير العمل هذا يُقرأ مكتملًا بالفعل",
   "complete.send": "إرسال workflow_complete",
+  "verdict.title": "هل النتيجة صحيحة؟",
+  "verdict.none": "لا يوجد حكم بعد. لا يُعد أي شيء هنا الخطة مفحوصة حتى يقول شخص ذلك.",
+  "verdict.nowAccepted": "قبله {who} للمراجعة {rev} ({at}).",
+  "verdict.nowChanges": "يلزم إجراء تغييرات، قال {who} عن المراجعة {rev} ({at}): {note}",
+  "verdict.accept": "قبول",
+  "verdict.changes": "يلزم تغييرات",
+  "verdict.note": "ما يجب تغييره",
+  "verdict.notePlaceholder": "ما الناقص أو الخاطئ في النتيجة؟",
+  "verdict.needNote": "قل أولًا ما الذي يجب تغييره.",
+  "verdict.ackAccept": "أفهم أن هذا يسجل، كتصريح مني، أن نتيجة هذه المراجعة صحيحة. ولا يجري أي فحص بنفسه.",
+  "verdict.ackChanges": "أفهم أن هذا يسجل، كتصريح مني، أن النتيجة تحتاج إلى التغييرات التي كتبتها. ولا يُعاد تشغيل أي شيء.",
+  "report.title": "التقرير الختامي",
+  "report.goal": "الهدف: {goal}",
+  "report.done": "{done}/{total} خطوات منجزة",
+  "report.recoveries": "عمليات الاسترداد: {count}",
+  "report.open": "عناصر مفتوحة: {count}",
+  "report.noVerdict": "لا حكم بعد",
+  "report.accepted": "قبله شخص",
+  "report.changes": "يلزم تغييرات",
+  "report.step": "الخطوة",
+  "report.bot": "البوت",
+  "report.state": "الحالة",
+  "report.took": "المدة",
+  "report.card": "البطاقة",
+  "report.note": "ملاحظة الحكم: {note}",
+  "report.basis": "مبني على سجلات هذه الإضافة وقراءة واحدة للوحة؛ مخرجات العمال موجودة على بطاقاتهم.",
   "complete.ack": "أفهم أن هذا يضع علامة «مكتمل» على «{name}» في عمود الحالة الخاص بهذه الإضافة. تبقى Kanban مرجع الحقيقة عن العمل: كل بطاقة مرتبطة لا تزال آخر قراءة للوحة تُظهرها غير منتهية يُبلَّغ عنها كفجوة، لا تُخفى.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}: جارٍ القراءة…",
@@ -668,6 +771,27 @@ var ar = {
   "panel.plan.title": "خطة المشروع",
   "panel.plan.empty": "الخطة المحدَّدة ليس فيها عُقد مهام بعد.",
   "panel.plan.count": "{done} من {planned} منجزة",
+  "panel.plan.revision": "المراجعة {rev} · {done}/{total} خطوات منجزة",
+  "panel.plan.unphased": "خطوات أخرى",
+  "progress.title": "الجدول الزمني",
+  "progress.span": "منذ {from}",
+  "progress.noTimes": "لم يُشغَّل شيء بعد، لذا لا توجد أوقات. لا يُرسم أي توقع.",
+  "progress.open": "لا يزال قيد العمل — ينتهي الشريط الآن",
+  "progress.closed": "منتهٍ، كما سجّلته اللوحة",
+  "progress.now": "الآن",
+  "progress.next": "الإجراء التالي",
+  "progress.toAttention": "الرد",
+  "progress.toStep": "عرض",
+  "next.answer": "رُدّ: {problem} ({step})",
+  "next.accept": "اكتملت جميع الخطوات: افحص النتيجة واقبلها أو اطلب تغييرات.",
+  "next.paused": "الخطة متوقفة مؤقتًا: لن يبدأ شيء جديد حتى تستأنفها.",
+  "next.start": "يمكن البدء: {step} ({agent}) و{more} أخرى",
+  "next.running": "قيد التشغيل: {step} ({agent}) و{more} أخرى",
+  "next.startOne": "يمكن البدء: {step} ({agent})",
+  "next.runningOne": "قيد التشغيل: {step} ({agent})",
+  "next.nothing": "لا شيء يحتاج إليك الآن.",
+  "next.completed": "اكتملت الخطة.",
+  "next.abandoned": "تُركت الخطة.",
   "panel.order.title": "الترتيب",
   "panel.order.note": "الترتيب الذي تسمح به اعتماديات الخطة — وليس محورًا زمنيًا: لا يُبلغ Hermes عن أي أوقات تشغيل.",
   "panel.order.wave": "الموجة {n}",
@@ -947,6 +1071,35 @@ var de = {
   "graph.noWorkflow": "Noch kein Workflow — ohne Plan lässt sich kein Graph zeichnen.",
   "graph.selectWorkflow": "Workflow auswählen",
   "inspector.title": "Knoten-Inspektor",
+  "step.attempt": "Versuch {n}",
+  "step.assignment": "Zuweisung",
+  "step.agent": "Bot: {agent}",
+  "step.ranAs": "dieser Versuch lief als {profile}",
+  "step.why": "Warum dieser Bot?",
+  "why.none": "Dieser Schritt ist noch niemandem zugewiesen.",
+  "why.fromPlan": "Der Plan nennt diesen Bot für den Schritt.",
+  "why.chosenByPerson": "Von {who} für Revision {rev} gewählt.",
+  "why.chosenByAgent": "Vom Agenten {who} für Revision {rev} gewählt.",
+  "why.role": "Seine Rolle: {role}",
+  "why.noRole": "Für ihn ist keine Rolle hinterlegt (Einstellungen ▸ Wofür jeder Bot da ist).",
+  "why.allowed": "Er steht auf der Liste erlaubter Bots.",
+  "why.notAllowed": "Er steht nicht auf der Liste erlaubter Bots ({list}): Für ihn wird keine Karte angelegt.",
+  "step.purpose": "Wofür dieser Schritt da ist",
+  "step.result": "Soll hinterlassen: {result}",
+  "step.activity": "Live-Aktivität",
+  "step.callNow": "{name} … (läuft)",
+  "step.noLiveCalls": "Gerade ruft kein Worker Werkzeuge auf (letzter Lauf: {status}).",
+  "step.noRunYet": "Die Karte existiert; noch hat sie kein Worker übernommen.",
+  "step.noCard": "Noch keine Karte: Dieser Schritt wurde nicht gestartet.",
+  "step.openLive": "Live-Sitzung öffnen",
+  "step.openNoSession": "Das Board nennt für diesen Schritt noch keine Worker-Sitzung.",
+  "step.instruct": "Anweisung senden",
+  "step.instructHint": "Einen Kommentar auf die Karte dieses Schritts schreiben; sein Worker liest ihn",
+  "step.instructNoCard": "Bis der Schritt gestartet ist, gibt es keine Karte, auf die man schreiben kann.",
+  "step.instructPlaceholder": "Was soll der Worker tun oder wissen?",
+  "step.instructEmpty": "Zuerst die Anweisung schreiben.",
+  "step.instructAck": "Ich verstehe, dass dies meinen Text als Kommentar an Karte {task} hängt, wo {agent} ihn beim nächsten Durchgang liest; der Schritt wird dadurch weder angehalten noch neu gestartet.",
+  "step.details": "Technische Details",
   "inspector.noNode": "Kein Knoten ausgewählt. Im Graphen auf einen Knoten klicken.",
   "inspector.assignee": "Zugewiesen an",
   "inspector.status": "Status",
@@ -996,6 +1149,14 @@ var de = {
   "policy.mode.assisted": "Assisted — handeln und melden, damit ich vetoen kann",
   "policy.mode.autonomous": "Autonomous — innerhalb der obigen Grenzen handeln",
   "policy.mode.unattended": "Unattended — nur der geplante Advisor, keine Änderungen",
+  "policy.mode.short.manual": "Manuell",
+  "policy.mode.short.assisted": "Assistiert",
+  "policy.mode.short.autonomous": "Autonom",
+  "policy.mode.short.unattended": "Unbeaufsichtigt",
+  "head.mode": "Modus: {mode}",
+  "head.attention": "{count} brauchen Aufmerksamkeit",
+  "head.attentionOne": "1 braucht Aufmerksamkeit",
+  "head.attentionHint": "Needs Attention für diesen Plan öffnen",
   "create.new": "Neuer Workflow",
   "create.cancel": "Abbrechen",
   "create.key": "Schlüssel (eindeutig, um den Workflow wiederzufinden)",
@@ -1103,6 +1264,16 @@ var de = {
   "row.tried": "versucht",
   "row.options": "Optionen",
   "row.recommendation": "Empfehlung",
+  "row.waiting": "wartet darauf",
+  "row.afterAnswer": "nach deiner Antwort",
+  "value.noStepWaits": "kein Schritt des Plans ist genannt",
+  "after.reply_resumes": "deine Antwort geht als Kommentar auf seine Karte an den Worker; er kann weitermachen",
+  "after.retry_or_change": "den Schritt erneut versuchen oder Schritt bzw. Bot ändern",
+  "after.unblock_or_change": "die Karte wartet auf dem Board: dort entsperren oder den Plan ändern",
+  "after.fix_plan": "nichts lief: eine korrigierte Planrevision speichern",
+  "after.recreate": "die Karte des Schritts neu anlegen oder vom Board importieren",
+  "after.check_board": "das Board ansehen, dann den Plan abgleichen",
+  "after.decide": "eine Person entscheidet; nichts folgt von selbst",
   "row.modeContext": "Modus-Kontext",
   "row.created": "erstellt",
   "row.taskNow": "Aufgabe jetzt",
@@ -1229,6 +1400,36 @@ var de = {
   "graphCanvas.lease": "Lease {lease}",
   "graphCanvas.type": "Typ {type}",
   "graphCanvas.state": "Zustand {state}",
+  "node.state.planned": "geplant",
+  "node.state.ready": "bereit",
+  "node.state.running": "läuft",
+  "node.state.blocked": "blockiert",
+  "node.state.review": "im Review",
+  "node.state.done": "erledigt",
+  "node.state.failed": "fehlgeschlagen",
+  "node.state.cancelled": "abgebrochen",
+  "node.state.unknown": "unbekannt",
+  "node.state.not_started": "nicht begonnen",
+  "node.toolcall": "Tool-Aufruf: {tool}",
+  "node.blocked.needs_input": "wartet auf eine Antwort",
+  "node.blocked.dependency": "wartet auf einen anderen Schritt",
+  "node.blocked.capability": "braucht einen anderen Bot oder ein Werkzeug",
+  "node.blocked.transient": "durch ein vorübergehendes Problem angehalten",
+  "node.blocked.stopped": "nach Fehlversuchen angehalten",
+  "node.blocked.failed": "Hermes hat nach Fehlschlägen aufgegeben",
+  "node.blocked.other": "blockiert",
+  "lifecycle.draft": "Entwurf",
+  "lifecycle.validated": "geprüft",
+  "lifecycle.running": "läuft",
+  "lifecycle.waiting": "wartet",
+  "lifecycle.blocked": "blockiert",
+  "lifecycle.paused": "pausiert",
+  "lifecycle.reviewing": "wartet auf Abnahme",
+  "lifecycle.completed": "abgeschlossen",
+  "lifecycle.failed": "fehlgeschlagen",
+  "lifecycle.abandoned": "aufgegeben",
+  "canvas.root.subtitle": "Planung & Orchestrierung · {state}",
+  "canvas.root.unknown": "Orchestrator",
   "graphCanvas.selected": "ausgewählt",
   "studio.readyToComplete": "Alle Aufgaben sind laut Board erledigt. „Abschließen“ schließt den Workflow — das passiert nicht von selbst.",
   "studio.resizeLeft": "Breite der Inspektor-Spalte — ziehen oder ← →; Doppelklick oder Enter setzt zurück",
@@ -1334,6 +1535,32 @@ var de = {
   "complete.status": "Status (neu gelesen): {status}",
   "complete.alreadyDone": 'dieser Workflow liest bereits „completed"',
   "complete.send": "workflow_complete senden",
+  "verdict.title": "Ist das Ergebnis richtig?",
+  "verdict.none": "Noch kein Urteil. Hier gilt der Plan erst als geprüft, wenn eine Person das sagt.",
+  "verdict.nowAccepted": "Von {who} für Revision {rev} abgenommen ({at}).",
+  "verdict.nowChanges": "Änderungen nötig, sagte {who} zu Revision {rev} ({at}): {note}",
+  "verdict.accept": "Abnehmen",
+  "verdict.changes": "Änderungen nötig",
+  "verdict.note": "Was sich ändern muss",
+  "verdict.notePlaceholder": "Was fehlt oder stimmt nicht am Ergebnis?",
+  "verdict.needNote": "Zuerst sagen, was sich ändern muss.",
+  "verdict.ackAccept": "Ich verstehe, dass dies als meine Aussage festhält, dass das Ergebnis dieser Revision stimmt. Es führt selbst keine Prüfung aus.",
+  "verdict.ackChanges": "Ich verstehe, dass dies als meine Aussage festhält, dass das Ergebnis die beschriebenen Änderungen braucht. Dadurch wird nichts neu gestartet.",
+  "report.title": "Abschlussbericht",
+  "report.goal": "Ziel: {goal}",
+  "report.done": "{done}/{total} Schritte erledigt",
+  "report.recoveries": "Wiederherstellungen: {count}",
+  "report.open": "offene Einträge: {count}",
+  "report.noVerdict": "noch kein Urteil",
+  "report.accepted": "von einer Person abgenommen",
+  "report.changes": "Änderungen nötig",
+  "report.step": "Schritt",
+  "report.bot": "Bot",
+  "report.state": "Zustand",
+  "report.took": "Dauer",
+  "report.card": "Karte",
+  "report.note": "Notiz zum Urteil: {note}",
+  "report.basis": "Aus den Aufzeichnungen dieses Plugins und einem Board-Lesevorgang erstellt; die Ergebnisse der Worker stehen auf ihren Karten.",
   "complete.ack": 'Ich verstehe, dass dies „{name}" in der Statusspalte dieses Plugins als abgeschlossen markiert. Kanban bleibt die Wahrheit über die Arbeit: jede gebundene Karte, die der letzte Board-Lesestand als unfertig zeigt, wird als Lücke gemeldet und nicht versteckt.',
   "read.reading": "{label}: wird gelesen…",
   "read.failed": "{label}: Lesen fehlgeschlagen — {error}",
@@ -1415,6 +1642,27 @@ var de = {
   "panel.plan.title": "Projektplan",
   "panel.plan.empty": "Der gewählte Plan hat noch keine Aufgabenknoten.",
   "panel.plan.count": "{done} von {planned} erledigt",
+  "panel.plan.revision": "Revision {rev} · {done}/{total} Schritte erledigt",
+  "panel.plan.unphased": "Weitere Schritte",
+  "progress.title": "Zeitleiste",
+  "progress.span": "seit {from}",
+  "progress.noTimes": "Noch lief nichts, also gibt es keine Zeiten. Eine Prognose wird nicht gezeichnet.",
+  "progress.open": "noch in Arbeit — der Balken endet jetzt",
+  "progress.closed": "fertig, wie das Board es festhielt",
+  "progress.now": "jetzt",
+  "progress.next": "Nächste Aktion",
+  "progress.toAttention": "Antworten",
+  "progress.toStep": "Zeigen",
+  "next.answer": "Antworten: {problem} ({step})",
+  "next.accept": "Alle Schritte sind erledigt: Ergebnis prüfen und abnehmen oder Änderungen verlangen.",
+  "next.paused": "Der Plan ist pausiert: Nichts Neues startet, bis du ihn fortsetzt.",
+  "next.start": "Kann starten: {step} ({agent}) und {more} weitere",
+  "next.running": "Läuft: {step} ({agent}) und {more} weitere",
+  "next.startOne": "Kann starten: {step} ({agent})",
+  "next.runningOne": "Läuft: {step} ({agent})",
+  "next.nothing": "Gerade braucht nichts deine Aufmerksamkeit.",
+  "next.completed": "Der Plan ist abgeschlossen.",
+  "next.abandoned": "Der Plan wurde aufgegeben.",
   "panel.order.title": "Reihenfolge",
   "panel.order.note": "Die Reihenfolge, die die Abhängigkeiten des Plans erlauben — keine Zeitachse: Hermes meldet keine Laufzeiten.",
   "panel.order.wave": "Welle {n}",
@@ -1698,6 +1946,35 @@ var en = {
   "graph.selectWorkflow": "Select a workflow",
   // ── node inspector ──────────────────────────────────────────────────────────
   "inspector.title": "Node inspector",
+  "step.attempt": "attempt {n}",
+  "step.assignment": "Assignment",
+  "step.agent": "Bot: {agent}",
+  "step.ranAs": "this attempt ran as {profile}",
+  "step.why": "Why this bot?",
+  "why.none": "Nobody has been given this step yet.",
+  "why.fromPlan": "The plan names this bot for the step.",
+  "why.chosenByPerson": "Chosen by {who} for revision {rev}.",
+  "why.chosenByAgent": "Chosen by the agent {who} for revision {rev}.",
+  "why.role": "Its role: {role}",
+  "why.noRole": "No role is written down for it (Settings ▸ What each bot is for).",
+  "why.allowed": "It is on the allowed list.",
+  "why.notAllowed": "It is not on the allowed list ({list}): no card is created for it.",
+  "step.purpose": "What this step is for",
+  "step.result": "Should leave behind: {result}",
+  "step.activity": "Live activity",
+  "step.callNow": "{name} … (running)",
+  "step.noLiveCalls": "No worker is calling tools right now (last run: {status}).",
+  "step.noRunYet": "The card exists; no worker has picked it up yet.",
+  "step.noCard": "No card yet: this step has not been started.",
+  "step.openLive": "Open live session",
+  "step.openNoSession": "The board names no worker session for this step yet.",
+  "step.instruct": "Send instruction",
+  "step.instructHint": "Write a comment on this step’s card; its worker reads it",
+  "step.instructNoCard": "There is no card to write to until the step is started.",
+  "step.instructPlaceholder": "What should the worker do or know?",
+  "step.instructEmpty": "Write the instruction first.",
+  "step.instructAck": "I understand that this adds my text as a comment to card {task}, where {agent} reads it on its next turn; it does not stop or restart the step.",
+  "step.details": "Technical details",
   "inspector.noNode": "No node selected. Click a node in the graph to see what it is doing.",
   "inspector.assignee": "Assignee",
   "inspector.status": "Status",
@@ -1755,6 +2032,14 @@ var en = {
   "policy.mode.assisted": "Assisted — act, then report so I can veto",
   "policy.mode.autonomous": "Autonomous — act within the limits above",
   "policy.mode.unattended": "Unattended — only the scheduled advisor, no edits",
+  "policy.mode.short.manual": "Manual",
+  "policy.mode.short.assisted": "Assisted",
+  "policy.mode.short.autonomous": "Autonomous",
+  "policy.mode.short.unattended": "Unattended",
+  "head.mode": "Mode: {mode}",
+  "head.attention": "{count} need attention",
+  "head.attentionOne": "1 needs attention",
+  "head.attentionHint": "Open Needs Attention for this plan",
   // ── create a workflow ───────────────────────────────────────────────────────
   "create.new": "New workflow",
   "create.cancel": "Cancel",
@@ -1866,6 +2151,16 @@ var en = {
   "row.tried": "tried",
   "row.options": "options",
   "row.recommendation": "recommendation",
+  "row.waiting": "waiting on it",
+  "row.afterAnswer": "after your answer",
+  "value.noStepWaits": "no step of the plan is named",
+  "after.reply_resumes": "your reply goes to the worker as a comment on its card; it can continue",
+  "after.retry_or_change": "try the step again, or change the step or its bot",
+  "after.unblock_or_change": "the card waits on the board: unblock it there, or change the plan",
+  "after.fix_plan": "nothing ran: store a corrected plan revision",
+  "after.recreate": "create the step’s card again, or import it from the board",
+  "after.check_board": "look at the board, then reconcile the plan",
+  "after.decide": "a person decides; nothing follows by itself",
   "row.modeContext": "mode context",
   "row.created": "created",
   "row.taskNow": "task now",
@@ -1992,6 +2287,36 @@ var en = {
   "graphCanvas.lease": "lease {lease}",
   "graphCanvas.type": "type {type}",
   "graphCanvas.state": "state {state}",
+  "node.state.planned": "planned",
+  "node.state.ready": "ready",
+  "node.state.running": "running",
+  "node.state.blocked": "blocked",
+  "node.state.review": "in review",
+  "node.state.done": "done",
+  "node.state.failed": "failed",
+  "node.state.cancelled": "cancelled",
+  "node.state.unknown": "unknown",
+  "node.state.not_started": "not started",
+  "node.toolcall": "toolcall: {tool}",
+  "node.blocked.needs_input": "waiting for an answer",
+  "node.blocked.dependency": "waiting for another step",
+  "node.blocked.capability": "needs another bot or tool",
+  "node.blocked.transient": "held by a passing problem",
+  "node.blocked.stopped": "stopped after failed attempts",
+  "node.blocked.failed": "Hermes gave up after failures",
+  "node.blocked.other": "blocked",
+  "lifecycle.draft": "draft",
+  "lifecycle.validated": "validated",
+  "lifecycle.running": "running",
+  "lifecycle.waiting": "waiting",
+  "lifecycle.blocked": "blocked",
+  "lifecycle.paused": "paused",
+  "lifecycle.reviewing": "awaiting acceptance",
+  "lifecycle.completed": "completed",
+  "lifecycle.failed": "failed",
+  "lifecycle.abandoned": "abandoned",
+  "canvas.root.subtitle": "Planning & orchestration · {state}",
+  "canvas.root.unknown": "orchestrator",
   "graphCanvas.selected": "selected",
   "studio.readyToComplete": "Every task is done, as the board reports it. Complete closes the workflow — nothing closes it on its own.",
   "studio.resizeLeft": "Resize the inspector column — drag or ← →; double-click or Enter resets",
@@ -2098,6 +2423,32 @@ var en = {
   "complete.status": "status (re-read): {status}",
   "complete.alreadyDone": "this workflow already reads completed",
   "complete.send": "Send workflow_complete",
+  "verdict.title": "Is the result right?",
+  "verdict.none": "No verdict yet. Nothing here counts the plan as checked until a person says so.",
+  "verdict.nowAccepted": "Accepted by {who} for revision {rev} ({at}).",
+  "verdict.nowChanges": "Changes needed, said {who} for revision {rev} ({at}): {note}",
+  "verdict.accept": "Accept",
+  "verdict.changes": "Changes needed",
+  "verdict.note": "What has to change",
+  "verdict.notePlaceholder": "What is missing or wrong in the result?",
+  "verdict.needNote": "Say what has to change first.",
+  "verdict.ackAccept": "I understand that this records, as my statement, that the result of this revision is right. It runs no check of its own.",
+  "verdict.ackChanges": "I understand that this records, as my statement, that the result needs the changes I wrote. Nothing is restarted by it.",
+  "report.title": "Closing report",
+  "report.goal": "Goal: {goal}",
+  "report.done": "{done}/{total} steps done",
+  "report.recoveries": "recoveries: {count}",
+  "report.open": "open items: {count}",
+  "report.noVerdict": "no verdict yet",
+  "report.accepted": "accepted by a person",
+  "report.changes": "changes needed",
+  "report.step": "Step",
+  "report.bot": "Bot",
+  "report.state": "State",
+  "report.took": "Took",
+  "report.card": "Card",
+  "report.note": "Verdict note: {note}",
+  "report.basis": "Built from this plugin’s records and one read of the board; the workers’ own output is on their cards.",
   "complete.ack": "I understand this marks “{name}” completed in this plugin’s own status column. Kanban stays the truth about the work: every bound card the last board read still shows unfinished is reported back as a gap, not hidden.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}: reading…",
@@ -2181,6 +2532,27 @@ var en = {
   "panel.plan.title": "Project plan",
   "panel.plan.empty": "The selected plan has no task nodes yet.",
   "panel.plan.count": "{done} of {planned} done",
+  "panel.plan.revision": "Revision {rev} · {done}/{total} steps done",
+  "panel.plan.unphased": "Other steps",
+  "progress.title": "Timeline",
+  "progress.span": "since {from}",
+  "progress.noTimes": "Nothing has run yet, so there are no times to show. No forecast is drawn.",
+  "progress.open": "still at work — the bar ends now",
+  "progress.closed": "finished, as the board recorded it",
+  "progress.now": "now",
+  "progress.next": "Next action",
+  "progress.toAttention": "Answer",
+  "progress.toStep": "Show",
+  "next.answer": "Answer: {problem} ({step})",
+  "next.accept": "All steps are done: check the result and accept it, or ask for changes.",
+  "next.paused": "The plan is paused: nothing new starts until you resume it.",
+  "next.start": "Can start: {step} ({agent}) and {more} more",
+  "next.running": "Running: {step} ({agent}) and {more} more",
+  "next.startOne": "Can start: {step} ({agent})",
+  "next.runningOne": "Running: {step} ({agent})",
+  "next.nothing": "Nothing needs you right now.",
+  "next.completed": "The plan is completed.",
+  "next.abandoned": "The plan was abandoned.",
   "panel.order.title": "Order",
   "panel.order.note": "The order the plan's dependencies allow — not a time axis: Hermes reports no run times.",
   "panel.order.wave": "Wave {n}",
@@ -2465,6 +2837,35 @@ var es = {
   "graph.selectWorkflow": "Selecciona un flujo de trabajo",
   // ── node inspector ──────────────────────────────────────────────────────────
   "inspector.title": "Inspector de nodos",
+  "step.attempt": "intento {n}",
+  "step.assignment": "Asignación",
+  "step.agent": "Bot: {agent}",
+  "step.ranAs": "este intento se ejecutó como {profile}",
+  "step.why": "¿Por qué este bot?",
+  "why.none": "Este paso aún no se ha asignado a nadie.",
+  "why.fromPlan": "El plan nombra este bot para el paso.",
+  "why.chosenByPerson": "Elegido por {who} para la revisión {rev}.",
+  "why.chosenByAgent": "Elegido por el agente {who} para la revisión {rev}.",
+  "why.role": "Su función: {role}",
+  "why.noRole": "No tiene un rol escrito (Ajustes ▸ Para qué sirve cada bot).",
+  "why.allowed": "Está en la lista de permitidos.",
+  "why.notAllowed": "No está en la lista de permitidos ({list}): no se crea ninguna tarjeta para él.",
+  "step.purpose": "Para qué sirve este paso",
+  "step.result": "Debe dejar: {result}",
+  "step.activity": "Actividad en vivo",
+  "step.callNow": "{name} … (en curso)",
+  "step.noLiveCalls": "Ningún worker llama a herramientas ahora (última ejecución: {status}).",
+  "step.noRunYet": "La tarjeta existe; ningún worker la ha tomado aún.",
+  "step.noCard": "Aún no hay tarjeta: este paso no se ha iniciado.",
+  "step.openLive": "Abrir sesión en vivo",
+  "step.openNoSession": "El tablero aún no indica una sesión de worker para este paso.",
+  "step.instruct": "Enviar instrucción",
+  "step.instructHint": "Escribir un comentario en la tarjeta de este paso; su worker lo lee",
+  "step.instructNoCard": "No hay tarjeta donde escribir hasta que se inicie el paso.",
+  "step.instructPlaceholder": "¿Qué debe hacer o saber el worker?",
+  "step.instructEmpty": "Escribe primero la instrucción.",
+  "step.instructAck": "Entiendo que esto añade mi texto como comentario a la tarjeta {task}, donde {agent} lo lee en su próximo turno; no detiene ni reinicia el paso.",
+  "step.details": "Detalles técnicos",
   "inspector.noNode": "Ningún nodo seleccionado. Haz clic en un nodo del grafo para ver qué está haciendo.",
   "inspector.assignee": "Asignado",
   "inspector.status": "Estado",
@@ -2522,6 +2923,14 @@ var es = {
   "policy.mode.assisted": "Asistido — actuar y luego informar para que pueda vetar",
   "policy.mode.autonomous": "Autónomo — actuar dentro de los límites de arriba",
   "policy.mode.unattended": "Desatendido — solo el asesor programado, sin ediciones",
+  "policy.mode.short.manual": "Manual",
+  "policy.mode.short.assisted": "Asistido",
+  "policy.mode.short.autonomous": "Autónomo",
+  "policy.mode.short.unattended": "Desatendido",
+  "head.mode": "Modo: {mode}",
+  "head.attention": "{count} necesitan atención",
+  "head.attentionOne": "1 necesita atención",
+  "head.attentionHint": "Abrir Necesita atención de este plan",
   // ── create a workflow ───────────────────────────────────────────────────────
   "create.new": "Nuevo flujo de trabajo",
   "create.cancel": "Cancelar",
@@ -2633,6 +3042,16 @@ var es = {
   "row.tried": "intentado",
   "row.options": "opciones",
   "row.recommendation": "recomendación",
+  "row.waiting": "esperando",
+  "row.afterAnswer": "tras tu respuesta",
+  "value.noStepWaits": "no se nombra ningún paso del plan",
+  "after.reply_resumes": "tu respuesta llega al worker como comentario en su tarjeta; puede continuar",
+  "after.retry_or_change": "reintentar el paso, o cambiar el paso o su bot",
+  "after.unblock_or_change": "la tarjeta espera en el tablero: desbloquéala allí o cambia el plan",
+  "after.fix_plan": "no se ejecutó nada: guarda una revisión corregida del plan",
+  "after.recreate": "vuelve a crear la tarjeta del paso o impórtala del tablero",
+  "after.check_board": "revisa el tablero y luego concilia el plan",
+  "after.decide": "decide una persona; nada sigue por sí solo",
   "row.modeContext": "contexto del modo",
   "row.created": "creado",
   "row.taskNow": "tarea ahora",
@@ -2759,6 +3178,36 @@ var es = {
   "graphCanvas.lease": "reserva {lease}",
   "graphCanvas.type": "tipo {type}",
   "graphCanvas.state": "estado {state}",
+  "node.state.planned": "planificada",
+  "node.state.ready": "lista",
+  "node.state.running": "en curso",
+  "node.state.blocked": "bloqueada",
+  "node.state.review": "en revisión",
+  "node.state.done": "hecha",
+  "node.state.failed": "fallida",
+  "node.state.cancelled": "cancelada",
+  "node.state.unknown": "desconocido",
+  "node.state.not_started": "sin empezar",
+  "node.toolcall": "llamada a herramienta: {tool}",
+  "node.blocked.needs_input": "espera una respuesta",
+  "node.blocked.dependency": "espera otro paso",
+  "node.blocked.capability": "necesita otro bot o herramienta",
+  "node.blocked.transient": "detenida por un problema pasajero",
+  "node.blocked.stopped": "detenida tras intentos fallidos",
+  "node.blocked.failed": "Hermes se rindió tras los fallos",
+  "node.blocked.other": "bloqueada",
+  "lifecycle.draft": "borrador",
+  "lifecycle.validated": "validado",
+  "lifecycle.running": "en curso",
+  "lifecycle.waiting": "esperando",
+  "lifecycle.blocked": "bloqueado",
+  "lifecycle.paused": "en pausa",
+  "lifecycle.reviewing": "pendiente de aceptación",
+  "lifecycle.completed": "completado",
+  "lifecycle.failed": "fallido",
+  "lifecycle.abandoned": "abandonado",
+  "canvas.root.subtitle": "Planificación y orquestación · {state}",
+  "canvas.root.unknown": "orquestador",
   "graphCanvas.selected": "seleccionado",
   "studio.readyToComplete": "Todas las tareas están hechas, según informa el tablero. Finalizar cierra el flujo de trabajo — nada lo cierra por sí solo.",
   "studio.resizeLeft": "Redimensionar la columna del inspector — arrastra o ← →; doble clic o Intro restablece",
@@ -2865,6 +3314,32 @@ var es = {
   "complete.status": "estado (releído): {status}",
   "complete.alreadyDone": "este flujo de trabajo ya figura como completado",
   "complete.send": "Enviar workflow_complete",
+  "verdict.title": "¿Es correcto el resultado?",
+  "verdict.none": "Aún no hay veredicto. Nada aquí da el plan por revisado hasta que una persona lo diga.",
+  "verdict.nowAccepted": "Aceptado por {who} para la revisión {rev} ({at}).",
+  "verdict.nowChanges": "Se necesitan cambios, dijo {who} para la revisión {rev} ({at}): {note}",
+  "verdict.accept": "Aceptar",
+  "verdict.changes": "Se necesitan cambios",
+  "verdict.note": "Qué debe cambiar",
+  "verdict.notePlaceholder": "¿Qué falta o está mal en el resultado?",
+  "verdict.needNote": "Indica primero qué debe cambiar.",
+  "verdict.ackAccept": "Entiendo que esto registra, como afirmación mía, que el resultado de esta revisión es correcto. No ejecuta ninguna comprobación propia.",
+  "verdict.ackChanges": "Entiendo que esto registra, como afirmación mía, que el resultado necesita los cambios que escribí. No se reinicia nada.",
+  "report.title": "Informe de cierre",
+  "report.goal": "Objetivo: {goal}",
+  "report.done": "{done}/{total} pasos hechos",
+  "report.recoveries": "recuperaciones: {count}",
+  "report.open": "elementos abiertos: {count}",
+  "report.noVerdict": "aún sin veredicto",
+  "report.accepted": "aceptado por una persona",
+  "report.changes": "se necesitan cambios",
+  "report.step": "Paso",
+  "report.bot": "Bot",
+  "report.state": "Estado",
+  "report.took": "Duración",
+  "report.card": "Tarjeta",
+  "report.note": "Nota del veredicto: {note}",
+  "report.basis": "Hecho con los registros de este plugin y una lectura del tablero; el trabajo de los workers está en sus tarjetas.",
   "complete.ack": "Entiendo que esto marca “{name}” como completado en la propia columna de estado de este plugin. Kanban sigue siendo la verdad sobre el trabajo: cada tarjeta vinculada que la última lectura del tablero aún muestra sin terminar se informa como un hueco, no se oculta.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}: leyendo…",
@@ -2948,6 +3423,27 @@ var es = {
   "panel.plan.title": "Plan del proyecto",
   "panel.plan.empty": "El plan seleccionado aún no tiene nodos de tarea.",
   "panel.plan.count": "{done} de {planned} hechas",
+  "panel.plan.revision": "Revisión {rev} · {done}/{total} pasos hechos",
+  "panel.plan.unphased": "Otros pasos",
+  "progress.title": "Cronología",
+  "progress.span": "desde {from}",
+  "progress.noTimes": "Aún no se ha ejecutado nada, así que no hay tiempos. No se dibuja ningún pronóstico.",
+  "progress.open": "aún en curso — la barra termina ahora",
+  "progress.closed": "terminado, según el tablero",
+  "progress.now": "ahora",
+  "progress.next": "Siguiente acción",
+  "progress.toAttention": "Responder",
+  "progress.toStep": "Mostrar",
+  "next.answer": "Responder: {problem} ({step})",
+  "next.accept": "Todos los pasos están hechos: revisa el resultado y acéptalo, o pide cambios.",
+  "next.paused": "El plan está en pausa: nada nuevo empieza hasta que lo reanudes.",
+  "next.start": "Puede empezar: {step} ({agent}) y {more} más",
+  "next.running": "En curso: {step} ({agent}) y {more} más",
+  "next.startOne": "Puede empezar: {step} ({agent})",
+  "next.runningOne": "En curso: {step} ({agent})",
+  "next.nothing": "Ahora mismo no hay nada que requiera tu atención.",
+  "next.completed": "El plan está completado.",
+  "next.abandoned": "El plan fue abandonado.",
   "panel.order.title": "Orden",
   "panel.order.note": "El orden que permiten las dependencias del plan — no es un eje temporal: Hermes no informa tiempos de ejecución.",
   "panel.order.wave": "Oleada {n}",
@@ -3232,6 +3728,35 @@ var fr = {
   "graph.selectWorkflow": "Sélectionnez un workflow",
   // ── node inspector ──────────────────────────────────────────────────────────
   "inspector.title": "Inspecteur de nœud",
+  "step.attempt": "tentative {n}",
+  "step.assignment": "Attribution",
+  "step.agent": "Bot : {agent}",
+  "step.ranAs": "cette tentative a tourné en tant que {profile}",
+  "step.why": "Pourquoi ce bot ?",
+  "why.none": "Cette étape n’a encore été attribuée à personne.",
+  "why.fromPlan": "Le plan désigne ce bot pour l’étape.",
+  "why.chosenByPerson": "Choisi par {who} pour la révision {rev}.",
+  "why.chosenByAgent": "Choisi par l’agent {who} pour la révision {rev}.",
+  "why.role": "Son rôle : {role}",
+  "why.noRole": "Aucun rôle n’est noté pour lui (Paramètres ▸ Rôle de chaque bot).",
+  "why.allowed": "Il figure dans la liste autorisée.",
+  "why.notAllowed": "Il ne figure pas dans la liste autorisée ({list}) : aucune carte n’est créée pour lui.",
+  "step.purpose": "À quoi sert cette étape",
+  "step.result": "Doit laisser : {result}",
+  "step.activity": "Activité en direct",
+  "step.callNow": "{name} … (en cours)",
+  "step.noLiveCalls": "Aucun worker n’appelle d’outil en ce moment (dernière exécution : {status}).",
+  "step.noRunYet": "La carte existe ; aucun worker ne l’a encore prise.",
+  "step.noCard": "Pas encore de carte : cette étape n’a pas été lancée.",
+  "step.openLive": "Ouvrir la session en direct",
+  "step.openNoSession": "Le tableau n’indique encore aucune session de worker pour cette étape.",
+  "step.instruct": "Envoyer une instruction",
+  "step.instructHint": "Écrire un commentaire sur la carte de cette étape ; son worker le lit",
+  "step.instructNoCard": "Il n’y a pas de carte où écrire tant que l’étape n’est pas lancée.",
+  "step.instructPlaceholder": "Que doit faire ou savoir le worker ?",
+  "step.instructEmpty": "Écrivez d’abord l’instruction.",
+  "step.instructAck": "Je comprends que cela ajoute mon texte en commentaire à la carte {task}, où {agent} le lit à son prochain tour ; l’étape n’est ni arrêtée ni relancée.",
+  "step.details": "Détails techniques",
   "inspector.noNode": "Aucun nœud sélectionné. Cliquez sur un nœud du graphe pour voir ce qu’il fait.",
   "inspector.assignee": "Assigné",
   "inspector.status": "Statut",
@@ -3289,6 +3814,14 @@ var fr = {
   "policy.mode.assisted": "Assisté — agir, puis rendre compte pour que je puisse opposer un veto",
   "policy.mode.autonomous": "Autonome — agir dans les limites ci-dessus",
   "policy.mode.unattended": "Sans surveillance — uniquement le conseiller planifié, aucune modification",
+  "policy.mode.short.manual": "Manuel",
+  "policy.mode.short.assisted": "Assisté",
+  "policy.mode.short.autonomous": "Autonome",
+  "policy.mode.short.unattended": "Sans surveillance",
+  "head.mode": "Mode : {mode}",
+  "head.attention": "{count} à traiter",
+  "head.attentionOne": "1 à traiter",
+  "head.attentionHint": "Ouvrir À traiter pour ce plan",
   // ── create a workflow ───────────────────────────────────────────────────────
   "create.new": "Nouveau workflow",
   "create.cancel": "Annuler",
@@ -3400,6 +3933,16 @@ var fr = {
   "row.tried": "essayé",
   "row.options": "options",
   "row.recommendation": "recommandation",
+  "row.waiting": "en attente",
+  "row.afterAnswer": "après votre réponse",
+  "value.noStepWaits": "aucune étape du plan n’est nommée",
+  "after.reply_resumes": "votre réponse est envoyée au worker en commentaire sur sa carte ; il peut continuer",
+  "after.retry_or_change": "relancer l’étape, ou modifier l’étape ou son bot",
+  "after.unblock_or_change": "la carte attend sur le tableau : débloquez-la là-bas, ou modifiez le plan",
+  "after.fix_plan": "rien n’a tourné : enregistrez une révision corrigée du plan",
+  "after.recreate": "recréez la carte de l’étape, ou importez-la depuis le tableau",
+  "after.check_board": "consultez le tableau, puis réconciliez le plan",
+  "after.decide": "une personne décide ; rien ne suit de lui-même",
   "row.modeContext": "contexte du mode",
   "row.created": "créé",
   "row.taskNow": "tâche actuellement",
@@ -3526,6 +4069,36 @@ var fr = {
   "graphCanvas.lease": "bail {lease}",
   "graphCanvas.type": "type {type}",
   "graphCanvas.state": "état {state}",
+  "node.state.planned": "planifiée",
+  "node.state.ready": "prête",
+  "node.state.running": "en cours",
+  "node.state.blocked": "bloquée",
+  "node.state.review": "en revue",
+  "node.state.done": "terminée",
+  "node.state.failed": "échouée",
+  "node.state.cancelled": "annulée",
+  "node.state.unknown": "inconnu",
+  "node.state.not_started": "pas commencée",
+  "node.toolcall": "appel d’outil : {tool}",
+  "node.blocked.needs_input": "attend une réponse",
+  "node.blocked.dependency": "attend une autre étape",
+  "node.blocked.capability": "nécessite un autre bot ou outil",
+  "node.blocked.transient": "retenue par un problème passager",
+  "node.blocked.stopped": "arrêtée après des échecs",
+  "node.blocked.failed": "Hermes a abandonné après des échecs",
+  "node.blocked.other": "bloquée",
+  "lifecycle.draft": "brouillon",
+  "lifecycle.validated": "validé",
+  "lifecycle.running": "en cours",
+  "lifecycle.waiting": "en attente",
+  "lifecycle.blocked": "bloqué",
+  "lifecycle.paused": "en pause",
+  "lifecycle.reviewing": "en attente de validation",
+  "lifecycle.completed": "terminé",
+  "lifecycle.failed": "échoué",
+  "lifecycle.abandoned": "abandonné",
+  "canvas.root.subtitle": "Planification et orchestration · {state}",
+  "canvas.root.unknown": "orchestrateur",
   "graphCanvas.selected": "sélectionné",
   "studio.readyToComplete": "Toutes les tâches sont terminées, selon le tableau. Terminer clôt le workflow — rien ne le clôt de lui-même.",
   "studio.resizeLeft": "Redimensionner la colonne de l’inspecteur — glisser ou ← → ; double-clic ou Entrée pour réinitialiser",
@@ -3632,6 +4205,32 @@ var fr = {
   "complete.status": "statut (relu) : {status}",
   "complete.alreadyDone": "ce workflow est déjà indiqué comme terminé",
   "complete.send": "Envoyer workflow_complete",
+  "verdict.title": "Le résultat est-il bon ?",
+  "verdict.none": "Pas encore de verdict. Rien ici ne considère le plan comme vérifié tant qu’une personne ne l’a pas dit.",
+  "verdict.nowAccepted": "Validé par {who} pour la révision {rev} ({at}).",
+  "verdict.nowChanges": "Modifications nécessaires, selon {who} pour la révision {rev} ({at}) : {note}",
+  "verdict.accept": "Valider",
+  "verdict.changes": "Modifications nécessaires",
+  "verdict.note": "Ce qui doit changer",
+  "verdict.notePlaceholder": "Qu’est-ce qui manque ou ne va pas dans le résultat ?",
+  "verdict.needNote": "Indiquez d’abord ce qui doit changer.",
+  "verdict.ackAccept": "Je comprends que cela enregistre, comme ma déclaration, que le résultat de cette révision est correct. Aucune vérification propre n’est effectuée.",
+  "verdict.ackChanges": "Je comprends que cela enregistre, comme ma déclaration, que le résultat nécessite les modifications indiquées. Rien n’est relancé.",
+  "report.title": "Rapport de clôture",
+  "report.goal": "Objectif : {goal}",
+  "report.done": "{done}/{total} étapes terminées",
+  "report.recoveries": "récupérations : {count}",
+  "report.open": "éléments ouverts : {count}",
+  "report.noVerdict": "pas encore de verdict",
+  "report.accepted": "validé par une personne",
+  "report.changes": "modifications nécessaires",
+  "report.step": "Étape",
+  "report.bot": "Bot",
+  "report.state": "État",
+  "report.took": "Durée",
+  "report.card": "Carte",
+  "report.note": "Note du verdict : {note}",
+  "report.basis": "Établi à partir des enregistrements du plugin et d’une lecture du tableau ; le travail des workers se trouve sur leurs cartes.",
   "complete.ack": "Je comprends que cela marque « {name} » comme terminé dans la propre colonne de statut de ce plugin. Kanban reste la référence sur le travail : chaque carte liée que la dernière lecture du tableau montre encore inachevée est signalée comme lacune, pas masquée.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label} : lecture…",
@@ -3715,6 +4314,27 @@ var fr = {
   "panel.plan.title": "Plan du projet",
   "panel.plan.empty": "Le plan sélectionné n’a pas encore de nœud de tâche.",
   "panel.plan.count": "{done} sur {planned} terminées",
+  "panel.plan.revision": "Révision {rev} · {done}/{total} étapes terminées",
+  "panel.plan.unphased": "Autres étapes",
+  "progress.title": "Chronologie",
+  "progress.span": "depuis {from}",
+  "progress.noTimes": "Rien n’a encore tourné : aucun temps à afficher. Aucune prévision n’est tracée.",
+  "progress.open": "encore en cours — la barre s’arrête maintenant",
+  "progress.closed": "terminé, selon le tableau",
+  "progress.now": "maintenant",
+  "progress.next": "Prochaine action",
+  "progress.toAttention": "Répondre",
+  "progress.toStep": "Afficher",
+  "next.answer": "Répondre : {problem} ({step})",
+  "next.accept": "Toutes les étapes sont terminées : vérifiez le résultat et validez-le, ou demandez des modifications.",
+  "next.paused": "Le plan est en pause : rien de nouveau ne démarre tant que vous ne le reprenez pas.",
+  "next.start": "Peut démarrer : {step} ({agent}) et {more} autre(s)",
+  "next.running": "En cours : {step} ({agent}) et {more} autre(s)",
+  "next.startOne": "Peut démarrer : {step} ({agent})",
+  "next.runningOne": "En cours : {step} ({agent})",
+  "next.nothing": "Rien ne nécessite votre attention pour le moment.",
+  "next.completed": "Le plan est terminé.",
+  "next.abandoned": "Le plan a été abandonné.",
   "panel.order.title": "Ordre",
   "panel.order.note": "L’ordre que permettent les dépendances du plan — pas un axe temporel : Hermes ne signale aucune durée d’exécution.",
   "panel.order.wave": "Vague {n}",
@@ -3999,6 +4619,35 @@ var ja = {
   "graph.selectWorkflow": "ワークフローを選択",
   // ── node inspector ──────────────────────────────────────────────────────────
   "inspector.title": "ノードインスペクター",
+  "step.attempt": "{n} 回目",
+  "step.assignment": "割り当て",
+  "step.agent": "ボット：{agent}",
+  "step.ranAs": "この試行は {profile} として実行",
+  "step.why": "なぜこのボット？",
+  "why.none": "このステップはまだ誰にも割り当てられていません。",
+  "why.fromPlan": "プランがこのステップにこのボットを指定しています。",
+  "why.chosenByPerson": "{who} がリビジョン {rev} 用に選択。",
+  "why.chosenByAgent": "エージェント {who} がリビジョン {rev} 用に選択。",
+  "why.role": "役割：{role}",
+  "why.noRole": "役割が記録されていません（設定 ▸ 各ボットの役割）。",
+  "why.allowed": "許可リストに含まれています。",
+  "why.notAllowed": "許可リストにありません（{list}）：カードは作成されません。",
+  "step.purpose": "このステップの目的",
+  "step.result": "残すべき成果：{result}",
+  "step.activity": "ライブアクティビティ",
+  "step.callNow": "{name} …（実行中）",
+  "step.noLiveCalls": "現在ツールを呼び出しているワーカーはいません（最終実行：{status}）。",
+  "step.noRunYet": "カードはありますが、まだどのワーカーも着手していません。",
+  "step.noCard": "カードはまだありません：このステップは未開始です。",
+  "step.openLive": "ライブセッションを開く",
+  "step.openNoSession": "ボードにはまだこのステップのワーカーセッションがありません。",
+  "step.instruct": "指示を送る",
+  "step.instructHint": "このステップのカードにコメントを書きます。ワーカーが読みます",
+  "step.instructNoCard": "ステップが開始されるまで書き込むカードはありません。",
+  "step.instructPlaceholder": "ワーカーに何をしてほしいか、何を伝えるか",
+  "step.instructEmpty": "先に指示を書いてください。",
+  "step.instructAck": "これによりテキストがカード {task} にコメントとして追加され、{agent} が次のターンで読むことを理解しました。ステップは停止も再開もされません。",
+  "step.details": "技術的な詳細",
   "inspector.noNode": "ノードが選択されていません。グラフ内のノードをクリックすると、その動作が表示されます。",
   "inspector.assignee": "担当者",
   "inspector.status": "ステータス",
@@ -4056,6 +4705,14 @@ var ja = {
   "policy.mode.assisted": "支援 — 実行後に報告し、私が拒否できる",
   "policy.mode.autonomous": "自律 — 上記の制限内で実行",
   "policy.mode.unattended": "無人 — 定期アドバイザーのみ、編集なし",
+  "policy.mode.short.manual": "手動",
+  "policy.mode.short.assisted": "アシスト",
+  "policy.mode.short.autonomous": "自律",
+  "policy.mode.short.unattended": "無人",
+  "head.mode": "モード：{mode}",
+  "head.attention": "要対応 {count} 件",
+  "head.attentionOne": "要対応 1 件",
+  "head.attentionHint": "このプランの「要対応」を開く",
   // ── create a workflow ───────────────────────────────────────────────────────
   "create.new": "新しいワークフロー",
   "create.cancel": "キャンセル",
@@ -4167,6 +4824,16 @@ var ja = {
   "row.tried": "試したこと",
   "row.options": "選択肢",
   "row.recommendation": "推奨",
+  "row.waiting": "待機中のステップ",
+  "row.afterAnswer": "回答後",
+  "value.noStepWaits": "プランのステップは指定されていません",
+  "after.reply_resumes": "回答はカードへのコメントとしてワーカーに届き、作業を続けられます",
+  "after.retry_or_change": "ステップを再試行するか、ステップまたはボットを変更",
+  "after.unblock_or_change": "カードはボードで待機中：そこでブロックを解除するか、プランを変更",
+  "after.fix_plan": "何も実行されていません：修正したプランのリビジョンを保存",
+  "after.recreate": "ステップのカードを再作成するか、ボードからインポート",
+  "after.check_board": "ボードを確認してからプランを照合",
+  "after.decide": "人が判断します。自動では何も起こりません",
   "row.modeContext": "モードの状況",
   "row.created": "作成",
   "row.taskNow": "現在のタスク",
@@ -4293,6 +4960,36 @@ var ja = {
   "graphCanvas.lease": "リース {lease}",
   "graphCanvas.type": "種類 {type}",
   "graphCanvas.state": "状態 {state}",
+  "node.state.planned": "計画済み",
+  "node.state.ready": "準備完了",
+  "node.state.running": "実行中",
+  "node.state.blocked": "ブロック中",
+  "node.state.review": "レビュー中",
+  "node.state.done": "完了",
+  "node.state.failed": "失敗",
+  "node.state.cancelled": "取り消し",
+  "node.state.unknown": "不明",
+  "node.state.not_started": "未開始",
+  "node.toolcall": "ツール呼び出し：{tool}",
+  "node.blocked.needs_input": "回答待ち",
+  "node.blocked.dependency": "別のステップ待ち",
+  "node.blocked.capability": "別のボットかツールが必要",
+  "node.blocked.transient": "一時的な問題で停止中",
+  "node.blocked.stopped": "失敗後に停止",
+  "node.blocked.failed": "Hermes は失敗後に断念",
+  "node.blocked.other": "ブロック中",
+  "lifecycle.draft": "下書き",
+  "lifecycle.validated": "検証済み",
+  "lifecycle.running": "実行中",
+  "lifecycle.waiting": "待機中",
+  "lifecycle.blocked": "ブロック中",
+  "lifecycle.paused": "一時停止中",
+  "lifecycle.reviewing": "承認待ち",
+  "lifecycle.completed": "完了",
+  "lifecycle.failed": "失敗",
+  "lifecycle.abandoned": "中止",
+  "canvas.root.subtitle": "計画とオーケストレーション · {state}",
+  "canvas.root.unknown": "オーケストレーター",
   "graphCanvas.selected": "選択中",
   "studio.readyToComplete": "ボードの報告では、すべてのタスクが完了しています。「完了」でワークフローを閉じます — 自動的に閉じることはありません。",
   "studio.resizeLeft": "インスペクター列のサイズを変更 — ドラッグまたは ← →。ダブルクリックまたは Enter でリセット",
@@ -4399,6 +5096,32 @@ var ja = {
   "complete.status": "ステータス（再読み取り）：{status}",
   "complete.alreadyDone": "このワークフローは既に completed です",
   "complete.send": "workflow_complete を送信",
+  "verdict.title": "結果は正しいですか？",
+  "verdict.none": "まだ判定はありません。人が判断するまで、ここではプランを確認済みとはみなしません。",
+  "verdict.nowAccepted": "{who} がリビジョン {rev} を承認（{at}）。",
+  "verdict.nowChanges": "変更が必要と {who} がリビジョン {rev} について判断（{at}）：{note}",
+  "verdict.accept": "承認",
+  "verdict.changes": "変更が必要",
+  "verdict.note": "変更すべき点",
+  "verdict.notePlaceholder": "結果に何が足りない、または誤っていますか？",
+  "verdict.needNote": "先に変更すべき点を書いてください。",
+  "verdict.ackAccept": "これは、このリビジョンの結果が正しいという私の判断として記録されることを理解しました。独自のチェックは行いません。",
+  "verdict.ackChanges": "これは、結果に私が書いた変更が必要だという私の判断として記録されることを理解しました。何も再開されません。",
+  "report.title": "完了レポート",
+  "report.goal": "目標：{goal}",
+  "report.done": "{done}/{total} ステップ完了",
+  "report.recoveries": "復旧：{count}",
+  "report.open": "未解決の項目：{count}",
+  "report.noVerdict": "判定なし",
+  "report.accepted": "人が承認",
+  "report.changes": "変更が必要",
+  "report.step": "ステップ",
+  "report.bot": "ボット",
+  "report.state": "状態",
+  "report.took": "所要時間",
+  "report.card": "カード",
+  "report.note": "判定メモ：{note}",
+  "report.basis": "このプラグインの記録とボードの 1 回の読み取りから作成。ワーカーの成果は各カードにあります。",
   "complete.ack": "これにより「{name}」がこのプラグイン自身のステータス列で完了とマークされることを理解しました。作業についての真実は引き続き Kanban です：直近のボード読み取りでまだ未完了と表示されている紐付いたカードはすべて、隠されずにギャップとして報告されます。",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}：読み取り中…",
@@ -4482,6 +5205,27 @@ var ja = {
   "panel.plan.title": "プロジェクトプラン",
   "panel.plan.empty": "選択したプランにはまだタスクノードがありません。",
   "panel.plan.count": "{planned} 件中 {done} 件完了",
+  "panel.plan.revision": "リビジョン {rev} · {done}/{total} ステップ完了",
+  "panel.plan.unphased": "その他のステップ",
+  "progress.title": "タイムライン",
+  "progress.span": "{from} から",
+  "progress.noTimes": "まだ何も実行されていないため、表示する時間はありません。予測は描きません。",
+  "progress.open": "作業中 — バーは現在で終わります",
+  "progress.closed": "ボードの記録どおり完了",
+  "progress.now": "現在",
+  "progress.next": "次のアクション",
+  "progress.toAttention": "回答する",
+  "progress.toStep": "表示",
+  "next.answer": "回答：{problem}（{step}）",
+  "next.accept": "すべてのステップが完了しました：結果を確認して承認するか、変更を依頼してください。",
+  "next.paused": "プランは一時停止中です：再開するまで新しい作業は始まりません。",
+  "next.start": "開始可能：{step}（{agent}）ほか {more} 件",
+  "next.running": "実行中：{step}（{agent}）ほか {more} 件",
+  "next.startOne": "開始可能：{step}（{agent}）",
+  "next.runningOne": "実行中：{step}（{agent}）",
+  "next.nothing": "今は対応が必要なものはありません。",
+  "next.completed": "プランは完了しました。",
+  "next.abandoned": "プランは中止されました。",
   "panel.order.title": "順序",
   "panel.order.note": "プランの依存関係が許す順序です — 時間軸ではありません：Hermes は実行時間を報告しません。",
   "panel.order.wave": "ウェーブ {n}",
@@ -4766,6 +5510,35 @@ var ru = {
   "graph.selectWorkflow": "Выберите рабочий процесс",
   // ── node inspector ──────────────────────────────────────────────────────────
   "inspector.title": "Инспектор узла",
+  "step.attempt": "попытка {n}",
+  "step.assignment": "Назначение",
+  "step.agent": "Бот: {agent}",
+  "step.ranAs": "эта попытка выполнялась как {profile}",
+  "step.why": "Почему этот бот?",
+  "why.none": "Этот шаг ещё никому не назначен.",
+  "why.fromPlan": "План назначает этого бота на шаг.",
+  "why.chosenByPerson": "Выбран пользователем {who} для ревизии {rev}.",
+  "why.chosenByAgent": "Выбран агентом {who} для ревизии {rev}.",
+  "why.role": "Его роль: {role}",
+  "why.noRole": "Для него не записана роль (Настройки ▸ Для чего каждый бот).",
+  "why.allowed": "Он в списке разрешённых.",
+  "why.notAllowed": "Его нет в списке разрешённых ({list}): карточка для него не создаётся.",
+  "step.purpose": "Для чего этот шаг",
+  "step.result": "Должен оставить: {result}",
+  "step.activity": "Активность",
+  "step.callNow": "{name} … (выполняется)",
+  "step.noLiveCalls": "Сейчас ни один исполнитель не вызывает инструменты (последний запуск: {status}).",
+  "step.noRunYet": "Карточка есть, но ни один исполнитель её ещё не взял.",
+  "step.noCard": "Карточки пока нет: шаг не запущен.",
+  "step.openLive": "Открыть сеанс",
+  "step.openNoSession": "Доска пока не указывает сеанс исполнителя для этого шага.",
+  "step.instruct": "Отправить указание",
+  "step.instructHint": "Написать комментарий в карточку шага; исполнитель его прочтёт",
+  "step.instructNoCard": "Пока шаг не запущен, писать некуда.",
+  "step.instructPlaceholder": "Что исполнитель должен сделать или знать?",
+  "step.instructEmpty": "Сначала напишите указание.",
+  "step.instructAck": "Я понимаю, что мой текст будет добавлен комментарием к карточке {task}, где {agent} прочтёт его на следующем ходе; шаг не останавливается и не перезапускается.",
+  "step.details": "Технические подробности",
   "inspector.noNode": "Узел не выбран. Нажмите на узел в графе, чтобы увидеть, что он делает.",
   "inspector.assignee": "Исполнитель",
   "inspector.status": "Статус",
@@ -4823,6 +5596,14 @@ var ru = {
   "policy.mode.assisted": "С помощью — действовать, затем сообщать, чтобы я мог наложить вето",
   "policy.mode.autonomous": "Автономно — действовать в пределах ограничений выше",
   "policy.mode.unattended": "Без присмотра — только плановый советник, без правок",
+  "policy.mode.short.manual": "Вручную",
+  "policy.mode.short.assisted": "С подтверждением",
+  "policy.mode.short.autonomous": "Автономно",
+  "policy.mode.short.unattended": "Без присмотра",
+  "head.mode": "Режим: {mode}",
+  "head.attention": "Требуют внимания: {count}",
+  "head.attentionOne": "Требует внимания: 1",
+  "head.attentionHint": "Открыть «Требует внимания» для этого плана",
   // ── create a workflow ───────────────────────────────────────────────────────
   "create.new": "Новый рабочий процесс",
   "create.cancel": "Отмена",
@@ -4934,6 +5715,16 @@ var ru = {
   "row.tried": "испробовано",
   "row.options": "варианты",
   "row.recommendation": "рекомендация",
+  "row.waiting": "ждут этого",
+  "row.afterAnswer": "после ответа",
+  "value.noStepWaits": "шаг плана не указан",
+  "after.reply_resumes": "ваш ответ уйдёт исполнителю комментарием к карточке; он сможет продолжить",
+  "after.retry_or_change": "повторить шаг или изменить шаг либо его бота",
+  "after.unblock_or_change": "карточка ждёт на доске: разблокируйте её там или измените план",
+  "after.fix_plan": "ничего не запускалось: сохраните исправленную ревизию плана",
+  "after.recreate": "создайте карточку шага заново или импортируйте её с доски",
+  "after.check_board": "посмотрите на доску, затем сверьте план",
+  "after.decide": "решает человек; само ничего не произойдёт",
   "row.modeContext": "контекст режима",
   "row.created": "создано",
   "row.taskNow": "задача сейчас",
@@ -5060,6 +5851,36 @@ var ru = {
   "graphCanvas.lease": "аренда {lease}",
   "graphCanvas.type": "тип {type}",
   "graphCanvas.state": "состояние {state}",
+  "node.state.planned": "запланирована",
+  "node.state.ready": "готова",
+  "node.state.running": "выполняется",
+  "node.state.blocked": "заблокирована",
+  "node.state.review": "на проверке",
+  "node.state.done": "выполнена",
+  "node.state.failed": "сбой",
+  "node.state.cancelled": "отменена",
+  "node.state.unknown": "неизвестно",
+  "node.state.not_started": "не начата",
+  "node.toolcall": "вызов инструмента: {tool}",
+  "node.blocked.needs_input": "ждёт ответа",
+  "node.blocked.dependency": "ждёт другой шаг",
+  "node.blocked.capability": "нужен другой бот или инструмент",
+  "node.blocked.transient": "задержан временной проблемой",
+  "node.blocked.stopped": "остановлен после неудачных попыток",
+  "node.blocked.failed": "Hermes сдался после сбоев",
+  "node.blocked.other": "заблокирован",
+  "lifecycle.draft": "черновик",
+  "lifecycle.validated": "проверен",
+  "lifecycle.running": "выполняется",
+  "lifecycle.waiting": "ожидает",
+  "lifecycle.blocked": "заблокирован",
+  "lifecycle.paused": "приостановлен",
+  "lifecycle.reviewing": "ожидает приёмки",
+  "lifecycle.completed": "завершён",
+  "lifecycle.failed": "сбой",
+  "lifecycle.abandoned": "заброшен",
+  "canvas.root.subtitle": "Планирование и оркестрация · {state}",
+  "canvas.root.unknown": "оркестратор",
   "graphCanvas.selected": "выбран",
   "studio.readyToComplete": "Все задачи выполнены, по данным доски. «Завершить» закрывает рабочий процесс — сам по себе он не закрывается.",
   "studio.resizeLeft": "Изменить ширину колонки инспектора — перетащите или ← →; двойной клик или Enter сбрасывает",
@@ -5166,6 +5987,32 @@ var ru = {
   "complete.status": "статус (перечитано): {status}",
   "complete.alreadyDone": "этот рабочий процесс уже значится завершённым",
   "complete.send": "Отправить workflow_complete",
+  "verdict.title": "Результат верный?",
+  "verdict.none": "Вердикта пока нет. План не считается проверенным, пока это не скажет человек.",
+  "verdict.nowAccepted": "Принято пользователем {who} для ревизии {rev} ({at}).",
+  "verdict.nowChanges": "Нужны изменения — {who}, ревизия {rev} ({at}): {note}",
+  "verdict.accept": "Принять",
+  "verdict.changes": "Нужны изменения",
+  "verdict.note": "Что нужно изменить",
+  "verdict.notePlaceholder": "Чего не хватает или что не так в результате?",
+  "verdict.needNote": "Сначала укажите, что нужно изменить.",
+  "verdict.ackAccept": "Я понимаю, что это фиксирует как моё заявление, что результат этой ревизии верен. Собственной проверки не выполняется.",
+  "verdict.ackChanges": "Я понимаю, что это фиксирует как моё заявление, что результату нужны описанные изменения. Ничего не перезапускается.",
+  "report.title": "Итоговый отчёт",
+  "report.goal": "Цель: {goal}",
+  "report.done": "выполнено шагов: {done}/{total}",
+  "report.recoveries": "восстановлений: {count}",
+  "report.open": "открытых элементов: {count}",
+  "report.noVerdict": "вердикта нет",
+  "report.accepted": "принято человеком",
+  "report.changes": "нужны изменения",
+  "report.step": "Шаг",
+  "report.bot": "Бот",
+  "report.state": "Состояние",
+  "report.took": "Длительность",
+  "report.card": "Карточка",
+  "report.note": "Комментарий к вердикту: {note}",
+  "report.basis": "Составлено по записям плагина и одному чтению доски; результаты исполнителей — в их карточках.",
   "complete.ack": "Я понимаю, что это отмечает «{name}» завершённым в собственной колонке статуса этого плагина. Источником правды о работе остаётся Kanban: каждая привязанная карточка, которая по последнему чтению доски ещё не завершена, указывается как пробел, а не скрывается.",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}: чтение…",
@@ -5249,6 +6096,27 @@ var ru = {
   "panel.plan.title": "План проекта",
   "panel.plan.empty": "В выбранном плане пока нет узлов-задач.",
   "panel.plan.count": "Выполнено: {done} из {planned}",
+  "panel.plan.revision": "Ревизия {rev} · выполнено шагов: {done}/{total}",
+  "panel.plan.unphased": "Другие шаги",
+  "progress.title": "Хронология",
+  "progress.span": "с {from}",
+  "progress.noTimes": "Ещё ничего не запускалось, поэтому времени нет. Прогноз не строится.",
+  "progress.open": "ещё в работе — полоса заканчивается сейчас",
+  "progress.closed": "завершено, по данным доски",
+  "progress.now": "сейчас",
+  "progress.next": "Следующее действие",
+  "progress.toAttention": "Ответить",
+  "progress.toStep": "Показать",
+  "next.answer": "Ответить: {problem} ({step})",
+  "next.accept": "Все шаги выполнены: проверьте результат и примите его или запросите изменения.",
+  "next.paused": "План приостановлен: ничего нового не начнётся, пока вы его не возобновите.",
+  "next.start": "Можно начать: {step} ({agent}) и ещё {more}",
+  "next.running": "Выполняется: {step} ({agent}) и ещё {more}",
+  "next.startOne": "Можно начать: {step} ({agent})",
+  "next.runningOne": "Выполняется: {step} ({agent})",
+  "next.nothing": "Сейчас ничего не требует вашего внимания.",
+  "next.completed": "План завершён.",
+  "next.abandoned": "План заброшен.",
   "panel.order.title": "Порядок",
   "panel.order.note": "Порядок, который допускают зависимости плана, — не ось времени: Hermes не сообщает время выполнения.",
   "panel.order.wave": "Волна {n}",
@@ -5533,6 +6401,35 @@ var zh = {
   "graph.selectWorkflow": "选择工作流",
   // ── node inspector ──────────────────────────────────────────────────────────
   "inspector.title": "节点检查器",
+  "step.attempt": "第 {n} 次尝试",
+  "step.assignment": "分配",
+  "step.agent": "机器人：{agent}",
+  "step.ranAs": "本次尝试以 {profile} 运行",
+  "step.why": "为什么是这个机器人？",
+  "why.none": "此步骤尚未分配给任何人。",
+  "why.fromPlan": "计划为此步骤指定了这个机器人。",
+  "why.chosenByPerson": "由 {who} 为修订 {rev} 选择。",
+  "why.chosenByAgent": "由智能体 {who} 为修订 {rev} 选择。",
+  "why.role": "其角色：{role}",
+  "why.noRole": "未为其记录角色（设置 ▸ 每个机器人的用途）。",
+  "why.allowed": "它在允许列表中。",
+  "why.notAllowed": "它不在允许列表中（{list}）：不会为其创建卡片。",
+  "step.purpose": "此步骤的用途",
+  "step.result": "应产出：{result}",
+  "step.activity": "实时活动",
+  "step.callNow": "{name} …（运行中）",
+  "step.noLiveCalls": "目前没有工作者在调用工具（上次运行：{status}）。",
+  "step.noRunYet": "卡片已存在；尚无工作者接手。",
+  "step.noCard": "尚无卡片：此步骤尚未开始。",
+  "step.openLive": "打开实时会话",
+  "step.openNoSession": "看板尚未列出此步骤的工作者会话。",
+  "step.instruct": "发送指令",
+  "step.instructHint": "在此步骤的卡片上写评论；其工作者会读取",
+  "step.instructNoCard": "步骤开始前没有可写入的卡片。",
+  "step.instructPlaceholder": "工作者应做什么或了解什么？",
+  "step.instructEmpty": "请先写下指令。",
+  "step.instructAck": "我了解这会将我的文字作为评论添加到卡片 {task}，{agent} 会在下一轮读取；不会停止或重新启动该步骤。",
+  "step.details": "技术细节",
   "inspector.noNode": "未选择节点。点击图中的节点以查看其正在做什么。",
   "inspector.assignee": "负责人",
   "inspector.status": "状态",
@@ -5590,6 +6487,14 @@ var zh = {
   "policy.mode.assisted": "辅助 — 先执行，再报告以便我否决",
   "policy.mode.autonomous": "自主 — 在上述限制内执行",
   "policy.mode.unattended": "无人值守 — 仅定时顾问，不做编辑",
+  "policy.mode.short.manual": "手动",
+  "policy.mode.short.assisted": "辅助",
+  "policy.mode.short.autonomous": "自主",
+  "policy.mode.short.unattended": "无人值守",
+  "head.mode": "模式：{mode}",
+  "head.attention": "{count} 项需要处理",
+  "head.attentionOne": "1 项需要处理",
+  "head.attentionHint": "打开此计划的“需要处理”",
   // ── create a workflow ───────────────────────────────────────────────────────
   "create.new": "新建工作流",
   "create.cancel": "取消",
@@ -5701,6 +6606,16 @@ var zh = {
   "row.tried": "已尝试",
   "row.options": "选项",
   "row.recommendation": "建议",
+  "row.waiting": "等待中的步骤",
+  "row.afterAnswer": "你回答后",
+  "value.noStepWaits": "未指明计划中的步骤",
+  "after.reply_resumes": "你的回复会作为卡片评论发给工作者；它可以继续",
+  "after.retry_or_change": "重试该步骤，或更改步骤或其机器人",
+  "after.unblock_or_change": "卡片在看板上等待：在那里解除阻塞，或更改计划",
+  "after.fix_plan": "没有任何运行：保存一个修正后的计划修订",
+  "after.recreate": "重新创建该步骤的卡片，或从看板导入",
+  "after.check_board": "查看看板，然后对齐计划",
+  "after.decide": "由人决定；不会自动发生任何事",
   "row.modeContext": "模式上下文",
   "row.created": "创建于",
   "row.taskNow": "任务当前",
@@ -5827,6 +6742,36 @@ var zh = {
   "graphCanvas.lease": "租约 {lease}",
   "graphCanvas.type": "类型 {type}",
   "graphCanvas.state": "状态 {state}",
+  "node.state.planned": "已计划",
+  "node.state.ready": "就绪",
+  "node.state.running": "运行中",
+  "node.state.blocked": "已阻塞",
+  "node.state.review": "审核中",
+  "node.state.done": "已完成",
+  "node.state.failed": "失败",
+  "node.state.cancelled": "已取消",
+  "node.state.unknown": "未知",
+  "node.state.not_started": "未开始",
+  "node.toolcall": "工具调用：{tool}",
+  "node.blocked.needs_input": "等待答复",
+  "node.blocked.dependency": "等待其他步骤",
+  "node.blocked.capability": "需要其他机器人或工具",
+  "node.blocked.transient": "因临时问题暂停",
+  "node.blocked.stopped": "多次失败后停止",
+  "node.blocked.failed": "Hermes 在失败后放弃",
+  "node.blocked.other": "已阻塞",
+  "lifecycle.draft": "草稿",
+  "lifecycle.validated": "已验证",
+  "lifecycle.running": "运行中",
+  "lifecycle.waiting": "等待中",
+  "lifecycle.blocked": "已阻塞",
+  "lifecycle.paused": "已暂停",
+  "lifecycle.reviewing": "等待验收",
+  "lifecycle.completed": "已完成",
+  "lifecycle.failed": "失败",
+  "lifecycle.abandoned": "已放弃",
+  "canvas.root.subtitle": "规划与编排 · {state}",
+  "canvas.root.unknown": "编排器",
   "graphCanvas.selected": "已选择",
   "studio.readyToComplete": "根据看板的报告，每个任务都已完成。“完成”会关闭工作流 — 不会自动关闭。",
   "studio.resizeLeft": "调整检查器栏宽度 — 拖动或按 ← →；双击或按 Enter 重置",
@@ -5933,6 +6878,32 @@ var zh = {
   "complete.status": "状态（重新读取）：{status}",
   "complete.alreadyDone": "此工作流已显示为已完成",
   "complete.send": "发送 workflow_complete",
+  "verdict.title": "结果正确吗？",
+  "verdict.none": "尚无结论。在有人确认之前，这里不会将计划视为已检查。",
+  "verdict.nowAccepted": "{who} 已为修订 {rev} 验收（{at}）。",
+  "verdict.nowChanges": "{who} 认为修订 {rev} 需要修改（{at}）：{note}",
+  "verdict.accept": "验收",
+  "verdict.changes": "需要修改",
+  "verdict.note": "需要修改的内容",
+  "verdict.notePlaceholder": "结果中缺少什么或有什么错误？",
+  "verdict.needNote": "请先说明需要修改什么。",
+  "verdict.ackAccept": "我了解这会将“此修订的结果正确”作为我的陈述记录下来。它本身不执行任何检查。",
+  "verdict.ackChanges": "我了解这会将“结果需要我所写的修改”作为我的陈述记录下来。不会重新启动任何内容。",
+  "report.title": "结项报告",
+  "report.goal": "目标：{goal}",
+  "report.done": "已完成 {done}/{total} 个步骤",
+  "report.recoveries": "恢复：{count}",
+  "report.open": "未处理事项：{count}",
+  "report.noVerdict": "尚无结论",
+  "report.accepted": "已由人验收",
+  "report.changes": "需要修改",
+  "report.step": "步骤",
+  "report.bot": "机器人",
+  "report.state": "状态",
+  "report.took": "用时",
+  "report.card": "卡片",
+  "report.note": "结论备注：{note}",
+  "report.basis": "根据本插件的记录和一次看板读取生成；工作者的产出在其卡片上。",
   "complete.ack": "我了解这会在本插件自己的状态列中将“{name}”标记为已完成。Kanban 仍是工作的真实依据：上次读取看板时仍显示未完成的每张绑定卡片都会作为缺口报告，而不会被隐藏。",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}：读取中…",
@@ -6016,6 +6987,27 @@ var zh = {
   "panel.plan.title": "项目计划",
   "panel.plan.empty": "所选计划尚无任务节点。",
   "panel.plan.count": "{planned} 个中已完成 {done} 个",
+  "panel.plan.revision": "修订 {rev} · 已完成 {done}/{total} 个步骤",
+  "panel.plan.unphased": "其他步骤",
+  "progress.title": "时间线",
+  "progress.span": "自 {from} 起",
+  "progress.noTimes": "尚未运行任何内容，因此没有时间可显示。不绘制预测。",
+  "progress.open": "仍在进行 — 进度条止于现在",
+  "progress.closed": "已完成，按看板记录",
+  "progress.now": "现在",
+  "progress.next": "下一步",
+  "progress.toAttention": "回答",
+  "progress.toStep": "查看",
+  "next.answer": "回答：{problem}（{step}）",
+  "next.accept": "所有步骤已完成：检查结果并验收，或要求修改。",
+  "next.paused": "计划已暂停：在你恢复之前不会开始新工作。",
+  "next.start": "可开始：{step}（{agent}）及另外 {more} 个",
+  "next.running": "运行中：{step}（{agent}）及另外 {more} 个",
+  "next.startOne": "可开始：{step}（{agent}）",
+  "next.runningOne": "运行中：{step}（{agent}）",
+  "next.nothing": "目前没有需要你处理的事项。",
+  "next.completed": "计划已完成。",
+  "next.abandoned": "计划已放弃。",
   "panel.order.title": "顺序",
   "panel.order.note": "计划依赖关系所允许的顺序 — 不是时间轴：Hermes 不报告运行时间。",
   "panel.order.wave": "第 {n} 波",
@@ -6300,6 +7292,35 @@ var zhHant = {
   "graph.selectWorkflow": "選擇工作流程",
   // ── node inspector ──────────────────────────────────────────────────────────
   "inspector.title": "節點檢查器",
+  "step.attempt": "第 {n} 次嘗試",
+  "step.assignment": "指派",
+  "step.agent": "機器人：{agent}",
+  "step.ranAs": "本次嘗試以 {profile} 執行",
+  "step.why": "為什麼是這個機器人？",
+  "why.none": "此步驟尚未指派給任何人。",
+  "why.fromPlan": "計畫為此步驟指定了這個機器人。",
+  "why.chosenByPerson": "由 {who} 為修訂 {rev} 選擇。",
+  "why.chosenByAgent": "由代理 {who} 為修訂 {rev} 選擇。",
+  "why.role": "其角色：{role}",
+  "why.noRole": "未為其記錄角色（設定 ▸ 每個機器人的用途）。",
+  "why.allowed": "它在允許清單中。",
+  "why.notAllowed": "它不在允許清單中（{list}）：不會為其建立卡片。",
+  "step.purpose": "此步驟的用途",
+  "step.result": "應產出：{result}",
+  "step.activity": "即時活動",
+  "step.callNow": "{name} …（執行中）",
+  "step.noLiveCalls": "目前沒有工作者在呼叫工具（上次執行：{status}）。",
+  "step.noRunYet": "卡片已存在；尚無工作者接手。",
+  "step.noCard": "尚無卡片：此步驟尚未開始。",
+  "step.openLive": "開啟即時工作階段",
+  "step.openNoSession": "看板尚未列出此步驟的工作者工作階段。",
+  "step.instruct": "傳送指示",
+  "step.instructHint": "在此步驟的卡片上寫留言；其工作者會讀取",
+  "step.instructNoCard": "步驟開始前沒有可寫入的卡片。",
+  "step.instructPlaceholder": "工作者應做什麼或了解什麼？",
+  "step.instructEmpty": "請先寫下指示。",
+  "step.instructAck": "我了解這會將我的文字作為留言加到卡片 {task}，{agent} 會在下一輪讀取；不會停止或重新啟動該步驟。",
+  "step.details": "技術細節",
   "inspector.noNode": "未選擇節點。點擊圖形中的節點即可查看它正在做什麼。",
   "inspector.assignee": "負責人",
   "inspector.status": "狀態",
@@ -6357,6 +7378,14 @@ var zhHant = {
   "policy.mode.assisted": "輔助——先執行，再回報讓我否決",
   "policy.mode.autonomous": "自主——在上述限制內執行",
   "policy.mode.unattended": "無人值守——只有排程顧問，不做任何編輯",
+  "policy.mode.short.manual": "手動",
+  "policy.mode.short.assisted": "輔助",
+  "policy.mode.short.autonomous": "自主",
+  "policy.mode.short.unattended": "無人值守",
+  "head.mode": "模式：{mode}",
+  "head.attention": "{count} 項需要處理",
+  "head.attentionOne": "1 項需要處理",
+  "head.attentionHint": "開啟此計畫的「需要處理」",
   // ── create a workflow ───────────────────────────────────────────────────────
   "create.new": "新增工作流程",
   "create.cancel": "取消",
@@ -6468,6 +7497,16 @@ var zhHant = {
   "row.tried": "已嘗試",
   "row.options": "選項",
   "row.recommendation": "建議",
+  "row.waiting": "等待中的步驟",
+  "row.afterAnswer": "你回答後",
+  "value.noStepWaits": "未指明計畫中的步驟",
+  "after.reply_resumes": "你的回覆會作為卡片留言傳給工作者；它可以繼續",
+  "after.retry_or_change": "重試該步驟，或變更步驟或其機器人",
+  "after.unblock_or_change": "卡片在看板上等待：在那裡解除封鎖，或變更計畫",
+  "after.fix_plan": "沒有任何執行：儲存一個修正後的計畫修訂",
+  "after.recreate": "重新建立該步驟的卡片，或從看板匯入",
+  "after.check_board": "查看看板，然後對齊計畫",
+  "after.decide": "由人決定；不會自動發生任何事",
   "row.modeContext": "模式脈絡",
   "row.created": "建立時間",
   "row.taskNow": "任務現況",
@@ -6594,6 +7633,36 @@ var zhHant = {
   "graphCanvas.lease": "租約 {lease}",
   "graphCanvas.type": "類型 {type}",
   "graphCanvas.state": "狀態 {state}",
+  "node.state.planned": "已規劃",
+  "node.state.ready": "就緒",
+  "node.state.running": "執行中",
+  "node.state.blocked": "已封鎖",
+  "node.state.review": "審核中",
+  "node.state.done": "已完成",
+  "node.state.failed": "失敗",
+  "node.state.cancelled": "已取消",
+  "node.state.unknown": "未知",
+  "node.state.not_started": "未開始",
+  "node.toolcall": "工具呼叫：{tool}",
+  "node.blocked.needs_input": "等待答覆",
+  "node.blocked.dependency": "等待其他步驟",
+  "node.blocked.capability": "需要其他機器人或工具",
+  "node.blocked.transient": "因暫時性問題暫停",
+  "node.blocked.stopped": "多次失敗後停止",
+  "node.blocked.failed": "Hermes 在失敗後放棄",
+  "node.blocked.other": "已封鎖",
+  "lifecycle.draft": "草稿",
+  "lifecycle.validated": "已驗證",
+  "lifecycle.running": "執行中",
+  "lifecycle.waiting": "等待中",
+  "lifecycle.blocked": "已封鎖",
+  "lifecycle.paused": "已暫停",
+  "lifecycle.reviewing": "等待驗收",
+  "lifecycle.completed": "已完成",
+  "lifecycle.failed": "失敗",
+  "lifecycle.abandoned": "已放棄",
+  "canvas.root.subtitle": "規劃與編排 · {state}",
+  "canvas.root.unknown": "編排器",
   "graphCanvas.selected": "已選取",
   "studio.readyToComplete": "依看板回報，所有任務皆已完成。「完成」會關閉此工作流程——它不會自行關閉。",
   "studio.resizeLeft": "調整檢查器欄寬——拖曳或按 ← →；按兩下或 Enter 重設",
@@ -6700,6 +7769,32 @@ var zhHant = {
   "complete.status": "狀態（重新讀取）：{status}",
   "complete.alreadyDone": "此工作流程已顯示為已完成",
   "complete.send": "送出 workflow_complete",
+  "verdict.title": "結果正確嗎？",
+  "verdict.none": "尚無結論。在有人確認之前，這裡不會將計畫視為已檢查。",
+  "verdict.nowAccepted": "{who} 已為修訂 {rev} 驗收（{at}）。",
+  "verdict.nowChanges": "{who} 認為修訂 {rev} 需要修改（{at}）：{note}",
+  "verdict.accept": "驗收",
+  "verdict.changes": "需要修改",
+  "verdict.note": "需要修改的內容",
+  "verdict.notePlaceholder": "結果中缺少什麼或有什麼錯誤？",
+  "verdict.needNote": "請先說明需要修改什麼。",
+  "verdict.ackAccept": "我了解這會將「此修訂的結果正確」作為我的陳述記錄下來。它本身不執行任何檢查。",
+  "verdict.ackChanges": "我了解這會將「結果需要我所寫的修改」作為我的陳述記錄下來。不會重新啟動任何內容。",
+  "report.title": "結案報告",
+  "report.goal": "目標：{goal}",
+  "report.done": "已完成 {done}/{total} 個步驟",
+  "report.recoveries": "復原：{count}",
+  "report.open": "未處理事項：{count}",
+  "report.noVerdict": "尚無結論",
+  "report.accepted": "已由人驗收",
+  "report.changes": "需要修改",
+  "report.step": "步驟",
+  "report.bot": "機器人",
+  "report.state": "狀態",
+  "report.took": "用時",
+  "report.card": "卡片",
+  "report.note": "結論備註：{note}",
+  "report.basis": "根據本外掛的記錄和一次看板讀取產生；工作者的產出在其卡片上。",
   "complete.ack": "我了解這會在本外掛自己的狀態欄中將「{name}」標記為已完成。Kanban 仍是工作的真實依據：上次讀取看板時仍顯示未完成的每張繫結卡片，都會回報為缺口，而不會被隱藏。",
   // ── read states, call outcomes, option labels ───────────────────────────────
   "read.reading": "{label}：讀取中…",
@@ -6783,6 +7878,27 @@ var zhHant = {
   "panel.plan.title": "專案計畫",
   "panel.plan.empty": "所選計畫尚無任務節點。",
   "panel.plan.count": "{planned} 個中已完成 {done} 個",
+  "panel.plan.revision": "修訂 {rev} · 已完成 {done}/{total} 個步驟",
+  "panel.plan.unphased": "其他步驟",
+  "progress.title": "時間軸",
+  "progress.span": "自 {from} 起",
+  "progress.noTimes": "尚未執行任何內容，因此沒有時間可顯示。不繪製預測。",
+  "progress.open": "仍在進行 — 進度條止於現在",
+  "progress.closed": "已完成，依看板記錄",
+  "progress.now": "現在",
+  "progress.next": "下一步",
+  "progress.toAttention": "回答",
+  "progress.toStep": "查看",
+  "next.answer": "回答：{problem}（{step}）",
+  "next.accept": "所有步驟已完成：檢查結果並驗收，或要求修改。",
+  "next.paused": "計畫已暫停：在你恢復之前不會開始新工作。",
+  "next.start": "可開始：{step}（{agent}）及另外 {more} 個",
+  "next.running": "執行中：{step}（{agent}）及另外 {more} 個",
+  "next.startOne": "可開始：{step}（{agent}）",
+  "next.runningOne": "執行中：{step}（{agent}）",
+  "next.nothing": "目前沒有需要你處理的事項。",
+  "next.completed": "計畫已完成。",
+  "next.abandoned": "計畫已放棄。",
   "panel.order.title": "順序",
   "panel.order.note": "計畫的相依關係所允許的順序——不是時間軸：Hermes 不回報執行時間。",
   "panel.order.wave": "第 {n} 波",
@@ -6923,9 +8039,9 @@ function translate(locale, key2, vars) {
 
 // src/host-sessions.ts
 var SESSIONS_CHANGED = "sessions.changed";
-async function fetchStoredSessions(host8, limit = 25) {
+async function fetchStoredSessions(host9, limit = 25) {
   try {
-    const result = await host8.request("session.list", { limit });
+    const result = await host9.request("session.list", { limit });
     const rows = Array.isArray(result?.sessions) ? result.sessions : [];
     return {
       ok: true,
@@ -6938,9 +8054,9 @@ async function fetchStoredSessions(host8, limit = 25) {
     return { ok: false, rows: [], gaps: [hostGap("session.list", error)] };
   }
 }
-async function fetchActiveSessions(host8) {
+async function fetchActiveSessions(host9) {
   try {
-    const result = await host8.request("session.active_list", {});
+    const result = await host9.request("session.active_list", {});
     const rows = Array.isArray(result?.sessions) ? result.sessions : [];
     return { ok: true, rows, gaps: [] };
   } catch (error) {
@@ -7029,6 +8145,11 @@ function retryStepParams(input) {
 }
 function backupNowParams() {
   return { confirmed: true };
+}
+function recordVerdictParams(input) {
+  const params = { workflow_id: input.workflowId, verdict: input.verdict, confirmed: true };
+  if (input.note && input.note.trim()) params.note = input.note.trim();
+  return params;
 }
 function advisorRunParams(input) {
   return input.workflowId ? { workflow_id: input.workflowId, confirmed: true } : { confirmed: true };
@@ -7390,6 +8511,7 @@ function makeApi(ctx) {
     }),
     workerTrail: (input) => call(ctx, "/worker-trail", { task_id: input.taskId, board: input.board ?? void 0 }),
     diagnostics: () => call(ctx, "/diagnostics"),
+    report: (workflowId) => call(ctx, `/workflows/${encodeURIComponent(workflowId)}/report`),
     advisor: (input) => call(ctx, "/advisor", { workflow_id: input.workflowId ?? void 0 }),
     revisions: (workflowId) => call(ctx, `/workflows/${encodeURIComponent(workflowId)}/revisions`),
     templates: () => call(ctx, "/templates"),
@@ -7416,6 +8538,7 @@ var RPC = {
   templateSave: `plugin.${PLUGIN_ID}.template_save`,
   backupNow: `plugin.${PLUGIN_ID}.backup_now`,
   advisorRun: `plugin.${PLUGIN_ID}.advisor_run`,
+  recordVerdict: `plugin.${PLUGIN_ID}.record_verdict`,
   advisorJob: `plugin.${PLUGIN_ID}.advisor_job`,
   retryStep: `plugin.${PLUGIN_ID}.retry_step`,
   templateDelete: `plugin.${PLUGIN_ID}.template_delete`,
@@ -7491,6 +8614,7 @@ var mutations = {
   templateSave: (input) => send(RPC.templateSave, templateSaveParams(input)),
   backupNow: () => send(RPC.backupNow, backupNowParams()),
   advisorRun: (input) => send(RPC.advisorRun, advisorRunParams(input)),
+  recordVerdict: (input) => send(RPC.recordVerdict, recordVerdictParams(input)),
   advisorJobEnable: () => send(RPC.advisorJob, advisorJobEnableParams()),
   retryStep: (input) => send(RPC.retryStep, retryStepParams(input)),
   templateDelete: (input) => send(RPC.templateDelete, templateDeleteParams(input)),
@@ -7517,8 +8641,8 @@ function nextCursor(payload, current) {
 }
 
 // src/app/studio.tsx
-import { Button as Button10, host as host7, pluginSettingsHref, Tabs, TabsList, TabsTrigger, useValue as useValue2 } from "@hermes/plugin-sdk";
-import { useEffect as useEffect8, useMemo as useMemo5, useRef as useRef5, useState as useState11, useSyncExternalStore as useSyncExternalStore4 } from "react";
+import { Button as Button13, host as host8, pluginSettingsHref, Tabs, TabsList, TabsTrigger, useValue as useValue2 } from "@hermes/plugin-sdk";
+import { useEffect as useEffect9, useMemo as useMemo5, useRef as useRef5, useState as useState13, useSyncExternalStore as useSyncExternalStore4 } from "react";
 import "react/jsx-runtime";
 
 // src/graph.tsx
@@ -7573,10 +8697,11 @@ function soft(color, percent = 12) {
 var MIN_FIT = 0.8;
 var MAX_FIT = 1.5;
 var ZOOM_STEPS = [0.5, 0.65, 0.8, 1, 1.25, 1.5, 2];
-function canvasScale(zoom, boxWidth, contentWidth) {
+function canvasScale(zoom, boxWidth, contentWidth, boxHeight = 0, contentHeight = 0) {
   if (zoom !== "fit") return zoom;
   if (boxWidth <= 0 || contentWidth <= 0) return 1;
-  return Math.min(MAX_FIT, Math.max(MIN_FIT, boxWidth / contentWidth));
+  const byHeight = boxHeight > 0 && contentHeight > 0 ? boxHeight / contentHeight : Infinity;
+  return Math.min(MAX_FIT, Math.max(MIN_FIT, Math.min(boxWidth / contentWidth, byHeight)));
 }
 function zoomStep(current, direction) {
   const smallest = ZOOM_STEPS[0] ?? 1;
@@ -7610,18 +8735,24 @@ function minimapScroll(map, view, point) {
 }
 
 // src/graph.tsx
-import { jsx, jsxs } from "react/jsx-runtime";
-var NODE_W = 180;
-var NODE_H = 76;
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+var ROOT_ID = "__orchestrator__";
+var WORK_KINDS = /* @__PURE__ */ new Set(["task", "review", "recovery"]);
+var NODE_W = 196;
+var NODE_H = 92;
+var COMPACT_W = 104;
+var COMPACT_H = 26;
+var ROOT_W = 236;
+var ROOT_H = 56;
 var COL_GAP = 56;
 var ROW_GAP = 18;
 var PAD = 16;
 var LAYER_GAP = 44;
 var SIDE_GAP = 24;
-var TITLE_MAX = 28;
+var TITLE_MAX = 30;
 var CHIP_MAX = 16;
-var STATE_MAX = 24;
-var LINE_MAX = 30;
+var LINE_MAX = 34;
+var SUMMARY_LINE = 36;
 var CONDITION_MAX = 22;
 var MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 var SMALL_FONT = 8.5;
@@ -7876,13 +9007,19 @@ function placeGraph(graph, direction = "down") {
     nodes: placed
   };
 }
+function half(node) {
+  if (node.id === ROOT_ID) return { w: ROOT_W / 2, h: ROOT_H / 2 };
+  if (!WORK_KINDS.has(node.type)) return { w: COMPACT_W / 2, h: COMPACT_H / 2 };
+  return { w: NODE_W / 2, h: NODE_H / 2 };
+}
 function borderToward(from, to, inset) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   if (dx === 0 && dy === 0) return { x: from.x, y: from.y };
+  const size = from.id !== void 0 && from.type !== void 0 ? half({ id: from.id, type: from.type }) : { w: NODE_W / 2, h: NODE_H / 2 };
   const scale = Math.min(
-    dx === 0 ? Infinity : NODE_W / 2 / Math.abs(dx),
-    dy === 0 ? Infinity : NODE_H / 2 / Math.abs(dy)
+    dx === 0 ? Infinity : size.w / Math.abs(dx),
+    dy === 0 ? Infinity : size.h / Math.abs(dy)
   );
   const length = Math.hypot(dx, dy);
   return {
@@ -7910,7 +9047,7 @@ function claimLabelSlot(occupied, cx, cy, text) {
   }
   return true;
 }
-function buildRenderEdges(nodes, edges) {
+function buildRenderEdges(nodes, edges, direction = "down") {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const occupied = /* @__PURE__ */ new Set();
   const out = [];
@@ -7918,24 +9055,64 @@ function buildRenderEdges(nodes, edges) {
     const a = byId.get(edge.source);
     const b = byId.get(edge.target);
     if (!a || !b) continue;
-    const start = borderToward(a, b, 0);
-    const end = borderToward(b, a, ARROW_INSET);
+    const ha = half(a);
+    const hb = half(b);
+    let d;
+    let cx;
+    let cy;
+    if (direction === "down" && b.y > a.y) {
+      const sy = a.y + ha.h;
+      const ey = b.y - hb.h - ARROW_INSET;
+      const my = (sy + ey) / 2;
+      d = `M${a.x},${sy} V${my} H${b.x} V${ey}`;
+      cx = (a.x + b.x) / 2;
+      cy = my;
+    } else if (direction === "right" && b.x > a.x) {
+      const sx = a.x + ha.w;
+      const ex = b.x - hb.w - ARROW_INSET;
+      const mx = (sx + ex) / 2;
+      d = `M${sx},${a.y} H${mx} V${b.y} H${ex}`;
+      cx = mx;
+      cy = (a.y + b.y) / 2;
+    } else {
+      const start = borderToward(a, b, 0);
+      const end = borderToward(b, a, ARROW_INSET);
+      d = `M${start.x},${start.y} L${end.x},${end.y}`;
+      cx = (start.x + end.x) / 2;
+      cy = (start.y + end.y) / 2;
+    }
     const condition = typeof edge.condition === "string" ? edge.condition.trim() : "";
     let label = null;
     let lx = 0;
     let ly = 0;
-    if (condition.length > 0) {
-      const cx = (start.x + end.x) / 2;
-      const cy = (start.y + end.y) / 2;
-      if (claimLabelSlot(occupied, cx, cy, condition)) {
-        label = clip(condition, CONDITION_MAX);
-        lx = cx;
-        ly = cy;
-      }
+    if (condition.length > 0 && claimLabelSlot(occupied, cx, cy, condition)) {
+      label = clip(condition, CONDITION_MAX);
+      lx = cx;
+      ly = cy;
     }
-    out.push({ key: `${edge.source}\0${edge.target}`, x1: start.x, y1: start.y, x2: end.x, y2: end.y, label, lx, ly });
+    out.push({
+      key: `${edge.source}\0${edge.target}`,
+      d,
+      recovery: b.type === "recovery",
+      source: a.id,
+      target: b.id,
+      label,
+      lx,
+      ly
+    });
   }
   return out;
+}
+function wrapTwo(text, width) {
+  const words = text.trim().split(/\s+/);
+  let first = "";
+  let i = 0;
+  while (i < words.length && (first + (first ? " " : "") + words[i]).length <= width) {
+    first += (first ? " " : "") + words[i];
+    i += 1;
+  }
+  if (!first) return [clip(text.trim(), width), ""];
+  return [first, clip(words.slice(i).join(" "), width)];
 }
 function projectionByNode(rows) {
   const map = /* @__PURE__ */ new Map();
@@ -7965,23 +9142,60 @@ function GraphCanvas(props) {
     onScale,
     t,
     fill = false,
-    direction = "down"
+    direction = "down",
+    root = null
   } = props;
   const layout = useMemo(() => {
     if (!graph) return null;
-    const normalized = normalizeGraph(graph);
+    const plain = normalizeGraph(graph);
+    if (plain.nodes.length === 0) return null;
+    let normalized = plain;
+    if (root) {
+      const targets = new Set(plain.edges.map((e) => e.target));
+      const starts = plain.nodes.filter((n) => !targets.has(n.id));
+      normalized = {
+        ...plain,
+        nodes: [{ id: ROOT_ID, type: "orchestrator", title: root.title }, ...plain.nodes],
+        edges: [...starts.map((n) => ({ source: ROOT_ID, target: n.id, condition: null })), ...plain.edges]
+      };
+    }
     const result2 = placeGraph(normalized, direction);
     if (result2.nodes.length === 0) return null;
     return { normalized, result: result2 };
-  }, [graph, direction]);
+  }, [graph, direction, root?.title]);
   const projectionRows = useMemo(() => projectionByNode(projection), [projection]);
+  const reached = useMemo(() => {
+    const out = /* @__PURE__ */ new Set();
+    if (!layout) return out;
+    const nodes = new Map(layout.normalized.nodes.map((n) => [n.id, n]));
+    const into = /* @__PURE__ */ new Map();
+    for (const e of layout.normalized.edges) into.set(e.target, [...into.get(e.target) ?? [], e.source]);
+    const visit = (id, seen) => {
+      if (out.has(id)) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const node = nodes.get(id);
+      if (!node || id === ROOT_ID) return false;
+      const state = projectionRows.get(id)?.derived_state;
+      const ok = WORK_KINDS.has(node.type) ? !!state : (into.get(id) ?? []).some((p) => {
+        const parent = nodes.get(p);
+        if (!parent || p === ROOT_ID) return false;
+        return WORK_KINDS.has(parent.type) ? projectionRows.get(p)?.derived_state === "done" : visit(p, seen);
+      });
+      if (ok) out.add(id);
+      return ok;
+    };
+    for (const id of nodes.keys()) visit(id, /* @__PURE__ */ new Set());
+    return out;
+  }, [layout, projectionRows]);
   const edges = useMemo(
-    () => layout ? buildRenderEdges(layout.result.nodes, layout.normalized.edges) : [],
-    [layout]
+    () => layout ? buildRenderEdges(layout.result.nodes, layout.normalized.edges, direction) : [],
+    [layout, direction]
   );
   const [focusedId, setFocusedId] = useState(null);
   const box = useRef(null);
   const [boxWidth, setBoxWidth] = useState(0);
+  const [boxHeight, setBoxHeight] = useState(0);
   const [view, setView] = useState(null);
   const measure = useCallback(() => {
     const el = box.current;
@@ -8001,12 +9215,13 @@ function GraphCanvas(props) {
     if (!el || typeof ResizeObserver === "undefined") return void 0;
     const observer = new ResizeObserver((entries) => {
       setBoxWidth(entries[0]?.contentRect.width ?? 0);
+      setBoxHeight(entries[0]?.contentRect.height ?? 0);
       measure();
     });
     observer.observe(el);
     return () => observer.disconnect();
   }, [drawn, measure]);
-  const scale = layout ? canvasScale(zoom, boxWidth, layout.result.width) : 1;
+  const scale = layout ? canvasScale(zoom, boxWidth, layout.result.width, fill ? boxHeight : 0, layout.result.height) : 1;
   useEffect(() => {
     onScale?.(scale);
   }, [scale, onScale]);
@@ -8068,19 +9283,23 @@ function GraphCanvas(props) {
                     }
                   )
                 ] }),
-                /* @__PURE__ */ jsx("g", { children: edges.map((edge) => /* @__PURE__ */ jsx(
-                  "line",
-                  {
-                    x1: edge.x1,
-                    y1: edge.y1,
-                    x2: edge.x2,
-                    y2: edge.y2,
-                    style: { stroke: EDGE_STROKE },
-                    strokeWidth: 1.2,
-                    markerEnd: `url(#${markerId})`
-                  },
-                  edge.key
-                )) }),
+                /* @__PURE__ */ jsx("g", { children: edges.map((edge) => {
+                  const pending = !reached.has(edge.target);
+                  return /* @__PURE__ */ jsx(
+                    "path",
+                    {
+                      d: edge.d,
+                      fill: "none",
+                      "data-edge": edge.recovery ? "recovery" : pending ? "pending" : "flow",
+                      style: { stroke: edge.recovery ? C.orange : EDGE_STROKE },
+                      strokeWidth: edge.recovery ? 1.5 : 1.2,
+                      strokeDasharray: edge.recovery || pending ? "5 4" : void 0,
+                      strokeLinejoin: "round",
+                      markerEnd: `url(#${markerId})`
+                    },
+                    edge.key
+                  );
+                }) }),
                 /* @__PURE__ */ jsx("g", { children: edges.map((edge) => {
                   if (edge.label === null) return null;
                   const width = edge.label.length * CHAR_W + 6;
@@ -8110,25 +9329,67 @@ function GraphCanvas(props) {
                   ] }, `label-${edge.key}`);
                 }) }),
                 /* @__PURE__ */ jsx("g", { children: result.nodes.map((node) => {
+                  if (node.id === ROOT_ID && root) {
+                    const left2 = node.x - ROOT_W / 2;
+                    const top2 = node.y - ROOT_H / 2;
+                    return /* @__PURE__ */ jsxs("g", { role: "img", "aria-label": `${root.title}, ${root.subtitle}`, "data-canvas-root": true, children: [
+                      /* @__PURE__ */ jsx(
+                        "rect",
+                        {
+                          x: left2,
+                          y: top2,
+                          width: ROOT_W,
+                          height: ROOT_H,
+                          rx: 8,
+                          style: { fill: soft(C.yellow, 9), stroke: C.yellow },
+                          strokeWidth: 1.5
+                        }
+                      ),
+                      /* @__PURE__ */ jsx(
+                        "text",
+                        {
+                          x: node.x,
+                          y: top2 + 23,
+                          textAnchor: "middle",
+                          fill: "currentColor",
+                          style: { fontSize: 13, fontWeight: 700, letterSpacing: 0.6 },
+                          children: clip(root.title.toUpperCase(), 26)
+                        }
+                      ),
+                      /* @__PURE__ */ jsx(
+                        "circle",
+                        {
+                          cx: node.x - Math.min(ROOT_W / 2 - 14, clip(root.subtitle, 40).length * 2.9 + 10),
+                          cy: top2 + 39,
+                          r: 3.2,
+                          style: { fill: TONE_COLORS[root.tone] },
+                          className: root.live ? "hermes-graph-live" : void 0
+                        }
+                      ),
+                      /* @__PURE__ */ jsx(
+                        "text",
+                        {
+                          x: node.x + 4,
+                          y: top2 + 42,
+                          textAnchor: "middle",
+                          fill: "currentColor",
+                          style: { fontSize: SMALL_FONT + 1, opacity: 0.8 },
+                          children: clip(root.subtitle, 40)
+                        }
+                      )
+                    ] }, node.id);
+                  }
                   const row = projectionRows.get(node.id);
                   const color = stateColor(row?.derived_state);
                   const doing = activity?.[node.id] ?? null;
                   const isSelected = selectedId != null && selectedId === node.id;
                   const isFocused = focusedId === node.id && !isSelected;
-                  const left = node.x - NODE_W / 2;
-                  const top = node.y - NODE_H / 2;
-                  const title = clip(node.title ?? node.id, TITLE_MAX);
-                  const typeText = clip(node.type, CHIP_MAX);
-                  const chipWidth = Math.min(NODE_W - 24, typeText.length * CHAR_W + 12);
-                  const agentText = node.assignee ? clip(`@${node.assignee}`, Math.max(0, Math.floor((NODE_W - 30 - chipWidth) / CHAR_W) - 2)) : "";
-                  const agentWidth = agentText.length > 1 ? agentText.length * CHAR_W + 12 : 0;
-                  const stateParts = row ? [
-                    row.derived_state ?? null,
-                    row.lease_state ? t("graphCanvas.lease", { lease: row.lease_state }) : null
-                  ].filter((part) => typeof part === "string" && part.length > 0) : [];
-                  const stateText = clip(stateParts.join("  ·  "), STATE_MAX);
-                  const lineText = doing ? clip(doing.text, LINE_MAX) : stateText;
-                  const lineColor = doing && doing.tone !== "plain" ? TONE_COLORS[doing.tone] : color;
+                  const work = WORK_KINDS.has(node.type);
+                  const size = half(node);
+                  const left = node.x - size.w;
+                  const top = node.y - size.h;
+                  const started = !!row?.derived_state;
+                  const stateWord = row?.derived_state ? t(`node.state.${row.derived_state}`) : t("node.state.not_started");
                   const describe = [
                     node.title ?? node.id,
                     t("graphCanvas.type", { type: node.type }),
@@ -8136,143 +9397,207 @@ function GraphCanvas(props) {
                     row?.derived_state ? t("graphCanvas.state", { state: row.derived_state }) : null,
                     row?.lease_state && !doing ? t("graphCanvas.lease", { lease: row.lease_state }) : null,
                     doing ? doing.text : null,
+                    doing?.detail ?? null,
                     isSelected ? t("graphCanvas.selected") : null
                   ].filter((part) => typeof part === "string" && part.length > 0).join(", ");
-                  return /* @__PURE__ */ jsxs(
-                    "g",
+                  const focusRing = isFocused ? /* @__PURE__ */ jsx(
+                    "rect",
                     {
-                      tabIndex: 0,
-                      role: "button",
-                      "aria-label": describe,
-                      "aria-pressed": isSelected,
-                      onClick: () => select(node.id),
-                      onKeyDown: (event) => onKeyDown(event, node.id),
-                      onFocus: () => setFocusedId(node.id),
-                      onBlur: () => setFocusedId((current) => current === node.id ? null : current),
-                      style: { cursor: "pointer", outline: "none" },
-                      children: [
-                        isFocused ? /* @__PURE__ */ jsx(
-                          "rect",
-                          {
-                            x: left - 4,
-                            y: top - 4,
-                            width: NODE_W + 8,
-                            height: NODE_H + 8,
-                            rx: 9,
-                            fill: "none",
-                            style: { stroke: ACCENT },
-                            strokeWidth: 1.5,
-                            strokeDasharray: "3 3",
-                            opacity: 0.8
-                          }
-                        ) : null,
+                      x: left - 4,
+                      y: top - 4,
+                      width: size.w * 2 + 8,
+                      height: size.h * 2 + 8,
+                      rx: 9,
+                      fill: "none",
+                      style: { stroke: ACCENT },
+                      strokeWidth: 1.5,
+                      strokeDasharray: "3 3",
+                      opacity: 0.8
+                    }
+                  ) : null;
+                  const shell = {
+                    tabIndex: 0,
+                    role: "button",
+                    "aria-label": describe,
+                    "aria-pressed": isSelected,
+                    onClick: () => select(node.id),
+                    onKeyDown: (event) => onKeyDown(event, node.id),
+                    onFocus: () => setFocusedId(node.id),
+                    onBlur: () => setFocusedId((current) => current === node.id ? null : current),
+                    style: { cursor: "pointer", outline: "none" }
+                  };
+                  if (!work) {
+                    const label = clip(node.title || node.type, 16);
+                    return /* @__PURE__ */ jsxs("g", { ...shell, "data-node-kind": "control", children: [
+                      focusRing,
+                      /* @__PURE__ */ jsx(
+                        "rect",
+                        {
+                          x: left,
+                          y: top,
+                          width: COMPACT_W,
+                          height: COMPACT_H,
+                          rx: COMPACT_H / 2,
+                          style: { fill: isSelected ? NODE_FILL_SELECTED : CHIP_FILL, stroke: isSelected ? ACCENT : C.stroke },
+                          strokeWidth: isSelected ? 2 : 1
+                        }
+                      ),
+                      /* @__PURE__ */ jsx(
+                        "text",
+                        {
+                          x: node.x,
+                          y: node.y + 3.5,
+                          textAnchor: "middle",
+                          fill: "currentColor",
+                          style: { fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.8 },
+                          children: label
+                        }
+                      )
+                    ] }, node.id);
+                  }
+                  const title = clip(node.title ?? node.id, TITLE_MAX);
+                  const agentText = node.assignee ? clip(`@${node.assignee}`, 16) : "";
+                  const agentWidth = agentText ? agentText.length * CHAR_W + 12 : 0;
+                  const typeText = node.type === "task" ? "" : clip(node.type, CHIP_MAX);
+                  const typeWidth = typeText ? typeText.length * CHAR_W + 12 : 0;
+                  const lineColor = doing && doing.tone !== "plain" ? TONE_COLORS[doing.tone] : color;
+                  const summary = !doing && node.summary ? wrapTwo(node.summary, SUMMARY_LINE) : null;
+                  return /* @__PURE__ */ jsxs("g", { ...shell, "data-node-kind": "work", "data-started": started ? "yes" : "no", children: [
+                    focusRing,
+                    /* @__PURE__ */ jsx(
+                      "rect",
+                      {
+                        x: left,
+                        y: top,
+                        width: NODE_W,
+                        height: NODE_H,
+                        rx: 7,
+                        style: { fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : started ? color : C.stroke },
+                        strokeWidth: isSelected ? 2 : started ? 1.2 : 1,
+                        strokeDasharray: started || isSelected ? void 0 : "5 4"
+                      }
+                    ),
+                    /* @__PURE__ */ jsx(
+                      "rect",
+                      {
+                        x: left + 1.5,
+                        y: top + 7,
+                        width: 3,
+                        height: NODE_H - 14,
+                        rx: 1.5,
+                        style: { fill: started ? color : C.stroke }
+                      }
+                    ),
+                    /* @__PURE__ */ jsx("text", { x: left + 13, y: top + 19, fill: "currentColor", style: { fontSize: 12, fontWeight: 600 }, children: title }),
+                    agentWidth > 0 ? /* @__PURE__ */ jsxs("g", { children: [
+                      /* @__PURE__ */ jsx(
+                        "rect",
+                        {
+                          x: left + 13,
+                          y: top + 26,
+                          width: agentWidth,
+                          height: 14,
+                          rx: 7,
+                          style: { fill: soft(C.primary, 10), stroke: soft(C.primary, 35) },
+                          strokeWidth: 0.8
+                        }
+                      ),
+                      /* @__PURE__ */ jsx(
+                        "text",
+                        {
+                          x: left + 13 + agentWidth / 2,
+                          y: top + 36,
+                          textAnchor: "middle",
+                          fill: "currentColor",
+                          style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.9 },
+                          children: agentText
+                        }
+                      )
+                    ] }) : null,
+                    typeWidth > 0 ? /* @__PURE__ */ jsxs("g", { children: [
+                      /* @__PURE__ */ jsx(
+                        "rect",
+                        {
+                          x: left + 17 + agentWidth,
+                          y: top + 26,
+                          width: typeWidth,
+                          height: 14,
+                          rx: 4,
+                          style: { fill: CHIP_FILL, stroke: CHIP_STROKE },
+                          strokeWidth: 0.8
+                        }
+                      ),
+                      /* @__PURE__ */ jsx(
+                        "text",
+                        {
+                          x: left + 17 + agentWidth + typeWidth / 2,
+                          y: top + 36,
+                          textAnchor: "middle",
+                          fill: "currentColor",
+                          style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.8 },
+                          children: typeText
+                        }
+                      )
+                    ] }) : null,
+                    /* @__PURE__ */ jsx(
+                      "text",
+                      {
+                        x: left + NODE_W - 10,
+                        y: top + 36,
+                        textAnchor: "end",
+                        style: { fontSize: SMALL_FONT + 1, fontWeight: 600, fill: started ? color : NEUTRAL },
+                        children: clip(stateWord, 14)
+                      }
+                    ),
+                    doing || summary ? /* @__PURE__ */ jsxs("g", { "data-node-activity": true, children: [
+                      /* @__PURE__ */ jsx(
+                        "rect",
+                        {
+                          x: left + 10,
+                          y: top + 46,
+                          width: NODE_W - 20,
+                          height: NODE_H - 54,
+                          rx: 4,
+                          style: { fill: CHIP_FILL }
+                        }
+                      ),
+                      doing ? /* @__PURE__ */ jsxs(Fragment, { children: [
                         /* @__PURE__ */ jsx(
-                          "rect",
+                          "circle",
                           {
-                            x: left,
-                            y: top,
-                            width: NODE_W,
-                            height: NODE_H,
-                            rx: 6,
-                            style: { fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : C.stroke },
-                            strokeWidth: isSelected ? 2 : 1
-                          }
-                        ),
-                        /* @__PURE__ */ jsx(
-                          "rect",
-                          {
-                            x: left + 1.5,
-                            y: top + 7,
-                            width: 3,
-                            height: NODE_H - 14,
-                            rx: 1.5,
-                            style: { fill: row?.derived_state ? color : C.stroke }
+                            cx: left + 19,
+                            cy: top + 59,
+                            r: 3.2,
+                            style: { fill: lineColor },
+                            className: doing.live ? "hermes-graph-live" : void 0
                           }
                         ),
                         /* @__PURE__ */ jsx(
                           "text",
                           {
-                            x: left + 13,
-                            y: top + 20,
+                            x: left + 27,
+                            y: top + 62,
                             fill: "currentColor",
-                            style: { fontSize: 11.5, fontWeight: 600 },
-                            children: title
+                            style: { fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.9 },
+                            children: clip(doing.text, LINE_MAX)
                           }
                         ),
-                        /* @__PURE__ */ jsx(
-                          "rect",
-                          {
-                            x: left + 13,
-                            y: top + 28,
-                            width: chipWidth,
-                            height: 14,
-                            rx: 4,
-                            style: { fill: CHIP_FILL, stroke: CHIP_STROKE },
-                            strokeWidth: 0.8
-                          }
-                        ),
-                        /* @__PURE__ */ jsx(
+                        doing.detail ? /* @__PURE__ */ jsx(
                           "text",
                           {
-                            x: left + 13 + chipWidth / 2,
-                            y: top + 38,
-                            textAnchor: "middle",
+                            x: left + 17,
+                            y: top + 76,
                             fill: "currentColor",
-                            style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.8 },
-                            children: typeText
+                            style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.6 },
+                            children: clip(doing.detail, LINE_MAX + 2)
                           }
-                        ),
-                        agentWidth > 0 ? /* @__PURE__ */ jsxs("g", { children: [
-                          /* @__PURE__ */ jsx(
-                            "rect",
-                            {
-                              x: left + 17 + chipWidth,
-                              y: top + 28,
-                              width: agentWidth,
-                              height: 14,
-                              rx: 7,
-                              style: { fill: soft(C.primary, 10), stroke: soft(C.primary, 35) },
-                              strokeWidth: 0.8
-                            }
-                          ),
-                          /* @__PURE__ */ jsx(
-                            "text",
-                            {
-                              x: left + 17 + chipWidth + agentWidth / 2,
-                              y: top + 38,
-                              textAnchor: "middle",
-                              fill: "currentColor",
-                              style: { fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.9 },
-                              children: agentText
-                            }
-                          )
-                        ] }) : null,
-                        lineText.length > 0 ? /* @__PURE__ */ jsxs("g", { children: [
-                          /* @__PURE__ */ jsx(
-                            "circle",
-                            {
-                              cx: left + 17,
-                              cy: top + 59,
-                              r: 3.5,
-                              style: { fill: lineColor },
-                              className: doing?.live ? "hermes-graph-live" : void 0
-                            }
-                          ),
-                          /* @__PURE__ */ jsx(
-                            "text",
-                            {
-                              x: left + 25,
-                              y: top + 62,
-                              fill: "currentColor",
-                              style: { fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.85 },
-                              children: lineText
-                            }
-                          )
-                        ] }) : null
-                      ]
-                    },
-                    node.id
-                  );
+                        ) : null
+                      ] }) : summary ? /* @__PURE__ */ jsxs(Fragment, { children: [
+                        /* @__PURE__ */ jsx("text", { x: left + 17, y: top + 61, fill: "currentColor", style: { fontSize: SMALL_FONT + 0.5, opacity: 0.75 }, children: summary[0] }),
+                        /* @__PURE__ */ jsx("text", { x: left + 17, y: top + 74, fill: "currentColor", style: { fontSize: SMALL_FONT + 0.5, opacity: 0.75 }, children: summary[1] })
+                      ] }) : null
+                    ] }) : null
+                  ] }, node.id);
                 }) })
               ]
             }
@@ -8318,18 +9643,21 @@ function GraphCanvas(props) {
               viewBox: `0 0 ${result.width} ${result.height}`,
               preserveAspectRatio: "none",
               style: { display: "block" },
-              children: result.nodes.map((node) => /* @__PURE__ */ jsx(
-                "rect",
-                {
-                  x: node.x - NODE_W / 2,
-                  y: node.y - NODE_H / 2,
-                  width: NODE_W,
-                  height: NODE_H,
-                  rx: 10,
-                  style: { fill: stateColor(projectionRows.get(node.id)?.derived_state), opacity: 0.55 }
-                },
-                node.id
-              ))
+              children: result.nodes.map((node) => {
+                const size = half(node);
+                return /* @__PURE__ */ jsx(
+                  "rect",
+                  {
+                    x: node.x - size.w,
+                    y: node.y - size.h,
+                    width: size.w * 2,
+                    height: size.h * 2,
+                    rx: 10,
+                    style: { fill: node.id === ROOT_ID ? C.yellow : stateColor(projectionRows.get(node.id)?.derived_state), opacity: 0.55 }
+                  },
+                  node.id
+                );
+              })
             }
           ),
           /* @__PURE__ */ jsx("div", { style: {
@@ -8536,6 +9864,7 @@ var VERB = {
   templateSave: bare(RPC.templateSave),
   backupNow: bare(RPC.backupNow),
   advisorRun: bare(RPC.advisorRun),
+  recordVerdict: bare(RPC.recordVerdict),
   advisorJob: bare(RPC.advisorJob),
   retryStep: bare(RPC.retryStep),
   templateDelete: bare(RPC.templateDelete),
@@ -8687,8 +10016,8 @@ function useResource(load, deps, scope = []) {
     load().then(
       (data) => {
         if (!gate.current.isCurrent(ticket)) return;
-        const gaps = data.gaps;
-        const honest = data.honesty?.gaps;
+        const gaps = data?.gaps;
+        const honest = data?.honesty?.gaps;
         setState({
           data,
           loading: false,
@@ -8814,15 +10143,34 @@ function nodeActivity(items, t, steps = {}) {
   const out = {};
   for (const item of items) {
     const line = workerLine(item.run ?? null);
-    if (!line) continue;
-    const kind = line.key.slice("worker.".length);
-    const step = kind === "running" ? steps[item.node_id] ?? null : null;
-    const text = step ? t("worker.node.runningStep", { ...line.vars, step: stepLabel(step) }) : t(`worker.node.${kind}`, line.vars);
-    out[item.node_id] = {
-      text: item.run && item.run.attempt > 1 ? `#${item.run.attempt} ${text}` : text,
-      tone: line.tone,
-      live: line.tone === "live"
-    };
+    const blocked = item.board_status === "blocked";
+    if (!line && !blocked) continue;
+    let worker = null;
+    let detail;
+    if (line) {
+      const kind = line.key.slice("worker.".length);
+      const step = kind === "running" ? steps[item.node_id] ?? null : null;
+      const own = t(`worker.node.${kind}`, line.vars);
+      const text = step ? t("node.toolcall", { tool: stepLabel(step) }) : own;
+      if (step) detail = own;
+      worker = {
+        text: item.run && item.run.attempt > 1 ? `#${item.run.attempt} ${text}` : text,
+        tone: line.tone,
+        live: line.tone === "live"
+      };
+    }
+    if (blocked) {
+      const why = item.derived_state === "failed" ? "failed" : item.block_kind ? item.block_kind : "stopped";
+      const known = ["failed", "stopped", "needs_input", "dependency", "capability", "transient"].includes(why);
+      out[item.node_id] = {
+        text: t(`node.blocked.${known ? why : "other"}`),
+        tone: why === "failed" ? "error" : "stale",
+        live: false,
+        ...worker ? { detail: worker.text } : {}
+      };
+      continue;
+    }
+    if (worker) out[item.node_id] = { ...worker, ...detail ? { detail } : {} };
   }
   return out;
 }
@@ -8867,7 +10215,8 @@ function toCanvasGraph(graph) {
       id: n.id,
       type: n.type,
       ...n.title !== null && n.title !== void 0 ? { title: n.title } : {},
-      ...n.assignee !== null && n.assignee !== void 0 ? { assignee: n.assignee } : {}
+      ...n.assignee !== null && n.assignee !== void 0 ? { assignee: n.assignee } : {},
+      ...n.summary ? { summary: n.summary } : {}
     })),
     edges: graph.edges.map((e) => ({
       source: e.source,
@@ -8937,7 +10286,7 @@ function useRoomBelow(minimum, reserve) {
 }
 
 // src/components/kit.tsx
-import { Fragment, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
+import { Fragment as Fragment2, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
 var LINE = `1px solid ${C.strokeFaint}`;
 var S = {
   page: { padding: "1rem 1.25rem 2rem", fontSize: 13, lineHeight: 1.5, color: C.text },
@@ -8986,10 +10335,15 @@ var S = {
   label: { color: C.textMuted },
   mono: { fontFamily: FONT.mono, wordBreak: "break-word" },
   pick: {
+    // Longhands, not the `font` shorthand: pickOn changes the weight, and React warns when a longhand is added to or
+    // removed from beside a shorthand on rerender (seen when the plan's selection moved).
     display: "block",
     width: "100%",
     textAlign: "left",
-    font: "inherit",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    fontWeight: "inherit",
+    lineHeight: "inherit",
     cursor: "pointer",
     color: C.text,
     padding: "0.35rem 0.65rem",
@@ -9186,7 +10540,7 @@ function MutationOutcomeView({
         })
       }
     ),
-    requires.length > 0 && /* @__PURE__ */ jsxs2(Fragment, { children: [
+    requires.length > 0 && /* @__PURE__ */ jsxs2(Fragment2, { children: [
       /* @__PURE__ */ jsx2("div", { style: { ...S.cardBody, paddingBottom: 0 }, children: t("call.notSatisfied") }),
       /* @__PURE__ */ jsx2("ul", { style: { ...S.gaps, ...S.cardBody, paddingTop: 0 }, children: requires.map((req, i) => /* @__PURE__ */ jsx2("li", { style: S.mono, children: req }, i)) })
     ] }),
@@ -9207,7 +10561,7 @@ function MutationOutcomeView({
         /* @__PURE__ */ jsx2("td", { style: S.td, children: cellText(c.status) })
       ] }, i)) })
     ] }),
-    Array.isArray(r.skipped) && r.skipped.length > 0 && /* @__PURE__ */ jsxs2(Fragment, { children: [
+    Array.isArray(r.skipped) && r.skipped.length > 0 && /* @__PURE__ */ jsxs2(Fragment2, { children: [
       /* @__PURE__ */ jsx2("div", { style: { ...S.cardBody, paddingBottom: 0 }, children: t("call.notCreated") }),
       /* @__PURE__ */ jsx2("ul", { style: { ...S.gaps, ...S.cardBody, paddingTop: 0 }, children: r.skipped.map((s, i) => /* @__PURE__ */ jsxs2("li", { children: [
         /* @__PURE__ */ jsx2("span", { style: S.mono, children: cellText(s.node_id) }),
@@ -9270,19 +10624,12 @@ function localTime(ts) {
   const at = new Date(ts);
   return Number.isNaN(at.getTime()) ? ts : at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
-var STATUS_TONE = {
-  running: "accent",
-  paused: "stale",
-  completed: "live",
-  abandoned: "plain",
-  draft: "plain"
-};
 
 // src/features/agents.tsx
 import { Button as Button2, host as host3, useValue } from "@hermes/plugin-sdk";
 import { useState as useState4, useSyncExternalStore } from "react";
 import "react/jsx-runtime";
-import { Fragment as Fragment2, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+import { Fragment as Fragment3, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
 function WorkerRunRow({ api, run, taskId, board }) {
   const t = useT();
   const [openError, setOpenError] = useState4(null);
@@ -9317,7 +10664,7 @@ function WorkerRunRow({ api, run, taskId, board }) {
           "data-worker-trail": true,
           style: { display: "flex", flexDirection: "column", gap: "0.15rem", fontSize: 12 },
           title: t("worker.trail.basis"),
-          children: steps.length > 0 ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
+          children: steps.length > 0 ? /* @__PURE__ */ jsxs3(Fragment3, { children: [
             steps.filter((s) => s.running).slice(-1).map((s, i) => /* @__PURE__ */ jsx3("span", { style: S.mono, children: t("worker.trail.now", { name: s.name }) }, `now-${i}`)),
             steps.some((s) => !s.running) && /* @__PURE__ */ jsx3("span", { style: { ...S.mono, color: C.textMuted, whiteSpace: "normal", overflowWrap: "anywhere" }, children: t("worker.trail.recent", { list: steps.filter((s) => !s.running).slice(-3).reverse().map((s) => `${s.name} ✓`).join(" · ") }) })
           ] }) : trailError !== null ? /* @__PURE__ */ jsx3("span", { style: { color: C.textMuted, whiteSpace: "normal" }, children: t("worker.trail.unreadable", { error: trailError }) }) : /* @__PURE__ */ jsx3("span", { style: { color: C.textMuted }, children: t("worker.trail.none") })
@@ -9333,7 +10680,7 @@ function AgentsPane({ api }) {
   const data = read.data;
   return /* @__PURE__ */ jsxs3(Card, { title: t("agents.title"), right: /* @__PURE__ */ jsx3(Badge, { tone: data ? data.ok ? "live" : "stale" : "plain", children: data ? t("agents.count", { count: data.agents.length }) : t("badge.pending") }), children: [
     data === null && /* @__PURE__ */ jsx3(ReadState, { read, label: t("readState.agentRegistry") }),
-    data !== null && /* @__PURE__ */ jsxs3(Fragment2, { children: [
+    data !== null && /* @__PURE__ */ jsxs3(Fragment3, { children: [
       /* @__PURE__ */ jsxs3("div", { style: S.cardBody, children: [
         data.channel_note,
         " ",
@@ -9383,7 +10730,7 @@ function BoardPane({ api, reloadStatus }) {
       right: /* @__PURE__ */ jsx3(Badge, { tone: data ? data.ok ? "live" : "stale" : "plain", children: data ? t("board.returned", { returned: data.returned, total: data.total }) : t("badge.pending") }),
       children: [
         data === null && /* @__PURE__ */ jsx3(ReadState, { read, label: t("readState.board") }),
-        data !== null && /* @__PURE__ */ jsxs3(Fragment2, { children: [
+        data !== null && /* @__PURE__ */ jsxs3(Fragment3, { children: [
           /* @__PURE__ */ jsxs3("div", { style: S.cardBody, children: [
             data.boards.length > 0 && /* @__PURE__ */ jsxs3("label", { style: { marginRight: "0.75rem" }, children: [
               t("row.board"),
@@ -9494,7 +10841,7 @@ function HostSessionsCards() {
     live.error === null ? null : `session.active_list: ${live.error}`,
     stored.error === null ? null : `session.list: ${stored.error}`
   ].filter(Boolean);
-  return /* @__PURE__ */ jsxs3(Fragment2, { children: [
+  return /* @__PURE__ */ jsxs3(Fragment3, { children: [
     /* @__PURE__ */ jsxs3(
       Card,
       {
@@ -9654,7 +11001,7 @@ function deliver(decision, mark, quiet) {
 // src/features/advisor.tsx
 import { Button as Button3 } from "@hermes/plugin-sdk";
 import { useState as useState5 } from "react";
-import { Fragment as Fragment3, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+import { Fragment as Fragment4, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
 function sweepRecoveries(result) {
   const list = result?.effect?.recoveries;
   return Array.isArray(list) ? list : [];
@@ -9712,7 +11059,7 @@ function AdvisorCard({ api, workflowId, onChecked }) {
       held: last.summary?.recoveries_held ?? 0
     }) }),
     budget && /* @__PURE__ */ jsx4("div", { style: { marginTop: "0.35rem" }, children: /* @__PURE__ */ jsx4(Badge, { tone: budget.used >= budget.workflow_cap ? "stale" : "plain", children: t("advisor.budget", { used: budget.used, cap: budget.workflow_cap, mode: budget.mode ?? "—" }) }) }),
-    open === "run" && /* @__PURE__ */ jsx4("div", { "data-advisor-run": true, style: { marginTop: "0.5rem", paddingTop: "0.5rem", borderTop: LINE }, children: run.outcome.phase === "settled" ? /* @__PURE__ */ jsxs4(Fragment3, { children: [
+    open === "run" && /* @__PURE__ */ jsx4("div", { "data-advisor-run": true, style: { marginTop: "0.5rem", paddingTop: "0.5rem", borderTop: LINE }, children: run.outcome.phase === "settled" ? /* @__PURE__ */ jsxs4(Fragment4, { children: [
       /* @__PURE__ */ jsx4(MutationOutcomeView, { outcome: run.outcome, onDismiss: () => toggle("run") }),
       recoveries.map((r) => /* @__PURE__ */ jsx4(
         "div",
@@ -9765,7 +11112,7 @@ function AdvisorCard({ api, workflowId, onChecked }) {
 }
 
 // src/features/attention.tsx
-import { Fragment as Fragment4, jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
+import { Fragment as Fragment5, jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
 var ATTENTION_FILTERS = ["open", "resolved", "dismissed", "all"];
 function RetryStep({ api, item, onSettled }) {
   const t = useT();
@@ -9809,7 +11156,7 @@ function AttentionReply({ api, item, onSettled }) {
   const busy = mutation.outcome.phase === "running";
   return /* @__PURE__ */ jsxs5("div", { style: { borderTop: LINE }, children: [
     mutation.outcome.phase === "settled" && /* @__PURE__ */ jsx5(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }),
-    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsxs5(Fragment4, { children: [
+    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsxs5(Fragment5, { children: [
       /* @__PURE__ */ jsx5("div", { style: { ...S.cardBody, paddingBottom: 0 }, children: /* @__PURE__ */ jsx5(
         Field,
         {
@@ -9852,7 +11199,7 @@ function AttentionView({ api, workflowId }) {
   );
   const payload = attention.data;
   const totals = payload?.totals ?? null;
-  return /* @__PURE__ */ jsxs5(Fragment4, { children: [
+  return /* @__PURE__ */ jsxs5(Fragment5, { children: [
     /* @__PURE__ */ jsx5(AdvisorCard, { api, workflowId, onChecked: reload }),
     /* @__PURE__ */ jsxs5(
       Card,
@@ -9910,6 +11257,8 @@ function AttentionView({ api, workflowId }) {
             /* @__PURE__ */ jsx5(Row, { label: t("row.tried"), value: item.tried.length === 0 ? t("value.nothingRecorded") : item.tried.join(" · "), alt: true }),
             /* @__PURE__ */ jsx5(Row, { label: t("row.options"), value: item.options.length === 0 ? t("value.noneOffered") : item.options.join(" · "), alt: true }),
             /* @__PURE__ */ jsx5(Row, { label: t("row.recommendation"), value: item.recommendation || "—", alt: true }),
+            /* @__PURE__ */ jsx5(Row, { label: t("row.waiting"), value: (item.waiting_steps ?? []).length === 0 ? t("value.noStepWaits") : (item.waiting_steps ?? []).map((s) => s.title).join(" · "), alt: true }),
+            /* @__PURE__ */ jsx5(Row, { label: t("row.afterAnswer"), value: t(`after.${item.after_answer ?? "decide"}`), alt: true }),
             /* @__PURE__ */ jsx5(Row, { label: t("row.modeContext"), value: item.mode_context || "—", alt: true }),
             /* @__PURE__ */ jsx5(Row, { label: t("row.created"), value: item.created_at, alt: true }),
             item.task_now !== null && /* @__PURE__ */ jsx5(
@@ -10008,10 +11357,189 @@ function startAttentionWatch(ctx) {
 }
 
 // src/features/inspector.tsx
-import { Button as Button5, SegmentedControl as SegmentedControl2 } from "@hermes/plugin-sdk";
-import { useEffect as useEffect4, useMemo as useMemo3, useState as useState7 } from "react";
+import { Button as Button6, SegmentedControl as SegmentedControl2 } from "@hermes/plugin-sdk";
+import { useEffect as useEffect4, useMemo as useMemo3, useState as useState8 } from "react";
 import "react/jsx-runtime";
-import { Fragment as Fragment5, jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
+
+// src/features/step.tsx
+import { Button as Button5, host as host4, Textarea as Textarea2 } from "@hermes/plugin-sdk";
+import { useState as useState7 } from "react";
+
+// src/stepview.ts
+function elapsedSeconds(fromIso, toIso, now = Date.now()) {
+  if (!fromIso) return null;
+  const from = Date.parse(fromIso);
+  const to = toIso ? Date.parse(toIso) : now;
+  if (Number.isNaN(from) || Number.isNaN(to) || to < from) return null;
+  return Math.round((to - from) / 1e3);
+}
+function shortDuration(seconds) {
+  if (seconds === null) return "—";
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ${String(minutes % 60).padStart(2, "0")}m`;
+}
+function whyLines(why) {
+  if (!why || !why.assignee) return [{ key: "why.none" }];
+  const out = [];
+  if (why.source === "choice") {
+    out.push({
+      key: why.door === "tool" ? "why.chosenByAgent" : "why.chosenByPerson",
+      vars: { who: why.chosen_by ?? "—", rev: why.revision ?? "—" }
+    });
+  } else {
+    out.push({ key: "why.fromPlan" });
+  }
+  out.push(why.role ? { key: "why.role", vars: { role: why.role } } : { key: "why.noRole" });
+  if (why.allowed === false) out.push({ key: "why.notAllowed", vars: { list: why.allowed_list.join(", ") } });
+  else if (why.allowed_list.length > 0) out.push({ key: "why.allowed" });
+  return out;
+}
+function clockTime(iso) {
+  if (!iso) return "";
+  const t = new Date(iso);
+  return Number.isNaN(t.getTime()) ? "" : t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+// src/features/step.tsx
+import { Fragment as Fragment6, jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
+var HEAD = {
+  fontSize: 11,
+  fontWeight: 600,
+  textTransform: "uppercase",
+  letterSpacing: "0.06em",
+  color: C.textMuted,
+  marginTop: "0.6rem",
+  marginBottom: "0.2rem"
+};
+function StepSummary({ api, workflowId, node, item, why, stateWord, reload }) {
+  const t = useT();
+  const run = item?.run ?? null;
+  const taskId = item?.kanban_task_id ?? null;
+  const { steps, error: trailError, live } = useWorkerTrail(api, run, taskId, null);
+  const [instructing, setInstructing] = useState7(false);
+  const [text, setText] = useState7("");
+  const [ack, setAck] = useState7(false);
+  const send2 = useMutation();
+  const [openError, setOpenError] = useState7(null);
+  const started = run?.started_at ? new Date(run.started_at * 1e3).toISOString() : item?.started_at ?? null;
+  const ended = run?.ended_at ? new Date(run.ended_at * 1e3).toISOString() : run?.read_at_epoch && run.status === "running" ? new Date(run.read_at_epoch * 1e3).toISOString() : item?.completed_at ?? null;
+  const seconds = elapsedSeconds(started, ended);
+  const who = why?.assignee ?? node.assignee ?? null;
+  const acceptance = node.acceptance ?? [];
+  return /* @__PURE__ */ jsxs6("div", { "data-step-summary": true, style: { ...S.cardBody, borderBottom: LINE }, children: [
+    /* @__PURE__ */ jsx6("div", { style: { fontSize: 16, fontWeight: 700 }, children: node.title ?? node.id }),
+    /* @__PURE__ */ jsxs6("div", { style: { display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap", marginTop: "0.2rem", fontSize: 13 }, children: [
+      /* @__PURE__ */ jsxs6("span", { style: { color: run?.status === "running" ? C.blue : C.textMuted }, children: [
+        "● ",
+        stateWord
+      ] }),
+      seconds !== null && /* @__PURE__ */ jsxs6("span", { style: { color: C.textMuted }, children: [
+        "· ",
+        shortDuration(seconds)
+      ] }),
+      run && run.attempt > 1 && /* @__PURE__ */ jsx6(Badge, { tone: "stale", children: t("step.attempt", { n: run.attempt }) })
+    ] }),
+    /* @__PURE__ */ jsx6("div", { style: HEAD, children: t("step.assignment") }),
+    /* @__PURE__ */ jsxs6("div", { "data-why-agent": true, style: { fontSize: 13, display: "flex", flexDirection: "column", gap: "0.15rem" }, children: [
+      /* @__PURE__ */ jsx6("span", { children: t("step.agent", { agent: who ?? "—" }) }),
+      run?.profile && run.profile !== who && /* @__PURE__ */ jsx6("span", { style: { color: C.textMuted }, children: t("step.ranAs", { profile: run.profile }) }),
+      /* @__PURE__ */ jsx6("span", { style: { ...HEAD, marginTop: "0.35rem" }, children: t("step.why") }),
+      whyLines(why).map((line, i) => /* @__PURE__ */ jsx6("span", { style: { color: line.key === "why.notAllowed" ? C.orange : C.text, whiteSpace: "normal" }, children: t(line.key, line.vars) }, i))
+    ] }),
+    (node.summary || acceptance.length > 0 || node.expected_result) && /* @__PURE__ */ jsxs6(Fragment6, { children: [
+      /* @__PURE__ */ jsx6("div", { style: HEAD, children: t("step.purpose") }),
+      node.summary && /* @__PURE__ */ jsx6("div", { style: { fontSize: 13, whiteSpace: "normal" }, children: node.summary }),
+      acceptance.length > 0 && /* @__PURE__ */ jsx6("ul", { "data-acceptance": true, style: { margin: "0.25rem 0 0", paddingLeft: "1.1rem", fontSize: 13 }, children: acceptance.map((c, i) => /* @__PURE__ */ jsx6("li", { children: c }, i)) }),
+      node.expected_result && /* @__PURE__ */ jsx6("div", { style: { fontSize: 12, color: C.textMuted, marginTop: "0.2rem" }, children: t("step.result", { result: node.expected_result }) })
+    ] }),
+    /* @__PURE__ */ jsx6("div", { style: HEAD, children: t("step.activity") }),
+    /* @__PURE__ */ jsx6("div", { "data-live-activity": true, style: { display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: 13 }, children: live && steps.length > 0 ? [...steps].reverse().slice(0, 5).map((s, i) => /* @__PURE__ */ jsxs6("div", { style: { display: "flex", gap: "0.4rem" }, children: [
+      /* @__PURE__ */ jsx6("span", { style: { ...S.mono, color: C.blue, minWidth: "2.8rem" }, children: clockTime(s.at) || "··:··" }),
+      /* @__PURE__ */ jsx6("span", { style: { ...S.mono }, children: s.running ? t("step.callNow", { name: s.name }) : s.name })
+    ] }, i)) : /* @__PURE__ */ jsx6("span", { style: { color: C.textMuted, whiteSpace: "normal" }, children: live && trailError ? t("worker.trail.unreadable", { error: trailError }) : run ? t("step.noLiveCalls", { status: run.status }) : taskId ? t("step.noRunYet") : t("step.noCard") }) }),
+    /* @__PURE__ */ jsxs6("div", { style: { display: "flex", flexDirection: "column", gap: "0.35rem", marginTop: "0.7rem" }, children: [
+      /* @__PURE__ */ jsx6(
+        Button5,
+        {
+          variant: "secondary",
+          size: "sm",
+          type: "button",
+          disabled: !run?.session_id,
+          title: run?.session_id ? t("worker.openHint", { profile: run.profile ?? "—" }) : t("step.openNoSession"),
+          onClick: () => {
+            if (!run?.session_id) return;
+            setOpenError(null);
+            host4.openSession(run.session_id, run.profile ? { profile: run.profile } : {}).catch((error) => setOpenError(error instanceof Error ? error.message : String(error)));
+          },
+          children: t("step.openLive")
+        }
+      ),
+      openError && /* @__PURE__ */ jsx6("span", { style: { ...S.mono, color: C.textMuted, fontSize: 12 }, children: t("agent.openFailed", { error: openError }) }),
+      /* @__PURE__ */ jsx6(
+        Button5,
+        {
+          variant: instructing ? "secondary" : "outline",
+          size: "sm",
+          type: "button",
+          disabled: !taskId,
+          title: taskId ? t("step.instructHint") : t("step.instructNoCard"),
+          onClick: () => {
+            setInstructing(!instructing);
+            setAck(false);
+            send2.reset();
+          },
+          children: t("step.instruct")
+        }
+      )
+    ] }),
+    instructing && taskId && /* @__PURE__ */ jsx6("div", { "data-instruct": true, style: { marginTop: "0.5rem" }, children: send2.outcome.phase === "settled" ? /* @__PURE__ */ jsx6(MutationOutcomeView, { outcome: send2.outcome, onDismiss: () => {
+      send2.reset();
+      setInstructing(false);
+      setText("");
+    } }) : /* @__PURE__ */ jsxs6(Fragment6, { children: [
+      /* @__PURE__ */ jsx6(
+        Textarea2,
+        {
+          value: text,
+          rows: 3,
+          placeholder: t("step.instructPlaceholder"),
+          "aria-label": t("step.instruct"),
+          onChange: (e) => setText(e.target.value)
+        }
+      ),
+      /* @__PURE__ */ jsx6(
+        ConfirmControl,
+        {
+          ack,
+          onAck: setAck,
+          busy: send2.outcome.phase === "running",
+          disabled: text.trim() === "" ? t("step.instructEmpty") : null,
+          buttonLabel: t("send.verb", { verb: VERB.handoff }),
+          onClick: () => {
+            void send2.run(() => api.mutate.handoff({
+              workflowId,
+              kind: "comment",
+              nodeId: node.id,
+              taskId,
+              body: text.trim(),
+              confirmed: true
+            }), VERB.handoff).then(() => {
+              setAck(false);
+              reload();
+            });
+          },
+          children: t("step.instructAck", { task: taskId, agent: who ?? "—" })
+        }
+      )
+    ] }) })
+  ] });
+}
+
+// src/features/inspector.tsx
+import { Fragment as Fragment7, jsx as jsx7, jsxs as jsxs7 } from "react/jsx-runtime";
 function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events, detail, reloadDetail }) {
   const t = useT();
   const reload = reloadDetail;
@@ -10021,9 +11549,9 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
     if (id !== null) onSelectNode(id);
   };
   if (d === null) {
-    return /* @__PURE__ */ jsxs6(Card, { title: t("inspector.title"), children: [
-      workflowId !== null && /* @__PURE__ */ jsx6(ReadState, { read: detail, label: t("readState.inspector") }),
-      (workflowId === null || detail.error === null) && /* @__PURE__ */ jsx6("div", { style: S.empty, children: t("inspector.selectWorkflow") })
+    return /* @__PURE__ */ jsxs7(Card, { title: t("inspector.title"), children: [
+      workflowId !== null && /* @__PURE__ */ jsx7(ReadState, { read: detail, label: t("readState.inspector") }),
+      (workflowId === null || detail.error === null) && /* @__PURE__ */ jsx7("div", { style: S.empty, children: t("inspector.selectWorkflow") })
     ] });
   }
   const nodes = d.head_graph?.nodes ?? [];
@@ -10031,16 +11559,16 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
   const projection = d.projection.find((p) => p.node_id === nodeId) ?? null;
   const binding = d.bindings.find((b) => b.node_id === nodeId) ?? null;
   const related = [...events].reverse().filter((e) => e.node_id === nodeId).slice(0, 8);
-  return /* @__PURE__ */ jsxs6(
+  return /* @__PURE__ */ jsxs7(
     Card,
     {
       title: t("inspector.title"),
-      right: /* @__PURE__ */ jsx6(Badge, { tone: "plain", children: t("inspector.nodes", { count: nodes.length }) }),
+      right: /* @__PURE__ */ jsx7(Badge, { tone: "plain", children: t("inspector.nodes", { count: nodes.length }) }),
       children: [
-        /* @__PURE__ */ jsx6("div", { style: S.cardBody, children: /* @__PURE__ */ jsxs6("label", { children: [
+        /* @__PURE__ */ jsx7("div", { style: S.cardBody, children: /* @__PURE__ */ jsxs7("label", { children: [
           "node",
           " ",
-          /* @__PURE__ */ jsxs6(
+          /* @__PURE__ */ jsxs7(
             "select",
             {
               className: "desktop-input-chrome",
@@ -10048,35 +11576,50 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
               onChange: (e) => select(e.target.value === "" ? null : e.target.value),
               style: S.select,
               children: [
-                /* @__PURE__ */ jsx6("option", { value: "", children: t("option.select") }),
-                nodes.map((n) => /* @__PURE__ */ jsx6("option", { value: n.id, children: n.title ?? n.id }, n.id))
+                /* @__PURE__ */ jsx7("option", { value: "", children: t("option.select") }),
+                nodes.map((n) => /* @__PURE__ */ jsx7("option", { value: n.id, children: n.title ?? n.id }, n.id))
               ]
             }
           )
         ] }) }),
-        node && /* @__PURE__ */ jsxs6("div", { style: S.rows, children: [
-          /* @__PURE__ */ jsx6(Row, { label: t("row.id"), value: node.id, alt: true }),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.type"), value: node.type, alt: true }),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.assignee"), value: node.assignee ?? "—", alt: true }),
-          binding && /* @__PURE__ */ jsx6(
-            WorkerRunRow,
-            {
-              api,
-              run: d.verification?.items.find((v2) => v2.node_id === node.id)?.run ?? null,
-              taskId: String(binding.kanban_task_id),
-              board: binding.board ? String(binding.board) : null
-            }
-          ),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.retries"), value: node.max_automatic_retries === void 0 ? t("value.policyDefault") : String(node.max_automatic_retries), alt: true }),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.prompt"), value: node.prompt ? `${node.prompt.slice(0, 240)}${node.prompt.length > 240 ? "…" : ""}` : "—", alt: true }),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.boundTask"), value: binding ? `${String(binding.kanban_task_id)}${binding.board ? ` @ ${String(binding.board)}` : ""}` : t("value.noBinding"), alt: true }),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.derivedState"), value: projection?.derived_state ?? t("value.neverObserved"), alt: true }),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.kanbanStatus"), value: projection?.kanban_status ?? "—", alt: true }),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.lease"), value: projection?.lease_state ?? "—", alt: true }),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.basis"), value: projection?.basis ?? "—", alt: true }),
-          /* @__PURE__ */ jsx6(Row, { label: t("row.seenAt"), value: projection?.seen_at ?? "—", alt: true })
+        node && workflowId !== null && TASK_NODE_TYPES.includes(node.type) && /* @__PURE__ */ jsx7(
+          StepSummary,
+          {
+            api,
+            workflowId,
+            node,
+            item: d.verification?.items.find((v2) => v2.node_id === node.id) ?? null,
+            why: d.why_agent?.[node.id] ?? null,
+            stateWord: projection?.derived_state ? t(`node.state.${projection.derived_state}`) : t("node.state.not_started"),
+            reload
+          }
+        ),
+        node && binding && /* @__PURE__ */ jsx7("div", { style: S.rows, children: /* @__PURE__ */ jsx7(
+          WorkerRunRow,
+          {
+            api,
+            run: d.verification?.items.find((v2) => v2.node_id === node.id)?.run ?? null,
+            taskId: String(binding.kanban_task_id),
+            board: binding.board ? String(binding.board) : null
+          }
+        ) }),
+        node && /* @__PURE__ */ jsxs7("details", { style: { borderBottom: LINE }, children: [
+          /* @__PURE__ */ jsx7("summary", { style: { ...S.cardBody, cursor: "pointer", fontSize: 12, color: "inherit", opacity: 0.75 }, children: t("step.details") }),
+          /* @__PURE__ */ jsxs7("div", { style: S.rows, children: [
+            /* @__PURE__ */ jsx7(Row, { label: t("row.id"), value: node.id, alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.type"), value: node.type, alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.assignee"), value: node.assignee ?? "—", alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.retries"), value: node.max_automatic_retries === void 0 ? t("value.policyDefault") : String(node.max_automatic_retries), alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.prompt"), value: node.prompt ? `${node.prompt.slice(0, 240)}${node.prompt.length > 240 ? "…" : ""}` : "—", alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.boundTask"), value: binding ? `${String(binding.kanban_task_id)}${binding.board ? ` @ ${String(binding.board)}` : ""}` : t("value.noBinding"), alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.derivedState"), value: projection?.derived_state ?? t("value.neverObserved"), alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.kanbanStatus"), value: projection?.kanban_status ?? "—", alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.lease"), value: projection?.lease_state ?? "—", alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.basis"), value: projection?.basis ?? "—", alt: true }),
+            /* @__PURE__ */ jsx7(Row, { label: t("row.seenAt"), value: projection?.seen_at ?? "—", alt: true })
+          ] })
         ] }),
-        node && workflowId !== null && /* @__PURE__ */ jsx6(
+        node && workflowId !== null && /* @__PURE__ */ jsx7(
           NodeControls,
           {
             api,
@@ -10091,17 +11634,17 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
             reloadStatus
           }
         ),
-        node && related.length > 0 && /* @__PURE__ */ jsxs6("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-          /* @__PURE__ */ jsx6("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("inspector.relatedEvents") }),
-          /* @__PURE__ */ jsx6("ul", { style: S.gaps, children: related.map((e) => /* @__PURE__ */ jsxs6("li", { style: S.mono, children: [
+        node && related.length > 0 && /* @__PURE__ */ jsxs7("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+          /* @__PURE__ */ jsx7("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("inspector.relatedEvents") }),
+          /* @__PURE__ */ jsx7("ul", { style: S.gaps, children: related.map((e) => /* @__PURE__ */ jsxs7("li", { style: S.mono, children: [
             "#",
             e.id,
             " ",
             e.type
           ] }, e.id)) })
         ] }),
-        node === null && /* @__PURE__ */ jsx6("div", { style: S.empty, children: t("inspector.nothingSelected") }),
-        /* @__PURE__ */ jsx6("div", { style: { ...S.cardBody, borderTop: LINE }, children: /* @__PURE__ */ jsx6(Button5, { variant: "outline", size: "sm", type: "button", onClick: reload, children: t("inspector.reread") }) })
+        node === null && /* @__PURE__ */ jsx7("div", { style: S.empty, children: t("inspector.nothingSelected") }),
+        /* @__PURE__ */ jsx7("div", { style: { ...S.cardBody, borderTop: LINE }, children: /* @__PURE__ */ jsx7(Button6, { variant: "outline", size: "sm", type: "button", onClick: reload, children: t("inspector.reread") }) })
       ]
     }
   );
@@ -10109,22 +11652,22 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
 function PolicyControl({ api, workflow, reloadStatus }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState7(false);
+  const [ack, setAck] = useState8(false);
   const current = workflow?.policy.mode ?? null;
-  const [mode, setMode] = useState7(current ?? "manual");
+  const [mode, setMode] = useState8(current ?? "manual");
   useEffect4(() => {
     setAck(false);
     setMode(current ?? "manual");
     mutation.reset();
   }, [workflow?.workflow_id, current]);
   if (workflow === null) {
-    return /* @__PURE__ */ jsx6(Badge, { tone: "plain", children: t("policy.noWorkflow") });
+    return /* @__PURE__ */ jsx7(Badge, { tone: "plain", children: t("policy.noWorkflow") });
   }
   const busy = mutation.outcome.phase === "running";
   const unchanged = current !== null && mode === current;
-  return /* @__PURE__ */ jsxs6("span", { style: { display: "inline-flex", flexDirection: "column", gap: "0.3rem" }, children: [
-    /* @__PURE__ */ jsx6(Badge, { tone: "plain", children: t("policy.current", { mode: current ?? "unknown" }) }),
-    /* @__PURE__ */ jsx6("span", { style: { display: "inline-flex", gap: "0.3rem", alignItems: "center" }, children: /* @__PURE__ */ jsx6(
+  return /* @__PURE__ */ jsxs7("span", { style: { display: "inline-flex", flexDirection: "column", gap: "0.3rem" }, children: [
+    /* @__PURE__ */ jsx7(Badge, { tone: "plain", children: t("policy.current", { mode: current ?? "unknown" }) }),
+    /* @__PURE__ */ jsx7("span", { style: { display: "inline-flex", gap: "0.3rem", alignItems: "center" }, children: /* @__PURE__ */ jsx7(
       "select",
       {
         className: "desktop-input-chrome",
@@ -10137,11 +11680,11 @@ function PolicyControl({ api, workflow, reloadStatus }) {
           setAck(false);
           mutation.reset();
         },
-        children: POLICY_MODES.map((m) => /* @__PURE__ */ jsx6("option", { value: m, children: t(`policy.mode.${m}`) }, m))
+        children: POLICY_MODES.map((m) => /* @__PURE__ */ jsx7("option", { value: m, children: t(`policy.mode.${m}`) }, m))
       }
     ) }),
-    mutation.outcome.phase === "settled" && /* @__PURE__ */ jsx6("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx6(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }),
-    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsx6(
+    mutation.outcome.phase === "settled" && /* @__PURE__ */ jsx7("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }),
+    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsx7(
       ConfirmControl,
       {
         ack,
@@ -10166,19 +11709,19 @@ function PolicyControl({ api, workflow, reloadStatus }) {
 function CompleteControl({ api, workflow, reloadStatus }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState7(false);
+  const [ack, setAck] = useState8(false);
   useEffect4(() => {
     setAck(false);
     mutation.reset();
   }, [workflow?.workflow_id]);
   if (workflow === null) {
-    return /* @__PURE__ */ jsx6(Badge, { tone: "plain", children: t("complete.noWorkflow") });
+    return /* @__PURE__ */ jsx7(Badge, { tone: "plain", children: t("complete.noWorkflow") });
   }
   const busy = mutation.outcome.phase === "running";
   const alreadyDone = workflow.status === "completed";
-  return /* @__PURE__ */ jsxs6("span", { style: { display: "inline-flex", flexDirection: "column", gap: "0.3rem" }, children: [
-    /* @__PURE__ */ jsx6(Badge, { tone: workflow.status === "completed" ? "live" : "plain", children: t("complete.status", { status: workflow.status ?? "unknown" }) }),
-    mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx6("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx6(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }) : /* @__PURE__ */ jsx6(
+  return /* @__PURE__ */ jsxs7("span", { style: { display: "inline-flex", flexDirection: "column", gap: "0.3rem" }, children: [
+    /* @__PURE__ */ jsx7(Badge, { tone: workflow.status === "completed" ? "live" : "plain", children: t("complete.status", { status: workflow.status ?? "unknown" }) }),
+    mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx7("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }) : /* @__PURE__ */ jsx7(
       ConfirmControl,
       {
         ack,
@@ -10203,7 +11746,7 @@ function CompleteControl({ api, workflow, reloadStatus }) {
 function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState7(false);
+  const [ack, setAck] = useState8(false);
   const status = workflow?.status ?? null;
   const isPaused = status === "paused";
   const wantPaused = intent === "pause";
@@ -10212,16 +11755,16 @@ function PauseControl({ api, workflow, reloadStatus, pausedMeans, intent }) {
     mutation.reset();
   }, [workflow?.workflow_id]);
   if (workflow === null) {
-    return /* @__PURE__ */ jsx6(Badge, { tone: "plain", title: t("control.noWorkflow"), children: t("control.pauseNoWorkflow") });
+    return /* @__PURE__ */ jsx7(Badge, { tone: "plain", title: t("control.noWorkflow"), children: t("control.pauseNoWorkflow") });
   }
   const busy = mutation.outcome.phase === "running";
   const effect = wantPaused ? `I understand this stops ${PLUGIN_ID} from creating or changing Kanban work for “${workflow.title ?? workflow.workflow_id}”. It does NOT stop Hermes’ dispatcher: tasks that are already ready keep being dispatched by the host.` : `I understand this lets ${PLUGIN_ID} create and change Kanban work for “${workflow.title ?? workflow.workflow_id}” again. The status goes back to running (or validated if no revision exists); we do not guess what the status was before the pause — Kanban is the truth about the work.`;
-  return /* @__PURE__ */ jsxs6("span", { style: { display: "inline-flex", flexDirection: "column", gap: "0.3rem" }, children: [
-    /* @__PURE__ */ jsx6(Badge, { tone: isPaused ? "stale" : "plain", children: t("control.statusReread", { status: status ?? "unknown" }) }),
-    mutation.outcome.phase === "settled" && /* @__PURE__ */ jsx6("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx6(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }),
-    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsxs6(Fragment5, { children: [
-      /* @__PURE__ */ jsx6("p", { style: { ...S.note, margin: 0, fontSize: 12 }, children: pausedMeans }),
-      /* @__PURE__ */ jsx6(
+  return /* @__PURE__ */ jsxs7("span", { style: { display: "inline-flex", flexDirection: "column", gap: "0.3rem" }, children: [
+    /* @__PURE__ */ jsx7(Badge, { tone: isPaused ? "stale" : "plain", children: t("control.statusReread", { status: status ?? "unknown" }) }),
+    mutation.outcome.phase === "settled" && /* @__PURE__ */ jsx7("div", { style: { ...S.card, maxWidth: 620, marginBottom: 0 }, children: /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }) }),
+    mutation.outcome.phase !== "settled" && /* @__PURE__ */ jsxs7(Fragment7, { children: [
+      /* @__PURE__ */ jsx7("p", { style: { ...S.note, margin: 0, fontSize: 12 }, children: pausedMeans }),
+      /* @__PURE__ */ jsx7(
         ConfirmControl,
         {
           ack,
@@ -10261,15 +11804,15 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
   const create = useMutation();
   const handoff = useMutation();
   const assign = useMutation();
-  const [assignee, setAssignee] = useState7("");
-  const [createAck, setCreateAck] = useState7(false);
-  const [assignAck, setAssignAck] = useState7(false);
-  const [kind, setKind] = useState7("comment");
-  const [body, setBody] = useState7("");
-  const [summary, setSummary] = useState7("");
-  const [reviewer, setReviewer] = useState7("");
-  const [handoffAck, setHandoffAck] = useState7(false);
-  const [parentId, setParentId] = useState7("");
+  const [assignee, setAssignee] = useState8("");
+  const [createAck, setCreateAck] = useState8(false);
+  const [assignAck, setAssignAck] = useState8(false);
+  const [kind, setKind] = useState8("comment");
+  const [body, setBody] = useState8("");
+  const [summary, setSummary] = useState8("");
+  const [reviewer, setReviewer] = useState8("");
+  const [handoffAck, setHandoffAck] = useState8(false);
+  const [parentId, setParentId] = useState8("");
   const taskId = binding ? String(binding.kanban_task_id) : null;
   const isTaskNode = TASK_NODE_TYPES.includes(node.type);
   const options = useMemo3(() => {
@@ -10300,13 +11843,13 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
     handoff.reset();
   }, [node.id, taskId, kind]);
   const handoffBlocked = !isTaskNode ? t("handoff.controlNode", { type: node.type }) : taskId === null ? t("handoff.noTask") : kind === "comment" && body.trim() === "" ? t("handoff.emptyComment") : kind === "review" && summary.trim() === "" ? t("handoff.noSummary") : kind === "link" && linkableParents.length === 0 ? t("handoff.noParent") : kind === "link" && parentId === "" ? t("handoff.pickParent") : null;
-  return /* @__PURE__ */ jsxs6("div", { style: { borderTop: LINE }, children: [
-    /* @__PURE__ */ jsxs6("div", { style: { ...S.cardBody, borderBottom: LINE }, children: [
-      /* @__PURE__ */ jsx6("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("write.title", { verb: VERB.createTasks }) }),
-      /* @__PURE__ */ jsx6("div", { style: { ...S.empty, padding: "0.35rem 0 0" }, children: t("task.createBlurb", { workflow: workflowId }) }),
-      /* @__PURE__ */ jsxs6("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
-        /* @__PURE__ */ jsx6("span", { style: S.label, children: agents ? t("task.assigneeFromList") : t("task.assigneeLoading") }),
-        /* @__PURE__ */ jsx6(
+  return /* @__PURE__ */ jsxs7("div", { style: { borderTop: LINE }, children: [
+    /* @__PURE__ */ jsxs7("div", { style: { ...S.cardBody, borderBottom: LINE }, children: [
+      /* @__PURE__ */ jsx7("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("write.title", { verb: VERB.createTasks }) }),
+      /* @__PURE__ */ jsx7("div", { style: { ...S.empty, padding: "0.35rem 0 0" }, children: t("task.createBlurb", { workflow: workflowId }) }),
+      /* @__PURE__ */ jsxs7("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
+        /* @__PURE__ */ jsx7("span", { style: S.label, children: agents ? t("task.assigneeFromList") : t("task.assigneeLoading") }),
+        /* @__PURE__ */ jsx7(
           "select",
           {
             className: "desktop-input-chrome",
@@ -10317,16 +11860,16 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
               setCreateAck(false);
             },
             style: S.select,
-            children: options.length === 0 ? /* @__PURE__ */ jsx6("option", { value: "", children: t("option.noAssignee") }) : /* @__PURE__ */ jsxs6(Fragment5, { children: [
-              /* @__PURE__ */ jsx6("option", { value: "", children: t("option.selectAssignee") }),
-              options.map((name) => /* @__PURE__ */ jsx6("option", { value: name, children: name }, name))
+            children: options.length === 0 ? /* @__PURE__ */ jsx7("option", { value: "", children: t("option.noAssignee") }) : /* @__PURE__ */ jsxs7(Fragment7, { children: [
+              /* @__PURE__ */ jsx7("option", { value: "", children: t("option.selectAssignee") }),
+              options.map((name) => /* @__PURE__ */ jsx7("option", { value: name, children: name }, name))
             ] })
           }
         )
       ] })
     ] }),
-    create.outcome.phase === "settled" && /* @__PURE__ */ jsx6(MutationOutcomeView, { outcome: create.outcome, onDismiss: create.reset }),
-    create.outcome.phase !== "settled" && /* @__PURE__ */ jsx6(
+    create.outcome.phase === "settled" && /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: create.outcome, onDismiss: create.reset }),
+    create.outcome.phase !== "settled" && /* @__PURE__ */ jsx7(
       ConfirmControl,
       {
         ack: createAck,
@@ -10352,9 +11895,9 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
         children: t("task.createAck", { node: node.title ?? node.id, assignee })
       }
     ),
-    /* @__PURE__ */ jsxs6("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-      /* @__PURE__ */ jsx6("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("assign.title") }),
-      assign.outcome.phase === "settled" ? /* @__PURE__ */ jsx6(MutationOutcomeView, { outcome: assign.outcome, onDismiss: assign.reset }) : /* @__PURE__ */ jsx6(
+    /* @__PURE__ */ jsxs7("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+      /* @__PURE__ */ jsx7("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("assign.title") }),
+      assign.outcome.phase === "settled" ? /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: assign.outcome, onDismiss: assign.reset }) : /* @__PURE__ */ jsx7(
         ConfirmControl,
         {
           ack: assignAck,
@@ -10376,9 +11919,9 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
         }
       )
     ] }),
-    /* @__PURE__ */ jsxs6("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-      /* @__PURE__ */ jsx6("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("write.title", { verb: VERB.handoff }) }),
-      /* @__PURE__ */ jsx6("div", { style: { marginTop: "0.35rem", maxWidth: "100%", overflowX: "auto" }, children: /* @__PURE__ */ jsx6(
+    /* @__PURE__ */ jsxs7("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+      /* @__PURE__ */ jsx7("div", { style: { fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.65 }, children: t("write.title", { verb: VERB.handoff }) }),
+      /* @__PURE__ */ jsx7("div", { style: { marginTop: "0.35rem", maxWidth: "100%", overflowX: "auto" }, children: /* @__PURE__ */ jsx7(
         SegmentedControl2,
         {
           sizing: "content",
@@ -10387,14 +11930,14 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
           options: HANDOFF_KINDS.map((k) => ({ id: k, label: t(`handoff.kind.${k}`) }))
         }
       ) }),
-      /* @__PURE__ */ jsx6("div", { style: { ...S.empty, padding: "0.35rem 0 0" }, children: handoffBlurb(t, kind) }),
-      taskId !== null && /* @__PURE__ */ jsx6(Row, { label: t("row.targetTask"), value: taskId }),
-      kind === "comment" && /* @__PURE__ */ jsx6(Field, { label: t("handoff.bodyLabel"), value: body, onChange: setBody, multiline: true }),
-      kind === "review" && /* @__PURE__ */ jsxs6(Fragment5, { children: [
-        /* @__PURE__ */ jsx6(Field, { label: t("handoff.summaryLabel"), value: summary, onChange: setSummary, multiline: true }),
-        /* @__PURE__ */ jsxs6("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
-          /* @__PURE__ */ jsx6("span", { style: S.label, children: t("handoff.reviewerLabel") }),
-          /* @__PURE__ */ jsx6(
+      /* @__PURE__ */ jsx7("div", { style: { ...S.empty, padding: "0.35rem 0 0" }, children: handoffBlurb(t, kind) }),
+      taskId !== null && /* @__PURE__ */ jsx7(Row, { label: t("row.targetTask"), value: taskId }),
+      kind === "comment" && /* @__PURE__ */ jsx7(Field, { label: t("handoff.bodyLabel"), value: body, onChange: setBody, multiline: true }),
+      kind === "review" && /* @__PURE__ */ jsxs7(Fragment7, { children: [
+        /* @__PURE__ */ jsx7(Field, { label: t("handoff.summaryLabel"), value: summary, onChange: setSummary, multiline: true }),
+        /* @__PURE__ */ jsxs7("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
+          /* @__PURE__ */ jsx7("span", { style: S.label, children: t("handoff.reviewerLabel") }),
+          /* @__PURE__ */ jsx7(
             "select",
             {
               className: "desktop-input-chrome",
@@ -10402,17 +11945,17 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
               disabled: options.length === 0,
               onChange: (e) => setReviewer(e.target.value),
               style: S.select,
-              children: options.length === 0 ? /* @__PURE__ */ jsx6("option", { value: "", children: t("option.noReviewer") }) : /* @__PURE__ */ jsxs6(Fragment5, { children: [
-                /* @__PURE__ */ jsx6("option", { value: "", children: t("option.leaveOwner") }),
-                options.map((name) => /* @__PURE__ */ jsx6("option", { value: name, children: name }, name))
+              children: options.length === 0 ? /* @__PURE__ */ jsx7("option", { value: "", children: t("option.noReviewer") }) : /* @__PURE__ */ jsxs7(Fragment7, { children: [
+                /* @__PURE__ */ jsx7("option", { value: "", children: t("option.leaveOwner") }),
+                options.map((name) => /* @__PURE__ */ jsx7("option", { value: name, children: name }, name))
               ] })
             }
           )
         ] })
       ] }),
-      kind === "link" && /* @__PURE__ */ jsxs6("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
-        /* @__PURE__ */ jsx6("span", { style: S.label, children: t("handoff.parentLabel", { revision }) }),
-        /* @__PURE__ */ jsx6(
+      kind === "link" && /* @__PURE__ */ jsxs7("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
+        /* @__PURE__ */ jsx7("span", { style: S.label, children: t("handoff.parentLabel", { revision }) }),
+        /* @__PURE__ */ jsx7(
           "select",
           {
             className: "desktop-input-chrome",
@@ -10420,17 +11963,17 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
             disabled: linkableParents.length === 0,
             onChange: (e) => setParentId(e.target.value),
             style: S.select,
-            children: linkableParents.length === 0 ? /* @__PURE__ */ jsx6("option", { value: "", children: t("option.noBoundParent") }) : /* @__PURE__ */ jsxs6(Fragment5, { children: [
-              /* @__PURE__ */ jsx6("option", { value: "", children: t("option.selectParent") }),
-              linkableParents.map((o) => /* @__PURE__ */ jsx6("option", { value: o.taskId ?? "", children: `${o.taskId} ← ${o.nodeId}` }, o.nodeId))
+            children: linkableParents.length === 0 ? /* @__PURE__ */ jsx7("option", { value: "", children: t("option.noBoundParent") }) : /* @__PURE__ */ jsxs7(Fragment7, { children: [
+              /* @__PURE__ */ jsx7("option", { value: "", children: t("option.selectParent") }),
+              linkableParents.map((o) => /* @__PURE__ */ jsx7("option", { value: o.taskId ?? "", children: `${o.taskId} ← ${o.nodeId}` }, o.nodeId))
             ] })
           }
         ),
-        parentOptions.length > 0 && linkableParents.length === 0 && /* @__PURE__ */ jsx6("span", { style: { ...S.empty, padding: 0 }, children: t("handoff.unboundParents", { nodes: parentOptions.map((o) => o.nodeId).join(", ") }) })
+        parentOptions.length > 0 && linkableParents.length === 0 && /* @__PURE__ */ jsx7("span", { style: { ...S.empty, padding: 0 }, children: t("handoff.unboundParents", { nodes: parentOptions.map((o) => o.nodeId).join(", ") }) })
       ] })
     ] }),
-    handoff.outcome.phase === "settled" && /* @__PURE__ */ jsx6(MutationOutcomeView, { outcome: handoff.outcome, onDismiss: handoff.reset }),
-    handoff.outcome.phase !== "settled" && /* @__PURE__ */ jsx6(
+    handoff.outcome.phase === "settled" && /* @__PURE__ */ jsx7(MutationOutcomeView, { outcome: handoff.outcome, onDismiss: handoff.reset }),
+    handoff.outcome.phase !== "settled" && /* @__PURE__ */ jsx7(
       ConfirmControl,
       {
         ack: handoffAck,
@@ -10477,41 +12020,78 @@ function handoffAckSentence(t, kind, taskId, node, reviewer, parentTaskId) {
 }
 
 // src/features/plan.tsx
-import { Button as Button6 } from "@hermes/plugin-sdk";
+import { Button as Button7 } from "@hermes/plugin-sdk";
 import "react/jsx-runtime";
-import { jsx as jsx7, jsxs as jsxs7 } from "react/jsx-runtime";
-var BUCKET_TONE = {
-  done: "live",
-  active: "accent",
-  waiting: "plain",
-  stuck: "stale",
-  not_started: "plain"
-};
+
+// src/phases.ts
+function groupMark(rows) {
+  if (rows.length > 0 && rows.every((r) => r.bucket === "done")) return "done";
+  if (rows.some((r) => r.bucket === "stuck")) return "stuck";
+  if (rows.some((r) => r.bucket === "active")) return "active";
+  if (rows.some((r) => r.bucket === "done" || r.bucket === "waiting")) return "waiting";
+  return "not_started";
+}
+function phaseGroups(graph, projection) {
+  const phaseOf = new Map((graph?.nodes ?? []).map((n) => [n.id, (n.phase ?? "").trim() || null]));
+  const ordered = planRows(graph, projection);
+  const flat = ordered.every((row) => phaseOf.get(row.id) === null);
+  const order = [];
+  const byPhase = /* @__PURE__ */ new Map();
+  for (const row of ordered) {
+    const phase = flat ? null : phaseOf.get(row.id) ?? null;
+    if (!byPhase.has(phase)) {
+      byPhase.set(phase, []);
+      order.push(phase);
+    }
+    byPhase.get(phase).push(row);
+  }
+  const named = order.filter((p) => p !== null);
+  const sequence = flat ? [null] : [...named, ...byPhase.has(null) ? [null] : []];
+  return sequence.filter((p) => byPhase.has(p)).map((phase, i) => {
+    const rows = (byPhase.get(phase) ?? []).map((row, j) => ({
+      ...row,
+      phase,
+      number: flat ? String(j + 1) : `${i + 1}.${j + 1}`
+    }));
+    return {
+      number: i + 1,
+      name: phase,
+      rows,
+      done: rows.filter((r) => r.bucket === "done").length,
+      total: rows.length,
+      mark: groupMark(rows)
+    };
+  });
+}
+var PHASE_MARK = { done: "✓", active: "●", waiting: "◐", stuck: "!", not_started: "○" };
+
+// src/features/plan.tsx
+import { jsx as jsx8, jsxs as jsxs8 } from "react/jsx-runtime";
 function Metric({ label, value, detail, bar }) {
-  return /* @__PURE__ */ jsxs7("div", { style: { ...S.card, marginBottom: 0, padding: "0.55rem 0.75rem", minWidth: 0 }, children: [
-    /* @__PURE__ */ jsxs7("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }, children: [
-      /* @__PURE__ */ jsx7("span", { style: { fontSize: 12, color: C.textMuted }, children: label }),
-      /* @__PURE__ */ jsx7("span", { style: { fontSize: 20, fontWeight: 600, color: C.text, fontVariantNumeric: "tabular-nums" }, children: value })
+  return /* @__PURE__ */ jsxs8("div", { style: { ...S.card, marginBottom: 0, padding: "0.55rem 0.75rem", minWidth: 0 }, children: [
+    /* @__PURE__ */ jsxs8("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }, children: [
+      /* @__PURE__ */ jsx8("span", { style: { fontSize: 12, color: C.textMuted }, children: label }),
+      /* @__PURE__ */ jsx8("span", { style: { fontSize: 20, fontWeight: 600, color: C.text, fontVariantNumeric: "tabular-nums" }, children: value })
     ] }),
-    bar !== void 0 && /* @__PURE__ */ jsx7("div", { style: { height: 4, borderRadius: 2, background: C.subtle, margin: "0.35rem 0 0.25rem" }, children: /* @__PURE__ */ jsx7("div", { style: {
+    bar !== void 0 && /* @__PURE__ */ jsx8("div", { style: { height: 4, borderRadius: 2, background: C.subtle, margin: "0.35rem 0 0.25rem" }, children: /* @__PURE__ */ jsx8("div", { style: {
       width: `${Math.max(0, Math.min(100, bar ?? 0))}%`,
       height: "100%",
       borderRadius: 2,
       background: C.green
     } }) }),
-    /* @__PURE__ */ jsx7("div", { style: { fontSize: 11, color: C.textMuted }, children: detail })
+    /* @__PURE__ */ jsx8("div", { style: { fontSize: 11, color: C.textMuted }, children: detail })
   ] });
 }
 function MetricCards({ graph, projection, narrow }) {
   const t = useT();
   const m = metrics(graph, projection);
-  return /* @__PURE__ */ jsxs7("div", { style: {
+  return /* @__PURE__ */ jsxs8("div", { style: {
     display: "grid",
     gap: "0.6rem",
     margin: "0.75rem 0",
     gridTemplateColumns: narrow ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))"
   }, children: [
-    /* @__PURE__ */ jsx7(
+    /* @__PURE__ */ jsx8(
       Metric,
       {
         label: t("metric.progress.label"),
@@ -10520,7 +12100,7 @@ function MetricCards({ graph, projection, narrow }) {
         detail: m.percent === null ? t("metric.progress.none") : t("metric.progress.basis")
       }
     ),
-    /* @__PURE__ */ jsx7(
+    /* @__PURE__ */ jsx8(
       Metric,
       {
         label: t("metric.tasks.label"),
@@ -10528,53 +12108,105 @@ function MetricCards({ graph, projection, narrow }) {
         detail: t("metric.tasks.detail", { active: m.active, waiting: m.waiting, stuck: m.stuck })
       }
     ),
-    /* @__PURE__ */ jsx7(Metric, { label: t("metric.workers.label"), value: String(m.active), detail: t("metric.workers.detail") }),
-    /* @__PURE__ */ jsx7(Metric, { label: t("metric.eta.label"), value: t("metric.eta.value"), detail: t("metric.eta.detail") })
+    /* @__PURE__ */ jsx8(Metric, { label: t("metric.workers.label"), value: String(m.active), detail: t("metric.workers.detail") }),
+    /* @__PURE__ */ jsx8(Metric, { label: t("metric.eta.label"), value: t("metric.eta.value"), detail: t("metric.eta.detail") })
   ] });
 }
-function PlanPanel({ graph, projection, nodeId, onSelectNode }) {
+var MARK_COLOR = {
+  done: C.green,
+  active: C.blue,
+  waiting: C.textMuted,
+  stuck: C.orange,
+  not_started: C.textFaint
+};
+function PlanPanel({ graph, projection, nodeId, onSelectNode, revision }) {
   const t = useT();
-  const rows = planRows(graph, projection);
+  const groups = phaseGroups(graph, projection);
   const m = metrics(graph, projection);
-  return /* @__PURE__ */ jsx7(Card, { title: t("panel.plan.title"), right: /* @__PURE__ */ jsx7(Badge, { tone: "plain", children: t("panel.plan.count", { done: m.done, planned: m.planned }) }), children: rows.length === 0 ? /* @__PURE__ */ jsx7("div", { style: S.empty, children: t("panel.plan.empty") }) : /* @__PURE__ */ jsx7("div", { style: { maxHeight: 340, overflowY: "auto" }, children: rows.map((row) => /* @__PURE__ */ jsxs7(
-    "button",
-    {
-      type: "button",
-      onClick: () => onSelectNode(row.id),
-      style: {
-        ...S.pick,
-        ...row.id === nodeId ? S.pickOn : void 0,
-        display: "flex",
-        justifyContent: "space-between",
-        gap: "0.5rem",
-        alignItems: "center"
-      },
-      children: [
-        /* @__PURE__ */ jsxs7("span", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: [
-          /* @__PURE__ */ jsx7("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted, marginRight: "0.4rem" }, children: row.wave }),
-          row.title,
-          row.assignee && /* @__PURE__ */ jsxs7("span", { style: { color: C.textMuted }, children: [
-            " · ",
-            row.assignee
-          ] })
-        ] }),
-        /* @__PURE__ */ jsx7(Badge, { tone: BUCKET_TONE[row.bucket], children: t(`bucket.${row.bucket}`) })
-      ]
-    },
-    row.id
-  )) }) });
+  const share = m.planned ? m.done * 100 / m.planned : 0;
+  return /* @__PURE__ */ jsx8(Card, { title: t("panel.plan.title"), right: /* @__PURE__ */ jsx8(Badge, { tone: "plain", children: t("panel.plan.count", { done: m.done, planned: m.planned }) }), children: groups.length === 0 ? /* @__PURE__ */ jsx8("div", { style: S.empty, children: t("panel.plan.empty") }) : /* @__PURE__ */ jsxs8("div", { "data-plan-phases": true, style: { maxHeight: 420, overflowY: "auto", padding: "0.4rem 0.65rem 0.55rem" }, children: [
+    /* @__PURE__ */ jsx8("div", { style: { fontSize: 12, color: C.textMuted }, children: t("panel.plan.revision", { rev: revision ?? "—", done: m.done, total: m.planned }) }),
+    /* @__PURE__ */ jsx8("div", { style: { height: 6, borderRadius: 3, background: C.subtle, margin: "0.35rem 0 0.5rem" }, "aria-hidden": true, children: /* @__PURE__ */ jsx8("div", { style: { width: `${share}%`, height: "100%", borderRadius: 3, background: C.green } }) }),
+    groups.map((group) => /* @__PURE__ */ jsxs8("div", { "data-phase": group.name ?? "", style: { marginBottom: "0.3rem" }, children: [
+      group.name !== null && /* @__PURE__ */ jsxs8(
+        "div",
+        {
+          style: {
+            display: "flex",
+            justifyContent: "space-between",
+            gap: "0.5rem",
+            alignItems: "baseline",
+            color: MARK_COLOR[group.mark],
+            fontWeight: 600,
+            fontSize: 13,
+            padding: "0.15rem 0"
+          },
+          title: t(`bucket.${group.mark}`),
+          children: [
+            /* @__PURE__ */ jsxs8("span", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: [
+              /* @__PURE__ */ jsx8("span", { "aria-hidden": true, style: { marginRight: "0.35rem" }, children: PHASE_MARK[group.mark] }),
+              group.number,
+              ". ",
+              group.name
+            ] }),
+            /* @__PURE__ */ jsxs8("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted, flexShrink: 0 }, children: [
+              group.done,
+              "/",
+              group.total
+            ] })
+          ]
+        }
+      ),
+      group.name === null && groups.length > 1 && /* @__PURE__ */ jsx8("div", { style: { color: C.textMuted, fontWeight: 600, fontSize: 13, padding: "0.15rem 0" }, children: t("panel.plan.unphased") }),
+      group.rows.map((row) => /* @__PURE__ */ jsxs8(
+        "button",
+        {
+          type: "button",
+          onClick: () => onSelectNode(row.id),
+          title: t(`bucket.${row.bucket}`),
+          style: {
+            ...S.pick,
+            ...row.id === nodeId ? S.pickOn : void 0,
+            display: "flex",
+            gap: "0.4rem",
+            alignItems: "baseline",
+            marginLeft: group.name !== null ? "0.75rem" : void 0,
+            width: group.name !== null ? "calc(100% - 0.75rem)" : void 0
+          },
+          children: [
+            /* @__PURE__ */ jsx8("span", { "aria-hidden": true, style: { color: MARK_COLOR[row.bucket], width: "0.9rem", flexShrink: 0 }, children: PHASE_MARK[row.bucket] }),
+            /* @__PURE__ */ jsx8("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted, flexShrink: 0 }, children: row.number }),
+            /* @__PURE__ */ jsxs8("span", { style: {
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              color: row.bucket === "not_started" ? C.textMuted : C.text
+            }, children: [
+              row.title,
+              row.assignee && /* @__PURE__ */ jsxs8("span", { style: { color: C.textMuted }, children: [
+                " · ",
+                row.assignee
+              ] })
+            ] })
+          ]
+        },
+        row.id
+      ))
+    ] }, group.name ?? "\0none"))
+  ] }) });
 }
 function OrderPanel({ graph, projection, nodeId, onSelectNode }) {
   const t = useT();
   const rows = planRows(graph, projection);
   const byWave = /* @__PURE__ */ new Map();
   for (const row of rows) byWave.set(row.wave, [...byWave.get(row.wave) ?? [], row]);
-  return /* @__PURE__ */ jsxs7(Card, { title: t("panel.order.title"), children: [
-    /* @__PURE__ */ jsx7("div", { style: { ...S.cardBody, color: C.textMuted, fontSize: 12 }, children: t("panel.order.note") }),
-    [...byWave.entries()].map(([wave, items]) => /* @__PURE__ */ jsxs7("div", { style: { padding: "0.35rem 0.65rem", borderTop: LINE }, children: [
-      /* @__PURE__ */ jsx7("div", { style: S.subhead, children: t("panel.order.wave", { n: wave }) }),
-      /* @__PURE__ */ jsx7("div", { style: { display: "flex", flexWrap: "wrap", gap: "0.3rem", marginTop: "0.25rem" }, children: items.map((row) => /* @__PURE__ */ jsxs7(
-        Button6,
+  return /* @__PURE__ */ jsxs8(Card, { title: t("panel.order.title"), children: [
+    /* @__PURE__ */ jsx8("div", { style: { ...S.cardBody, color: C.textMuted, fontSize: 12 }, children: t("panel.order.note") }),
+    [...byWave.entries()].map(([wave, items]) => /* @__PURE__ */ jsxs8("div", { style: { padding: "0.35rem 0.65rem", borderTop: LINE }, children: [
+      /* @__PURE__ */ jsx8("div", { style: S.subhead, children: t("panel.order.wave", { n: wave }) }),
+      /* @__PURE__ */ jsx8("div", { style: { display: "flex", flexWrap: "wrap", gap: "0.3rem", marginTop: "0.25rem" }, children: items.map((row) => /* @__PURE__ */ jsxs8(
+        Button7,
         {
           type: "button",
           size: "xs",
@@ -10582,7 +12214,7 @@ function OrderPanel({ graph, projection, nodeId, onSelectNode }) {
           onClick: () => onSelectNode(row.id),
           title: t(`bucket.${row.bucket}`),
           children: [
-            /* @__PURE__ */ jsx7("span", { "aria-hidden": true, style: {
+            /* @__PURE__ */ jsx8("span", { "aria-hidden": true, style: {
               display: "inline-block",
               width: 7,
               height: 7,
@@ -10599,9 +12231,375 @@ function OrderPanel({ graph, projection, nodeId, onSelectNode }) {
   ] });
 }
 
+// src/features/progress.tsx
+import { Button as Button8 } from "@hermes/plugin-sdk";
+
+// src/listview.ts
+var WORK = /* @__PURE__ */ new Set(["task", "review", "recovery"]);
+function flowOrder(nodes, edges) {
+  const position = new Map(nodes.map((n, i) => [n.id, i]));
+  const indegree = new Map(nodes.map((n) => [n.id, 0]));
+  const next = /* @__PURE__ */ new Map();
+  for (const e of edges) {
+    if (!position.has(e.source) || !position.has(e.target)) continue;
+    indegree.set(e.target, (indegree.get(e.target) ?? 0) + 1);
+    next.set(e.source, [...next.get(e.source) ?? [], e.target]);
+  }
+  const ready = nodes.filter((n) => indegree.get(n.id) === 0).map((n) => n.id);
+  const out = [];
+  while (ready.length > 0) {
+    ready.sort((a, b) => position.get(a) - position.get(b));
+    const id = ready.shift();
+    out.push(id);
+    for (const target of next.get(id) ?? []) {
+      const left = indegree.get(target) - 1;
+      indegree.set(target, left);
+      if (left === 0) ready.push(target);
+    }
+  }
+  const placed = new Set(out);
+  return [...out, ...nodes.filter((n) => !placed.has(n.id)).map((n) => n.id)];
+}
+function planRows2(graph, projection, bindings) {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const state = new Map(projection.map((p) => [p.node_id, p.derived_state]));
+  const card = new Map(bindings.map((b) => [b.node_id, b.kanban_task_id]));
+  return flowOrder(graph.nodes, graph.edges).map((id) => {
+    const node = byId.get(id);
+    const control = !WORK.has(node.type);
+    const assignee = !control && node.assignee && node.assignee !== "unassigned" ? node.assignee : null;
+    return {
+      id,
+      title: node.title || id,
+      type: node.type,
+      control,
+      assignee,
+      state: state.get(id) ?? null,
+      card: card.get(id) ?? null
+    };
+  });
+}
+function stateCounts(rows) {
+  const out = {};
+  for (const row of rows) {
+    if (row.control) continue;
+    const key2 = row.state ?? "not started";
+    out[key2] = (out[key2] ?? 0) + 1;
+  }
+  return out;
+}
+function boardTimes(items) {
+  const out = {};
+  for (const item of items) {
+    if (!item.started_at) continue;
+    const span2 = item.completed_at ? (Date.parse(item.completed_at) - Date.parse(item.started_at)) / 1e3 : NaN;
+    out[item.node_id] = {
+      started: item.started_at,
+      finished: item.completed_at,
+      seconds: Number.isFinite(span2) && span2 >= 0 ? Math.round(span2) : null
+    };
+  }
+  return out;
+}
+function formatDuration(seconds) {
+  if (seconds === null || !Number.isFinite(seconds)) return "—";
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+// src/timeline.ts
+function timelineBars(rows, now = Date.now()) {
+  const order = [];
+  const byPhase = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    if (!byPhase.has(row.phase)) {
+      byPhase.set(row.phase, []);
+      order.push(row.phase);
+    }
+    byPhase.get(row.phase).push(row);
+  }
+  const starts = rows.map((r) => r.started ? Date.parse(r.started) : NaN).filter((n) => Number.isFinite(n));
+  if (starts.length === 0) {
+    return { lanes: order.map((name) => ({ name, start: null, end: null, open: false })), spanSeconds: 0, nowAt: null, from: null };
+  }
+  const t0 = Math.min(...starts);
+  const ends = rows.map((r) => r.finished ? Date.parse(r.finished) : r.started ? now : NaN).filter((n) => Number.isFinite(n));
+  const t1 = Math.max(now, ...ends);
+  const span2 = Math.max(1, t1 - t0);
+  const lanes = order.map((name) => {
+    const phaseRows = byPhase.get(name) ?? [];
+    const started = phaseRows.filter((r) => r.started).map((r) => Date.parse(r.started)).filter(Number.isFinite);
+    if (started.length === 0) return { name, start: null, end: null, open: false };
+    const finished = phaseRows.filter((r) => r.finished).map((r) => Date.parse(r.finished)).filter(Number.isFinite);
+    const open = phaseRows.some((r) => r.started && !r.finished);
+    const end = open ? now : Math.max(...finished, Math.min(...started));
+    return { name, start: (Math.min(...started) - t0) / span2, end: (end - t0) / span2, open };
+  });
+  return { lanes, spanSeconds: Math.round(span2 / 1e3), nowAt: (now - t0) / span2, from: new Date(t0).toISOString() };
+}
+function nextActions(input) {
+  const { attention, lifecycle, rows } = input;
+  if (lifecycle === "completed" || lifecycle === "abandoned") return [{ key: `next.${lifecycle}` }];
+  const out = [];
+  const title = (id) => rows.find((r) => r.id === id)?.title ?? id ?? "—";
+  for (const item of attention.slice(0, 2)) {
+    out.push({
+      key: "next.answer",
+      vars: { problem: item.problem, step: title(item.node_id) },
+      attentionId: item.id,
+      ...item.node_id ? { nodeId: item.node_id } : {}
+    });
+  }
+  if (lifecycle === "reviewing") out.push({ key: "next.accept" });
+  if (lifecycle === "paused") out.push({ key: "next.paused" });
+  const ready = rows.filter((r) => r.ready && !r.state);
+  if (ready.length > 0 && lifecycle !== "paused") {
+    out.push({
+      key: ready.length > 1 ? "next.start" : "next.startOne",
+      vars: { step: ready[0].title, more: ready.length - 1, agent: ready[0].assignee ?? "—" },
+      nodeId: ready[0].id
+    });
+  }
+  const running = rows.filter((r) => r.state === "running");
+  if (running.length > 0) {
+    out.push({
+      key: running.length > 1 ? "next.running" : "next.runningOne",
+      vars: { step: running[0].title, more: running.length - 1, agent: running[0].assignee ?? "—" },
+      nodeId: running[0].id
+    });
+  }
+  if (out.length === 0) out.push({ key: "next.nothing" });
+  return out;
+}
+function readySteps(graph, projection) {
+  const out = /* @__PURE__ */ new Set();
+  if (!graph) return out;
+  const state = new Map(projection.map((p) => [p.node_id, p.derived_state ?? null]));
+  const kind = new Map(graph.nodes.map((n) => [n.id, n.type]));
+  const into = /* @__PURE__ */ new Map();
+  for (const e of graph.edges) into.set(e.target, [...into.get(e.target) ?? [], e.source]);
+  const work = (id) => ["task", "review", "recovery"].includes(kind.get(id) ?? "");
+  const done = (id, seen = /* @__PURE__ */ new Set()) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    if (work(id)) return state.get(id) === "done";
+    return (into.get(id) ?? []).every((p) => done(p, seen));
+  };
+  for (const node of graph.nodes) {
+    if (!work(node.id) || state.get(node.id)) continue;
+    if ((into.get(node.id) ?? []).every((p) => done(p))) out.add(node.id);
+  }
+  return out;
+}
+
+// src/features/progress.tsx
+import { jsx as jsx9, jsxs as jsxs9 } from "react/jsx-runtime";
+function ProgressCard({ api, workflowId, detail, lifecycle, onSelectNode, onOpenAttention }) {
+  const t = useT();
+  const [open] = useResource(
+    () => workflowId ? api.attention({ state: "open", limit: 5, workflowId }) : Promise.resolve(null),
+    [workflowId, detail?.events?.total ?? 0],
+    [workflowId]
+  );
+  const graph = detail?.head_graph ?? null;
+  const projection = detail?.projection ?? [];
+  const groups = phaseGroups(graph, projection);
+  const times = boardTimes(detail?.verification?.items ?? []);
+  const timeline = timelineBars(groups.flatMap((g) => g.rows.map((r) => ({
+    id: r.id,
+    phase: g.name,
+    started: times[r.id]?.started ?? null,
+    finished: times[r.id]?.finished ?? null
+  }))));
+  const ready = readySteps(graph, projection);
+  const rows = groups.flatMap((g) => g.rows).map((r) => ({
+    id: r.id,
+    title: r.title,
+    state: r.state === "not_started" ? null : r.state,
+    assignee: r.assignee ?? null,
+    ready: ready.has(r.id)
+  }));
+  const items = open.data?.items ?? [];
+  const actions = nextActions({ attention: items.map((i) => ({
+    id: i.id,
+    node_id: i.node_id ?? null,
+    cause_class: String(i.cause_class),
+    problem: String(i.problem)
+  })), lifecycle, rows });
+  const go = (a) => {
+    if (a.attentionId !== void 0) onOpenAttention();
+    else if (a.nodeId) onSelectNode(a.nodeId);
+  };
+  return /* @__PURE__ */ jsxs9(Card, { title: t("progress.title"), right: timeline.spanSeconds > 0 ? /* @__PURE__ */ jsx9(Badge, { tone: "plain", children: t("progress.span", { from: new Date(timeline.from).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }) }) : void 0, children: [
+    /* @__PURE__ */ jsx9("div", { "data-timeline": true, style: { padding: "0.4rem 0.65rem 0.2rem" }, children: timeline.spanSeconds === 0 ? /* @__PURE__ */ jsx9("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("progress.noTimes") }) : /* @__PURE__ */ jsxs9("div", { style: { position: "relative" }, children: [
+      timeline.lanes.map((lane, i) => /* @__PURE__ */ jsxs9(
+        "div",
+        {
+          "data-lane": lane.name ?? "",
+          style: { display: "grid", gridTemplateColumns: "5.5rem 1fr", alignItems: "center", gap: "0.4rem", height: 20 },
+          children: [
+            /* @__PURE__ */ jsx9("span", { style: { fontSize: 12, color: C.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: lane.name ?? t("panel.plan.unphased") }),
+            /* @__PURE__ */ jsx9("span", { style: { position: "relative", height: 8 }, children: lane.start !== null && lane.end !== null && /* @__PURE__ */ jsx9("span", { title: lane.open ? t("progress.open") : t("progress.closed"), style: {
+              position: "absolute",
+              left: `${lane.start * 100}%`,
+              width: `${Math.max(1.5, (lane.end - lane.start) * 100)}%`,
+              top: 0,
+              bottom: 0,
+              borderRadius: 3,
+              background: lane.open ? C.blue : C.green,
+              opacity: lane.open ? 0.85 : 0.7
+            } }) })
+          ]
+        },
+        lane.name ?? `lane-${i}`
+      )),
+      timeline.nowAt !== null && /* @__PURE__ */ jsx9("span", { "aria-hidden": true, title: t("progress.now"), style: {
+        position: "absolute",
+        top: 0,
+        bottom: 0,
+        left: `calc(5.9rem + (100% - 5.9rem) * ${timeline.nowAt})`,
+        borderLeft: `1px dashed ${C.textMuted}`
+      } })
+    ] }) }),
+    /* @__PURE__ */ jsxs9("div", { "data-next-action": true, style: { ...S.cardBody, paddingTop: "0.3rem" }, children: [
+      /* @__PURE__ */ jsx9("div", { style: {
+        fontSize: 11,
+        fontWeight: 600,
+        textTransform: "uppercase",
+        letterSpacing: "0.06em",
+        color: C.textMuted,
+        marginBottom: "0.25rem"
+      }, children: t("progress.next") }),
+      actions.map((a, i) => /* @__PURE__ */ jsxs9("div", { style: {
+        display: "flex",
+        alignItems: "baseline",
+        justifyContent: "space-between",
+        gap: "0.4rem",
+        fontSize: 13,
+        marginBottom: "0.2rem"
+      }, children: [
+        /* @__PURE__ */ jsx9("span", { style: { whiteSpace: "normal", color: a.key === "next.answer" ? C.orange : C.text }, children: t(a.key, a.vars) }),
+        (a.attentionId !== void 0 || a.nodeId) && /* @__PURE__ */ jsx9(Button8, { variant: "ghost", size: "xs", type: "button", onClick: () => go(a), children: a.attentionId !== void 0 ? t("progress.toAttention") : t("progress.toStep") })
+      ] }, i))
+    ] })
+  ] });
+}
+
+// src/features/acceptance.tsx
+import { Button as Button9, SegmentedControl as SegmentedControl3, Textarea as Textarea3 } from "@hermes/plugin-sdk";
+import { useEffect as useEffect5, useState as useState9 } from "react";
+import { Fragment as Fragment8, jsx as jsx10, jsxs as jsxs10 } from "react/jsx-runtime";
+function AcceptanceControl({ api, workflowId, verdict, onRecorded }) {
+  const t = useT();
+  const [choice, setChoice] = useState9("accepted");
+  const [note, setNote] = useState9("");
+  const [ack, setAck] = useState9(false);
+  const send2 = useMutation();
+  useEffect5(() => {
+    setAck(false);
+    send2.reset();
+    setNote("");
+  }, [workflowId]);
+  return /* @__PURE__ */ jsxs10("div", { "data-acceptance-control": true, style: { ...S.card, maxWidth: 620, marginBottom: 0, padding: "0.6rem 0.75rem" }, children: [
+    /* @__PURE__ */ jsx10("div", { style: { fontWeight: 600, marginBottom: "0.3rem" }, children: t("verdict.title") }),
+    /* @__PURE__ */ jsx10("div", { "data-verdict-now": true, style: { fontSize: 13, color: C.textMuted, marginBottom: "0.45rem", whiteSpace: "normal" }, children: verdict === null ? t("verdict.none") : t(verdict.verdict === "accepted" ? "verdict.nowAccepted" : "verdict.nowChanges", {
+      who: verdict.decided_by,
+      rev: verdict.revision,
+      at: verdict.decided_at.slice(0, 16).replace("T", " "),
+      note: verdict.note || "—"
+    }) }),
+    send2.outcome.phase === "settled" ? /* @__PURE__ */ jsx10(MutationOutcomeView, { outcome: send2.outcome, onDismiss: () => {
+      send2.reset();
+      setNote("");
+    } }) : /* @__PURE__ */ jsxs10(Fragment8, { children: [
+      /* @__PURE__ */ jsx10(
+        SegmentedControl3,
+        {
+          sizing: "content",
+          value: choice,
+          onChange: (id) => {
+            setChoice(id);
+            setAck(false);
+          },
+          options: [{ id: "accepted", label: t("verdict.accept") }, { id: "changes_needed", label: t("verdict.changes") }]
+        }
+      ),
+      choice === "changes_needed" && /* @__PURE__ */ jsx10("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx10(
+        Textarea3,
+        {
+          value: note,
+          rows: 3,
+          placeholder: t("verdict.notePlaceholder"),
+          "aria-label": t("verdict.note"),
+          onChange: (e) => setNote(e.target.value)
+        }
+      ) }),
+      /* @__PURE__ */ jsx10("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx10(
+        ConfirmControl,
+        {
+          ack,
+          onAck: setAck,
+          busy: send2.outcome.phase === "running",
+          disabled: choice === "changes_needed" && note.trim() === "" ? t("verdict.needNote") : null,
+          buttonLabel: t("send.verb", { verb: VERB.recordVerdict }),
+          onClick: () => {
+            void send2.run(() => api.mutate.recordVerdict({ workflowId, verdict: choice, note: note.trim() }), VERB.recordVerdict).then(() => {
+              setAck(false);
+              onRecorded();
+            });
+          },
+          children: t(choice === "accepted" ? "verdict.ackAccept" : "verdict.ackChanges")
+        }
+      ) })
+    ] })
+  ] });
+}
+function ClosingReportView({ api, workflowId, refreshKey }) {
+  const t = useT();
+  const [read, reload] = useResource(() => api.report(workflowId), [workflowId, refreshKey], [workflowId]);
+  const r = read.data;
+  if (r === null) return /* @__PURE__ */ jsx10(ReadState, { read, label: t("report.title") });
+  return /* @__PURE__ */ jsxs10("div", { "data-closing-report": true, style: { ...S.card, maxWidth: 760, marginBottom: 0, padding: "0.6rem 0.75rem" }, children: [
+    /* @__PURE__ */ jsxs10("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }, children: [
+      /* @__PURE__ */ jsx10("span", { style: { fontWeight: 600 }, children: t("report.title") }),
+      /* @__PURE__ */ jsx10(Button9, { variant: "ghost", size: "xs", type: "button", onClick: reload, children: t("pane.reload") })
+    ] }),
+    r.project?.goal && /* @__PURE__ */ jsx10("div", { style: { fontSize: 13, marginTop: "0.25rem" }, children: t("report.goal", { goal: r.project.goal }) }),
+    /* @__PURE__ */ jsxs10("div", { style: { display: "flex", flexWrap: "wrap", gap: "0.35rem", margin: "0.4rem 0" }, children: [
+      /* @__PURE__ */ jsx10(Badge, { tone: r.done === r.total && r.total > 0 ? "live" : "stale", children: t("report.done", { done: r.done, total: r.total }) }),
+      /* @__PURE__ */ jsx10(Badge, { tone: "plain", children: t("report.recoveries", { count: r.recoveries }) }),
+      /* @__PURE__ */ jsx10(Badge, { tone: r.open_items > 0 ? "stale" : "plain", children: t("report.open", { count: r.open_items }) }),
+      /* @__PURE__ */ jsx10(Badge, { tone: r.verdict?.verdict === "accepted" ? "live" : r.verdict ? "stale" : "plain", children: r.verdict === null ? t("report.noVerdict") : t(r.verdict.verdict === "accepted" ? "report.accepted" : "report.changes") })
+    ] }),
+    /* @__PURE__ */ jsxs10("table", { style: S.table, children: [
+      /* @__PURE__ */ jsx10("thead", { children: /* @__PURE__ */ jsxs10("tr", { children: [
+        /* @__PURE__ */ jsx10("th", { style: S.th, children: t("report.step") }),
+        /* @__PURE__ */ jsx10("th", { style: S.th, children: t("report.bot") }),
+        /* @__PURE__ */ jsx10("th", { style: S.th, children: t("report.state") }),
+        /* @__PURE__ */ jsx10("th", { style: S.th, children: t("report.took") }),
+        /* @__PURE__ */ jsx10("th", { style: S.th, children: t("report.card") })
+      ] }) }),
+      /* @__PURE__ */ jsx10("tbody", { children: r.steps.map((s) => /* @__PURE__ */ jsxs10("tr", { children: [
+        /* @__PURE__ */ jsxs10("td", { style: S.td, children: [
+          s.title,
+          s.acceptance.length > 0 && /* @__PURE__ */ jsx10("div", { style: { fontSize: 11, color: C.textMuted }, children: s.acceptance.join(" · ") })
+        ] }),
+        /* @__PURE__ */ jsx10("td", { style: S.td, children: s.assignee ?? "—" }),
+        /* @__PURE__ */ jsx10("td", { style: S.td, children: s.state ? t(`node.state.${s.state}`) : t("node.state.not_started") }),
+        /* @__PURE__ */ jsx10("td", { style: S.td, children: s.started_at && s.completed_at ? formatDuration((Date.parse(s.completed_at) - Date.parse(s.started_at)) / 1e3) : "—" }),
+        /* @__PURE__ */ jsx10("td", { style: { ...S.td, ...S.mono }, children: s.kanban_task_id ?? "—" })
+      ] }, s.node_id)) })
+    ] }),
+    r.verdict?.note && /* @__PURE__ */ jsx10("div", { style: { fontSize: 13, marginTop: "0.4rem", paddingTop: "0.4rem", borderTop: LINE }, children: t("report.note", { note: r.verdict.note }) }),
+    /* @__PURE__ */ jsx10("div", { style: { fontSize: 11, color: C.textMuted, marginTop: "0.4rem" }, children: t("report.basis") })
+  ] });
+}
+
 // src/features/projects.tsx
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Button as Button7, host as host5, Input as Input2 } from "@hermes/plugin-sdk";
-import { useEffect as useEffect5, useRef as useRef3, useState as useState8, useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Button as Button10, host as host6, Input as Input2 } from "@hermes/plugin-sdk";
+import { useEffect as useEffect6, useRef as useRef3, useState as useState10, useSyncExternalStore as useSyncExternalStore2 } from "react";
 import "react/jsx-runtime";
 
 // src/planRun.ts
@@ -10707,30 +12705,30 @@ function firstSteps(f) {
 }
 
 // src/features/projects.tsx
-import { Fragment as Fragment6, jsx as jsx8, jsxs as jsxs8 } from "react/jsx-runtime";
+import { Fragment as Fragment9, jsx as jsx11, jsxs as jsxs11 } from "react/jsx-runtime";
 function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 }) {
   const t = useT();
   const [read, reload] = useResource(() => api.projects({ includeArchived: true }), [refreshKey]);
   const pulse = useSyncExternalStore2(sessionPulse.subscribe, sessionPulse.snapshot);
   const [live] = useResource(() => fetchActiveSessions(scopedHost), [pulse]);
   const [globals] = useResource(() => api.settings(), []);
-  const [autoResult, setAutoResult] = useState8(null);
+  const [autoResult, setAutoResult] = useState10(null);
   const mutation = useMutation();
-  const [ack, setAck] = useState8(false);
-  const [creating, setCreating] = useState8(createAsk > 0);
-  useEffect5(() => {
+  const [ack, setAck] = useState10(false);
+  const [creating, setCreating] = useState10(createAsk > 0);
+  useEffect6(() => {
     if (createAsk > 0) setCreating(true);
   }, [createAsk]);
-  const [name, setName] = useState8("");
-  const [goal, setGoal] = useState8("");
-  const [pending, setPending] = useState8(null);
-  const [renameTo, setRenameTo] = useState8("");
-  const [linkWorkflow, setLinkWorkflow] = useState8("");
-  const [query, setQuery] = useState8("");
-  const [importing, setImporting] = useState8(null);
-  const [importName, setImportName] = useState8("");
+  const [name, setName] = useState10("");
+  const [goal, setGoal] = useState10("");
+  const [pending, setPending] = useState10(null);
+  const [renameTo, setRenameTo] = useState10("");
+  const [linkWorkflow, setLinkWorkflow] = useState10("");
+  const [query, setQuery] = useState10("");
+  const [importing, setImporting] = useState10(null);
+  const [importName, setImportName] = useState10("");
   const fileInput = useRef3(null);
-  const [exported, setExported] = useState8(null);
+  const [exported, setExported] = useState10(null);
   const open = (kind, p, nameDraft) => {
     setAck(false);
     mutation.reset();
@@ -10766,12 +12764,12 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
     setPending(null);
     reload();
   };
-  return /* @__PURE__ */ jsxs8(
+  return /* @__PURE__ */ jsxs11(
     Card,
     {
       title: t("project.title"),
-      right: /* @__PURE__ */ jsxs8("span", { style: { display: "inline-flex", gap: "0.4rem" }, children: [
-        /* @__PURE__ */ jsx8(
+      right: /* @__PURE__ */ jsxs11("span", { style: { display: "inline-flex", gap: "0.4rem" }, children: [
+        /* @__PURE__ */ jsx11(
           "input",
           {
             ref: fileInput,
@@ -10793,8 +12791,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
             }
           }
         ),
-        /* @__PURE__ */ jsx8(
-          Button7,
+        /* @__PURE__ */ jsx11(
+          Button10,
           {
             variant: "outline",
             size: "sm",
@@ -10804,8 +12802,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
             children: t("project.import")
           }
         ),
-        /* @__PURE__ */ jsx8(
-          Button7,
+        /* @__PURE__ */ jsx11(
+          Button10,
           {
             variant: "outline",
             size: "sm",
@@ -10820,16 +12818,16 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
         )
       ] }),
       children: [
-        importing !== null && /* @__PURE__ */ jsxs8("div", { "data-import-panel": true, style: S.cardBody, children: [
-          !importing.preview.ok ? /* @__PURE__ */ jsx8("div", { style: { color: C.textMuted }, children: t("project.importInvalid", { reason: importing.preview.reason }) }) : settled ? /* @__PURE__ */ jsx8(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+        importing !== null && /* @__PURE__ */ jsxs11("div", { "data-import-panel": true, style: S.cardBody, children: [
+          !importing.preview.ok ? /* @__PURE__ */ jsx11("div", { style: { color: C.textMuted }, children: t("project.importInvalid", { reason: importing.preview.reason }) }) : settled ? /* @__PURE__ */ jsx11(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
             mutation.reset();
             setImporting(null);
             afterWrite();
-          } }) : /* @__PURE__ */ jsxs8(Fragment6, { children: [
-            /* @__PURE__ */ jsx8("div", { children: t("project.importPreview", { plans: importing.preview.plans, revisions: importing.preview.revisions, file: importing.file }) }),
-            /* @__PURE__ */ jsx8("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.2rem" }, children: t("project.importLeavesOut") }),
-            /* @__PURE__ */ jsx8(Field, { label: t("project.name"), value: importName, onChange: setImportName }),
-            /* @__PURE__ */ jsx8(
+          } }) : /* @__PURE__ */ jsxs11(Fragment9, { children: [
+            /* @__PURE__ */ jsx11("div", { children: t("project.importPreview", { plans: importing.preview.plans, revisions: importing.preview.revisions, file: importing.file }) }),
+            /* @__PURE__ */ jsx11("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.2rem" }, children: t("project.importLeavesOut") }),
+            /* @__PURE__ */ jsx11(Field, { label: t("project.name"), value: importName, onChange: setImportName }),
+            /* @__PURE__ */ jsx11(
               ConfirmControl,
               {
                 ack,
@@ -10849,14 +12847,14 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
               }
             )
           ] }),
-          /* @__PURE__ */ jsx8("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx8(Button7, { variant: "ghost", size: "sm", type: "button", onClick: () => {
+          /* @__PURE__ */ jsx11("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx11(Button10, { variant: "ghost", size: "sm", type: "button", onClick: () => {
             setImporting(null);
             mutation.reset();
           }, children: t("project.importClose") }) })
         ] }),
-        creating && /* @__PURE__ */ jsxs8("div", { style: S.cardBody, children: [
-          /* @__PURE__ */ jsx8(Field, { label: t("project.name"), value: name, onChange: setName, placeholder: t("project.namePlaceholder") }),
-          /* @__PURE__ */ jsx8(
+        creating && /* @__PURE__ */ jsxs11("div", { style: S.cardBody, children: [
+          /* @__PURE__ */ jsx11(Field, { label: t("project.name"), value: name, onChange: setName, placeholder: t("project.namePlaceholder") }),
+          /* @__PURE__ */ jsx11(
             Field,
             {
               label: t("project.goal"),
@@ -10866,15 +12864,15 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
               multiline: true
             }
           ),
-          settled ? /* @__PURE__ */ jsxs8(Fragment6, { children: [
-            /* @__PURE__ */ jsx8(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+          settled ? /* @__PURE__ */ jsxs11(Fragment9, { children: [
+            /* @__PURE__ */ jsx11(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
               mutation.reset();
               setAutoResult(null);
               afterWrite();
             } }),
-            autoResult === "running" && /* @__PURE__ */ jsx8("div", { style: S.empty, children: t("plan.running") }),
-            autoResult !== null && autoResult !== "running" && /* @__PURE__ */ jsx8("div", { style: S.cardBody, children: autoResult.ok ? t("plan.ok", { session: autoResult.sessionId }) : t("plan.failed", { stage: autoResult.stage, error: autoResult.error }) })
-          ] }) : /* @__PURE__ */ jsx8(
+            autoResult === "running" && /* @__PURE__ */ jsx11("div", { style: S.empty, children: t("plan.running") }),
+            autoResult !== null && autoResult !== "running" && /* @__PURE__ */ jsx11("div", { style: S.cardBody, children: autoResult.ok ? t("plan.ok", { session: autoResult.sessionId }) : t("plan.failed", { stage: autoResult.stage, error: autoResult.error }) })
+          ] }) : /* @__PURE__ */ jsx11(
             ConfirmControl,
             {
               ack,
@@ -10914,8 +12912,8 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
             }
           )
         ] }),
-        allRows.length > 1 && /* @__PURE__ */ jsxs8("div", { style: { ...S.cardBody, display: "flex", gap: "0.6rem", alignItems: "center", flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsx8("div", { style: { flex: "1 1 16rem", maxWidth: 420 }, children: /* @__PURE__ */ jsx8(
+        allRows.length > 1 && /* @__PURE__ */ jsxs11("div", { style: { ...S.cardBody, display: "flex", gap: "0.6rem", alignItems: "center", flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx11("div", { style: { flex: "1 1 16rem", maxWidth: 420 }, children: /* @__PURE__ */ jsx11(
             Input2,
             {
               size: "sm",
@@ -10926,46 +12924,46 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
               onChange: (e) => setQuery(e.target.value)
             }
           ) }),
-          query.trim() !== "" && /* @__PURE__ */ jsx8("span", { style: { color: C.textMuted, fontSize: 13 }, children: t("project.searchCount", { shown: rows.length, total: allRows.length }) })
+          query.trim() !== "" && /* @__PURE__ */ jsx11("span", { style: { color: C.textMuted, fontSize: 13 }, children: t("project.searchCount", { shown: rows.length, total: allRows.length }) })
         ] }),
-        allRows.length === 0 && !creating && /* @__PURE__ */ jsx8("div", { style: S.empty, children: t("project.none") }),
-        allRows.length > 0 && rows.length === 0 && /* @__PURE__ */ jsx8("div", { style: S.empty, children: t("project.searchNone", { query: query.trim() }) }),
-        rows.map((p) => /* @__PURE__ */ jsxs8("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-          /* @__PURE__ */ jsxs8("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
-            /* @__PURE__ */ jsx8("strong", { children: p.name }),
-            /* @__PURE__ */ jsx8(Badge, { tone: "plain", children: t("project.plans", { count: p.workflow_count }) }),
-            /* @__PURE__ */ jsx8(Badge, { tone: p.status === "archived" ? "stale" : "plain", children: p.status }),
-            /* @__PURE__ */ jsx8("span", { style: { ...S.mono, opacity: 0.6 }, children: p.project_id }),
-            /* @__PURE__ */ jsxs8(DropdownMenu, { children: [
-              /* @__PURE__ */ jsx8(DropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ jsx8(Button7, { variant: "outline", size: "sm", type: "button", "aria-label": t("project.moreFor", { name: p.name }), children: t("project.more") }) }),
-              /* @__PURE__ */ jsxs8(DropdownMenuContent, { align: "end", children: [
-                /* @__PURE__ */ jsx8(DropdownMenuItem, { title: t("project.exportHint"), onSelect: () => {
+        allRows.length === 0 && !creating && /* @__PURE__ */ jsx11("div", { style: S.empty, children: t("project.none") }),
+        allRows.length > 0 && rows.length === 0 && /* @__PURE__ */ jsx11("div", { style: S.empty, children: t("project.searchNone", { query: query.trim() }) }),
+        rows.map((p) => /* @__PURE__ */ jsxs11("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+          /* @__PURE__ */ jsxs11("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
+            /* @__PURE__ */ jsx11("strong", { children: p.name }),
+            /* @__PURE__ */ jsx11(Badge, { tone: "plain", children: t("project.plans", { count: p.workflow_count }) }),
+            /* @__PURE__ */ jsx11(Badge, { tone: p.status === "archived" ? "stale" : "plain", children: p.status }),
+            /* @__PURE__ */ jsx11("span", { style: { ...S.mono, opacity: 0.6 }, children: p.project_id }),
+            /* @__PURE__ */ jsxs11(DropdownMenu, { children: [
+              /* @__PURE__ */ jsx11(DropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ jsx11(Button10, { variant: "outline", size: "sm", type: "button", "aria-label": t("project.moreFor", { name: p.name }), children: t("project.more") }) }),
+              /* @__PURE__ */ jsxs11(DropdownMenuContent, { align: "end", children: [
+                /* @__PURE__ */ jsx11(DropdownMenuItem, { title: t("project.exportHint"), onSelect: () => {
                   void exportProject(p);
                 }, children: t("project.export") }),
-                /* @__PURE__ */ jsx8(DropdownMenuItem, { onSelect: () => open("duplicate", p, t("project.copyName", { name: p.name })), children: t("project.duplicate") }),
-                /* @__PURE__ */ jsx8(DropdownMenuItem, { onSelect: () => open("rename", p, p.name), children: t("project.rename") }),
-                /* @__PURE__ */ jsx8(DropdownMenuItem, { onSelect: () => {
+                /* @__PURE__ */ jsx11(DropdownMenuItem, { onSelect: () => open("duplicate", p, t("project.copyName", { name: p.name })), children: t("project.duplicate") }),
+                /* @__PURE__ */ jsx11(DropdownMenuItem, { onSelect: () => open("rename", p, p.name), children: t("project.rename") }),
+                /* @__PURE__ */ jsx11(DropdownMenuItem, { onSelect: () => {
                   setLinkWorkflow(workflows[0]?.workflow_id ?? "");
                   open("link", p);
                 }, children: t("project.link") }),
-                p.status === "archived" ? /* @__PURE__ */ jsx8(DropdownMenuItem, { onSelect: () => open("restore", p), children: t("project.restore") }) : /* @__PURE__ */ jsx8(DropdownMenuItem, { onSelect: () => open("archive", p), children: t("project.archive") }),
-                /* @__PURE__ */ jsx8(DropdownMenuSeparator, {}),
-                /* @__PURE__ */ jsx8(DropdownMenuItem, { variant: "destructive", onSelect: () => open("delete", p), children: t("project.delete") })
+                p.status === "archived" ? /* @__PURE__ */ jsx11(DropdownMenuItem, { onSelect: () => open("restore", p), children: t("project.restore") }) : /* @__PURE__ */ jsx11(DropdownMenuItem, { onSelect: () => open("archive", p), children: t("project.archive") }),
+                /* @__PURE__ */ jsx11(DropdownMenuSeparator, {}),
+                /* @__PURE__ */ jsx11(DropdownMenuItem, { variant: "destructive", onSelect: () => open("delete", p), children: t("project.delete") })
               ] })
             ] })
           ] }),
-          exported !== null && exported.id === p.project_id && /* @__PURE__ */ jsx8("div", { "data-exported": true, style: { color: C.textMuted, fontSize: 12, marginTop: "0.2rem" }, children: exported.text }),
-          p.goal && /* @__PURE__ */ jsx8("div", { style: { opacity: 0.85, marginTop: "0.25rem", whiteSpace: "pre-wrap" }, children: p.goal }),
-          /* @__PURE__ */ jsx8(ProjectStatus, { project: p, live: live.data?.ok ? live.data.rows : null, onOpenWorkflow }),
-          /* @__PURE__ */ jsx8(PlanControl, { api, project: p, onChanged: reload }),
-          pending !== null && pending.id === p.project_id && /* @__PURE__ */ jsx8("div", { style: { marginTop: "0.4rem" }, children: settled ? /* @__PURE__ */ jsx8(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+          exported !== null && exported.id === p.project_id && /* @__PURE__ */ jsx11("div", { "data-exported": true, style: { color: C.textMuted, fontSize: 12, marginTop: "0.2rem" }, children: exported.text }),
+          p.goal && /* @__PURE__ */ jsx11("div", { style: { opacity: 0.85, marginTop: "0.25rem", whiteSpace: "pre-wrap" }, children: p.goal }),
+          /* @__PURE__ */ jsx11(ProjectStatus, { project: p, live: live.data?.ok ? live.data.rows : null, onOpenWorkflow }),
+          /* @__PURE__ */ jsx11(PlanControl, { api, project: p, onChanged: reload }),
+          pending !== null && pending.id === p.project_id && /* @__PURE__ */ jsx11("div", { style: { marginTop: "0.4rem" }, children: settled ? /* @__PURE__ */ jsx11(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
             mutation.reset();
             afterWrite();
-          } }) : /* @__PURE__ */ jsxs8(Fragment6, { children: [
-            pending.kind === "link" && (workflows.length === 0 ? /* @__PURE__ */ jsx8("div", { style: S.empty, children: t("project.noWorkflows") }) : /* @__PURE__ */ jsxs8("label", { style: { ...S.version, display: "block", marginBottom: "0.3rem" }, children: [
+          } }) : /* @__PURE__ */ jsxs11(Fragment9, { children: [
+            pending.kind === "link" && (workflows.length === 0 ? /* @__PURE__ */ jsx11("div", { style: S.empty, children: t("project.noWorkflows") }) : /* @__PURE__ */ jsxs11("label", { style: { ...S.version, display: "block", marginBottom: "0.3rem" }, children: [
               t("project.pickWorkflow"),
               " ",
-              /* @__PURE__ */ jsx8(
+              /* @__PURE__ */ jsx11(
                 "select",
                 {
                   className: "desktop-input-chrome",
@@ -10977,12 +12975,12 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
                     setLinkWorkflow(e.target.value);
                     setAck(false);
                   },
-                  children: workflows.map((w) => /* @__PURE__ */ jsx8("option", { value: w.workflow_id, children: w.title ?? w.key ?? w.workflow_id }, w.workflow_id))
+                  children: workflows.map((w) => /* @__PURE__ */ jsx11("option", { value: w.workflow_id, children: w.title ?? w.key ?? w.workflow_id }, w.workflow_id))
                 }
               )
             ] })),
-            (pending.kind === "rename" || pending.kind === "duplicate") && /* @__PURE__ */ jsx8(Field, { label: t("project.name"), value: renameTo, onChange: setRenameTo }),
-            /* @__PURE__ */ jsx8(
+            (pending.kind === "rename" || pending.kind === "duplicate") && /* @__PURE__ */ jsx11(Field, { label: t("project.name"), value: renameTo, onChange: setRenameTo }),
+            /* @__PURE__ */ jsx11(
               ConfirmControl,
               {
                 ack,
@@ -11014,15 +13012,15 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
 }
 function ProjectStatus({ project, live, onOpenWorkflow }) {
   const t = useT();
-  const [openError, setOpenError] = useState8(null);
+  const [openError, setOpenError] = useState10(null);
   const p = project.progress ?? null;
   const run = project.latest_run ?? null;
   const state = agentState(run, live);
   const session = run?.session_id ?? "—";
   const pct = p?.percent ?? 0;
-  return /* @__PURE__ */ jsxs8("div", { style: { marginTop: "0.35rem" }, children: [
-    p === null ? /* @__PURE__ */ jsx8("div", { style: { opacity: 0.75 }, children: t("progress.unknown") }) : p.planned === 0 ? /* @__PURE__ */ jsx8("div", { style: { opacity: 0.75 }, children: t("progress.none") }) : /* @__PURE__ */ jsxs8(Fragment6, { children: [
-      /* @__PURE__ */ jsx8(
+  return /* @__PURE__ */ jsxs11("div", { style: { marginTop: "0.35rem" }, children: [
+    p === null ? /* @__PURE__ */ jsx11("div", { style: { opacity: 0.75 }, children: t("progress.unknown") }) : p.planned === 0 ? /* @__PURE__ */ jsx11("div", { style: { opacity: 0.75 }, children: t("progress.none") }) : /* @__PURE__ */ jsxs11(Fragment9, { children: [
+      /* @__PURE__ */ jsx11(
         "div",
         {
           role: "progressbar",
@@ -11031,10 +13029,10 @@ function ProjectStatus({ project, live, onOpenWorkflow }) {
           "aria-valuemax": 100,
           "aria-valuenow": pct,
           style: { height: 6, borderRadius: 3, background: C.subtle, overflow: "hidden", maxWidth: 420 },
-          children: /* @__PURE__ */ jsx8("div", { style: { width: `${pct}%`, height: "100%", background: p.stuck > 0 ? C.yellow : C.primary } })
+          children: /* @__PURE__ */ jsx11("div", { style: { width: `${pct}%`, height: "100%", background: p.stuck > 0 ? C.yellow : C.primary } })
         }
       ),
-      /* @__PURE__ */ jsx8("div", { style: { opacity: 0.85, marginTop: "0.2rem" }, children: t("progress.line", {
+      /* @__PURE__ */ jsx11("div", { style: { opacity: 0.85, marginTop: "0.2rem" }, children: t("progress.line", {
         done: p.done,
         planned: p.planned,
         active: p.active,
@@ -11043,10 +13041,10 @@ function ProjectStatus({ project, live, onOpenWorkflow }) {
         notStarted: p.not_started
       }) })
     ] }),
-    state !== "none" && /* @__PURE__ */ jsxs8("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap", marginTop: "0.25rem" }, children: [
-      /* @__PURE__ */ jsx8(Badge, { tone: state === "failed" ? "error" : state === "waiting" ? "stale" : state === "working" ? "live" : "plain", children: state === "failed" ? t("agent.failed", { detail: run?.detail || "—" }) : t(`agent.${state}`, { session }) }),
-      run?.session_id && /* @__PURE__ */ jsx8(
-        Button7,
+    state !== "none" && /* @__PURE__ */ jsxs11("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap", marginTop: "0.25rem" }, children: [
+      /* @__PURE__ */ jsx11(Badge, { tone: state === "failed" ? "error" : state === "waiting" ? "stale" : state === "working" ? "live" : "plain", children: state === "failed" ? t("agent.failed", { detail: run?.detail || "—" }) : t(`agent.${state}`, { session }) }),
+      run?.session_id && /* @__PURE__ */ jsx11(
+        Button10,
         {
           variant: "outline",
           size: "sm",
@@ -11054,26 +13052,26 @@ function ProjectStatus({ project, live, onOpenWorkflow }) {
           onClick: () => {
             setOpenError(null);
             const where = acting();
-            host5.openSession(run.session_id, where.viaGateway ? {} : { profile: where.profile }).catch((error) => setOpenError(error instanceof Error ? error.message : String(error)));
+            host6.openSession(run.session_id, where.viaGateway ? {} : { profile: where.profile }).catch((error) => setOpenError(error instanceof Error ? error.message : String(error)));
           },
           children: t("agent.open")
         }
       )
     ] }),
-    openError && /* @__PURE__ */ jsx8("div", { style: S.empty, children: t("agent.openFailed", { error: openError }) }),
-    p !== null && p.workflows.length > 0 && /* @__PURE__ */ jsx8("div", { style: { display: "flex", gap: "0.4rem", flexWrap: "wrap", marginTop: "0.25rem" }, children: p.workflows.map((w) => /* @__PURE__ */ jsx8(Button7, { variant: "outline", size: "sm", type: "button", onClick: () => onOpenWorkflow(w.workflow_id), children: t("project.showPlan", { title: w.title ?? w.workflow_id, done: w.done, planned: w.planned }) }, w.workflow_id)) })
+    openError && /* @__PURE__ */ jsx11("div", { style: S.empty, children: t("agent.openFailed", { error: openError }) }),
+    p !== null && p.workflows.length > 0 && /* @__PURE__ */ jsx11("div", { style: { display: "flex", gap: "0.4rem", flexWrap: "wrap", marginTop: "0.25rem" }, children: p.workflows.map((w) => /* @__PURE__ */ jsx11(Button10, { variant: "outline", size: "sm", type: "button", onClick: () => onOpenWorkflow(w.workflow_id), children: t("project.showPlan", { title: w.title ?? w.workflow_id, done: w.done, planned: w.planned }) }, w.workflow_id)) })
   ] });
 }
 function PlanControl({ api, project, onChanged }) {
   const t = useT();
-  const [armed, setArmed] = useState8(false);
-  const [ack, setAck] = useState8(false);
-  const [phase, setPhase] = useState8("idle");
-  const [result, setResult] = useState8(null);
+  const [armed, setArmed] = useState10(false);
+  const [ack, setAck] = useState10(false);
+  const [phase, setPhase] = useState10("idle");
+  const [result, setResult] = useState10(null);
   const description = (project.goal || project.description || "").trim();
-  return /* @__PURE__ */ jsxs8("div", { style: { marginTop: "0.35rem" }, children: [
-    !armed && project.status === "active" && /* @__PURE__ */ jsx8(
-      Button7,
+  return /* @__PURE__ */ jsxs11("div", { style: { marginTop: "0.35rem" }, children: [
+    !armed && project.status === "active" && /* @__PURE__ */ jsx11(
+      Button10,
       {
         variant: "outline",
         size: "sm",
@@ -11088,13 +13086,13 @@ function PlanControl({ api, project, onChanged }) {
         children: t("plan.button")
       }
     ),
-    armed && (result !== null ? /* @__PURE__ */ jsxs8("div", { style: { ...S.card, marginBottom: 0 }, children: [
-      /* @__PURE__ */ jsx8("div", { style: S.cardBody, children: result.ok ? t("plan.ok", { session: result.sessionId }) : t("plan.failed", { stage: result.stage, error: result.error }) }),
-      /* @__PURE__ */ jsx8("div", { style: S.cardBody, children: /* @__PURE__ */ jsx8(Button7, { variant: "outline", size: "sm", type: "button", onClick: () => {
+    armed && (result !== null ? /* @__PURE__ */ jsxs11("div", { style: { ...S.card, marginBottom: 0 }, children: [
+      /* @__PURE__ */ jsx11("div", { style: S.cardBody, children: result.ok ? t("plan.ok", { session: result.sessionId }) : t("plan.failed", { stage: result.stage, error: result.error }) }),
+      /* @__PURE__ */ jsx11("div", { style: S.cardBody, children: /* @__PURE__ */ jsx11(Button10, { variant: "outline", size: "sm", type: "button", onClick: () => {
         setArmed(false);
         setResult(null);
       }, children: t("project.close") }) })
-    ] }) : /* @__PURE__ */ jsx8(
+    ] }) : /* @__PURE__ */ jsx11(
       ConfirmControl,
       {
         ack,
@@ -11142,16 +13140,16 @@ function FirstStepsCard({ api, status, onGo }) {
   const action = (step) => {
     if (step.done) return null;
     if (step.key === "bot" || step.key === "autonomy") {
-      return /* @__PURE__ */ jsx8(Button7, { variant: "outline", size: "xs", type: "button", onClick: () => onGo("settings"), children: t(`first.${step.key}.go`) });
+      return /* @__PURE__ */ jsx11(Button10, { variant: "outline", size: "xs", type: "button", onClick: () => onGo("settings"), children: t(`first.${step.key}.go`) });
     }
     if (step.key === "project" || step.key === "plan") {
-      return /* @__PURE__ */ jsx8(Button7, { variant: "outline", size: "xs", type: "button", onClick: () => onGo(step.key === "project" ? "new-project" : "projects"), children: t(`first.${step.key}.go`) });
+      return /* @__PURE__ */ jsx11(Button10, { variant: "outline", size: "xs", type: "button", onClick: () => onGo(step.key === "project" ? "new-project" : "projects"), children: t(`first.${step.key}.go`) });
     }
     return null;
   };
-  return /* @__PURE__ */ jsx8(Card, { title: t("first.title"), right: /* @__PURE__ */ jsx8(Badge, { tone: done === steps.length ? "live" : "plain", children: t("first.count", { done, of: steps.length }) }), children: /* @__PURE__ */ jsxs8("div", { "data-first-steps": true, style: S.cardBody, children: [
-    /* @__PURE__ */ jsx8("div", { style: { color: C.textMuted, marginBottom: "0.5rem" }, children: t(done === steps.length ? "first.allDone" : "first.intro") }),
-    steps.map((step) => /* @__PURE__ */ jsxs8(
+  return /* @__PURE__ */ jsx11(Card, { title: t("first.title"), right: /* @__PURE__ */ jsx11(Badge, { tone: done === steps.length ? "live" : "plain", children: t("first.count", { done, of: steps.length }) }), children: /* @__PURE__ */ jsxs11("div", { "data-first-steps": true, style: S.cardBody, children: [
+    /* @__PURE__ */ jsx11("div", { style: { color: C.textMuted, marginBottom: "0.5rem" }, children: t(done === steps.length ? "first.allDone" : "first.intro") }),
+    steps.map((step) => /* @__PURE__ */ jsxs11(
       "div",
       {
         "data-step": step.key,
@@ -11165,16 +13163,16 @@ function FirstStepsCard({ api, status, onGo }) {
           borderTop: LINE
         },
         children: [
-          /* @__PURE__ */ jsx8("span", { "aria-hidden": true, style: { color: step.done ? C.green : step.next ? C.primary : C.textMuted, fontWeight: 600 }, children: step.done ? "✓" : step.state === "unknown" ? "?" : step.next ? "→" : "○" }),
-          /* @__PURE__ */ jsxs8("div", { children: [
-            /* @__PURE__ */ jsxs8("div", { style: { fontWeight: step.next ? 600 : 400 }, children: [
+          /* @__PURE__ */ jsx11("span", { "aria-hidden": true, style: { color: step.done ? C.green : step.next ? C.primary : C.textMuted, fontWeight: 600 }, children: step.done ? "✓" : step.state === "unknown" ? "?" : step.next ? "→" : "○" }),
+          /* @__PURE__ */ jsxs11("div", { children: [
+            /* @__PURE__ */ jsxs11("div", { style: { fontWeight: step.next ? 600 : 400 }, children: [
               t(`first.${step.key}.title`),
-              step.kind !== "required" && /* @__PURE__ */ jsxs8("span", { style: { color: C.textMuted, fontWeight: 400 }, children: [
+              step.kind !== "required" && /* @__PURE__ */ jsxs11("span", { style: { color: C.textMuted, fontWeight: 400 }, children: [
                 " · ",
                 t(`first.kind.${step.kind}`)
               ] })
             ] }),
-            /* @__PURE__ */ jsx8("div", { style: { color: C.textMuted, fontSize: 12 }, children: t(`first.${step.key}.${step.done ? "done" : step.state === "unknown" ? "unknown" : "open"}`) })
+            /* @__PURE__ */ jsx11("div", { style: { color: C.textMuted, fontSize: 12 }, children: t(`first.${step.key}.${step.done ? "done" : step.state === "unknown" ? "unknown" : "open"}`) })
           ] }),
           action(step)
         ]
@@ -11185,16 +13183,16 @@ function FirstStepsCard({ api, status, onGo }) {
 }
 
 // src/features/settings.tsx
-import { Button as Button8, Checkbox as Checkbox2, host as host6 } from "@hermes/plugin-sdk";
-import { useEffect as useEffect6, useState as useState9, useSyncExternalStore as useSyncExternalStore3 } from "react";
+import { Button as Button11, Checkbox as Checkbox2, host as host7 } from "@hermes/plugin-sdk";
+import { useEffect as useEffect7, useState as useState11, useSyncExternalStore as useSyncExternalStore3 } from "react";
 import "react/jsx-runtime";
-import { Fragment as Fragment7, jsx as jsx9, jsxs as jsxs9 } from "react/jsx-runtime";
+import { Fragment as Fragment10, jsx as jsx12, jsxs as jsxs12 } from "react/jsx-runtime";
 function DiagnosticsCard({ api }) {
   const t = useT();
   const [read, reload] = useResource(() => api.diagnostics(), []);
-  const [saved, setSaved] = useState9(null);
-  const [backingUp, setBackingUp] = useState9(false);
-  const [backupAck, setBackupAck] = useState9(false);
+  const [saved, setSaved] = useState11(null);
+  const [backingUp, setBackingUp] = useState11(false);
+  const [backupAck, setBackupAck] = useState11(false);
   const backup = useMutation();
   const data = read.data;
   const save = () => {
@@ -11210,13 +13208,13 @@ function DiagnosticsCard({ api }) {
   };
   const problems = data?.recent_problems ?? [];
   const summary = data?.probe_summary ?? null;
-  return /* @__PURE__ */ jsx9(Card, { title: t("diag.title"), right: /* @__PURE__ */ jsxs9("span", { style: { display: "inline-flex", gap: "0.4rem" }, children: [
-    /* @__PURE__ */ jsx9(Button8, { variant: "ghost", size: "sm", type: "button", onClick: () => {
+  return /* @__PURE__ */ jsx12(Card, { title: t("diag.title"), right: /* @__PURE__ */ jsxs12("span", { style: { display: "inline-flex", gap: "0.4rem" }, children: [
+    /* @__PURE__ */ jsx12(Button11, { variant: "ghost", size: "sm", type: "button", onClick: () => {
       setSaved(null);
       reload();
     }, children: t("pane.reload") }),
-    /* @__PURE__ */ jsx9(
-      Button8,
+    /* @__PURE__ */ jsx12(
+      Button11,
       {
         variant: "outline",
         size: "sm",
@@ -11227,8 +13225,8 @@ function DiagnosticsCard({ api }) {
         children: t("diag.save")
       }
     ),
-    /* @__PURE__ */ jsx9(
-      Button8,
+    /* @__PURE__ */ jsx12(
+      Button11,
       {
         variant: backingUp ? "secondary" : "outline",
         size: "sm",
@@ -11242,9 +13240,9 @@ function DiagnosticsCard({ api }) {
         children: t("backup.button")
       }
     )
-  ] }), children: data === null ? /* @__PURE__ */ jsx9(ReadState, { read, label: t("diag.title") }) : /* @__PURE__ */ jsxs9("div", { "data-diagnostics": true, style: S.cardBody, children: [
-    /* @__PURE__ */ jsx9("div", { style: { color: C.textMuted }, children: t("diag.what") }),
-    /* @__PURE__ */ jsxs9("div", { style: { marginTop: "0.35rem" }, children: [
+  ] }), children: data === null ? /* @__PURE__ */ jsx12(ReadState, { read, label: t("diag.title") }) : /* @__PURE__ */ jsxs12("div", { "data-diagnostics": true, style: S.cardBody, children: [
+    /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted }, children: t("diag.what") }),
+    /* @__PURE__ */ jsxs12("div", { style: { marginTop: "0.35rem" }, children: [
       t("diag.versions", {
         plugin: String(data.versions.plugin ?? "?"),
         schema: String(data.versions.schema ?? "?"),
@@ -11255,29 +13253,29 @@ function DiagnosticsCard({ api }) {
         mb: data.data.database_bytes === null ? "?" : (data.data.database_bytes / 1048576).toFixed(1),
         dir: data.data.directory
       }),
-      summary && /* @__PURE__ */ jsxs9(Fragment7, { children: [
+      summary && /* @__PURE__ */ jsxs12(Fragment10, { children: [
         " · ",
         t("diag.probes", { ok: summary.ok ?? 0, other: (summary.degraded ?? 0) + (summary.missing ?? 0) + (summary.unknown ?? 0) })
       ] })
     ] }),
-    /* @__PURE__ */ jsx9("div", { style: { marginTop: "0.35rem" }, children: (data.data.migration_backups ?? []).length === 0 ? t("diag.noBackups") : t("diag.backups", {
+    /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.35rem" }, children: (data.data.migration_backups ?? []).length === 0 ? t("diag.noBackups") : t("diag.backups", {
       count: (data.data.migration_backups ?? []).length,
       newest: (data.data.migration_backups ?? [])[(data.data.migration_backups ?? []).length - 1].file
     }) }),
-    /* @__PURE__ */ jsx9("div", { style: { marginTop: "0.35rem" }, children: problems.length === 0 ? t("diag.noProblems") : t("diag.problems", { count: problems.length }) }),
-    problems.slice(0, 5).map((p) => /* @__PURE__ */ jsxs9("div", { style: { ...S.mono, fontSize: 11, color: C.textMuted, marginTop: "0.15rem" }, children: [
+    /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.35rem" }, children: problems.length === 0 ? t("diag.noProblems") : t("diag.problems", { count: problems.length }) }),
+    problems.slice(0, 5).map((p) => /* @__PURE__ */ jsxs12("div", { style: { ...S.mono, fontSize: 11, color: C.textMuted, marginTop: "0.15rem" }, children: [
       p.at.slice(0, 19).replace("T", " "),
       " · ",
       p.type,
       " · ",
       p.reason
     ] }, p.event)),
-    saved && /* @__PURE__ */ jsx9("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.35rem" }, children: t("diag.saved", { file: saved }) }),
-    backingUp && /* @__PURE__ */ jsx9("div", { "data-backup": true, style: { marginTop: "0.5rem", paddingTop: "0.5rem", borderTop: LINE }, children: backup.outcome.phase === "settled" ? /* @__PURE__ */ jsx9(MutationOutcomeView, { outcome: backup.outcome, onDismiss: () => {
+    saved && /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.35rem" }, children: t("diag.saved", { file: saved }) }),
+    backingUp && /* @__PURE__ */ jsx12("div", { "data-backup": true, style: { marginTop: "0.5rem", paddingTop: "0.5rem", borderTop: LINE }, children: backup.outcome.phase === "settled" ? /* @__PURE__ */ jsx12(MutationOutcomeView, { outcome: backup.outcome, onDismiss: () => {
       backup.reset();
       setBackingUp(false);
       setBackupAck(false);
-    } }) : /* @__PURE__ */ jsx9(
+    } }) : /* @__PURE__ */ jsx12(
       ConfirmControl,
       {
         ack: backupAck,
@@ -11291,21 +13289,21 @@ function DiagnosticsCard({ api }) {
         children: t("backup.ack", { dir: data.data.directory })
       }
     ) }),
-    /* @__PURE__ */ jsx9("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.35rem" }, children: t("diag.note") })
+    /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.35rem" }, children: t("diag.note") })
   ] }) });
 }
 function SettingsPane({ api }) {
   const t = useT();
-  const [scope, setScope] = useState9(null);
+  const [scope, setScope] = useState11(null);
   const [projects] = useResource(() => api.projects(), []);
   const [read, reload] = useResource(() => api.settings({ projectId: scope }), [scope], [scope]);
   const mutation = useMutation();
-  const [editing, setEditing] = useState9(null);
-  const [draft, setDraft] = useState9("");
-  const [ack, setAck] = useState9(false);
+  const [editing, setEditing] = useState11(null);
+  const [draft, setDraft] = useState11("");
+  const [ack, setAck] = useState11(false);
   const [agentsRead] = useResource(() => api.agents(), []);
   const agentNames = (agentsRead.data?.agents ?? []).map((a) => a.name);
-  useEffect6(() => {
+  useEffect7(() => {
     setEditing(null);
     setAck(false);
     mutation.reset();
@@ -11316,12 +13314,12 @@ function SettingsPane({ api }) {
   const sourceLabel = (s) => t(`settings.source.${s}`);
   const ownSource = scope === null ? "global" : "project";
   const busy = mutation.outcome.phase === "running";
-  return /* @__PURE__ */ jsxs9(Card, { title: t("settings.title"), right: /* @__PURE__ */ jsx9(Badge, { tone: "plain", children: scopeName }), children: [
-    /* @__PURE__ */ jsx9("div", { style: S.cardBody, children: t("settings.intro") }),
-    /* @__PURE__ */ jsx9("div", { style: S.cardBody, children: /* @__PURE__ */ jsxs9("label", { style: S.version, children: [
+  return /* @__PURE__ */ jsxs12(Card, { title: t("settings.title"), right: /* @__PURE__ */ jsx12(Badge, { tone: "plain", children: scopeName }), children: [
+    /* @__PURE__ */ jsx12("div", { style: S.cardBody, children: t("settings.intro") }),
+    /* @__PURE__ */ jsx12("div", { style: S.cardBody, children: /* @__PURE__ */ jsxs12("label", { style: S.version, children: [
       t("settings.scope.label"),
       " ",
-      /* @__PURE__ */ jsxs9(
+      /* @__PURE__ */ jsxs12(
         "select",
         {
           className: "desktop-input-chrome",
@@ -11331,24 +13329,24 @@ function SettingsPane({ api }) {
           disabled: busy,
           onChange: (e) => setScope(e.target.value === "" ? null : e.target.value),
           children: [
-            /* @__PURE__ */ jsx9("option", { value: "", children: t("settings.scope.global") }),
-            projectRows.map((p) => /* @__PURE__ */ jsx9("option", { value: p.project_id, children: t("settings.scope.project", { name: p.name }) }, p.project_id))
+            /* @__PURE__ */ jsx12("option", { value: "", children: t("settings.scope.global") }),
+            projectRows.map((p) => /* @__PURE__ */ jsx12("option", { value: p.project_id, children: t("settings.scope.project", { name: p.name }) }, p.project_id))
           ]
         }
       )
     ] }) }),
-    read.data === null && /* @__PURE__ */ jsx9(ReadState, { read, label: t("settings.title") }),
+    read.data === null && /* @__PURE__ */ jsx12(ReadState, { read, label: t("settings.title") }),
     read.data?.settings.map((row) => {
       const label = t(`settings.key.${row.key}.label`);
       const armed = editing?.key === row.key;
       const fallback = scope === null ? row.default : void 0;
       const tooLong = (row.kind === "text" || row.kind === "roles") && typeof draft === "string" && draft.length > row.max_len;
-      return /* @__PURE__ */ jsxs9("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-        /* @__PURE__ */ jsxs9("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsx9("strong", { children: label }),
-          /* @__PURE__ */ jsx9(Badge, { tone: row.source === "default" ? "plain" : "accent", children: t("settings.current", { value: show(row, row.value), source: sourceLabel(row.source) }) }),
-          /* @__PURE__ */ jsx9(
-            Button8,
+      return /* @__PURE__ */ jsxs12("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+        /* @__PURE__ */ jsxs12("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx12("strong", { children: label }),
+          /* @__PURE__ */ jsx12(Badge, { tone: row.source === "default" ? "plain" : "accent", children: t("settings.current", { value: show(row, row.value), source: sourceLabel(row.source) }) }),
+          /* @__PURE__ */ jsx12(
+            Button11,
             {
               variant: "outline",
               size: "sm",
@@ -11363,8 +13361,8 @@ function SettingsPane({ api }) {
               children: t("settings.change")
             }
           ),
-          row.source === ownSource && /* @__PURE__ */ jsx9(
-            Button8,
+          row.source === ownSource && /* @__PURE__ */ jsx12(
+            Button11,
             {
               variant: "outline",
               size: "sm",
@@ -11379,12 +13377,12 @@ function SettingsPane({ api }) {
             }
           )
         ] }),
-        /* @__PURE__ */ jsx9("div", { style: { opacity: 0.8, marginTop: "0.25rem" }, children: t(`settings.key.${row.key}.summary`) }),
-        armed && /* @__PURE__ */ jsx9("div", { style: { marginTop: "0.4rem" }, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx9(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+        /* @__PURE__ */ jsx12("div", { style: { opacity: 0.8, marginTop: "0.25rem" }, children: t(`settings.key.${row.key}.summary`) }),
+        armed && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.4rem" }, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx12(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
           mutation.reset();
           setEditing(null);
-        } }) : /* @__PURE__ */ jsxs9(Fragment7, { children: [
-          !editing.reset && row.kind === "choice" && /* @__PURE__ */ jsx9(
+        } }) : /* @__PURE__ */ jsxs12(Fragment10, { children: [
+          !editing.reset && row.kind === "choice" && /* @__PURE__ */ jsx12(
             "select",
             {
               className: "desktop-input-chrome",
@@ -11396,10 +13394,10 @@ function SettingsPane({ api }) {
                 setDraft(e.target.value);
                 setAck(false);
               },
-              children: row.choices.map((c) => /* @__PURE__ */ jsx9("option", { value: c, children: t(`settings.choice.${c}`) }, c))
+              children: row.choices.map((c) => /* @__PURE__ */ jsx12("option", { value: c, children: t(`settings.choice.${c}`) }, c))
             }
           ),
-          !editing.reset && row.kind === "bool" && /* @__PURE__ */ jsxs9(
+          !editing.reset && row.kind === "bool" && /* @__PURE__ */ jsxs12(
             "select",
             {
               className: "desktop-input-chrome",
@@ -11412,15 +13410,15 @@ function SettingsPane({ api }) {
                 setAck(false);
               },
               children: [
-                /* @__PURE__ */ jsx9("option", { value: "on", children: t("settings.on") }),
-                /* @__PURE__ */ jsx9("option", { value: "off", children: t("settings.off") })
+                /* @__PURE__ */ jsx12("option", { value: "on", children: t("settings.on") }),
+                /* @__PURE__ */ jsx12("option", { value: "off", children: t("settings.off") })
               ]
             }
           ),
-          !editing.reset && row.kind === "agents" && Array.isArray(draft) && /* @__PURE__ */ jsxs9("div", { role: "group", "aria-label": label, style: { display: "flex", flexDirection: "column", gap: "0.3rem", margin: "0.3rem 0" }, children: [
-            /* @__PURE__ */ jsx9("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.hint") }),
-            [...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => /* @__PURE__ */ jsxs9("label", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem" }, children: [
-              /* @__PURE__ */ jsx9(
+          !editing.reset && row.kind === "agents" && Array.isArray(draft) && /* @__PURE__ */ jsxs12("div", { role: "group", "aria-label": label, style: { display: "flex", flexDirection: "column", gap: "0.3rem", margin: "0.3rem 0" }, children: [
+            /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.hint") }),
+            [...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => /* @__PURE__ */ jsxs12("label", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem" }, children: [
+              /* @__PURE__ */ jsx12(
                 Checkbox2,
                 {
                   checked: draft.includes(name),
@@ -11432,12 +13430,12 @@ function SettingsPane({ api }) {
                   }
                 }
               ),
-              /* @__PURE__ */ jsx9("span", { style: S.mono, children: name }),
-              !agentNames.includes(name) && /* @__PURE__ */ jsx9("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.unknown") })
+              /* @__PURE__ */ jsx12("span", { style: S.mono, children: name }),
+              !agentNames.includes(name) && /* @__PURE__ */ jsx12("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.unknown") })
             ] }, name)),
-            agentNames.length === 0 && draft.length === 0 && /* @__PURE__ */ jsx9("div", { style: { color: C.textMuted }, children: t("settings.agents.noneRead") })
+            agentNames.length === 0 && draft.length === 0 && /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted }, children: t("settings.agents.noneRead") })
           ] }),
-          !editing.reset && row.kind === "hours" && /* @__PURE__ */ jsx9(
+          !editing.reset && row.kind === "hours" && /* @__PURE__ */ jsx12(
             Field,
             {
               label,
@@ -11449,7 +13447,7 @@ function SettingsPane({ api }) {
               placeholder: "22:00-07:00"
             }
           ),
-          !editing.reset && (row.kind === "text" || row.kind === "roles") && /* @__PURE__ */ jsx9(
+          !editing.reset && (row.kind === "text" || row.kind === "roles") && /* @__PURE__ */ jsx12(
             Field,
             {
               label,
@@ -11462,7 +13460,7 @@ function SettingsPane({ api }) {
               placeholder: row.kind === "roles" ? t("settings.rolesPlaceholder") : void 0
             }
           ),
-          /* @__PURE__ */ jsx9(
+          /* @__PURE__ */ jsx12(
             ConfirmControl,
             {
               ack,
@@ -11490,7 +13488,7 @@ function SettingsPane({ api }) {
         ] }) })
       ] }, row.key);
     }),
-    read.data && /* @__PURE__ */ jsx9(Gaps, { gaps: read.data.honesty.gaps })
+    read.data && /* @__PURE__ */ jsx12(Gaps, { gaps: read.data.honesty.gaps })
   ] });
 }
 function setupLines(profile) {
@@ -11500,28 +13498,28 @@ hermes --profile ${name} plugins enable ${LOCAL_PLUGIN_ID}`;
 }
 function NotSetUpHere({ profile, chosen, onChoose }) {
   const t = useT();
-  return /* @__PURE__ */ jsxs9("div", { role: "status", style: { ...S.card, marginTop: "0.75rem" }, children: [
-    /* @__PURE__ */ jsx9("div", { style: S.cardHead, children: chosen ? t("notHere.chosenTitle", { profile }) : t("notHere.title", { profile }) }),
-    /* @__PURE__ */ jsxs9("div", { style: S.cardBody, children: [
-      /* @__PURE__ */ jsx9("p", { style: { margin: "0 0 0.6rem" }, children: chosen ? t("notHere.chosenBody", { profile }) : t("notHere.body", { profile }) }),
-      /* @__PURE__ */ jsx9("p", { style: { margin: "0 0 0.3rem" }, children: t("notHere.install", { profile }) }),
-      /* @__PURE__ */ jsx9("pre", { style: { ...S.mono, margin: "0 0 0.6rem", whiteSpace: "pre-wrap" }, children: setupLines(profile) }),
-      /* @__PURE__ */ jsx9("p", { style: { margin: "0 0 0.4rem" }, children: chosen ? t("notHere.chooseOther") : t("notHere.choose") }),
-      /* @__PURE__ */ jsx9(Button8, { variant: "outline", size: "sm", type: "button", onClick: onChoose, children: t("choice.open") })
+  return /* @__PURE__ */ jsxs12("div", { role: "status", style: { ...S.card, marginTop: "0.75rem" }, children: [
+    /* @__PURE__ */ jsx12("div", { style: S.cardHead, children: chosen ? t("notHere.chosenTitle", { profile }) : t("notHere.title", { profile }) }),
+    /* @__PURE__ */ jsxs12("div", { style: S.cardBody, children: [
+      /* @__PURE__ */ jsx12("p", { style: { margin: "0 0 0.6rem" }, children: chosen ? t("notHere.chosenBody", { profile }) : t("notHere.body", { profile }) }),
+      /* @__PURE__ */ jsx12("p", { style: { margin: "0 0 0.3rem" }, children: t("notHere.install", { profile }) }),
+      /* @__PURE__ */ jsx12("pre", { style: { ...S.mono, margin: "0 0 0.6rem", whiteSpace: "pre-wrap" }, children: setupLines(profile) }),
+      /* @__PURE__ */ jsx12("p", { style: { margin: "0 0 0.4rem" }, children: chosen ? t("notHere.chooseOther") : t("notHere.choose") }),
+      /* @__PURE__ */ jsx12(Button11, { variant: "outline", size: "sm", type: "button", onClick: onChoose, children: t("choice.open") })
     ] })
   ] });
 }
 function OrchestratorChoiceCard() {
   const t = useT();
   const chosen = useSyncExternalStore3(orchestratorChoice.subscribe, orchestratorChoice.get);
-  const [rows, setRows] = useState9(null);
-  const [failure, setFailure] = useState9(null);
-  const [round, setRound] = useState9(0);
-  useEffect6(() => {
+  const [rows, setRows] = useState11(null);
+  const [failure, setFailure] = useState11(null);
+  const [round, setRound] = useState11(0);
+  useEffect7(() => {
     let live = true;
     setFailure(null);
-    const profileRoutes = host6.profileRoutes;
-    const requestProfile = host6.requestProfile;
+    const profileRoutes = host7.profileRoutes;
+    const requestProfile = host7.requestProfile;
     if (typeof profileRoutes !== "function" || typeof requestProfile !== "function") {
       setFailure(t("choice.noRoutes"));
       return void 0;
@@ -11550,28 +13548,28 @@ function OrchestratorChoiceCard() {
     };
   }, [round]);
   const isChosen = (profile) => (chosen ?? "").toLowerCase() === profile.toLowerCase();
-  return /* @__PURE__ */ jsxs9(
+  return /* @__PURE__ */ jsxs12(
     Card,
     {
       title: t("choice.title"),
-      right: /* @__PURE__ */ jsx9(Button8, { variant: "ghost", size: "xs", type: "button", onClick: () => setRound((r) => r + 1), children: t("choice.recheck") }),
+      right: /* @__PURE__ */ jsx12(Button11, { variant: "ghost", size: "xs", type: "button", onClick: () => setRound((r) => r + 1), children: t("choice.recheck") }),
       children: [
-        /* @__PURE__ */ jsxs9("div", { style: S.cardBody, children: [
-          /* @__PURE__ */ jsx9("p", { style: { margin: "0 0 0.5rem" }, children: t("choice.intro") }),
-          /* @__PURE__ */ jsx9("p", { style: { margin: 0, color: C.textMuted }, children: chosen ? t("choice.currentIs", { profile: chosen }) : t("choice.none") })
+        /* @__PURE__ */ jsxs12("div", { style: S.cardBody, children: [
+          /* @__PURE__ */ jsx12("p", { style: { margin: "0 0 0.5rem" }, children: t("choice.intro") }),
+          /* @__PURE__ */ jsx12("p", { style: { margin: 0, color: C.textMuted }, children: chosen ? t("choice.currentIs", { profile: chosen }) : t("choice.none") })
         ] }),
-        failure !== null && /* @__PURE__ */ jsx9("div", { style: S.empty, children: failure }),
-        rows === null && failure === null && /* @__PURE__ */ jsx9("div", { style: S.empty, children: t("choice.checking") }),
+        failure !== null && /* @__PURE__ */ jsx12("div", { style: S.empty, children: failure }),
+        rows === null && failure === null && /* @__PURE__ */ jsx12("div", { style: S.empty, children: t("choice.checking") }),
         rows?.map(({ profile, probe }) => {
           const ready = probe?.state === "ready";
-          return /* @__PURE__ */ jsxs9("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-            /* @__PURE__ */ jsxs9("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }, children: [
-              /* @__PURE__ */ jsx9("strong", { children: profile }),
-              isChosen(profile) && /* @__PURE__ */ jsx9(Badge, { tone: "accent", children: t("choice.current") }),
-              /* @__PURE__ */ jsx9(Badge, { tone: probe === null ? "plain" : ready ? "live" : probe.state === "missing" ? "stale" : "error", children: probe === null ? t("choice.checking") : probe.state === "ready" ? t("choice.ready", { version: probe.version }) : probe.state === "missing" ? t("choice.missing") : t("choice.error") }),
-              /* @__PURE__ */ jsx9("span", { style: { flex: 1 } }),
-              !isChosen(profile) && /* @__PURE__ */ jsx9(
-                Button8,
+          return /* @__PURE__ */ jsxs12("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+            /* @__PURE__ */ jsxs12("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }, children: [
+              /* @__PURE__ */ jsx12("strong", { children: profile }),
+              isChosen(profile) && /* @__PURE__ */ jsx12(Badge, { tone: "accent", children: t("choice.current") }),
+              /* @__PURE__ */ jsx12(Badge, { tone: probe === null ? "plain" : ready ? "live" : probe.state === "missing" ? "stale" : "error", children: probe === null ? t("choice.checking") : probe.state === "ready" ? t("choice.ready", { version: probe.version }) : probe.state === "missing" ? t("choice.missing") : t("choice.error") }),
+              /* @__PURE__ */ jsx12("span", { style: { flex: 1 } }),
+              !isChosen(profile) && /* @__PURE__ */ jsx12(
+                Button11,
                 {
                   variant: ready ? "default" : "outline",
                   size: "sm",
@@ -11581,28 +13579,28 @@ function OrchestratorChoiceCard() {
                   onClick: () => {
                     orchestratorChoice.set(profile);
                     requestStartFlow(pluginStorage(), profile);
-                    host6.navigate?.(PAGE_PATH);
+                    host7.navigate?.(PAGE_PATH);
                   },
                   children: t("choice.use")
                 }
               )
             ] }),
-            probe?.state === "missing" && /* @__PURE__ */ jsxs9("div", { style: { marginTop: "0.4rem" }, children: [
-              /* @__PURE__ */ jsx9("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("choice.installIn", { profile }) }),
-              /* @__PURE__ */ jsx9("pre", { style: { ...S.mono, margin: "0.25rem 0 0", whiteSpace: "pre-wrap" }, children: setupLines(profile) })
+            probe?.state === "missing" && /* @__PURE__ */ jsxs12("div", { style: { marginTop: "0.4rem" }, children: [
+              /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("choice.installIn", { profile }) }),
+              /* @__PURE__ */ jsx12("pre", { style: { ...S.mono, margin: "0.25rem 0 0", whiteSpace: "pre-wrap" }, children: setupLines(profile) })
             ] }),
-            probe?.state === "error" && /* @__PURE__ */ jsx9("div", { style: { marginTop: "0.3rem", color: C.textMuted, fontSize: 12 }, children: probe.detail })
+            probe?.state === "error" && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.3rem", color: C.textMuted, fontSize: 12 }, children: probe.detail })
           ] }, profile);
         }),
-        chosen !== null && /* @__PURE__ */ jsx9("div", { style: { ...S.cardBody, borderTop: LINE }, children: /* @__PURE__ */ jsx9(Button8, { variant: "outline", size: "sm", type: "button", onClick: () => orchestratorChoice.set(null), children: t("choice.clear") }) })
+        chosen !== null && /* @__PURE__ */ jsx12("div", { style: { ...S.cardBody, borderTop: LINE }, children: /* @__PURE__ */ jsx12(Button11, { variant: "outline", size: "sm", type: "button", onClick: () => orchestratorChoice.set(null), children: t("choice.clear") }) })
       ]
     }
   );
 }
 
 // src/features/workflow.tsx
-import { Button as Button9, SegmentedControl as SegmentedControl3 } from "@hermes/plugin-sdk";
-import { useContext as useContext2, useEffect as useEffect7, useMemo as useMemo4, useRef as useRef4, useState as useState10 } from "react";
+import { Button as Button12, SegmentedControl as SegmentedControl4 } from "@hermes/plugin-sdk";
+import { useContext as useContext2, useEffect as useEffect8, useMemo as useMemo4, useRef as useRef4, useState as useState12 } from "react";
 import "react/jsx-runtime";
 
 // src/replay.ts
@@ -11726,83 +13724,8 @@ function withBoardRuns(events, runs) {
   return all.map(({ e }, i) => ({ ...e, id: i + 1 }));
 }
 
-// src/listview.ts
-var WORK = /* @__PURE__ */ new Set(["task", "review", "recovery"]);
-function flowOrder(nodes, edges) {
-  const position = new Map(nodes.map((n, i) => [n.id, i]));
-  const indegree = new Map(nodes.map((n) => [n.id, 0]));
-  const next = /* @__PURE__ */ new Map();
-  for (const e of edges) {
-    if (!position.has(e.source) || !position.has(e.target)) continue;
-    indegree.set(e.target, (indegree.get(e.target) ?? 0) + 1);
-    next.set(e.source, [...next.get(e.source) ?? [], e.target]);
-  }
-  const ready = nodes.filter((n) => indegree.get(n.id) === 0).map((n) => n.id);
-  const out = [];
-  while (ready.length > 0) {
-    ready.sort((a, b) => position.get(a) - position.get(b));
-    const id = ready.shift();
-    out.push(id);
-    for (const target of next.get(id) ?? []) {
-      const left = indegree.get(target) - 1;
-      indegree.set(target, left);
-      if (left === 0) ready.push(target);
-    }
-  }
-  const placed = new Set(out);
-  return [...out, ...nodes.filter((n) => !placed.has(n.id)).map((n) => n.id)];
-}
-function planRows2(graph, projection, bindings) {
-  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
-  const state = new Map(projection.map((p) => [p.node_id, p.derived_state]));
-  const card = new Map(bindings.map((b) => [b.node_id, b.kanban_task_id]));
-  return flowOrder(graph.nodes, graph.edges).map((id) => {
-    const node = byId.get(id);
-    const control = !WORK.has(node.type);
-    const assignee = !control && node.assignee && node.assignee !== "unassigned" ? node.assignee : null;
-    return {
-      id,
-      title: node.title || id,
-      type: node.type,
-      control,
-      assignee,
-      state: state.get(id) ?? null,
-      card: card.get(id) ?? null
-    };
-  });
-}
-function stateCounts(rows) {
-  const out = {};
-  for (const row of rows) {
-    if (row.control) continue;
-    const key2 = row.state ?? "not started";
-    out[key2] = (out[key2] ?? 0) + 1;
-  }
-  return out;
-}
-function boardTimes(items) {
-  const out = {};
-  for (const item of items) {
-    if (!item.started_at) continue;
-    const span2 = item.completed_at ? (Date.parse(item.completed_at) - Date.parse(item.started_at)) / 1e3 : NaN;
-    out[item.node_id] = {
-      started: item.started_at,
-      finished: item.completed_at,
-      seconds: Number.isFinite(span2) && span2 >= 0 ? Math.round(span2) : null
-    };
-  }
-  return out;
-}
-function formatDuration(seconds) {
-  if (seconds === null || !Number.isFinite(seconds)) return "—";
-  if (seconds < 60) return `${Math.round(seconds)} s`;
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-
 // src/features/workflow.tsx
-import { Fragment as Fragment8, jsx as jsx10, jsxs as jsxs10 } from "react/jsx-runtime";
+import { Fragment as Fragment11, jsx as jsx13, jsxs as jsxs13 } from "react/jsx-runtime";
 var GRAPH_TEMPLATE = `{
   "nodes": [
     {"id": "n1", "type": "task", "title": "Do the thing"},
@@ -11812,8 +13735,8 @@ var GRAPH_TEMPLATE = `{
 }`;
 function DeleteTemplate({ name, busy, onDelete }) {
   const t = useT();
-  const [ack, setAck] = useState10(false);
-  return /* @__PURE__ */ jsx10(
+  const [ack, setAck] = useState12(false);
+  return /* @__PURE__ */ jsx13(
     ConfirmControl,
     {
       ack,
@@ -11829,22 +13752,22 @@ function DeleteTemplate({ name, busy, onDelete }) {
 function SaveTemplateControl({ api, workflow }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState10(false);
-  const [name, setName] = useState10(workflow?.title || workflow?.key || "");
-  const [description, setDescription] = useState10("");
-  if (!workflow) return /* @__PURE__ */ jsx10("div", { style: S.empty, children: t("action.needsWorkflow") });
-  if (mutation.outcome.phase === "settled") return /* @__PURE__ */ jsx10(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+  const [ack, setAck] = useState12(false);
+  const [name, setName] = useState12(workflow?.title || workflow?.key || "");
+  const [description, setDescription] = useState12("");
+  if (!workflow) return /* @__PURE__ */ jsx13("div", { style: S.empty, children: t("action.needsWorkflow") });
+  if (mutation.outcome.phase === "settled") return /* @__PURE__ */ jsx13(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
     mutation.reset();
     setAck(false);
   } });
-  return /* @__PURE__ */ jsxs10(Fragment8, { children: [
-    /* @__PURE__ */ jsx10("div", { style: { color: C.textMuted, marginBottom: "0.3rem" }, children: t("template.saveWhat") }),
-    /* @__PURE__ */ jsx10(Field, { label: t("template.name"), value: name, onChange: (v2) => {
+  return /* @__PURE__ */ jsxs13(Fragment11, { children: [
+    /* @__PURE__ */ jsx13("div", { style: { color: C.textMuted, marginBottom: "0.3rem" }, children: t("template.saveWhat") }),
+    /* @__PURE__ */ jsx13(Field, { label: t("template.name"), value: name, onChange: (v2) => {
       setName(v2);
       setAck(false);
     } }),
-    /* @__PURE__ */ jsx10(Field, { label: t("template.description"), value: description, onChange: setDescription }),
-    /* @__PURE__ */ jsx10(
+    /* @__PURE__ */ jsx13(Field, { label: t("template.description"), value: description, onChange: setDescription }),
+    /* @__PURE__ */ jsx13(
       ConfirmControl,
       {
         ack,
@@ -11863,25 +13786,25 @@ function SaveTemplateControl({ api, workflow }) {
 function CreateWorkflowForm({ api, onReload, onClose }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState10(false);
-  const [key2, setKey] = useState10("");
-  const [title, setTitle] = useState10("");
-  const [text, setText] = useState10(GRAPH_TEMPLATE);
-  const [error, setError] = useState10(null);
+  const [ack, setAck] = useState12(false);
+  const [key2, setKey] = useState12("");
+  const [title, setTitle] = useState12("");
+  const [text, setText] = useState12(GRAPH_TEMPLATE);
+  const [error, setError] = useState12(null);
   const [templates, reloadTemplates] = useResource(() => api.templates(), []);
-  const [picked, setPicked] = useState10("");
-  const [ownKey, setOwnKey] = useState10(false);
-  const [ownTitle, setOwnTitle] = useState10(false);
-  const [deleting, setDeleting] = useState10(false);
+  const [picked, setPicked] = useState12("");
+  const [ownKey, setOwnKey] = useState12(false);
+  const [ownTitle, setOwnTitle] = useState12(false);
+  const [deleting, setDeleting] = useState12(false);
   const removal = useMutation();
   const chosen = (templates.data?.templates ?? []).find((tpl) => tpl.id === picked) ?? null;
   const busy = mutation.outcome.phase === "running";
   const settled = mutation.outcome.phase === "settled";
   const trimmedKey = key2.trim();
-  return /* @__PURE__ */ jsxs10("div", { style: S.cardBody, children: [
-    /* @__PURE__ */ jsxs10("label", { style: { display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.4rem" }, children: [
-      /* @__PURE__ */ jsx10("span", { children: t("template.pick") }),
-      /* @__PURE__ */ jsxs10(
+  return /* @__PURE__ */ jsxs13("div", { style: S.cardBody, children: [
+    /* @__PURE__ */ jsxs13("label", { style: { display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.4rem" }, children: [
+      /* @__PURE__ */ jsx13("span", { children: t("template.pick") }),
+      /* @__PURE__ */ jsxs13(
         "select",
         {
           className: "desktop-input-chrome",
@@ -11901,23 +13824,23 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
             }
           },
           children: [
-            /* @__PURE__ */ jsx10("option", { value: "", children: t("template.none") }),
-            (templates.data?.templates ?? []).map((tpl) => /* @__PURE__ */ jsx10("option", { value: tpl.id, children: tpl.builtin ? t("template.builtin", { name: tpl.name }) : tpl.name }, tpl.id))
+            /* @__PURE__ */ jsx13("option", { value: "", children: t("template.none") }),
+            (templates.data?.templates ?? []).map((tpl) => /* @__PURE__ */ jsx13("option", { value: tpl.id, children: tpl.builtin ? t("template.builtin", { name: tpl.name }) : tpl.name }, tpl.id))
           ]
         }
       ),
-      chosen && !chosen.builtin && /* @__PURE__ */ jsx10(Button9, { variant: "ghost", size: "xs", type: "button", onClick: () => {
+      chosen && !chosen.builtin && /* @__PURE__ */ jsx13(Button12, { variant: "ghost", size: "xs", type: "button", onClick: () => {
         setDeleting(!deleting);
         removal.reset();
       }, children: t("template.delete") })
     ] }),
-    chosen && /* @__PURE__ */ jsx10("div", { style: { color: C.textMuted, fontSize: 12, marginBottom: "0.3rem" }, children: chosen.description || t("template.noDescription") }),
-    deleting && chosen && !chosen.builtin && (removal.outcome.phase === "settled" ? /* @__PURE__ */ jsx10(MutationOutcomeView, { outcome: removal.outcome, onDismiss: () => {
+    chosen && /* @__PURE__ */ jsx13("div", { style: { color: C.textMuted, fontSize: 12, marginBottom: "0.3rem" }, children: chosen.description || t("template.noDescription") }),
+    deleting && chosen && !chosen.builtin && (removal.outcome.phase === "settled" ? /* @__PURE__ */ jsx13(MutationOutcomeView, { outcome: removal.outcome, onDismiss: () => {
       removal.reset();
       setDeleting(false);
       setPicked("");
       reloadTemplates();
-    } }) : /* @__PURE__ */ jsx10(
+    } }) : /* @__PURE__ */ jsx13(
       DeleteTemplate,
       {
         name: chosen.name,
@@ -11927,20 +13850,20 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
         }
       }
     )),
-    /* @__PURE__ */ jsx10(Field, { label: t("create.key"), value: key2, onChange: (v2) => {
+    /* @__PURE__ */ jsx13(Field, { label: t("create.key"), value: key2, onChange: (v2) => {
       setKey(v2);
       setOwnKey(true);
     }, placeholder: "release-notes-bot" }),
-    /* @__PURE__ */ jsx10(Field, { label: t("create.title"), value: title, onChange: (v2) => {
+    /* @__PURE__ */ jsx13(Field, { label: t("create.title"), value: title, onChange: (v2) => {
       setTitle(v2);
       setOwnTitle(true);
     }, placeholder: t("define.titlePlaceholder") }),
-    /* @__PURE__ */ jsx10(Field, { label: t("create.graph"), value: text, onChange: setText, multiline: true }),
-    error !== null && /* @__PURE__ */ jsx10("div", { style: S.empty, children: t("create.invalid", { error }) }),
-    settled ? /* @__PURE__ */ jsxs10(Fragment8, { children: [
-      /* @__PURE__ */ jsx10(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }),
-      /* @__PURE__ */ jsx10(Button9, { variant: "outline", size: "sm", type: "button", onClick: onClose, children: t("create.close") })
-    ] }) : /* @__PURE__ */ jsx10(
+    /* @__PURE__ */ jsx13(Field, { label: t("create.graph"), value: text, onChange: setText, multiline: true }),
+    error !== null && /* @__PURE__ */ jsx13("div", { style: S.empty, children: t("create.invalid", { error }) }),
+    settled ? /* @__PURE__ */ jsxs13(Fragment11, { children: [
+      /* @__PURE__ */ jsx13(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: mutation.reset }),
+      /* @__PURE__ */ jsx13(Button12, { variant: "outline", size: "sm", type: "button", onClick: onClose, children: t("create.close") })
+    ] }) : /* @__PURE__ */ jsx13(
       ConfirmControl,
       {
         ack,
@@ -11979,9 +13902,9 @@ var DRY_BOTTLENECKS = ["join", "gate", "parallel_cap", "one_assignee"];
 var DRY_SEVERITY_TONE = { error: "error", warning: "stale", info: "plain" };
 function DryRunCard({ api, workflowId }) {
   const t = useT();
-  const [state, setState] = useState10({ phase: "idle" });
+  const [state, setState] = useState12({ phase: "idle" });
   const asked = useRef4(workflowId);
-  useEffect7(() => {
+  useEffect8(() => {
     asked.current = workflowId;
     setState({ phase: "idle" });
   }, [workflowId]);
@@ -12004,78 +13927,78 @@ function DryRunCard({ api, workflowId }) {
   const title = (id) => data?.tasks.find((r) => r.node_id === id)?.title || id;
   const names = (ids) => ids.map(title).join(", ");
   const blocker = (code) => DRY_BLOCKERS.includes(code) ? t(`dry.blocker.${code}`) : t("dry.blocker.validator", { code });
-  return /* @__PURE__ */ jsxs10(
+  return /* @__PURE__ */ jsxs13(
     Card,
     {
       title: t("dry.title"),
-      right: data ? /* @__PURE__ */ jsx10(Badge, { tone: data.start.possible ? "live" : "stale", children: data.start.possible ? t("dry.possible") : t("dry.blocked") }) : void 0,
+      right: data ? /* @__PURE__ */ jsx13(Badge, { tone: data.start.possible ? "live" : "stale", children: data.start.possible ? t("dry.possible") : t("dry.blocked") }) : void 0,
       children: [
-        data === null && /* @__PURE__ */ jsx10("div", { style: S.cardBody, children: t("dry.intro") }),
-        state.phase === "failed" && /* @__PURE__ */ jsx10("div", { style: S.empty, children: t("dry.failed", { error: state.error }) }),
-        data && /* @__PURE__ */ jsxs10(Fragment8, { children: [
-          !data.start.possible && /* @__PURE__ */ jsx10("ul", { style: { ...S.gaps, ...S.cardBody, paddingLeft: "1.8rem" }, children: data.start.blocked_by.map((code) => /* @__PURE__ */ jsx10("li", { children: blocker(code) }, code)) }),
-          /* @__PURE__ */ jsx10("div", { style: S.cardBody, children: t("dry.summary", {
+        data === null && /* @__PURE__ */ jsx13("div", { style: S.cardBody, children: t("dry.intro") }),
+        state.phase === "failed" && /* @__PURE__ */ jsx13("div", { style: S.empty, children: t("dry.failed", { error: state.error }) }),
+        data && /* @__PURE__ */ jsxs13(Fragment11, { children: [
+          !data.start.possible && /* @__PURE__ */ jsx13("ul", { style: { ...S.gaps, ...S.cardBody, paddingLeft: "1.8rem" }, children: data.start.blocked_by.map((code) => /* @__PURE__ */ jsx13("li", { children: blocker(code) }, code)) }),
+          /* @__PURE__ */ jsx13("div", { style: S.cardBody, children: t("dry.summary", {
             create: data.resources.would_create,
             skipped: data.resources.skipped_unassigned,
             steps: data.resources.sequential_steps,
             parallel: data.resources.max_parallel,
             attempts: data.resources.worst_case_attempts
           }) }),
-          /* @__PURE__ */ jsxs10("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-            /* @__PURE__ */ jsx10("div", { style: S.subhead, children: t("dry.wavesHead") }),
-            /* @__PURE__ */ jsx10("ol", { style: { margin: "0.25rem 0 0", paddingLeft: "1.2rem" }, children: data.waves.map((w) => /* @__PURE__ */ jsxs10("li", { children: [
+          /* @__PURE__ */ jsxs13("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+            /* @__PURE__ */ jsx13("div", { style: S.subhead, children: t("dry.wavesHead") }),
+            /* @__PURE__ */ jsx13("ol", { style: { margin: "0.25rem 0 0", paddingLeft: "1.2rem" }, children: data.waves.map((w) => /* @__PURE__ */ jsxs13("li", { children: [
               names(w.node_ids),
-              w.width > w.runs_at_once && /* @__PURE__ */ jsx10("span", { style: { color: C.textMuted }, children: t("dry.waveCapped", { width: w.width, atOnce: w.runs_at_once }) })
+              w.width > w.runs_at_once && /* @__PURE__ */ jsx13("span", { style: { color: C.textMuted }, children: t("dry.waveCapped", { width: w.width, atOnce: w.runs_at_once }) })
             ] }, w.wave)) }),
-            data.critical_path.length > 1 && /* @__PURE__ */ jsx10("div", { style: { marginTop: "0.3rem", color: C.textSecondary }, children: t("dry.criticalPath", { path: data.critical_path.map(title).join(" → ") }) })
+            data.critical_path.length > 1 && /* @__PURE__ */ jsx13("div", { style: { marginTop: "0.3rem", color: C.textSecondary }, children: t("dry.criticalPath", { path: data.critical_path.map(title).join(" → ") }) })
           ] }),
-          /* @__PURE__ */ jsxs10("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-            /* @__PURE__ */ jsx10("div", { style: S.subhead, children: t("dry.agentsHead") }),
-            data.agents.length === 0 ? /* @__PURE__ */ jsx10("div", { style: { color: C.textMuted }, children: t("dry.noAgents") }) : /* @__PURE__ */ jsxs10("table", { style: { ...S.table, marginTop: "0.25rem" }, children: [
-              /* @__PURE__ */ jsx10("thead", { children: /* @__PURE__ */ jsxs10("tr", { children: [
-                /* @__PURE__ */ jsx10("th", { style: S.th, children: t("col.agent") }),
-                /* @__PURE__ */ jsx10("th", { style: S.th, children: t("dry.col.tasks") }),
-                /* @__PURE__ */ jsx10("th", { style: S.th, children: t("col.model") }),
-                /* @__PURE__ */ jsx10("th", { style: S.th, children: t("dry.col.provider") }),
-                /* @__PURE__ */ jsx10("th", { style: S.th, children: t("dry.col.known") })
+          /* @__PURE__ */ jsxs13("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+            /* @__PURE__ */ jsx13("div", { style: S.subhead, children: t("dry.agentsHead") }),
+            data.agents.length === 0 ? /* @__PURE__ */ jsx13("div", { style: { color: C.textMuted }, children: t("dry.noAgents") }) : /* @__PURE__ */ jsxs13("table", { style: { ...S.table, marginTop: "0.25rem" }, children: [
+              /* @__PURE__ */ jsx13("thead", { children: /* @__PURE__ */ jsxs13("tr", { children: [
+                /* @__PURE__ */ jsx13("th", { style: S.th, children: t("col.agent") }),
+                /* @__PURE__ */ jsx13("th", { style: S.th, children: t("dry.col.tasks") }),
+                /* @__PURE__ */ jsx13("th", { style: S.th, children: t("col.model") }),
+                /* @__PURE__ */ jsx13("th", { style: S.th, children: t("dry.col.provider") }),
+                /* @__PURE__ */ jsx13("th", { style: S.th, children: t("dry.col.known") })
               ] }) }),
-              /* @__PURE__ */ jsx10("tbody", { children: data.agents.map((a) => /* @__PURE__ */ jsxs10("tr", { children: [
-                /* @__PURE__ */ jsx10("td", { style: S.td, children: a.name }),
-                /* @__PURE__ */ jsx10("td", { style: S.td, children: names(a.node_ids) }),
-                /* @__PURE__ */ jsx10("td", { style: { ...S.td, ...S.mono }, children: a.model ?? "—" }),
-                /* @__PURE__ */ jsx10("td", { style: S.td, children: a.provider ?? "—" }),
-                /* @__PURE__ */ jsx10("td", { style: S.td, children: a.known === null ? t("value.unknown") : a.known ? t("value.yes") : t("value.no") })
+              /* @__PURE__ */ jsx13("tbody", { children: data.agents.map((a) => /* @__PURE__ */ jsxs13("tr", { children: [
+                /* @__PURE__ */ jsx13("td", { style: S.td, children: a.name }),
+                /* @__PURE__ */ jsx13("td", { style: S.td, children: names(a.node_ids) }),
+                /* @__PURE__ */ jsx13("td", { style: { ...S.td, ...S.mono }, children: a.model ?? "—" }),
+                /* @__PURE__ */ jsx13("td", { style: S.td, children: a.provider ?? "—" }),
+                /* @__PURE__ */ jsx13("td", { style: S.td, children: a.known === null ? t("value.unknown") : a.known ? t("value.yes") : t("value.no") })
               ] }, a.name)) })
             ] })
           ] }),
-          /* @__PURE__ */ jsxs10("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-            /* @__PURE__ */ jsx10("div", { style: S.subhead, children: t("dry.permissionsHead") }),
-            /* @__PURE__ */ jsx10("div", { children: data.permissions.you.click_suffices ? t("dry.you.click", { mode: data.permissions.mode }) : t("dry.you.owed", { owed: data.permissions.you.still_owed_after_click.join(", ") || data.permissions.you.reason }) }),
-            /* @__PURE__ */ jsx10("div", { children: data.permissions.agent.may_start_on_its_own ? t("dry.agent.may", { mode: data.permissions.mode }) : t("dry.agent.mayNot", { mode: data.permissions.mode }) })
+          /* @__PURE__ */ jsxs13("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+            /* @__PURE__ */ jsx13("div", { style: S.subhead, children: t("dry.permissionsHead") }),
+            /* @__PURE__ */ jsx13("div", { children: data.permissions.you.click_suffices ? t("dry.you.click", { mode: data.permissions.mode }) : t("dry.you.owed", { owed: data.permissions.you.still_owed_after_click.join(", ") || data.permissions.you.reason }) }),
+            /* @__PURE__ */ jsx13("div", { children: data.permissions.agent.may_start_on_its_own ? t("dry.agent.may", { mode: data.permissions.mode }) : t("dry.agent.mayNot", { mode: data.permissions.mode }) })
           ] }),
-          /* @__PURE__ */ jsxs10("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-            /* @__PURE__ */ jsx10("div", { style: S.subhead, children: t("dry.bottlenecksHead") }),
-            data.bottlenecks.length === 0 ? /* @__PURE__ */ jsx10("div", { style: { color: C.textMuted }, children: t("dry.noBottlenecks") }) : /* @__PURE__ */ jsx10("ul", { style: { margin: "0.25rem 0 0", paddingLeft: "1.2rem" }, children: data.bottlenecks.map((b, i) => /* @__PURE__ */ jsx10("li", { children: DRY_BOTTLENECKS.includes(b.kind) ? t(`dry.bottleneck.${b.kind}`, { nodes: names(b.node_ids), count: b.count ?? 0, of: b.of ?? 0, name: b.name ?? "—" }) : b.detail }, i)) })
+          /* @__PURE__ */ jsxs13("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+            /* @__PURE__ */ jsx13("div", { style: S.subhead, children: t("dry.bottlenecksHead") }),
+            data.bottlenecks.length === 0 ? /* @__PURE__ */ jsx13("div", { style: { color: C.textMuted }, children: t("dry.noBottlenecks") }) : /* @__PURE__ */ jsx13("ul", { style: { margin: "0.25rem 0 0", paddingLeft: "1.2rem" }, children: data.bottlenecks.map((b, i) => /* @__PURE__ */ jsx13("li", { children: DRY_BOTTLENECKS.includes(b.kind) ? t(`dry.bottleneck.${b.kind}`, { nodes: names(b.node_ids), count: b.count ?? 0, of: b.of ?? 0, name: b.name ?? "—" }) : b.detail }, i)) })
           ] }),
-          /* @__PURE__ */ jsxs10("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-            /* @__PURE__ */ jsx10("div", { style: S.subhead, children: t("dry.risksHead") }),
-            data.risks.length === 0 ? /* @__PURE__ */ jsx10("div", { style: { color: C.textMuted }, children: t("dry.noRisks") }) : /* @__PURE__ */ jsx10("ul", { style: { listStyle: "none", margin: "0.25rem 0 0", padding: 0, display: "grid", gap: "0.3rem" }, children: data.risks.map((r, i) => /* @__PURE__ */ jsxs10("li", { style: { display: "flex", gap: "0.45rem", alignItems: "baseline" }, children: [
-              /* @__PURE__ */ jsx10(Badge, { tone: DRY_SEVERITY_TONE[r.severity], children: t(`dry.severity.${r.severity}`) }),
-              /* @__PURE__ */ jsx10("span", { children: DRY_RISKS.includes(r.code) ? t(`dry.risk.${r.code}`, { nodes: names(r.node_ids), mode: data.permissions.mode }) : `${r.code}: ${r.message}` })
+          /* @__PURE__ */ jsxs13("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
+            /* @__PURE__ */ jsx13("div", { style: S.subhead, children: t("dry.risksHead") }),
+            data.risks.length === 0 ? /* @__PURE__ */ jsx13("div", { style: { color: C.textMuted }, children: t("dry.noRisks") }) : /* @__PURE__ */ jsx13("ul", { style: { listStyle: "none", margin: "0.25rem 0 0", padding: 0, display: "grid", gap: "0.3rem" }, children: data.risks.map((r, i) => /* @__PURE__ */ jsxs13("li", { style: { display: "flex", gap: "0.45rem", alignItems: "baseline" }, children: [
+              /* @__PURE__ */ jsx13(Badge, { tone: DRY_SEVERITY_TONE[r.severity], children: t(`dry.severity.${r.severity}`) }),
+              /* @__PURE__ */ jsx13("span", { children: DRY_RISKS.includes(r.code) ? t(`dry.risk.${r.code}`, { nodes: names(r.node_ids), mode: data.permissions.mode }) : `${r.code}: ${r.message}` })
             ] }, i)) })
           ] }),
-          /* @__PURE__ */ jsxs10("div", { style: { ...S.cardBody, borderTop: LINE, color: C.textMuted }, children: [
+          /* @__PURE__ */ jsxs13("div", { style: { ...S.cardBody, borderTop: LINE, color: C.textMuted }, children: [
             t("dry.spend"),
-            data.resources.declared_budget_usd !== null && /* @__PURE__ */ jsxs10(Fragment8, { children: [
+            data.resources.declared_budget_usd !== null && /* @__PURE__ */ jsxs13(Fragment11, { children: [
               " ",
               t("dry.budget", { usd: data.resources.declared_budget_usd })
             ] })
           ] }),
-          /* @__PURE__ */ jsx10(Gaps, { gaps: data.honesty.gaps })
+          /* @__PURE__ */ jsx13(Gaps, { gaps: data.honesty.gaps })
         ] }),
-        /* @__PURE__ */ jsxs10("div", { style: { ...S.cardBody, borderTop: LINE, display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsx10(Button9, { variant: "outline", size: "sm", type: "button", disabled: state.phase === "loading", onClick: go, children: state.phase === "loading" ? t("dry.loading") : data ? t("dry.rerun") : t("dry.run") }),
-          /* @__PURE__ */ jsx10("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("dry.noWrites") })
+        /* @__PURE__ */ jsxs13("div", { style: { ...S.cardBody, borderTop: LINE, display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx13(Button12, { variant: "outline", size: "sm", type: "button", disabled: state.phase === "loading", onClick: go, children: state.phase === "loading" ? t("dry.loading") : data ? t("dry.rerun") : t("dry.run") }),
+          /* @__PURE__ */ jsx13("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("dry.noWrites") })
         ] })
       ]
     }
@@ -12085,19 +14008,19 @@ function PlanList({ rows, times, selectedId, onSelectNode, fill }) {
   const t = useT();
   const counts = stateCounts(rows);
   const cell = { padding: "0.35rem 0.5rem", borderTop: LINE, textAlign: "left", verticalAlign: "top" };
-  return /* @__PURE__ */ jsxs10("div", { "data-plan-list": true, style: fill ? { flex: "1 1 auto", minHeight: 0, overflow: "auto" } : { overflowX: "auto" }, children: [
-    /* @__PURE__ */ jsx10("div", { style: { color: C.textMuted, fontSize: 12, marginBottom: "0.4rem" }, title: t("view.timesBasis"), children: Object.entries(counts).map(([state, n]) => t("view.count", { n, state: state === "not started" ? t("view.notStarted") : state })).join(" · ") || t("view.noWork") }),
-    /* @__PURE__ */ jsxs10("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 13 }, children: [
-      /* @__PURE__ */ jsx10("thead", { children: /* @__PURE__ */ jsxs10("tr", { style: { color: C.textMuted, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.04em" }, children: [
-        /* @__PURE__ */ jsx10("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.step") }),
-        /* @__PURE__ */ jsx10("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.kind") }),
-        /* @__PURE__ */ jsx10("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.bot") }),
-        /* @__PURE__ */ jsx10("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.state") }),
-        /* @__PURE__ */ jsx10("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.card") }),
-        /* @__PURE__ */ jsx10("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.started") }),
-        /* @__PURE__ */ jsx10("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.duration") })
+  return /* @__PURE__ */ jsxs13("div", { "data-plan-list": true, style: fill ? { flex: "1 1 auto", minHeight: 0, overflow: "auto" } : { overflowX: "auto" }, children: [
+    /* @__PURE__ */ jsx13("div", { style: { color: C.textMuted, fontSize: 12, marginBottom: "0.4rem" }, title: t("view.timesBasis"), children: Object.entries(counts).map(([state, n]) => t("view.count", { n, state: state === "not started" ? t("view.notStarted") : state })).join(" · ") || t("view.noWork") }),
+    /* @__PURE__ */ jsxs13("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 13 }, children: [
+      /* @__PURE__ */ jsx13("thead", { children: /* @__PURE__ */ jsxs13("tr", { style: { color: C.textMuted, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.04em" }, children: [
+        /* @__PURE__ */ jsx13("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.step") }),
+        /* @__PURE__ */ jsx13("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.kind") }),
+        /* @__PURE__ */ jsx13("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.bot") }),
+        /* @__PURE__ */ jsx13("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.state") }),
+        /* @__PURE__ */ jsx13("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.card") }),
+        /* @__PURE__ */ jsx13("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.started") }),
+        /* @__PURE__ */ jsx13("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.duration") })
       ] }) }),
-      /* @__PURE__ */ jsx10("tbody", { children: rows.map((row) => /* @__PURE__ */ jsxs10(
+      /* @__PURE__ */ jsx13("tbody", { children: rows.map((row) => /* @__PURE__ */ jsxs13(
         "tr",
         {
           "data-row": row.id,
@@ -12112,22 +14035,22 @@ function PlanList({ rows, times, selectedId, onSelectNode, fill }) {
           },
           style: { cursor: "pointer", background: row.id === selectedId ? C.subtle : void 0, color: row.control ? C.textMuted : void 0 },
           children: [
-            /* @__PURE__ */ jsxs10("td", { style: cell, children: [
-              /* @__PURE__ */ jsx10("span", { style: { fontWeight: row.control ? 400 : 600 }, children: row.title }),
-              /* @__PURE__ */ jsxs10("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted }, children: [
+            /* @__PURE__ */ jsxs13("td", { style: cell, children: [
+              /* @__PURE__ */ jsx13("span", { style: { fontWeight: row.control ? 400 : 600 }, children: row.title }),
+              /* @__PURE__ */ jsxs13("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted }, children: [
                 " · ",
                 row.id
               ] })
             ] }),
-            /* @__PURE__ */ jsx10("td", { style: { ...cell, ...S.mono, fontSize: 12 }, children: row.type }),
-            /* @__PURE__ */ jsx10("td", { style: cell, children: row.control ? "—" : row.assignee ?? t("view.unassigned") }),
-            /* @__PURE__ */ jsx10("td", { style: cell, children: row.control ? "—" : /* @__PURE__ */ jsxs10("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.35rem" }, children: [
-              /* @__PURE__ */ jsx10("span", { "aria-hidden": true, style: { width: 8, height: 8, borderRadius: 4, background: stateColor(row.state), display: "inline-block" } }),
+            /* @__PURE__ */ jsx13("td", { style: { ...cell, ...S.mono, fontSize: 12 }, children: row.type }),
+            /* @__PURE__ */ jsx13("td", { style: cell, children: row.control ? "—" : row.assignee ?? t("view.unassigned") }),
+            /* @__PURE__ */ jsx13("td", { style: cell, children: row.control ? "—" : /* @__PURE__ */ jsxs13("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.35rem" }, children: [
+              /* @__PURE__ */ jsx13("span", { "aria-hidden": true, style: { width: 8, height: 8, borderRadius: 4, background: stateColor(row.state), display: "inline-block" } }),
               row.state ?? t("view.notStarted")
             ] }) }),
-            /* @__PURE__ */ jsx10("td", { style: { ...cell, ...S.mono, fontSize: 12 }, children: row.card ?? "—" }),
-            /* @__PURE__ */ jsx10("td", { style: { ...cell, fontSize: 12 }, title: times?.[row.id]?.started ?? void 0, children: times?.[row.id]?.started ? new Date(times[row.id].started).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—" }),
-            /* @__PURE__ */ jsx10("td", { style: { ...cell, fontSize: 12 }, children: times?.[row.id]?.finished ? formatDuration(times[row.id].seconds) : times?.[row.id] && row.state === "running" ? t("view.stillRunning") : "—" })
+            /* @__PURE__ */ jsx13("td", { style: { ...cell, ...S.mono, fontSize: 12 }, children: row.card ?? "—" }),
+            /* @__PURE__ */ jsx13("td", { style: { ...cell, fontSize: 12 }, title: times?.[row.id]?.started ?? void 0, children: times?.[row.id]?.started ? new Date(times[row.id].started).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—" }),
+            /* @__PURE__ */ jsx13("td", { style: { ...cell, fontSize: 12 }, children: times?.[row.id]?.finished ? formatDuration(times[row.id].seconds) : times?.[row.id] && row.state === "running" ? t("view.stillRunning") : "—" })
           ]
         },
         row.id
@@ -12157,12 +14080,12 @@ function RevisionsPanel({ api, workflowId, head, onClose }) {
   const [read] = useResource(() => api.revisions(workflowId), [workflowId, head], [workflowId]);
   const rows = read.data?.revisions ?? [];
   const names = (list) => list.map((n) => n.title || n.id).join(", ");
-  return /* @__PURE__ */ jsxs10("div", { "data-revisions": true, style: { ...S.cardBody, borderBottom: LINE, maxHeight: 280, overflowY: "auto", flex: "0 0 auto" }, children: [
-    /* @__PURE__ */ jsxs10("div", { style: { display: "flex", alignItems: "baseline", gap: "0.5rem", marginBottom: "0.3rem" }, children: [
-      /* @__PURE__ */ jsx10("strong", { style: { flex: 1 }, children: t("revisions.title", { total: read.data?.total ?? "…" }) }),
-      /* @__PURE__ */ jsx10(Button9, { variant: "ghost", size: "xs", type: "button", onClick: onClose, children: t("project.importClose") })
+  return /* @__PURE__ */ jsxs13("div", { "data-revisions": true, style: { ...S.cardBody, borderBottom: LINE, maxHeight: 280, overflowY: "auto", flex: "0 0 auto" }, children: [
+    /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "baseline", gap: "0.5rem", marginBottom: "0.3rem" }, children: [
+      /* @__PURE__ */ jsx13("strong", { style: { flex: 1 }, children: t("revisions.title", { total: read.data?.total ?? "…" }) }),
+      /* @__PURE__ */ jsx13(Button12, { variant: "ghost", size: "xs", type: "button", onClick: onClose, children: t("project.importClose") })
     ] }),
-    read.data === null && /* @__PURE__ */ jsx10(ReadState, { read, label: t("revisions.title", { total: "…" }) }),
+    read.data === null && /* @__PURE__ */ jsx13(ReadState, { read, label: t("revisions.title", { total: "…" }) }),
     rows.map((r) => {
       const c = r.change;
       const parts2 = [
@@ -12171,10 +14094,10 @@ function RevisionsPanel({ api, workflowId, head, onClose }) {
         ...c.changed.map((n) => t("revisions.changed", { name: n.title || n.id, fields: n.fields.join(", ") })),
         c.edges_added + c.edges_removed > 0 ? t("revisions.edges", { added: c.edges_added, removed: c.edges_removed }) : ""
       ].filter(Boolean);
-      return /* @__PURE__ */ jsxs10("div", { "data-revision": r.revision, style: { padding: "0.35rem 0", borderTop: LINE }, children: [
-        /* @__PURE__ */ jsxs10("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsx10(Badge, { tone: r.revision === head ? "accent" : "plain", children: t("revisions.rev", { n: r.revision }) }),
-          /* @__PURE__ */ jsxs10("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted }, children: [
+      return /* @__PURE__ */ jsxs13("div", { "data-revision": r.revision, style: { padding: "0.35rem 0", borderTop: LINE }, children: [
+        /* @__PURE__ */ jsxs13("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx13(Badge, { tone: r.revision === head ? "accent" : "plain", children: t("revisions.rev", { n: r.revision }) }),
+          /* @__PURE__ */ jsxs13("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted }, children: [
             r.created_at.slice(0, 16).replace("T", " "),
             " · ",
             r.created_by,
@@ -12184,9 +14107,9 @@ function RevisionsPanel({ api, workflowId, head, onClose }) {
             t("revisions.nodes")
           ] })
         ] }),
-        r.reason && /* @__PURE__ */ jsx10("div", { style: { marginTop: "0.15rem", whiteSpace: "pre-wrap" }, children: r.reason }),
-        /* @__PURE__ */ jsx10("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.1rem" }, children: r.revision === rows[rows.length - 1]?.revision && rows.length === (read.data?.total ?? 0) ? t("revisions.first") : parts2.length > 0 ? parts2.join(" · ") : t("revisions.same") }),
-        r.impact.length > 0 && /* @__PURE__ */ jsx10("div", { style: { color: C.yellow, fontSize: 12, marginTop: "0.1rem" }, children: t("revisions.impact", { list: r.impact.map((i) => `${i.node_id} → ${i.task_id}`).join(", ") }) })
+        r.reason && /* @__PURE__ */ jsx13("div", { style: { marginTop: "0.15rem", whiteSpace: "pre-wrap" }, children: r.reason }),
+        /* @__PURE__ */ jsx13("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.1rem" }, children: r.revision === rows[rows.length - 1]?.revision && rows.length === (read.data?.total ?? 0) ? t("revisions.first") : parts2.length > 0 ? parts2.join(" · ") : t("revisions.same") }),
+        r.impact.length > 0 && /* @__PURE__ */ jsx13("div", { style: { color: C.yellow, fontSize: 12, marginTop: "0.1rem" }, children: t("revisions.impact", { list: r.impact.map((i) => `${i.node_id} → ${i.task_id}`).join(", ") }) })
       ] }, r.revision);
     })
   ] });
@@ -12205,6 +14128,13 @@ function CanvasCard({
   onDirection
 }) {
   const t = useT();
+  const lifecycle = status.data?.workflows.find((w) => w.workflow_id === workflowId)?.lifecycle ?? null;
+  const canvasRoot = workflowId ? {
+    title: acting().profile || t("canvas.root.unknown"),
+    subtitle: t("canvas.root.subtitle", { state: lifecycle ? t(`lifecycle.${lifecycle.state}`) : "—" }),
+    tone: lifecycle?.state === "running" ? "live" : lifecycle?.state === "failed" ? "error" : lifecycle?.state === "blocked" || lifecycle?.state === "waiting" ? "stale" : "plain",
+    live: lifecycle?.state === "running"
+  } : null;
   const workflows = status.data?.workflows ?? [];
   const current = workflows.find((w) => w.workflow_id === workflowId) ?? null;
   const runningSteps = useRunningSteps(api, detail.data?.verification?.items ?? [], detail.data?.board ?? null);
@@ -12215,34 +14145,34 @@ function CanvasCard({
     (now?.gaps.length ?? 0) > 0
   );
   const board = boardBadge(read, now !== void 0, t);
-  const [zoom, setZoom] = useState10("fit");
-  const [drawnScale, setDrawnScale] = useState10(1);
+  const [zoom, setZoom] = useState12("fit");
+  const [drawnScale, setDrawnScale] = useState12(1);
   const hasGraph = (detail.data?.head_graph?.nodes.length ?? 0) > 0;
   const inSlot = useContext2(FillSlot);
   const fsRef = useRef4(null);
-  const [full, setFull] = useState10(false);
-  const [fsError, setFsError] = useState10(null);
-  useEffect7(() => {
+  const [full, setFull] = useState12(false);
+  const [fsError, setFsError] = useState12(null);
+  useEffect8(() => {
     const changed = () => setFull(document.fullscreenElement !== null && document.fullscreenElement === fsRef.current);
     document.addEventListener("fullscreenchange", changed);
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
   const canFullscreen = typeof document !== "undefined" && document.fullscreenEnabled === true;
   const fillMode = inSlot || full;
-  const [showRevisions, setShowRevisions] = useState10(false);
+  const [showRevisions, setShowRevisions] = useState12(false);
   const headRevision = current?.head?.revision ?? 0;
-  const [view, setView] = useState10("graph");
-  const [replaying, setReplaying] = useState10(false);
-  const [replayLog, setReplayLog] = useState10(null);
-  const [step, setStep] = useState10(0);
-  const [playing, setPlaying] = useState10(false);
+  const [view, setView] = useState12("graph");
+  const [replaying, setReplaying] = useState12(false);
+  const [replayLog, setReplayLog] = useState12(null);
+  const [step, setStep] = useState12(0);
+  const [playing, setPlaying] = useState12(false);
   const cardToNode = useMemo4(
     () => Object.fromEntries((detail.data?.bindings ?? []).map((b) => [b.kanban_task_id, b.node_id])),
     [detail.data?.bindings]
   );
   const frames = useMemo4(() => replayLog ? replayFrames(replayLog.events, cardToNode) : [], [replayLog, cardToNode]);
   const times = useMemo4(() => boardTimes(detail.data?.verification?.items ?? []), [detail.data?.verification?.items]);
-  useEffect7(() => {
+  useEffect8(() => {
     if (!replaying || workflowId === null) return void 0;
     let alive = true;
     setReplayLog(null);
@@ -12266,7 +14196,7 @@ function CanvasCard({
   const at = frames.length === 0 ? -1 : Math.min(step, frames.length - 1);
   const atFirst = at <= 0;
   const atLast = at >= frames.length - 1;
-  useEffect7(() => {
+  useEffect8(() => {
     if (!playing) return void 0;
     if (atLast) {
       setPlaying(false);
@@ -12276,15 +14206,15 @@ function CanvasCard({
     return () => clearTimeout(timer);
   }, [playing, at, atLast]);
   const replayProjection = replaying && replayLog && at >= 0 ? Object.entries(replayStates(replayLog.events, cardToNode, frames[at].id)).map(([node_id, derived_state]) => ({ node_id, derived_state })) : null;
-  return /* @__PURE__ */ jsx10("div", { ref: fsRef, style: full ? { height: "100%", background: C.window, padding: "0.75rem", boxSizing: "border-box", display: "flex", flexDirection: "column" } : inSlot ? { height: "100%", minHeight: 0, display: "flex", flexDirection: "column" } : void 0, children: /* @__PURE__ */ jsx10(FillSlot.Provider, { value: fillMode, children: /* @__PURE__ */ jsxs10(
+  return /* @__PURE__ */ jsx13("div", { ref: fsRef, style: full ? { height: "100%", background: C.window, padding: "0.75rem", boxSizing: "border-box", display: "flex", flexDirection: "column" } : inSlot ? { height: "100%", minHeight: 0, display: "flex", flexDirection: "column" } : void 0, children: /* @__PURE__ */ jsx13(FillSlot.Provider, { value: fillMode, children: /* @__PURE__ */ jsxs13(
     Card,
     {
       flexBody: fillMode,
       title: t("graph.graph"),
-      right: /* @__PURE__ */ jsxs10("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3rem", flexWrap: "wrap" }, children: [
-        hasGraph && /* @__PURE__ */ jsxs10("span", { role: "group", "aria-label": t("view.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
-          /* @__PURE__ */ jsx10(
-            Button9,
+      right: /* @__PURE__ */ jsxs13("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3rem", flexWrap: "wrap" }, children: [
+        hasGraph && /* @__PURE__ */ jsxs13("span", { role: "group", "aria-label": t("view.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
+          /* @__PURE__ */ jsx13(
+            Button12,
             {
               variant: view === "graph" ? "outline" : "ghost",
               size: "xs",
@@ -12294,8 +14224,8 @@ function CanvasCard({
               children: t("view.graph")
             }
           ),
-          /* @__PURE__ */ jsx10(
-            Button9,
+          /* @__PURE__ */ jsx13(
+            Button12,
             {
               variant: view === "list" ? "outline" : "ghost",
               size: "xs",
@@ -12306,8 +14236,8 @@ function CanvasCard({
             }
           )
         ] }),
-        hasGraph && view === "graph" && onDirection && /* @__PURE__ */ jsx10(
-          Button9,
+        hasGraph && view === "graph" && onDirection && /* @__PURE__ */ jsx13(
+          Button12,
           {
             variant: "ghost",
             size: "xs",
@@ -12318,9 +14248,9 @@ function CanvasCard({
             children: t("direction.label", { arrow: direction === "down" ? "↓" : "→" })
           }
         ),
-        hasGraph && view === "graph" && /* @__PURE__ */ jsxs10("span", { role: "group", "aria-label": t("zoom.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
-          /* @__PURE__ */ jsx10(
-            Button9,
+        hasGraph && view === "graph" && /* @__PURE__ */ jsxs13("span", { role: "group", "aria-label": t("zoom.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
+          /* @__PURE__ */ jsx13(
+            Button12,
             {
               variant: "ghost",
               size: "xs",
@@ -12331,8 +14261,8 @@ function CanvasCard({
               children: "−"
             }
           ),
-          /* @__PURE__ */ jsxs10(
-            Button9,
+          /* @__PURE__ */ jsxs13(
+            Button12,
             {
               variant: zoom === "fit" ? "outline" : "ghost",
               size: "xs",
@@ -12348,8 +14278,8 @@ function CanvasCard({
               ]
             }
           ),
-          /* @__PURE__ */ jsx10(
-            Button9,
+          /* @__PURE__ */ jsx13(
+            Button12,
             {
               variant: "ghost",
               size: "xs",
@@ -12360,8 +14290,8 @@ function CanvasCard({
               children: "+"
             }
           ),
-          /* @__PURE__ */ jsx10(
-            Button9,
+          /* @__PURE__ */ jsx13(
+            Button12,
             {
               variant: full ? "outline" : "ghost",
               size: "xs",
@@ -12377,8 +14307,8 @@ function CanvasCard({
               children: t(full ? "zoom.fullscreenExit" : "zoom.fullscreen")
             }
           ),
-          /* @__PURE__ */ jsx10(
-            Button9,
+          /* @__PURE__ */ jsx13(
+            Button12,
             {
               variant: replaying ? "outline" : "ghost",
               size: "xs",
@@ -12393,10 +14323,10 @@ function CanvasCard({
             }
           )
         ] }),
-        /* @__PURE__ */ jsx10(Badge, { tone: board.tone, children: board.text }),
+        /* @__PURE__ */ jsx13(Badge, { tone: board.tone, children: board.text }),
         " ",
-        workflowId !== null && headRevision > 0 ? /* @__PURE__ */ jsx10(
-          Button9,
+        workflowId !== null && headRevision > 0 ? /* @__PURE__ */ jsx13(
+          Button12,
           {
             variant: showRevisions ? "outline" : "ghost",
             size: "xs",
@@ -12406,17 +14336,17 @@ function CanvasCard({
             onClick: () => setShowRevisions(!showRevisions),
             children: t("revisions.button", { n: headRevision })
           }
-        ) : /* @__PURE__ */ jsxs10(Badge, { tone: "plain", children: [
+        ) : /* @__PURE__ */ jsxs13(Badge, { tone: "plain", children: [
           "rev ",
           headRevision
         ] })
       ] }),
       children: [
-        fsError && /* @__PURE__ */ jsx10("div", { style: S.empty, children: t("zoom.fullscreenFailed", { error: fsError }) }),
-        replaying && /* @__PURE__ */ jsx10("div", { "data-replay": true, style: { ...S.cardBody, borderBottom: LINE, flex: "0 0 auto" }, children: replayLog === null ? /* @__PURE__ */ jsx10("div", { style: S.empty, children: t("replay.loading") }) : replayLog.error ? /* @__PURE__ */ jsx10("div", { style: S.empty, children: t("replay.failed", { error: replayLog.error }) }) : frames.length === 0 ? /* @__PURE__ */ jsx10("div", { style: S.empty, children: t("replay.empty") }) : /* @__PURE__ */ jsxs10(Fragment8, { children: [
-          /* @__PURE__ */ jsxs10("div", { style: { display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }, children: [
-            /* @__PURE__ */ jsx10(
-              Button9,
+        fsError && /* @__PURE__ */ jsx13("div", { style: S.empty, children: t("zoom.fullscreenFailed", { error: fsError }) }),
+        replaying && /* @__PURE__ */ jsx13("div", { "data-replay": true, style: { ...S.cardBody, borderBottom: LINE, flex: "0 0 auto" }, children: replayLog === null ? /* @__PURE__ */ jsx13("div", { style: S.empty, children: t("replay.loading") }) : replayLog.error ? /* @__PURE__ */ jsx13("div", { style: S.empty, children: t("replay.failed", { error: replayLog.error }) }) : frames.length === 0 ? /* @__PURE__ */ jsx13("div", { style: S.empty, children: t("replay.empty") }) : /* @__PURE__ */ jsxs13(Fragment11, { children: [
+          /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }, children: [
+            /* @__PURE__ */ jsx13(
+              Button12,
               {
                 variant: "ghost",
                 size: "xs",
@@ -12430,8 +14360,8 @@ function CanvasCard({
                 children: "◀"
               }
             ),
-            /* @__PURE__ */ jsx10(
-              Button9,
+            /* @__PURE__ */ jsx13(
+              Button12,
               {
                 variant: "outline",
                 size: "xs",
@@ -12443,8 +14373,8 @@ function CanvasCard({
                 children: t(playing ? "replay.pause" : "replay.play")
               }
             ),
-            /* @__PURE__ */ jsx10(
-              Button9,
+            /* @__PURE__ */ jsx13(
+              Button12,
               {
                 variant: "ghost",
                 size: "xs",
@@ -12458,7 +14388,7 @@ function CanvasCard({
                 children: "▶"
               }
             ),
-            /* @__PURE__ */ jsx10(
+            /* @__PURE__ */ jsx13(
               "input",
               {
                 type: "range",
@@ -12475,7 +14405,7 @@ function CanvasCard({
               }
             )
           ] }),
-          /* @__PURE__ */ jsx10("div", { "data-replay-step": true, style: { ...S.mono, fontSize: 12, marginTop: "0.3rem" }, children: t("replay.step", {
+          /* @__PURE__ */ jsx13("div", { "data-replay-step": true, style: { ...S.mono, fontSize: 12, marginTop: "0.3rem" }, children: t("replay.step", {
             n: at + 1,
             of: frames.length,
             time: localTime(frames[at].ts),
@@ -12483,19 +14413,20 @@ function CanvasCard({
             node: frames[at].node,
             state: frames[at].state
           }) }),
-          /* @__PURE__ */ jsx10("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.15rem" }, children: t("replay.note") }),
-          replayLog.boardGap && /* @__PURE__ */ jsx10("div", { style: { color: C.yellow, fontSize: 12, marginTop: "0.15rem" }, children: t("replay.boardGap", { gap: replayLog.boardGap }) })
+          /* @__PURE__ */ jsx13("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.15rem" }, children: t("replay.note") }),
+          replayLog.boardGap && /* @__PURE__ */ jsx13("div", { style: { color: C.yellow, fontSize: 12, marginTop: "0.15rem" }, children: t("replay.boardGap", { gap: replayLog.boardGap }) })
         ] }) }),
-        showRevisions && workflowId !== null && /* @__PURE__ */ jsx10(RevisionsPanel, { api, workflowId, head: headRevision, onClose: () => setShowRevisions(false) }),
-        /* @__PURE__ */ jsx10("div", { style: fillMode ? { ...S.cardBody, padding: "1rem", flex: "1 1 auto", minHeight: 240, display: "flex", flexDirection: "column" } : { ...S.cardBody, overflowX: "auto", padding: "1rem" }, children: view === "list" && hasGraph ? /* @__PURE__ */ jsx10(PlanList, { rows: planRows2(
+        showRevisions && workflowId !== null && /* @__PURE__ */ jsx13(RevisionsPanel, { api, workflowId, head: headRevision, onClose: () => setShowRevisions(false) }),
+        /* @__PURE__ */ jsx13("div", { style: fillMode ? { ...S.cardBody, padding: "1rem", flex: "1 1 auto", minHeight: 240, display: "flex", flexDirection: "column" } : { ...S.cardBody, overflowX: "auto", padding: "1rem" }, children: view === "list" && hasGraph ? /* @__PURE__ */ jsx13(PlanList, { rows: planRows2(
           detail.data.head_graph,
           replayProjection ?? (detail.data?.projection ?? []),
           detail.data?.bindings ?? []
-        ), times: replaying ? null : times, selectedId: nodeId, onSelectNode, fill: fillMode }) : /* @__PURE__ */ jsx10(
+        ), times: replaying ? null : times, selectedId: nodeId, onSelectNode, fill: fillMode }) : /* @__PURE__ */ jsx13(
           GraphCanvas,
           {
             fill: fillMode,
             direction,
+            root: replayProjection ? null : canvasRoot,
             graph: toCanvasGraph(detail.data?.head_graph ?? null),
             projection: replayProjection ?? toCanvasProjection(detail.data?.projection ?? []),
             activity: replayProjection ? {} : nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps),
@@ -12507,19 +14438,19 @@ function CanvasCard({
             emptyReason: workflowId === null ? t("graph.noWorkflow") : detail.error ? t("graph.notReadable", { error: detail.error }) : t("graph.noNodes")
           }
         ) }),
-        detail.data && /* @__PURE__ */ jsx10("div", { style: { ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }, children: t("canvas.meta", {
+        detail.data && /* @__PURE__ */ jsx13("div", { style: { ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }, children: t("canvas.meta", {
           board: detail.data.board ?? t("value.notBound"),
           bindings: detail.data.bindings.length,
           hash: (detail.data.head_content_hash ?? "—").slice(0, 12)
         }) }),
-        report.data && (report.data.errors?.length ?? 0) + (report.data.warnings?.length ?? 0) > 0 && /* @__PURE__ */ jsxs10("div", { style: S.cardBody, children: [
-          /* @__PURE__ */ jsx10("div", { style: S.subhead, children: t("graph.validationHead") }),
-          /* @__PURE__ */ jsx10(Findings, { findings: [...report.data.errors ?? [], ...report.data.warnings ?? []] })
+        report.data && (report.data.errors?.length ?? 0) + (report.data.warnings?.length ?? 0) > 0 && /* @__PURE__ */ jsxs13("div", { style: S.cardBody, children: [
+          /* @__PURE__ */ jsx13("div", { style: S.subhead, children: t("graph.validationHead") }),
+          /* @__PURE__ */ jsx13(Findings, { findings: [...report.data.errors ?? [], ...report.data.warnings ?? []] })
         ] }),
-        workflowId !== null && /* @__PURE__ */ jsx10(ReadState, { read: detail, label: t("readState.workflowDetail") }),
-        /* @__PURE__ */ jsx10(Gaps, { gaps: detail.data?.projection.length === 0 ? [t("graph.gapNoProjection")] : [] }),
-        /* @__PURE__ */ jsx10("div", { style: { ...S.cardBody, borderTop: LINE }, children: /* @__PURE__ */ jsx10(
-          Button9,
+        workflowId !== null && /* @__PURE__ */ jsx13(ReadState, { read: detail, label: t("readState.workflowDetail") }),
+        /* @__PURE__ */ jsx13(Gaps, { gaps: detail.data?.projection.length === 0 ? [t("graph.gapNoProjection")] : [] }),
+        /* @__PURE__ */ jsx13("div", { style: { ...S.cardBody, borderTop: LINE }, children: /* @__PURE__ */ jsx13(
+          Button12,
           {
             variant: "outline",
             size: "sm",
@@ -12539,16 +14470,16 @@ function CanvasCard({
 }
 function ActivityCard({ log, nodeId }) {
   const t = useT();
-  const [onlySelected, setOnlySelected] = useState10(false);
+  const [onlySelected, setOnlySelected] = useState12(false);
   const shown = [...log.events].filter((e) => !onlySelected || nodeId === null || e.node_id === nodeId).reverse();
-  return /* @__PURE__ */ jsxs10(
+  return /* @__PURE__ */ jsxs13(
     Card,
     {
       title: t("panel.activity"),
-      right: /* @__PURE__ */ jsxs10("span", { style: { display: "inline-flex", gap: "0.35rem", alignItems: "center" }, children: [
-        /* @__PURE__ */ jsx10(Badge, { tone: log.tone, children: log.detail }),
-        /* @__PURE__ */ jsx10(
-          Button9,
+      right: /* @__PURE__ */ jsxs13("span", { style: { display: "inline-flex", gap: "0.35rem", alignItems: "center" }, children: [
+        /* @__PURE__ */ jsx13(Badge, { tone: log.tone, children: log.detail }),
+        /* @__PURE__ */ jsx13(
+          Button12,
           {
             type: "button",
             variant: "ghost",
@@ -12560,8 +14491,8 @@ function ActivityCard({ log, nodeId }) {
         )
       ] }),
       children: [
-        /* @__PURE__ */ jsx10("div", { style: { ...S.cardBody, paddingBottom: 0 }, children: /* @__PURE__ */ jsx10(
-          SegmentedControl3,
+        /* @__PURE__ */ jsx13("div", { style: { ...S.cardBody, paddingBottom: 0 }, children: /* @__PURE__ */ jsx13(
+          SegmentedControl4,
           {
             options: [{ id: "all", label: t("activity.all") }, { id: "node", label: t("activity.selected") }],
             value: onlySelected ? "node" : "all",
@@ -12569,38 +14500,38 @@ function ActivityCard({ log, nodeId }) {
             sizing: "content"
           }
         ) }),
-        shown.length === 0 ? /* @__PURE__ */ jsx10("div", { style: S.empty, children: t("log.empty", { cursor: log.cursor }) }) : /* @__PURE__ */ jsx10("div", { style: { maxHeight: 360, overflowY: "auto" }, children: shown.map((e) => /* @__PURE__ */ jsxs10("div", { style: { padding: "0.35rem 0.65rem", borderTop: LINE }, children: [
-          /* @__PURE__ */ jsxs10("div", { style: { display: "flex", justifyContent: "space-between", gap: "0.5rem" }, children: [
-            /* @__PURE__ */ jsx10("span", { style: { ...S.mono, fontSize: 12 }, children: e.type }),
-            /* @__PURE__ */ jsxs10("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted }, children: [
+        shown.length === 0 ? /* @__PURE__ */ jsx13("div", { style: S.empty, children: t("log.empty", { cursor: log.cursor }) }) : /* @__PURE__ */ jsx13("div", { style: { maxHeight: 360, overflowY: "auto" }, children: shown.map((e) => /* @__PURE__ */ jsxs13("div", { style: { padding: "0.35rem 0.65rem", borderTop: LINE }, children: [
+          /* @__PURE__ */ jsxs13("div", { style: { display: "flex", justifyContent: "space-between", gap: "0.5rem" }, children: [
+            /* @__PURE__ */ jsx13("span", { style: { ...S.mono, fontSize: 12 }, children: e.type }),
+            /* @__PURE__ */ jsxs13("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted }, children: [
               "#",
               e.id
             ] })
           ] }),
-          /* @__PURE__ */ jsxs10("div", { style: { fontSize: 12, color: C.textMuted }, children: [
+          /* @__PURE__ */ jsxs13("div", { style: { fontSize: 12, color: C.textMuted }, children: [
             [e.node_id, e.kanban_task_id].filter(Boolean).join(" · ") || "—",
             " · ",
             e.source,
             " ·",
             " ",
-            /* @__PURE__ */ jsx10("span", { style: S.mono, children: e.ts.replace("T", " ").replace("+00:00", "Z") })
+            /* @__PURE__ */ jsx13("span", { style: S.mono, children: e.ts.replace("T", " ").replace("+00:00", "Z") })
           ] })
         ] }, e.id)) }),
-        /* @__PURE__ */ jsx10("div", { style: { ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }, children: t("log.window", { shown: log.events.length, window: LOG_WINDOW }) })
+        /* @__PURE__ */ jsx13("div", { style: { ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }, children: t("log.window", { shown: log.events.length, window: LOG_WINDOW }) })
       ]
     }
   );
 }
 
 // src/app/studio.tsx
-import { Fragment as Fragment9, jsx as jsx11, jsxs as jsxs11 } from "react/jsx-runtime";
+import { Fragment as Fragment12, jsx as jsx14, jsxs as jsxs14 } from "react/jsx-runtime";
 var TABS = ["graph", "projects", "board", "agents", "sessions", "attention", "settings"];
 function OrchestratorPage({ ctx }) {
-  useValue2(host7.state.focusedSessionOwner ?? host7.state.profile);
-  useValue2(host7.state.profile);
+  useValue2(host8.state.focusedSessionOwner ?? host8.state.profile);
+  useValue2(host8.state.profile);
   useSyncExternalStore4(orchestratorChoice.subscribe, orchestratorChoice.get);
   const where = acting();
-  return /* @__PURE__ */ jsx11(
+  return /* @__PURE__ */ jsx14(
     OrchestratorForProfile,
     {
       ctx,
@@ -12611,10 +14542,10 @@ function OrchestratorPage({ ctx }) {
   );
 }
 function ColumnSplitter({ side, width, onWidth, onDone, onReset, label }) {
-  const [active, setActive] = useState11(false);
-  const [near, setNear] = useState11(false);
+  const [active, setActive] = useState13(false);
+  const [near, setNear] = useState13(false);
   const sign = side === "left" ? 1 : -1;
-  return /* @__PURE__ */ jsx11(
+  return /* @__PURE__ */ jsx14(
     "div",
     {
       role: "separator",
@@ -12671,7 +14602,7 @@ function ColumnSplitter({ side, width, onWidth, onDone, onReset, label }) {
         justifyContent: "center",
         outline: "none"
       },
-      children: /* @__PURE__ */ jsx11("div", { style: {
+      children: /* @__PURE__ */ jsx14("div", { style: {
         width: 2,
         height: "100%",
         borderRadius: 1,
@@ -12684,20 +14615,20 @@ function ColumnSplitter({ side, width, onWidth, onDone, onReset, label }) {
 function EmergencyPanel({ api, counts, onDone, onClose }) {
   const t = useT();
   const mutation = useMutation();
-  const [ack, setAck] = useState11(null);
+  const [ack, setAck] = useState13(null);
   const busy = mutation.outcome.phase === "running";
   const run = (paused) => {
     void mutation.run(() => api.mutate.pauseAll({ paused }), `${VERB.pauseAll} ${paused}`).then(onDone);
   };
-  return /* @__PURE__ */ jsxs11("div", { "data-emergency-panel": true, style: { ...S.card, marginTop: "0.75rem" }, children: [
-    /* @__PURE__ */ jsx11("div", { style: S.cardHead, children: t("emergency.title") }),
-    /* @__PURE__ */ jsx11("div", { style: S.cardBody, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx11(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+  return /* @__PURE__ */ jsxs14("div", { "data-emergency-panel": true, style: { ...S.card, marginTop: "0.75rem" }, children: [
+    /* @__PURE__ */ jsx14("div", { style: S.cardHead, children: t("emergency.title") }),
+    /* @__PURE__ */ jsx14("div", { style: S.cardBody, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx14(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
       mutation.reset();
       setAck(null);
       onClose();
-    } }) : /* @__PURE__ */ jsxs11(Fragment9, { children: [
-      /* @__PURE__ */ jsx11("p", { style: { margin: "0 0 0.4rem" }, children: t("emergency.scope") }),
-      counts.open > 0 && /* @__PURE__ */ jsx11(
+    } }) : /* @__PURE__ */ jsxs14(Fragment12, { children: [
+      /* @__PURE__ */ jsx14("p", { style: { margin: "0 0 0.4rem" }, children: t("emergency.scope") }),
+      counts.open > 0 && /* @__PURE__ */ jsx14(
         ConfirmControl,
         {
           ack: ack === "stop",
@@ -12709,7 +14640,7 @@ function EmergencyPanel({ api, counts, onDone, onClose }) {
           children: t("emergency.ack.stop", { count: counts.open })
         }
       ),
-      counts.held_by_stop > 0 && /* @__PURE__ */ jsx11("div", { style: { marginTop: counts.open > 0 ? "0.6rem" : 0 }, children: /* @__PURE__ */ jsx11(
+      counts.held_by_stop > 0 && /* @__PURE__ */ jsx14("div", { style: { marginTop: counts.open > 0 ? "0.6rem" : 0 }, children: /* @__PURE__ */ jsx14(
         ConfirmControl,
         {
           ack: ack === "resume",
@@ -12721,10 +14652,22 @@ function EmergencyPanel({ api, counts, onDone, onClose }) {
           children: t("emergency.ack.resume", { count: counts.held_by_stop })
         }
       ) }),
-      /* @__PURE__ */ jsx11("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx11(Button10, { variant: "ghost", size: "sm", type: "button", onClick: onClose, children: t("project.importClose") }) })
+      /* @__PURE__ */ jsx14("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx14(Button13, { variant: "ghost", size: "sm", type: "button", onClick: onClose, children: t("project.importClose") }) })
     ] }) })
   ] });
 }
+var LIFECYCLE_TONE = {
+  running: "live",
+  completed: "live",
+  reviewing: "stale",
+  waiting: "stale",
+  blocked: "stale",
+  paused: "stale",
+  failed: "error",
+  abandoned: "plain",
+  draft: "plain",
+  validated: "plain"
+};
 var STUDIO_GRID = {
   three: {
     gridTemplateColumns: "minmax(280px, 340px) minmax(420px, 1fr) minmax(260px, 330px)",
@@ -12736,30 +14679,36 @@ var STUDIO_GRID = {
 function OrchestratorForProfile({ ctx, profile, chosen }) {
   const api = useMemo5(() => makeApi(ctx), [ctx]);
   const t = useT();
-  const viewport = useValue2(host7.state.viewport);
+  const viewport = useValue2(host8.state.viewport);
   const [status, reloadStatus] = useResource(() => api.status(), []);
   const [health, reloadHealth] = useResource(() => api.health(), []);
-  const [workflowId, setWorkflowId] = useState11(null);
-  const [emergencyOpen, setEmergencyOpen] = useState11(false);
-  const [emergencyKey, setEmergencyKey] = useState11(0);
-  const [node, setNode] = useState11(null);
-  const [tab, setTab] = useState11("graph");
-  const [beat, setBeat] = useState11(0);
+  const [workflowId, setWorkflowId] = useState13(null);
+  const [emergencyOpen, setEmergencyOpen] = useState13(false);
+  const [emergencyKey, setEmergencyKey] = useState13(0);
+  const [node, setNode] = useState13(null);
+  const [tab, setTab] = useState13("graph");
+  const [beat, setBeat] = useState13(0);
   const [pageRef, pageWidth] = useElementWidth();
   const [roomRef, room] = useRoomBelow(560, 36);
-  const [openAction, setOpenAction] = useState11(null);
+  const [openAction, setOpenAction] = useState13(null);
   const log = useEventLog(api, workflowId);
-  const [direction, setDirection] = useState11(() => ctx.storage?.get(DIRECTION_KEY, "down") === "right" ? "right" : "down");
+  const seenCursor = useRef5(log.cursor);
+  useEffect9(() => {
+    if (log.cursor === seenCursor.current) return;
+    seenCursor.current = log.cursor;
+    reloadStatus();
+  }, [log.cursor, reloadStatus]);
+  const [direction, setDirection] = useState13(() => ctx.storage?.get(DIRECTION_KEY, "down") === "right" ? "right" : "down");
   const turn = (next) => {
     setDirection(next);
     ctx.storage?.set(DIRECTION_KEY, next);
   };
-  const [createAsk, setCreateAsk] = useState11(0);
+  const [createAsk, setCreateAsk] = useState13(0);
   const goNewProject = () => {
     setTab("projects");
     setCreateAsk((n) => n + 1);
   };
-  useEffect8(() => {
+  useEffect9(() => {
     if (takeStartFlow(ctx.storage, profile)) goNewProject();
   }, [profile, chosen]);
   const workflows = status.data?.workflows ?? [];
@@ -12785,7 +14734,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     [effectiveId]
   );
   const cardsOut = (selectedWorkflow?.bindings.length ?? 0) > 0 && selectedWorkflow?.progress?.all_done !== true;
-  useEffect8(() => {
+  useEffect9(() => {
     if (!cardsOut || tab !== "graph") return void 0;
     const timer = setInterval(() => {
       setBeat((b) => b + 1);
@@ -12797,14 +14746,14 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const openChoice = () => {
     window.location.hash = pluginSettingsHref(PLUGIN_ID);
   };
-  const profileBadge = chosen ? /* @__PURE__ */ jsx11("span", { title: t("scope.orchestratorHint"), children: /* @__PURE__ */ jsx11(Badge, { tone: "plain", children: t("scope.orchestrator", { profile }) }) }) : /* @__PURE__ */ jsxs11("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3rem" }, children: [
-    /* @__PURE__ */ jsx11("span", { title: t("scope.profileHint"), children: /* @__PURE__ */ jsx11(Badge, { tone: "stale", children: t("scope.follows", { profile }) }) }),
-    /* @__PURE__ */ jsx11(Button10, { variant: "ghost", size: "sm", type: "button", onClick: openChoice, children: t("choice.open") })
+  const profileBadge = chosen ? /* @__PURE__ */ jsx14("span", { title: t("scope.orchestratorHint"), children: /* @__PURE__ */ jsx14(Badge, { tone: "plain", children: t("scope.orchestrator", { profile }) }) }) : /* @__PURE__ */ jsxs14("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3rem" }, children: [
+    /* @__PURE__ */ jsx14("span", { title: t("scope.profileHint"), children: /* @__PURE__ */ jsx14(Badge, { tone: "stale", children: t("scope.follows", { profile }) }) }),
+    /* @__PURE__ */ jsx14(Button13, { variant: "ghost", size: "sm", type: "button", onClick: openChoice, children: t("choice.open") })
   ] });
   const gridEl = useRef5(null);
   const leftEl = useRef5(null);
   const rightEl = useRef5(null);
-  const [sides, setSides] = useState11(() => readSides(ctx.storage?.get(SIDES_KEY, null)));
+  const [sides, setSides] = useState13(() => readSides(ctx.storage?.get(SIDES_KEY, null)));
   const sidesNow = useRef5(sides);
   sidesNow.current = sides;
   const resize = (change) => {
@@ -12825,22 +14774,22 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
     ctx.storage?.remove(SIDES_KEY);
   };
   if (notHere) {
-    return /* @__PURE__ */ jsxs11("div", { style: S.page, children: [
-      /* @__PURE__ */ jsxs11("div", { style: S.head, children: [
-        /* @__PURE__ */ jsx11("span", { style: S.title, children: t("pane.title") }),
-        /* @__PURE__ */ jsxs11("span", { style: S.version, children: [
+    return /* @__PURE__ */ jsxs14("div", { style: S.page, children: [
+      /* @__PURE__ */ jsxs14("div", { style: S.head, children: [
+        /* @__PURE__ */ jsx14("span", { style: S.title, children: t("pane.title") }),
+        /* @__PURE__ */ jsxs14("span", { style: S.version, children: [
           LOCAL_PLUGIN_ID,
           " · pane v",
           LOCAL_PLUGIN_VERSION
         ] }),
         profileBadge,
-        /* @__PURE__ */ jsx11(Badge, { tone: "error", children: t("badge.backend.notHere") }),
-        /* @__PURE__ */ jsx11(Button10, { variant: "outline", size: "sm", type: "button", onClick: () => {
+        /* @__PURE__ */ jsx14(Badge, { tone: "error", children: t("badge.backend.notHere") }),
+        /* @__PURE__ */ jsx14(Button13, { variant: "outline", size: "sm", type: "button", onClick: () => {
           reloadStatus();
           reloadHealth();
         }, children: t("pane.reload") })
       ] }),
-      /* @__PURE__ */ jsx11(NotSetUpHere, { profile, chosen, onChoose: openChoice })
+      /* @__PURE__ */ jsx14(NotSetUpHere, { profile, chosen, onChoose: openChoice })
     ] });
   }
   const graph = detail.data?.head_graph ?? null;
@@ -12854,17 +14803,17 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const readyToComplete = !!selectedWorkflow && (selectedWorkflow.bindings.length ?? 0) > 0 && selectedWorkflow.progress?.all_done === true && !["completed", "abandoned", "draft"].includes(String(selectedWorkflow.status ?? ""));
   const pauseAction = paused ? "resume" : "pause";
   const noWorkflow = selectedWorkflow === null;
-  return /* @__PURE__ */ jsxs11("div", { ref: pageRef, style: S.page, children: [
-    /* @__PURE__ */ jsxs11("div", { style: {
+  return /* @__PURE__ */ jsxs14("div", { ref: pageRef, style: S.page, children: [
+    /* @__PURE__ */ jsxs14("div", { style: {
       ...S.head,
       justifyContent: "space-between",
       paddingRight: "calc(var(--titlebar-tools-right, 0.75rem) + var(--titlebar-tools-width, 0px) + 0.75rem)"
     }, children: [
-      /* @__PURE__ */ jsxs11("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: 12, color: C.textMuted }, children: [
+      /* @__PURE__ */ jsxs14("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: 12, color: C.textMuted }, children: [
         t("studio.root"),
         " ",
-        /* @__PURE__ */ jsx11("span", { "aria-hidden": true, children: "›" }),
-        workflows.length === 0 ? /* @__PURE__ */ jsx11("span", { children: t("studio.noWorkflows") }) : /* @__PURE__ */ jsx11(
+        /* @__PURE__ */ jsx14("span", { "aria-hidden": true, children: "›" }),
+        workflows.length === 0 ? /* @__PURE__ */ jsx14("span", { children: t("studio.noWorkflows") }) : /* @__PURE__ */ jsx14(
           "select",
           {
             className: "desktop-input-chrome",
@@ -12876,7 +14825,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
               setOpenAction(null);
             },
             style: { ...S.select, maxWidth: 360 },
-            children: workflows.map((w) => /* @__PURE__ */ jsxs11("option", { value: w.workflow_id, children: [
+            children: workflows.map((w) => /* @__PURE__ */ jsxs14("option", { value: w.workflow_id, children: [
               w.title ?? w.key ?? w.workflow_id,
               " · ",
               w.status ?? "—"
@@ -12884,18 +14833,18 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           }
         )
       ] }),
-      /* @__PURE__ */ jsxs11("span", { style: { display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "0.4rem" }, children: [
-        /* @__PURE__ */ jsxs11("span", { style: S.version, children: [
+      /* @__PURE__ */ jsxs14("span", { style: { display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "0.4rem" }, children: [
+        /* @__PURE__ */ jsxs14("span", { style: S.version, children: [
           "pane v",
           LOCAL_PLUGIN_VERSION,
           " · api v",
           serving ?? "unknown"
         ] }),
         profileBadge,
-        /* @__PURE__ */ jsx11(Badge, { tone: mismatch ? "stale" : health.error ? "error" : "live", children: health.error ? t("badge.backend.unreachable") : mismatch ? t("badge.backend.mismatch") : t("badge.backend.ok") }),
-        /* @__PURE__ */ jsx11(Badge, { tone: log.tone, children: log.detail }),
-        emergency && (emergency.open > 0 || emergency.held_by_stop > 0) && /* @__PURE__ */ jsx11(
-          Button10,
+        /* @__PURE__ */ jsx14(Badge, { tone: mismatch ? "stale" : health.error ? "error" : "live", children: health.error ? t("badge.backend.unreachable") : mismatch ? t("badge.backend.mismatch") : t("badge.backend.ok") }),
+        /* @__PURE__ */ jsx14(Badge, { tone: log.tone, children: log.detail }),
+        emergency && (emergency.open > 0 || emergency.held_by_stop > 0) && /* @__PURE__ */ jsx14(
+          Button13,
           {
             variant: emergencyOpen ? "secondary" : "outline",
             size: "sm",
@@ -12908,15 +14857,15 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             children: emergency.open > 0 ? t("emergency.button") : t("emergency.resumeButton")
           }
         ),
-        /* @__PURE__ */ jsx11(Button10, { variant: "ghost", size: "sm", type: "button", onClick: () => {
+        /* @__PURE__ */ jsx14(Button13, { variant: "ghost", size: "sm", type: "button", onClick: () => {
           reloadStatus();
           reloadHealth();
           reloadDetail();
         }, children: t("pane.reload") })
       ] })
     ] }),
-    emergencyOpen && emergency && /* @__PURE__ */ jsx11(EmergencyPanel, { api, counts: emergency, onDone: () => reloadStatus(), onClose: () => setEmergencyOpen(false) }, emergencyKey),
-    /* @__PURE__ */ jsxs11("div", { style: {
+    emergencyOpen && emergency && /* @__PURE__ */ jsx14(EmergencyPanel, { api, counts: emergency, onDone: () => reloadStatus(), onClose: () => setEmergencyOpen(false) }, emergencyKey),
+    /* @__PURE__ */ jsxs14("div", { style: {
       display: "flex",
       justifyContent: "space-between",
       alignItems: "flex-end",
@@ -12924,25 +14873,38 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
       flexWrap: "wrap",
       marginTop: "0.75rem"
     }, children: [
-      /* @__PURE__ */ jsxs11("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsxs11("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.35rem", marginBottom: "0.3rem" }, children: [
-          /* @__PURE__ */ jsxs11(Badge, { tone: "plain", children: [
-            "v",
-            LOCAL_PLUGIN_VERSION
+      /* @__PURE__ */ jsxs14("div", { style: { minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx14("div", { "data-head-crumb": true, style: { fontSize: 11, letterSpacing: "0.06em", textTransform: "uppercase", color: C.textMuted }, children: selectedWorkflow?.project ? `${selectedWorkflow.project.name} / ${t("studio.root")}` : t("studio.root") }),
+        /* @__PURE__ */ jsx14("div", { "data-head-title": true, style: { fontSize: 22, fontWeight: 600, lineHeight: 1.25, color: C.text }, children: selectedWorkflow?.project && selectedWorkflow.project.name.trim() !== title.trim() ? `${selectedWorkflow.project.name} · ${title}` : title }),
+        /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.35rem", marginTop: "0.35rem" }, children: [
+          selectedWorkflow && /* @__PURE__ */ jsxs14(Fragment12, { children: [
+            /* @__PURE__ */ jsx14("span", { "data-head-lifecycle": true, title: selectedWorkflow.lifecycle?.reason ?? void 0, children: /* @__PURE__ */ jsx14(Badge, { tone: LIFECYCLE_TONE[selectedWorkflow.lifecycle?.state ?? selectedWorkflow.status ?? ""] ?? "plain", children: t(`lifecycle.${selectedWorkflow.lifecycle?.state ?? selectedWorkflow.status ?? "draft"}`) }) }),
+            /* @__PURE__ */ jsx14(Badge, { tone: selectedWorkflow.policy.mode === "manual" ? "plain" : "live", children: t("head.mode", { mode: t(`policy.mode.short.${selectedWorkflow.policy.mode}`) }) }),
+            (selectedWorkflow.attention?.open ?? 0) > 0 && /* @__PURE__ */ jsx14(
+              Button13,
+              {
+                "data-head-attention": true,
+                variant: "outline",
+                size: "xs",
+                type: "button",
+                onClick: () => setTab("attention"),
+                title: t("head.attentionHint"),
+                children: (selectedWorkflow.attention?.open ?? 0) === 1 ? t("head.attentionOne") : t("head.attention", { count: selectedWorkflow.attention?.open ?? 0 })
+              }
+            ),
+            /* @__PURE__ */ jsx14(Badge, { tone: "plain", children: t("studio.rev", { rev: selectedWorkflow.head?.revision ?? 0 }) }),
+            /* @__PURE__ */ jsx14(Badge, { tone: "plain", children: selectedWorkflow.board ? t("studio.board", { board: selectedWorkflow.board }) : t("studio.noBoard") }),
+            /* @__PURE__ */ jsxs14(Badge, { tone: "plain", children: [
+              "v",
+              LOCAL_PLUGIN_VERSION
+            ] })
           ] }),
-          selectedWorkflow && /* @__PURE__ */ jsxs11(Fragment9, { children: [
-            /* @__PURE__ */ jsx11(Badge, { tone: "plain", children: t("studio.rev", { rev: selectedWorkflow.head?.revision ?? 0 }) }),
-            /* @__PURE__ */ jsx11(Badge, { tone: STATUS_TONE[selectedWorkflow.status ?? ""] ?? "plain", children: selectedWorkflow.status ?? "—" }),
-            /* @__PURE__ */ jsx11(Badge, { tone: "plain", children: selectedWorkflow.board ? t("studio.board", { board: selectedWorkflow.board }) : t("studio.noBoard") }),
-            /* @__PURE__ */ jsx11(Badge, { tone: "plain", children: t("action.autonomy", { mode: selectedWorkflow.policy.mode }) })
-          ] })
-        ] }),
-        /* @__PURE__ */ jsx11("div", { style: { fontSize: 22, fontWeight: 600, lineHeight: 1.25, color: C.text }, children: title }),
-        /* @__PURE__ */ jsx11("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.15rem" }, children: selectedWorkflow ? selectedWorkflow.key ?? selectedWorkflow.workflow_id : t("studio.none") })
+          !selectedWorkflow && /* @__PURE__ */ jsx14("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("studio.none") })
+        ] })
       ] }),
-      /* @__PURE__ */ jsxs11("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.4rem" }, children: [
-        /* @__PURE__ */ jsx11(
-          Button10,
+      /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.4rem" }, children: [
+        /* @__PURE__ */ jsx14(
+          Button13,
           {
             type: "button",
             size: "sm",
@@ -12953,8 +14915,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             children: t("action.dryRun")
           }
         ),
-        /* @__PURE__ */ jsx11(
-          Button10,
+        /* @__PURE__ */ jsx14(
+          Button13,
           {
             type: "button",
             size: "sm",
@@ -12963,8 +14925,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             children: t("action.newWorkflow")
           }
         ),
-        /* @__PURE__ */ jsx11(
-          Button10,
+        /* @__PURE__ */ jsx14(
+          Button13,
           {
             type: "button",
             size: "sm",
@@ -12975,8 +14937,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             children: t("action.policy")
           }
         ),
-        /* @__PURE__ */ jsx11(
-          Button10,
+        /* @__PURE__ */ jsx14(
+          Button13,
           {
             type: "button",
             size: "sm",
@@ -12987,8 +14949,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             children: t("action.template")
           }
         ),
-        /* @__PURE__ */ jsx11(
-          Button10,
+        /* @__PURE__ */ jsx14(
+          Button13,
           {
             type: "button",
             size: "sm",
@@ -13000,8 +14962,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             children: t("action.complete")
           }
         ),
-        /* @__PURE__ */ jsx11(
-          Button10,
+        /* @__PURE__ */ jsx14(
+          Button13,
           {
             type: "button",
             size: "sm",
@@ -13014,16 +14976,16 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         )
       ] })
     ] }),
-    readyToComplete && openAction !== "complete" && /* @__PURE__ */ jsx11("div", { "data-ready-note": true, style: { marginTop: "0.6rem", fontSize: 13, color: C.textMuted }, children: t("studio.readyToComplete") }),
-    openAction === "dry" && /* @__PURE__ */ jsx11("div", { style: { marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx11(DryRunCard, { api, workflowId: effectiveId }) }),
-    openAction === "new" && /* @__PURE__ */ jsx11("div", { style: { ...S.card, marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx11(CreateWorkflowForm, { api, onReload: reloadStatus, onClose: () => setOpenAction(null) }) }),
-    (openAction === "pause" || openAction === "resume" || openAction === "policy" || openAction === "complete" || openAction === "template") && /* @__PURE__ */ jsx11("div", { style: { marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx11(
+    readyToComplete && openAction !== "complete" && /* @__PURE__ */ jsx14("div", { "data-ready-note": true, style: { marginTop: "0.6rem", fontSize: 13, color: C.textMuted }, children: t("studio.readyToComplete") }),
+    openAction === "dry" && /* @__PURE__ */ jsx14("div", { style: { marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx14(DryRunCard, { api, workflowId: effectiveId }) }),
+    openAction === "new" && /* @__PURE__ */ jsx14("div", { style: { ...S.card, marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx14(CreateWorkflowForm, { api, onReload: reloadStatus, onClose: () => setOpenAction(null) }) }),
+    (openAction === "pause" || openAction === "resume" || openAction === "policy" || openAction === "complete" || openAction === "template") && /* @__PURE__ */ jsx14("div", { style: { marginTop: "0.75rem" }, children: /* @__PURE__ */ jsx14(
       Card,
       {
         title: openAction === "pause" ? t("action.pause") : openAction === "resume" ? t("action.resume") : openAction === "policy" ? t("action.policy") : openAction === "template" ? t("action.template") : t("action.complete"),
-        right: /* @__PURE__ */ jsx11(Button10, { type: "button", variant: "ghost", size: "xs", onClick: () => setOpenAction(null), children: t("project.close") }),
-        children: /* @__PURE__ */ jsxs11("div", { style: S.cardBody, children: [
-          (openAction === "pause" || openAction === "resume") && /* @__PURE__ */ jsx11(
+        right: /* @__PURE__ */ jsx14(Button13, { type: "button", variant: "ghost", size: "xs", onClick: () => setOpenAction(null), children: t("project.close") }),
+        children: /* @__PURE__ */ jsxs14("div", { style: S.cardBody, children: [
+          (openAction === "pause" || openAction === "resume") && /* @__PURE__ */ jsx14(
             PauseControl,
             {
               api,
@@ -13034,22 +14996,46 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             },
             openAction
           ),
-          openAction === "policy" && /* @__PURE__ */ jsx11(PolicyControl, { api, workflow: selectedWorkflow, reloadStatus }),
-          openAction === "complete" && /* @__PURE__ */ jsx11(CompleteControl, { api, workflow: selectedWorkflow, reloadStatus }),
-          openAction === "template" && /* @__PURE__ */ jsx11(SaveTemplateControl, { api, workflow: selectedWorkflow }, selectedWorkflow?.workflow_id ?? "none")
+          openAction === "policy" && /* @__PURE__ */ jsx14(PolicyControl, { api, workflow: selectedWorkflow, reloadStatus }),
+          openAction === "complete" && selectedWorkflow && // The end of a plan: the person's verdict on the result first, then completing it, then the closing
+          // report built from records (1.0.0 R9).
+          /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexDirection: "column", gap: "0.6rem" }, children: [
+            /* @__PURE__ */ jsx14(
+              AcceptanceControl,
+              {
+                api,
+                workflowId: selectedWorkflow.workflow_id,
+                verdict: detail.data?.verdict ?? null,
+                onRecorded: () => {
+                  reloadDetail();
+                  reloadStatus();
+                }
+              }
+            ),
+            /* @__PURE__ */ jsx14(CompleteControl, { api, workflow: selectedWorkflow, reloadStatus }),
+            /* @__PURE__ */ jsx14(
+              ClosingReportView,
+              {
+                api,
+                workflowId: selectedWorkflow.workflow_id,
+                refreshKey: `${selectedWorkflow.status}|${detail.data?.verdict?.id ?? 0}|${log.cursor}`
+              }
+            )
+          ] }),
+          openAction === "template" && /* @__PURE__ */ jsx14(SaveTemplateControl, { api, workflow: selectedWorkflow }, selectedWorkflow?.workflow_id ?? "none")
         ] })
       }
     ) }),
-    skew !== null && /* @__PURE__ */ jsx11("div", { role: "status", style: { ...S.card, marginTop: "0.6rem" }, children: /* @__PURE__ */ jsx11("div", { style: S.cardBody, children: skew.behind === "backend" ? t("skew.backendBehind", { pane: skew.pane, backend: skew.backend }) : t("skew.paneBehind", { pane: skew.pane, backend: skew.backend }) }) }),
-    /* @__PURE__ */ jsx11(MetricCards, { graph, projection, narrow: columns !== "three" }),
-    /* @__PURE__ */ jsx11(Tabs, { value: tab, onValueChange: (next) => setTab(next), style: { margin: "0 0 0.75rem" }, children: /* @__PURE__ */ jsx11(TabsList, { "aria-label": t("pane.title"), style: { flexWrap: "wrap", height: "auto", justifyContent: "flex-start" }, children: TABS.map((t2) => /* @__PURE__ */ jsx11(TabsTrigger, { value: t2, children: t2 === "graph" ? t("tab.graph") : t2 === "projects" ? t("tab.projects") : t2 === "board" ? t("tab.board") : t2 === "agents" ? t("tab.agents") : t2 === "attention" ? t("tab.attention", { count: status.data?.attention_totals.open ?? 0 }) : t2 === "settings" ? t("tab.settings") : t("tab.sessions") }, t2)) }) }),
-    status.error !== null && /* @__PURE__ */ jsxs11("div", { style: S.empty, children: [
+    skew !== null && /* @__PURE__ */ jsx14("div", { role: "status", style: { ...S.card, marginTop: "0.6rem" }, children: /* @__PURE__ */ jsx14("div", { style: S.cardBody, children: skew.behind === "backend" ? t("skew.backendBehind", { pane: skew.pane, backend: skew.backend }) : t("skew.paneBehind", { pane: skew.pane, backend: skew.backend }) }) }),
+    /* @__PURE__ */ jsx14(MetricCards, { graph, projection, narrow: columns !== "three" }),
+    /* @__PURE__ */ jsx14(Tabs, { value: tab, onValueChange: (next) => setTab(next), style: { margin: "0 0 0.75rem" }, children: /* @__PURE__ */ jsx14(TabsList, { "aria-label": t("pane.title"), style: { flexWrap: "wrap", height: "auto", justifyContent: "flex-start" }, children: TABS.map((t2) => /* @__PURE__ */ jsx14(TabsTrigger, { value: t2, children: t2 === "graph" ? t("tab.graph") : t2 === "projects" ? t("tab.projects") : t2 === "board" ? t("tab.board") : t2 === "agents" ? t("tab.agents") : t2 === "attention" ? t("tab.attention", { count: status.data?.attention_totals.open ?? 0 }) : t2 === "settings" ? t("tab.settings") : t("tab.sessions") }, t2)) }) }),
+    status.error !== null && /* @__PURE__ */ jsxs14("div", { style: S.empty, children: [
       t("status.readFailed", { error: status.error }),
       status.gaps.length > 0 && ` · ${status.gaps.join(" · ")}`
     ] }),
     tab === "graph" && columns === "three" && // The Workflow Studio on a wide page: three columns that fill the window, each panel scrolling on its own.
     // Every panel is fed by the same selection, so picking a node anywhere moves all of them to it.
-    /* @__PURE__ */ jsxs11("div", { ref: (el) => {
+    /* @__PURE__ */ jsxs14("div", { ref: (el) => {
       roomRef(el);
       gridEl.current = el;
     }, style: {
@@ -13059,8 +15045,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
       ...STUDIO_GRID.three,
       ...sides ? { gridTemplateColumns: `${sides.left}px minmax(${SIDE_BOUNDS.canvasMin}px, 1fr) ${sides.right}px` } : {}
     }, children: [
-      /* @__PURE__ */ jsxs11("div", { ref: leftEl, style: { gridArea: "left", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: "0.9rem", position: "relative" }, children: [
-        /* @__PURE__ */ jsx11(
+      /* @__PURE__ */ jsxs14("div", { ref: leftEl, style: { gridArea: "left", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: "0.9rem", position: "relative" }, children: [
+        /* @__PURE__ */ jsx14(
           ColumnSplitter,
           {
             side: "left",
@@ -13071,7 +15057,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             onReset: resetSides
           }
         ),
-        /* @__PURE__ */ jsx11(Slot, { grow: 3, children: /* @__PURE__ */ jsx11(
+        /* @__PURE__ */ jsx14(Slot, { grow: 3, children: /* @__PURE__ */ jsx14(
           Inspector,
           {
             api,
@@ -13084,9 +15070,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             reloadDetail
           }
         ) }),
-        /* @__PURE__ */ jsx11(Slot, { grow: 2, children: /* @__PURE__ */ jsx11(ActivityCard, { log, nodeId: effectiveNode }) })
+        /* @__PURE__ */ jsx14(Slot, { grow: 2, children: /* @__PURE__ */ jsx14(ActivityCard, { log, nodeId: effectiveNode }) })
       ] }),
-      /* @__PURE__ */ jsx11("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx11(Slot, { grow: 1, children: effectiveId === null ? /* @__PURE__ */ jsx11(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) }) : /* @__PURE__ */ jsx11(
+      /* @__PURE__ */ jsx14("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx14(Slot, { grow: 1, children: effectiveId === null ? /* @__PURE__ */ jsx14(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) }) : /* @__PURE__ */ jsx14(
         CanvasCard,
         {
           api,
@@ -13102,8 +15088,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           onSelectNode: selectNode
         }
       ) }) }),
-      /* @__PURE__ */ jsxs11("div", { ref: rightEl, style: { gridArea: "right", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: "0.9rem", position: "relative" }, children: [
-        /* @__PURE__ */ jsx11(
+      /* @__PURE__ */ jsxs14("div", { ref: rightEl, style: { gridArea: "right", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: "0.9rem", position: "relative" }, children: [
+        /* @__PURE__ */ jsx14(
           ColumnSplitter,
           {
             side: "right",
@@ -13114,13 +15100,33 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             onReset: resetSides
           }
         ),
-        /* @__PURE__ */ jsx11(Slot, { grow: 3, children: /* @__PURE__ */ jsx11(PlanPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode }) }),
-        /* @__PURE__ */ jsx11(Slot, { grow: 2, children: /* @__PURE__ */ jsx11(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode }) })
+        /* @__PURE__ */ jsx14(Slot, { grow: 3, children: /* @__PURE__ */ jsx14(
+          PlanPanel,
+          {
+            graph,
+            projection,
+            nodeId: effectiveNode,
+            onSelectNode: selectNode,
+            revision: selectedWorkflow?.head?.revision ?? null
+          }
+        ) }),
+        /* @__PURE__ */ jsx14(Slot, { grow: 2, children: /* @__PURE__ */ jsx14(
+          ProgressCard,
+          {
+            api,
+            workflowId: effectiveId,
+            detail: detail.data,
+            lifecycle: selectedWorkflow?.lifecycle?.state ?? null,
+            onSelectNode: selectNode,
+            onOpenAttention: () => setTab("attention")
+          }
+        ) }),
+        /* @__PURE__ */ jsx14(Slot, { grow: 2, children: /* @__PURE__ */ jsx14(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode }) })
       ] })
     ] }),
     tab === "graph" && columns !== "three" && // Narrower: the canvas first, the side panels under it, every panel at its natural height.
-    /* @__PURE__ */ jsxs11("div", { style: { display: "grid", gap: "0.9rem", alignItems: "start", ...STUDIO_GRID[columns] }, children: [
-      /* @__PURE__ */ jsx11("div", { style: { gridArea: "canvas", minWidth: 0 }, children: effectiveId === null ? /* @__PURE__ */ jsx11(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) }) : /* @__PURE__ */ jsx11(
+    /* @__PURE__ */ jsxs14("div", { style: { display: "grid", gap: "0.9rem", alignItems: "start", ...STUDIO_GRID[columns] }, children: [
+      /* @__PURE__ */ jsx14("div", { style: { gridArea: "canvas", minWidth: 0 }, children: effectiveId === null ? /* @__PURE__ */ jsx14(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) }) : /* @__PURE__ */ jsx14(
         CanvasCard,
         {
           api,
@@ -13136,8 +15142,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           onSelectNode: selectNode
         }
       ) }),
-      /* @__PURE__ */ jsxs11("div", { style: { gridArea: "left", minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx11(
+      /* @__PURE__ */ jsxs14("div", { style: { gridArea: "left", minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx14(
           Inspector,
           {
             api,
@@ -13150,18 +15156,38 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             reloadDetail
           }
         ),
-        /* @__PURE__ */ jsx11(ActivityCard, { log, nodeId: effectiveNode })
+        /* @__PURE__ */ jsx14(ActivityCard, { log, nodeId: effectiveNode })
       ] }),
-      /* @__PURE__ */ jsxs11("div", { style: { gridArea: "right", minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx11(PlanPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode }),
-        /* @__PURE__ */ jsx11(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode })
+      /* @__PURE__ */ jsxs14("div", { style: { gridArea: "right", minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx14(
+          PlanPanel,
+          {
+            graph,
+            projection,
+            nodeId: effectiveNode,
+            onSelectNode: selectNode,
+            revision: selectedWorkflow?.head?.revision ?? null
+          }
+        ),
+        /* @__PURE__ */ jsx14(
+          ProgressCard,
+          {
+            api,
+            workflowId: effectiveId,
+            detail: detail.data,
+            lifecycle: selectedWorkflow?.lifecycle?.state ?? null,
+            onSelectNode: selectNode,
+            onOpenAttention: () => setTab("attention")
+          }
+        ),
+        /* @__PURE__ */ jsx14(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode })
       ] })
     ] }),
     tab !== "graph" && // One column, capped so a line stays readable on a wide screen. The host-state panel used to fill a right
     // column on every tab (its viewport size included) — information for a diagnosis, now in Settings.
-    /* @__PURE__ */ jsx11("div", { style: { maxWidth: 1400, minWidth: 0 }, children: /* @__PURE__ */ jsxs11("div", { children: [
-      tab === "projects" && /* @__PURE__ */ jsxs11(Fragment9, { children: [
-        /* @__PURE__ */ jsx11(
+    /* @__PURE__ */ jsx14("div", { style: { maxWidth: 1400, minWidth: 0 }, children: /* @__PURE__ */ jsxs14("div", { children: [
+      tab === "projects" && /* @__PURE__ */ jsxs14(Fragment12, { children: [
+        /* @__PURE__ */ jsx14(
           ProjectBar,
           {
             api,
@@ -13175,27 +15201,27 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             }
           }
         ),
-        /* @__PURE__ */ jsx11("p", { style: { ...S.note, maxWidth: 900, marginTop: "0.75rem", color: C.textMuted }, children: t("pane.intro") })
+        /* @__PURE__ */ jsx14("p", { style: { ...S.note, maxWidth: 900, marginTop: "0.75rem", color: C.textMuted }, children: t("pane.intro") })
       ] }),
-      tab === "board" && /* @__PURE__ */ jsx11(BoardPane, { api, reloadStatus }),
-      tab === "agents" && /* @__PURE__ */ jsx11(AgentsPane, { api }),
-      tab === "sessions" && /* @__PURE__ */ jsxs11(Fragment9, { children: [
-        /* @__PURE__ */ jsx11(HostSessionsCards, {}),
-        /* @__PURE__ */ jsx11(SessionPane, { api, workflowId: effectiveId })
+      tab === "board" && /* @__PURE__ */ jsx14(BoardPane, { api, reloadStatus }),
+      tab === "agents" && /* @__PURE__ */ jsx14(AgentsPane, { api }),
+      tab === "sessions" && /* @__PURE__ */ jsxs14(Fragment12, { children: [
+        /* @__PURE__ */ jsx14(HostSessionsCards, {}),
+        /* @__PURE__ */ jsx14(SessionPane, { api, workflowId: effectiveId })
       ] }),
-      tab === "attention" && /* @__PURE__ */ jsx11(AttentionView, { api, workflowId: effectiveId }),
-      tab === "settings" && /* @__PURE__ */ jsxs11(Fragment9, { children: [
-        /* @__PURE__ */ jsx11(OrchestratorChoiceCard, {}),
-        /* @__PURE__ */ jsx11(SettingsPane, { api }),
-        /* @__PURE__ */ jsx11(DiagnosticsCard, { api }),
-        /* @__PURE__ */ jsx11(HostStateCard, { viewport })
+      tab === "attention" && /* @__PURE__ */ jsx14(AttentionView, { api, workflowId: effectiveId }),
+      tab === "settings" && /* @__PURE__ */ jsxs14(Fragment12, { children: [
+        /* @__PURE__ */ jsx14(OrchestratorChoiceCard, {}),
+        /* @__PURE__ */ jsx14(SettingsPane, { api }),
+        /* @__PURE__ */ jsx14(DiagnosticsCard, { api }),
+        /* @__PURE__ */ jsx14(HostStateCard, { viewport })
       ] })
     ] }) })
   ] });
 }
 
 // src/index.tsx
-import { jsx as jsx12 } from "react/jsx-runtime";
+import { jsx as jsx15 } from "react/jsx-runtime";
 var plugin = {
   id: LOCAL_PLUGIN_ID,
   name: "Orchestrator",
@@ -13211,7 +15237,7 @@ var plugin = {
         title: "Orchestrator",
         icon: "organization",
         order: 10,
-        render: () => /* @__PURE__ */ jsx12("div", { style: { padding: "0.25rem 0" }, children: /* @__PURE__ */ jsx12(OrchestratorChoiceCard, {}) })
+        render: () => /* @__PURE__ */ jsx15("div", { style: { padding: "0.25rem 0" }, children: /* @__PURE__ */ jsx15(OrchestratorChoiceCard, {}) })
       });
     }
     ctx.registerMany([
@@ -13220,7 +15246,7 @@ var plugin = {
         area: ROUTES_AREA,
         title: "Orchestrator",
         data: { path: PAGE_PATH },
-        render: () => /* @__PURE__ */ jsx12(OrchestratorPage, { ctx })
+        render: () => /* @__PURE__ */ jsx15(OrchestratorPage, { ctx })
       },
       {
         id: "nav",

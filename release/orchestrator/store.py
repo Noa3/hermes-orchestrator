@@ -141,6 +141,28 @@ def set_status(conn: sqlite3.Connection, workflow_id: str, status: str, *, reaso
             "event_id": cursor}
 
 
+VERDICTS = ("accepted", "changes_needed")
+
+
+def record_verdict(conn: sqlite3.Connection, *, workflow_id: str, verdict: str, note: str, decided_by: str,
+                   door: str, revision: int) -> dict[str, Any]:
+    """Append a person's verdict on the end result. The latest row is the one that counts."""
+    if verdict not in VERDICTS:
+        raise ValueError(f"unknown verdict {verdict!r}")
+    now = utc_now()
+    cur = conn.execute("INSERT INTO acceptance (workflow_id, verdict, note, decided_by, door, revision, decided_at)"
+                       " VALUES (?, ?, ?, ?, ?, ?, ?)", (workflow_id, verdict, note, decided_by, door, revision, now))
+    return {"id": int(cur.lastrowid or 0), "workflow_id": workflow_id, "verdict": verdict, "note": note,
+            "decided_by": decided_by, "door": door, "revision": revision, "decided_at": now}
+
+
+def verdicts(conn: sqlite3.Connection, workflow_id: str, limit: int = 20) -> list[dict[str, Any]]:
+    """A workflow's verdicts, newest first."""
+    return [dict(r) for r in conn.execute(
+        "SELECT id, verdict, note, decided_by, door, revision, decided_at FROM acceptance WHERE workflow_id = ?"
+        " ORDER BY id DESC LIMIT ?", (workflow_id, limit)).fetchall()]
+
+
 def pin_board(conn: sqlite3.Connection, workflow_id: str, board: str, *, reason: str, actor: str,
               source: str = "tool") -> bool:
     """Record the board a workflow's cards live on, once (I7). Only an unpinned workflow is written: a pin is

@@ -63,9 +63,20 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   report**, built from records only: the goal, every step with its bot, state, acceptance criteria, how long it took
   and its card, the recoveries performed, what stays open, and the verdict (`GET /workflows/{id}/report`). 9 tests
   (red first), 26 keys in nine languages, a harness check walking changes needed → accepted → completed → report.
+* **A person sets the limits** (R10). *Autonomy* now lists the limits the engine enforces — cards at once, bots at
+  once, branches per split, steps in the plan, automatic retries per step, automatic recoveries per plan, seconds
+  blocked before an item — as number fields with their bounds; the confirmation names each change (*from → to*).
+  The server checks them (`policy.SETTABLE_LIMITS`, `check_settable`: whole numbers within bounds, unknown names
+  refused, nothing written on a refusal) and the audit row carries the limits before and after. Token and cost
+  budgets are not offered: no such figures reach a plugin to enforce them against.
 
 ### Fixed
 
+* **Changing the autonomy no longer resets the plan's limits.** `set_policy` replaced the stored limits with
+  whatever was sent, so a mode change alone (which sends none) put every limit back to its default, and a change
+  of one limit dropped the others. It now merges, and a mode change keeps the limits (`tests/test_limits.py`).
+* **Limits were not checked.** `"5"`, `0`, `2.5`, `true` or an unknown name went through to the store; the first
+  two would have stopped all work or made a limit text. Refused now, with the reason.
 * **A read that answers nothing no longer crashes the page.** `useResource` read `gaps` from a `null` answer.
 * **The harness picks a workflow only once its option exists** (`chooseWorkflow`): setting the chooser right after
   a navigation raced the list and failed now and then.

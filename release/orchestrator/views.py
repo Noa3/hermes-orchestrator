@@ -99,6 +99,9 @@ def _verification(board: Any, bindings: list[dict[str, Any]],
             "node_id": b["node_id"],
             "kanban_task_id": task_id or None,
             "board_status": task.get("status"),
+            # Which kind of stopped, in the host's own word (needs_input, dependency, capability, transient; none when
+            # Hermes' failure path parked it) — what the card says when it waits, instead of a bare "blocked".
+            "block_kind": task.get("block_kind"),
             "derived_state": by_task.get(task_id, {}).get("derived_state"),
             "assignee": task.get("assignee"),
             # Both forms, because the board's unit is epoch seconds and a pane that prints that number
@@ -191,6 +194,10 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                 head_graph = conn.execute(
                     "SELECT graph FROM workflow_revision WHERE workflow_id = ? ORDER BY revision DESC LIMIT 1",
                     (wid,)).fetchone()
+                # The project the plan belongs to (the first it was linked to), named for the header.
+                project_row = conn.execute(
+                    "SELECT p.project_id AS id, p.name FROM project_workflow l JOIN project p ON p.project_id = l.project_id"
+                    " WHERE l.workflow_id = ? ORDER BY l.linked_at LIMIT 1", (wid,)).fetchone()
                 payloads.append({
                     "workflow_id": wid,
                     "key": row.get("key"),
@@ -206,6 +213,7 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                     "projection": projection_rows,
                     "attention": _attention_counts(conn, wid),
                     "progress": progress_now,
+                    "project": {"id": project_row["id"], "name": project_row["name"]} if project_row else None,
                     # What a person should see, derived from the stored control state and this read; never
                     # stored (lifecycle.py says which states are which).
                     "lifecycle": lifecycle_mod.derive(
@@ -353,9 +361,113 @@ def workflow_detail(workflow_id: str) -> dict[str, Any]:
                 },
                 "recent_decisions": store_mod.recent_decisions(conn, workflow_id),
                 "events": events_mod.counts(conn, workflow_id=workflow_id),
+                "why_agent": _why_agent(conn, workflow_id, row.get("head_graph"), int(head or 0)),
+                # A person's verdict on the end result (1.0.0 R9): the latest counts, the history stays.
+                "verdict": _verdict(store_mod.verdicts(conn, workflow_id, limit=1)),
+                "verdict_history": store_mod.verdicts(conn, workflow_id),
             }
     except Exception as exc:
         return _fail(exc, gap="the workflow could not be read")
+
+
+def _iso(value: Any) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def _verdict(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The latest verdict with what it is: a person's statement, not a fact read from the board."""
+    if not rows:
+        return None
+    return {**rows[0], "basis": "a person's statement on the page about this revision, recorded as said; not a "
+                                "check this plugin ran"}
+
+
+def closing_report(workflow_id: str) -> dict[str, Any]:
+    """The closing report (HP.15, 1.0.0 R9), built from records only: the goal, each step with its bot, state,
+    acceptance criteria and the board's own times, the recoveries performed, what stays open, and the verdict.
+    Nothing is summarised by a model; a value nobody recorded is ``None``, never filled in."""
+    try:
+        with db_mod.db() as conn:
+            row = store_mod.get_workflow(conn, workflow_id)
+            if row is None:
+                return {"ok": False, "error": f"no workflow {workflow_id!r}"}
+            graph = model.Graph.from_dict(row["head_graph"]) if row.get("head_graph") else model.Graph((), ())
+            bindings = {str(b["node_id"]): b for b in _bindings(conn, workflow_id)}
+            projection = {str(p["node_id"]): p for p in _projection(conn, workflow_id)}
+            project = conn.execute(
+                "SELECT p.project_id, p.name, p.goal FROM project_workflow l JOIN project p ON p.project_id = l.project_id"
+                " WHERE l.workflow_id = ? ORDER BY l.linked_at LIMIT 1", (workflow_id,)).fetchone()
+            recoveries = int(conn.execute("SELECT COUNT(*) FROM attempt WHERE workflow_id = ? AND recovery = 1",
+                                          (workflow_id,)).fetchone()[0])
+            open_items = int(conn.execute("SELECT COUNT(*) FROM attention WHERE workflow_id = ? AND state = 'open'",
+                                          (workflow_id,)).fetchone()[0])
+            verdict = _verdict(store_mod.verdicts(conn, workflow_id, limit=1))
+            head = int((row.get("head_revision") or {}).get("revision") or 0)
+    except Exception as exc:
+        return _fail(exc, gap="the closing report could not read our tables")
+    board_rows = {}
+    if bindings:
+        snap = kanban_view.tasks_snapshot([str(b["kanban_task_id"]) for b in bindings.values()], board=row.get("board"))
+        board_rows = snap.get("tasks") or {}
+    steps = []
+    for node in graph.nodes:
+        if not node.is_task:
+            continue
+        bound = bindings.get(node.id)
+        card = board_rows.get(str(bound["kanban_task_id"])) if bound else None
+        steps.append({
+            "node_id": node.id, "title": node.title or node.id, "phase": node.phase, "assignee": node.assignee,
+            "acceptance": list(node.acceptance), "expected_result": node.expected_result,
+            "kanban_task_id": bound["kanban_task_id"] if bound else None,
+            "state": (projection.get(node.id) or {}).get("derived_state"),
+            "started_at": _iso(model.host_timestamp((card or {}).get("started_at"))) if card else None,
+            "completed_at": _iso(model.host_timestamp((card or {}).get("completed_at"))) if card else None,
+        })
+    return {
+        "ok": True, "workflow_id": workflow_id, "title": row.get("title"), "revision": head,
+        "status": row.get("status"),
+        "project": ({"id": project["project_id"], "name": project["name"], "goal": project["goal"]} if project else None),
+        "steps": steps,
+        "done": sum(1 for s in steps if s["state"] == "done"), "total": len(steps),
+        "recoveries": recoveries, "open_items": open_items, "verdict": verdict,
+        "basis": "our own records (plan, bindings, projection, attempts, attention, verdicts) and one read-only board "
+                 "read for the times; the workers' own output is not read — open the cards for it",
+    }
+
+
+def _why_agent(conn, workflow_id: str, head_graph: Any, head: int) -> dict[str, dict[str, Any]]:
+    """Per work node: who does it, and on what evidence (1.0.0 R5) — only stored facts, never a guess about a bot.
+
+    ``source`` is ``choice`` (a recorded choice for the head revision, with who made it and when), ``plan`` (the
+    plan names the bot), or ``none``. ``role`` is the bot's line in *Settings ▸ What each bot is for*;
+    ``allowed`` says whether the allowed list admits it (an empty list admits every bot)."""
+    from . import settings as settings_mod
+
+    graph = model.Graph.from_dict(head_graph) if head_graph else model.Graph((), ())
+    choices = {str(a["node_id"]): a for a in store_mod.list_assignments(conn, workflow_id, state=store_mod.CHOICE_ACTIVE)
+               if int(a.get("revision") or 0) == head}
+    project = conn.execute("SELECT project_id FROM project_workflow WHERE workflow_id = ? ORDER BY linked_at LIMIT 1",
+                           (workflow_id,)).fetchone()
+    roles = dict(settings_mod.roles(settings_mod.value(conn, "agent_roles", str(project[0]) if project else None)))
+    allowed = settings_mod.allowed_agents(conn, workflow_id=workflow_id)
+    out: dict[str, dict[str, Any]] = {}
+    for node in graph.nodes:
+        if not node.is_task:
+            continue
+        choice = choices.get(node.id)
+        who = str(choice["assignee"]) if choice else node.assignee
+        out[node.id] = {
+            "assignee": who,
+            "source": "choice" if choice else "plan" if node.assignee else "none",
+            "chosen_by": choice.get("chosen_by") if choice else None,
+            "chosen_at": choice.get("chosen_at") or choice.get("created_at") if choice else None,
+            "revision": int(choice["revision"]) if choice else None,
+            "door": choice.get("door") if choice else None,
+            "role": roles.get(who) if who else None,
+            "allowed": (not allowed) or (who in allowed) if who else None,
+            "allowed_list": list(allowed),
+        }
+    return out
 
 
 def validate_head(workflow_id: str, *, caller: str = "agent") -> dict[str, Any]:
@@ -603,6 +715,63 @@ def _attention_totals(conn) -> dict[str, int]:
     return out
 
 
+#: What happens once an item is answered, by its cause (§ 12) — one of a fixed set the pane words, never free text.
+#: reply_resumes: the answer goes to the worker as a comment and its card can continue; retry_or_change: try the
+#: step again (Try again) or change the step or its bot; unblock_or_change: the card waits on the board — unblock
+#: it or change the plan; fix_plan: store a corrected revision, nothing ran; recreate: create the card again or
+#: import it; check_board: look at the board, then reconcile; decide: a person decides, nothing follows by itself.
+AFTER_ANSWER: dict[str, str] = {
+    "needs_input": "reply_resumes",
+    "failed_attempt": "retry_or_change", "stalled_run": "retry_or_change", "contract_unmet": "retry_or_change",
+    "blocked_too_long": "unblock_or_change", "dependency_drift": "unblock_or_change",
+    "apply_refused_by_validator": "fix_plan", "policy_breach": "fix_plan", "unbound_node": "fix_plan",
+    "task_gone": "recreate", "intent_not_landed": "recreate", "intent_ambiguous": "check_board",
+    "orphan_task": "check_board", "board_unreachable": "check_board", "silent_degradation": "check_board",
+    "create_failed": "recreate", "handoff_failed": "retry_or_change",
+}
+
+
+def _after_answer(cause_class: str) -> str:
+    """The outcome key for a cause (``create_failed:n1`` counts as ``create_failed``); unknown causes: ``decide``."""
+    return AFTER_ANSWER.get(cause_class.split(":", 1)[0], "decide")
+
+
+def _waiting_steps(rows: list[dict[str, Any]]) -> dict[int, list[dict[str, str]]]:
+    """Per item: its own step and every step after it in the head plan that is not done yet — what an answer would
+    let move again. Control nodes are passed through, never listed; an item without a step waits for nothing named."""
+    out: dict[int, list[dict[str, str]]] = {}
+    plans: dict[str, tuple[model.Graph, dict[str, str]]] = {}
+    with db_mod.db() as conn:
+        for wid in {str(r.get("workflow_id") or "") for r in rows if r.get("node_id") and r.get("workflow_id")}:
+            row = store_mod.get_workflow(conn, wid) or {}
+            graph = model.Graph.from_dict(row["head_graph"]) if row.get("head_graph") else model.Graph((), ())
+            done = {str(r["node_id"]): str(r["derived_state"]) for r in conn.execute(
+                "SELECT node_id, derived_state FROM projection WHERE workflow_id = ?", (wid,)).fetchall()}
+            plans[wid] = (graph, done)
+    for row in rows:
+        node_id = str(row.get("node_id") or "")
+        plan = plans.get(str(row.get("workflow_id") or ""))
+        if not node_id or plan is None:
+            out[int(row["id"])] = []
+            continue
+        graph, states = plan
+        nodes = {n.id: n for n in graph.nodes}
+        after: dict[str, list[str]] = {}
+        for edge in graph.edges:
+            after.setdefault(edge.source, []).append(edge.target)
+        seen: list[str] = []
+        stack = [node_id]
+        while stack:
+            current = stack.pop(0)
+            if current in seen:
+                continue
+            seen.append(current)
+            stack.extend(after.get(current, []))
+        out[int(row["id"])] = [{"node_id": n, "title": nodes[n].title or n} for n in seen
+                               if n in nodes and nodes[n].is_task and states.get(n) != "done"]
+    return out
+
+
 def attention(*, workflow_id: str | None = None, state: str = "open",
               limit: int = 60) -> dict[str, Any]:
     """The Needs Attention list, with a fresh read of the task each item points at.
@@ -669,12 +838,16 @@ def attention(*, workflow_id: str | None = None, state: str = "open",
         gaps.append("at least one workflow has no board recorded, so its task was read from the"
                     " host's current board")
 
+    waiting = _waiting_steps(rows)
     items = []
     for row in rows:
         task = tasks.get(str(row.get("kanban_task_id") or ""))
         session_id = str((task or {}).get("session_id") or "")
         items.append({
             **row,
+            # § 12: which steps wait on this item, and what happens once it is answered.
+            "waiting_steps": waiting.get(int(row["id"]), []),
+            "after_answer": _after_answer(str(row.get("cause_class") or "")),
             "task_now": task,
             "task_missing": bool(row.get("kanban_task_id")) and task is None,
             "replyable": bool(task is not None and session_id),

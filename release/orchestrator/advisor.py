@@ -706,17 +706,11 @@ def sweep_one(conn: sqlite3.Connection, workflow_id: str, *, apply: bool = False
                     kanban_task_id=finding["kanban_task_id"], cause_class=finding["cause_class"],
                     problem=finding["problem"], observed_cause=finding["observed_cause"],
                     tried=finding["tried"], options=finding["options"],
-                    recommendation=finding["recommendation"], mode_context=mode_context)
+                    recommendation=finding["recommendation"], mode_context=mode_context,
+                    source=facts["trigger"], source_ref="advisor_sweep", board=facts["board"],
+                    actor=policy_mod.ADVISOR_CALLER, payload={"options": finding["options"]})
                 items.append({"id": attention_id, "opened": opened,
                               "cause_class": finding["cause_class"], "node_id": finding["node_id"]})
-                if opened:
-                    events_mod.append_event(
-                        tx, source=facts["trigger"], type=EVENT_ATTENTION_OPENED, source_ref="advisor_sweep",
-                        workflow_id=workflow_id, node_id=finding["node_id"],
-                        kanban_task_id=finding["kanban_task_id"], board=facts["board"],
-                        actor=policy_mod.ADVISOR_CALLER, reason=finding["observed_cause"],
-                        payload={"cause_class": finding["cause_class"], "attention_id": attention_id,
-                                 "options": finding["options"]})
             # A proposal is tied to an item, not to a sweep. Proposing on every sweep is what a budget
             # that can never be spent produces: with a 15-minute cron job one stuck node writes this
             # event and a policy_decision row 96 times a day, for a decision nobody has been asked to
@@ -945,13 +939,9 @@ def auto_recover(workflow_ids: Iterable[str], *, trigger: str) -> list[dict[str,
                              "change the step or its bot, then start it again",
                              "allow automatic retries for this step (max_automatic_retries) in the plan"],
                     recommendation=f"the advisor did not retry: {why}",
-                    mode_context=f"mode={mode}; automatic recovery")
-                if opened:
-                    events_mod.append_event(
-                        tx, source=trigger, type=EVENT_ATTENTION_OPENED, source_ref="advisor_recovery",
-                        workflow_id=wid, node_id=node.id, kanban_task_id=task_id, board=wf.get("board"),
-                        actor=policy_mod.ADVISOR_CALLER, reason=why,
-                        payload={"cause_class": CAUSE_FAILED_ATTEMPT, "attention_id": item_id, "escalated": True})
+                    mode_context=f"mode={mode}; automatic recovery",
+                    source=trigger, source_ref="advisor_recovery", board=wf.get("board"),
+                    actor=policy_mod.ADVISOR_CALLER, payload={"escalated": True})
                 return item_id
 
             out[-1]["attention_id"] = db_mod.with_write(escalate)

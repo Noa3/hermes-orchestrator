@@ -71,6 +71,8 @@ KANBAN_LIST = "kanban_list"
 MUTATION_TOOLS: tuple[str, ...] = (KANBAN_CREATE, KANBAN_LINK, KANBAN_COMMENT, KANBAN_REVIEW,
                                    KANBAN_UNBLOCK)
 HANDOFF_KINDS: tuple[str, ...] = ("comment", "link", "review", "unblock")
+#: The one event every new Needs Attention item leaves (open_attention).
+EVENT_ATTENTION_OPENED = "orchestrator.attention.opened"
 
 # ``workflow.status = 'paused'`` stops *us*, and the sentence the UI shows says what it does not stop.
 # Owned by policy.py so the engine and every pane quote the same sentence; kept here because callers
@@ -314,11 +316,15 @@ def _blocked(origin: Origin, action: str, *, workflow_id: str, usage: dict[str, 
 def open_attention(conn, *, workflow_id: str, node_id: str | None, kanban_task_id: str | None,
                    cause_class: str, problem: str, observed_cause: str, tried: Any = (),
                    options: Any = (), recommendation: str | None = None,
-                   mode_context: str | None = None) -> tuple[int, bool]:
+                   mode_context: str | None = None, source: str = "orchestrator", actor: str | None = None,
+                   source_ref: str | None = None, board: str | None = None,
+                   payload: Mapping[str, Any] | None = None) -> tuple[int, bool]:
     """Raise a Needs Attention item, or find the open one (§ 12).
 
     The partial unique index on ``(workflow_id, node_id, cause_class) WHERE state='open'`` means a
     repeating failure does not spam the list — the existing item is returned, and the caller says so.
+    A new item leaves one ``orchestrator.attention.opened`` event in the same transaction, whoever raised it: the
+    page follows the event cursor, so the item (and the header's attention pill) shows without a board poll.
     """
     row = conn.execute(
         "SELECT id FROM attention WHERE workflow_id = ? AND IFNULL(node_id,'') = ?"
@@ -334,7 +340,13 @@ def open_attention(conn, *, workflow_id: str, node_id: str | None, kanban_task_i
          model.canonical_json([str(t) for t in tried]),
          model.canonical_json([str(o) for o in options]), recommendation, mode_context,
          model.utc_now()))
-    return int(cur.lastrowid or 0), True
+    item_id = int(cur.lastrowid or 0)
+    events_mod.append_event(
+        conn, source=source, type=EVENT_ATTENTION_OPENED, source_ref=source_ref or f"attention:{cause_class}",
+        workflow_id=workflow_id, node_id=node_id, kanban_task_id=kanban_task_id, board=board,
+        actor=actor or "orchestrator", reason=observed_cause[:500] if observed_cause else problem[:500],
+        payload={"cause_class": cause_class, "attention_id": item_id, **dict(payload or {})})
+    return item_id, True
 
 
 def attention_row(conn, attention_id: int) -> dict[str, Any] | None:
@@ -688,7 +700,14 @@ def _settle(op: str, *, ok: bool, result: Mapping[str, Any] | None = None, error
 #: that looks like our bug, and silently keeping an invented field ("priority": "high") would show
 #: the user a node that looks configured and is ignored by every engine read.
 _NODE_FIELDS: tuple[str, ...] = ("id", "type", "title", "assignee", "board", "prompt",
-                                 "max_automatic_retries", "limits", "metadata")
+                                 "max_automatic_retries", "limits", "metadata",
+                                 "phase", "summary", "acceptance", "expected_result")
+#: How much of a step's readable text is kept (1.0.0 R2): enough for a person, never a document.
+PHASE_MAX = 80
+SUMMARY_MAX = 600
+RESULT_MAX = 600
+CRITERION_MAX = 300
+ACCEPTANCE_MAX = 12
 _EDGE_FIELDS: tuple[str, ...] = ("source", "target", "kind", "condition")
 
 #: The sentence every definition-write carries. It is the whole point of this door: nothing here
@@ -696,6 +715,39 @@ _EDGE_FIELDS: tuple[str, ...] = ("source", "target", "kind", "condition")
 _DEFINITION_EFFECT: dict[str, str] = {
     "kanban_writes": "none — a definition is our own row; no task is created, linked or commented on",
 }
+
+
+def _readable_fields(entry: Mapping[str, Any], node_id: str, gaps: list[str]) -> dict[str, Any]:
+    """The step's readable fields, checked: text where text belongs, a list of short criteria, cut to size — and
+    every loss named in ``gaps`` (a dropped or cut field is reported, never silently rewritten)."""
+    out: dict[str, Any] = {}
+    for key, limit in (("phase", PHASE_MAX), ("summary", SUMMARY_MAX), ("expected_result", RESULT_MAX)):
+        value = entry.get(key)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str):
+            gaps.append(f"node {node_id} had {key} {value!r}, which must be text; dropped")
+            continue
+        text = " ".join(value.split()) if key == "phase" else value.strip()
+        if len(text) > limit:
+            gaps.append(f"node {node_id}: {key} cut to {limit} characters")
+            text = text[:limit].rstrip()
+        if text:
+            out[key] = text
+    criteria = entry.get("acceptance")
+    if criteria is not None and criteria != []:
+        if not isinstance(criteria, list) or not all(isinstance(c, str) for c in criteria):
+            gaps.append(f"node {node_id} had acceptance {criteria!r}, which must be a list of short texts; dropped")
+        else:
+            kept = [c.strip()[:CRITERION_MAX] for c in criteria if c.strip()]
+            if any(len(c.strip()) > CRITERION_MAX for c in criteria):
+                gaps.append(f"node {node_id}: an acceptance criterion was cut to {CRITERION_MAX} characters")
+            if len(kept) > ACCEPTANCE_MAX:
+                gaps.append(f"node {node_id}: acceptance cut to its first {ACCEPTANCE_MAX} criteria")
+                kept = kept[:ACCEPTANCE_MAX]
+            if kept:
+                out["acceptance"] = tuple(kept)
+    return out
 
 
 def _graph_from_payload(raw: Mapping[str, Any]
@@ -737,6 +789,7 @@ def _graph_from_payload(raw: Mapping[str, Any]
         if retries_int < 0:
             gaps.append(f"node {node_id} had a negative max_automatic_retries; stored as 0")
             retries_int = 0
+        readable = _readable_fields(entry, node_id, gaps)
         containers: dict[str, dict[str, Any]] = {}
         for key in ("limits", "metadata"):
             value = entry.get(key)
@@ -754,7 +807,7 @@ def _graph_from_payload(raw: Mapping[str, Any]
             board=(str(entry["board"]).strip() or None) if entry.get("board") else None,
             prompt=(str(entry["prompt"]) or None) if entry.get("prompt") else None,
             max_automatic_retries=retries_int, limits=containers["limits"],
-            metadata=containers["metadata"]))
+            metadata=containers["metadata"], **readable))
     edges: list[model.Edge] = []
     raw_edges = raw.get("edges") or []
     if not isinstance(raw_edges, list):
@@ -2717,6 +2770,56 @@ def project_unlink(*, origin: Origin, project_id: str, workflow_id: str) -> dict
                    effect={"project_id": project_id, "workflow_id": workflow_id})
 
 
+NOTE_MAX = 2000
+
+
+def record_verdict(*, origin: Origin, workflow_id: str, verdict: str, note: str | None = None) -> dict[str, Any]:
+    """A person says whether the end result is right (1.0.0 R9, A17): ``accepted``, or ``changes_needed`` with a note.
+
+    Stored as what it is — a human statement about one revision, with who said it and through which door — and
+    never inferred from the board. Only the page's door records one: an agent accepting its own work would be no
+    check at all, so there is no tool for this verb and the tool door is refused here too."""
+    action = "record_verdict"
+    if origin.door != policy_mod.DOOR_UI or not origin.confirmed:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason="only a person records a verdict, with a confirmed click on the page; an agent's say-so "
+                              "about its own work is not a check")
+    verdict = str(verdict or "").strip()
+    text = str(note or "").strip()
+    if verdict not in store_mod.VERDICTS:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason=f"verdict must be one of {', '.join(store_mod.VERDICTS)}; nothing was recorded")
+    if verdict == "changes_needed" and not text:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason="changes needed: say which in the note, so the next round knows what to fix; nothing "
+                              "was recorded")
+    if len(text) > NOTE_MAX:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason=f"the note is longer than {NOTE_MAX} characters; nothing was recorded")
+
+    def run(conn):
+        row = store_mod.get_workflow(conn, workflow_id)
+        if row is None:
+            return None
+        head = int((row.get("head_revision") or {}).get("revision") or 0)
+        recorded = store_mod.record_verdict(conn, workflow_id=workflow_id, verdict=verdict, note=text,
+                                            decided_by=origin.actor, door=origin.door, revision=head)
+        events_mod.append_event(conn, source=origin.event_source, source_ref=origin.source_ref,
+                                type="orchestrator.verdict.recorded", workflow_id=workflow_id, actor=origin.actor,
+                                reason=f"{verdict} for revision {head}" + (f": {text[:200]}" if text else ""),
+                                payload={"verdict": verdict, "revision": head, "acceptance_id": recorded["id"]})
+        return recorded
+
+    recorded = db_mod.with_write(run)
+    if recorded is None:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason=f"no workflow {workflow_id!r} in this plugin's database; nothing was recorded")
+    return _result(origin, action, ok=True, workflow_id=workflow_id,
+                   reason=(f"recorded: {'accepted' if verdict == 'accepted' else 'changes needed'} for revision "
+                           f"{recorded['revision']} — a person's statement, kept as one"),
+                   effect={"verdict": recorded, "kanban_writes": "none — a verdict is our row"})
+
+
 def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = None) -> dict[str, Any]:
     """Declare a workflow finished — and say out loud what is unfinished *or unknown*.
 
@@ -2788,5 +2891,7 @@ def complete_workflow(*, origin: Origin, workflow_id: str, reason: str | None = 
                    workflow_id=workflow_id, gaps=gaps,
                    effect={"status": "completed", "open_cards": done["open"],
                            "never_read": done["never_read"],
-                           "bound_cards": done["bound"], "cards_read": done["read"]})
+                           "bound_cards": done["bound"], "cards_read": done["read"],
+                           # The closing report (HP.15), built from records only — the same read GET serves.
+                           "report": views_mod.closing_report(workflow_id)})
 

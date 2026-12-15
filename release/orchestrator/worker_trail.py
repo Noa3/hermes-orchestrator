@@ -16,6 +16,7 @@ not about an arbitrary session.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -38,6 +39,14 @@ def _open_ro(path: Path) -> sqlite3.Connection:
     return conn
 
 
+def _iso(value: Any) -> str | None:
+    """The store's epoch seconds as ISO time (UTC); anything unreadable is ``None``, never a guess."""
+    try:
+        return datetime.fromtimestamp(float(value), tz=timezone.utc).replace(microsecond=0).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
 def _call_names(raw: Any) -> list[tuple[str, str]]:
     """``[(call_id, function name)]`` from an assistant ``tool_calls`` column; everything else is dropped here."""
     try:
@@ -57,7 +66,8 @@ def _call_names(raw: Any) -> list[tuple[str, str]]:
 
 
 def session_trail(state_db: Path, session_id: str, *, keep: int = KEEP) -> dict[str, Any]:
-    """The last ``keep`` tool calls of one session, oldest first: ``{"name", "running"}`` each."""
+    """The last ``keep`` tool calls of one session, oldest first: ``{"name", "running", "at"}`` each — ``at`` is when
+    a finished call answered, or when a running one was asked (ISO, from the store's own epoch seconds)."""
     if not state_db.is_file():
         return {"steps": [], "gaps": [f"the worker profile has no session store at {state_db.name}"]}
     try:
@@ -66,19 +76,20 @@ def session_trail(state_db: Path, session_id: str, *, keep: int = KEEP) -> dict[
         return {"steps": [], "gaps": [f"session store not readable: {type(exc).__name__}"]}
     try:
         finished = conn.execute(
-            "SELECT id, tool_call_id, tool_name FROM messages WHERE session_id = ? AND role = 'tool'"
+            "SELECT id, tool_call_id, tool_name, timestamp FROM messages WHERE session_id = ? AND role = 'tool'"
             " ORDER BY id DESC LIMIT ?", (session_id, keep)).fetchall()
         asked = conn.execute(
-            "SELECT id, tool_calls FROM messages WHERE session_id = ? AND role = 'assistant'"
+            "SELECT id, tool_calls, timestamp FROM messages WHERE session_id = ? AND role = 'assistant'"
             " AND tool_calls IS NOT NULL AND tool_calls != '' ORDER BY id DESC LIMIT 1", (session_id,)).fetchone()
     except sqlite3.Error as exc:
         return {"steps": [], "gaps": [f"session store not readable: {type(exc).__name__}: {exc}"]}
     finally:
         conn.close()
     done_ids = {row["tool_call_id"] for row in finished if row["tool_call_id"]}
-    steps = [{"name": str(row["tool_name"] or "tool"), "running": False} for row in reversed(finished)]
+    steps = [{"name": str(row["tool_name"] or "tool"), "running": False, "at": _iso(row["timestamp"])}
+             for row in reversed(finished)]
     if asked is not None:
-        steps += [{"name": name, "running": True}
+        steps += [{"name": name, "running": True, "at": _iso(asked["timestamp"])}
                   for call_id, name in _call_names(asked["tool_calls"]) if call_id not in done_ids]
     return {"steps": steps[-keep:], "gaps": []}
 
