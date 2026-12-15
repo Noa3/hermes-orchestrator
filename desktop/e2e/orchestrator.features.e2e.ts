@@ -146,4 +146,25 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     await expect(visible('Tour project (copy)')).toBeVisible({ timeout: 15_000 })
     await shot(page(), 'tour-05-duplicated')
   })
+
+  await test.step('Delete in the menu asks in Hermes\' own window: Cancel keeps the project, Delete removes it', async () => {
+    const copy = 'Tour project (copy)'
+    const chooseDelete = async (): Promise<void> => {
+      await page().getByRole('button', { name: `More actions for “${copy}”` }).click()
+      await page().getByRole('menuitem', { name: 'Delete' }).click()
+    }
+    const dialog = page().getByRole('dialog')
+    await chooseDelete()
+    await expect(dialog.getByText(`Delete the project “${copy}”?`)).toBeVisible()
+    await expect(dialog.getByText(/Its plans are NOT deleted/)).toBeVisible()
+    await shot(page(), 'tour-06-delete-window')
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await expect(visible(copy)).toBeVisible()
+    await chooseDelete()
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page().getByText(copy, { exact: true }).filter({ visible: true })).toHaveCount(0, { timeout: 15_000 })
+    await expect(visible('Tour project')).toBeVisible()
+  })
 })

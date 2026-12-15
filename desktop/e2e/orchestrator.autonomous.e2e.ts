@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, openOrchestrator, shot, test } from './rig.ts'
+import { confirmAndSend, createRig, expect, openOrchestrator, shot, test, sendButton } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 
@@ -100,9 +100,10 @@ test('autonomous: a project created with a description plans, starts, runs and f
     await page().getByRole('button', { name: 'New project' }).click()
     await page().getByLabel('Name').first().fill('Autonomous project')
     await page().getByLabel(/What should be built/).fill('Write one short note. One task is enough.')
-    // The acknowledgement itself says that creating will start a planning session now.
-    await expect(page().getByText(/immediately starts a Hermes agent session/).filter({ visible: true }).first()).toBeVisible()
-    await confirmAndSend(page(), /^(Create project|Create and plan)$/)
+    // The button already says it plans, and the confirmation window says that creating starts a planning session now.
+    await sendButton(page(), /^Create and plan$/).click()
+    await expect(page().getByRole('dialog').getByText(/immediately starts a Hermes agent session/)).toBeVisible()
+    await confirmAndSend(page(), /^Create and plan$/)
     await expect(page().getByText('Autonomous project').filter({ visible: true }).first()).toBeVisible()
     await expect(page().getByText(/The brief went to session/).filter({ visible: true }).first())
       .toBeVisible({ timeout: 120_000 })

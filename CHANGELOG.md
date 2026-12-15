@@ -42,7 +42,9 @@ Harness: the pause window (*Cancel* sends nothing, the panel closes), *Löschen*
 destructive confirm, Cancel sends nothing, Delete sends `confirmed` + `intent: "delete"` and the project is gone),
 the simple view as default and the switch kept across a reload; every other write check now confirms through the
 window. E2E: `confirmAndSend` confirms in the window; the specs that drive the JSON editor or templates switch to
-the expert view first, everything before that runs in the simple view a new user gets.
+the expert view first, everything before that runs in the simple view a new user gets; the features tour deletes a
+project through the real Hermes window (Cancel keeps it, Delete removes it). All nine specs passed in the real app,
+the four real-model ones against the local Strata model.
 
 ## 1.0.2 — a worker's question reaches you, and real agents prove the path
 
