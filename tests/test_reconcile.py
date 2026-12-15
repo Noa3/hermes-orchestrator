@@ -99,6 +99,34 @@ class DeriveState(unittest.TestCase):
              "consecutive_failures": reconcile.FAILURE_LIMIT})
         self.assertEqual((state, basis), ("failed", "inferred"))
 
+    def test_a_card_hermes_gave_up_on_reads_failed_even_below_the_breaker_count(self) -> None:
+        """A15: Hermes force-trips a card on its own bounded policy (timeout, iteration budget) and parks it at
+        consecutive_failures=1 — blocked, no block kind, the last run ended by the host. That is a failure, not a
+        wait (kanban_db_dispatch._record_task_failure, force_trip)."""
+        for outcome in ("timed_out", "crashed", "gave_up", "spawn_failed"):
+            state, _lease, basis = reconcile.derive(
+                {"status": "blocked", "block_kind": None, "consecutive_failures": 1, "lease": {"state": "none"},
+                 "run": {"outcome": outcome, "status": outcome}})
+            self.assertEqual((state, basis), ("failed", "inferred"), outcome)
+
+    def test_a_worker_that_blocked_itself_after_an_earlier_failure_is_still_blocked(self) -> None:
+        # The failure counter survives a retry; the worker's own kind-less block closes its run as "blocked".
+        state, _lease, _basis = reconcile.derive(
+            {"status": "blocked", "block_kind": None, "consecutive_failures": 1, "lease": {"state": "none"},
+             "run": {"outcome": "blocked", "status": "blocked"}})
+        self.assertEqual(state, "blocked")
+
+    def test_a_card_waiting_for_an_answer_is_blocked_whatever_its_last_run_said(self) -> None:
+        state, _lease, _basis = reconcile.derive(
+            {"status": "blocked", "block_kind": "needs_input", "consecutive_failures": 1, "lease": {"state": "none"},
+             "run": {"outcome": "timed_out"}})
+        self.assertEqual(state, "blocked")
+
+    def test_without_a_run_record_only_the_breaker_count_decides(self) -> None:
+        state, _lease, _basis = reconcile.derive(
+            {"status": "blocked", "block_kind": None, "consecutive_failures": 1, "lease": {"state": "none"}})
+        self.assertEqual(state, "blocked", "an older board without task_runs: no guess")
+
     def test_done_beats_a_failure_count(self) -> None:
         state, _lease, _basis = reconcile.derive(
             {"status": "done", "lease": {"state": "none"}, "consecutive_failures": 5})

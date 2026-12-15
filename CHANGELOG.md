@@ -5,6 +5,15 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased (1.0.0 in progress — PLAN.md *Release 1.0.0*)
+
+### Fixed
+
+* **A card Hermes gave up on reads as failed** (A15). Hermes force-trips a card on its own bounded policy (a
+  timeout, the iteration budget) and parks it after one failure: blocked, no block kind. It read as *blocked* —
+  waiting — so a step that had run out of budget looked like one waiting for something. Now: blocked, no kind, a
+  counted failure, and the last run ended by Hermes (not by the worker's own block) reads as *failed*.
+
 ## 0.5.22 — the advisor acts; the page in modules
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

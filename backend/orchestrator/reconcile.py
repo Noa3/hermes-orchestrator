@@ -69,6 +69,17 @@ _STATUS_STATE = {
 }
 
 
+#: How a run ends when the WORKER ended it (kanban_db.py: block, complete, review, schedule). Any other recorded
+#: outcome — ``gave_up``, ``timed_out``, ``crashed``, ``spawn_failed``, ``stale``, ``reclaimed`` — is the host's.
+WORKER_OUTCOMES = ("blocked", "completed", "review_requested", "changes_requested", "scheduled")
+
+
+def _ended_by_host(task: dict[str, Any]) -> bool:
+    """Whether the card's latest run was ended by Hermes rather than by its worker (needs the run record)."""
+    outcome = (task.get("run") or {}).get("outcome")
+    return bool(outcome) and str(outcome) not in WORKER_OUTCOMES
+
+
 def derive(task: dict[str, Any] | None, *, open_attention: bool = False
            ) -> tuple[str | None, str | None, str]:
     """Derive ``(state, lease_state, basis)`` for one task as read, per § 8.
@@ -89,6 +100,11 @@ def derive(task: dict[str, Any] | None, *, open_attention: bool = False
     failures = int(task.get("consecutive_failures") or 0)
     if state not in ("done", "cancelled") and failures >= FAILURE_LIMIT:
         # The native breaker has tripped (§ 11 "Failed attempt"); that is our ``failed`` outcome.
+        state, basis = "failed", "inferred"
+    elif state == "blocked" and failures and task.get("block_kind") is None and _ended_by_host(task):
+        # A15: Hermes gave up on the card below the breaker count — a force-trip on its own bounded policy
+        # (timeout, iteration budget) parks it at one failure. Blocked, no kind, and the last run ended by the
+        # host, not by the worker's own block: a failure, not a wait.
         state, basis = "failed", "inferred"
     if open_attention and state not in ("done", "cancelled", "failed"):
         state, basis = "blocked", "inferred"
