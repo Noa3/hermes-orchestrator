@@ -569,7 +569,7 @@ class SurfaceCase(unittest.TestCase):
         """
         wid = self._plan_for_assignment()
         before = self.board_bytes()
-        out = rpc.assign_agent_handler({"workflow_id": wid, "node_id": "draft", "assignee": "mica"},
+        out = rpc.assign_agent_handler({"workflow_id": wid, "node_id": "draft", "assignee": "mica", "confirmed": True},
                                        session_id="sess-assign")
         self.assertTrue(out["ok"], out.get("error") or out.get("reason"))
         self.assertEqual(self.board_bytes(), before, "choosing an agent is not a Kanban write")
@@ -582,11 +582,19 @@ class SurfaceCase(unittest.TestCase):
             (wid, policy.ACTION_ASSIGN_AGENT)).fetchall()
         self.assertEqual([dict(d) for d in decisions], [{"action": "assign_agent", "allowed": 1}])
 
+    def test_rpc_assign_agent_needs_the_literal_confirmation_like_every_other_write(self) -> None:
+        wid = self._plan_for_assignment()
+        for params in ({"confirmed": "true"}, {"confirmed": 1}, {}):
+            out = rpc.assign_agent_handler({"workflow_id": wid, "node_id": "draft", "assignee": "mica", **params})
+            self.assertFalse(out["ok"], params)
+            self.assertIn("confirm", out["error"])
+
     def test_rpc_assign_agent_refuses_an_unseen_agent_once_the_workflow_runs_itself(self) -> None:
         """Manual trusts the person and says the probe cannot see them; Unattended does not trust it."""
         wid = self._plan_for_assignment("brief:assign-unattended")
         db.with_write(lambda conn: store.set_policy(conn, wid, mode=policy.UNATTENDED, actor="tester"))
-        out = rpc.assign_agent_handler({"workflow_id": wid, "node_id": "draft", "assignee": "someone-else"})
+        out = rpc.assign_agent_handler({"workflow_id": wid, "node_id": "draft", "assignee": "someone-else",
+                                        "confirmed": True})
         self.assertFalse(out["ok"])
         self.assertEqual(self.conn.execute(
             "SELECT COUNT(*) FROM assignment_choice WHERE workflow_id = ?", (wid,)).fetchone()[0], 0,
@@ -600,7 +608,7 @@ class SurfaceCase(unittest.TestCase):
         """
         wid = self._plan_for_assignment("brief:assign-view")
         self.assertTrue(rpc.assign_agent_handler({"workflow_id": wid, "node_id": "check",
-                                                 "assignee": "mica"})["ok"])
+                                                 "assignee": "mica", "confirmed": True})["ok"])
         code, body = api.http_workflow({}, {"workflow_id": wid})
         self.assertEqual(code, 200)
         active = body["assignments"]["active"]

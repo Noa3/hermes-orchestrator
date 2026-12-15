@@ -40,13 +40,38 @@ follow:
 * We quote, we do not execute. Findings embed observed text in quotes (`f"{quote!r}"`); nothing we read
   from a board becomes a tool argument except through a fixed verb with a fixed parameter set.
 * A detector's conclusion never becomes an action by itself. The advisor writes attention rows, attempt
-  rows, events and decisions — recovery is *proposed* with `executed: false`, and the two verbs that
-  could act (`create_tasks`, `handoff`) require their own door.
+  rows, events and decisions; the verbs that act (`create_tasks`, `handoff`, `retry_step`) each go through
+  their own door, policy decision and budget.
 
 **An agent calling a tool is not a person.** `explicit_user_confirmation` is unreachable from the tool
 door, so Manual mode answers with the unmet requirement instead of accepting a model's word. The advisor
 and any agent caller are refused the scheduling action in every mode. Pausing is RPC-only for the same
 reason: there is no `orchestrator_set_pause`.
+
+**What `confirmed: true` proves — and what it does not.** Hermes serves a plugin RPC method to *any client the
+gateway authenticated*: its own docstring says a plugin method "carries the trust of a plugin tool"
+(`gateway/session_plugin_rpc.py`). The desktop window is such a client; so is anything else that holds a gateway
+ticket for this user. So the literal `confirmed: true` every RPC write demands (`tests/test_rpc_policy.py`,
+`tests/test_phase4_surface.py`) is an **intent marker**: the request came from a button that stated its effect
+next to a ticked acknowledgement. It is **not proof that a human clicked**, and this plugin does not treat it as
+a security boundary on its own. What actually holds:
+
+* The **agent tool door can never confirm** — `Origin.tool` hard-codes `confirmed=False`, and every requirement
+  a confirmation satisfies (`explicit_user_confirmation`, `user_choice`) is unreachable from it
+  (`tests/test_actions.py` `TestOriginDoor`). A model typing `confirmed: true` into a tool's arguments gets the
+  unmet requirement back.
+* For an agent to reach the RPC door instead, it would have to obtain a gateway ticket and speak the gateway
+  protocol from a tool — in practice through the terminal, which **Hermes' own tool approvals** govern. Autonomy
+  in this plugin never relaxes them: no mode here turns approvals off, starts a terminal, or calls the gateway.
+* **Policy and limits are enforced on the server for every door**: allowed bots (V14), a workflow's mode, the
+  recovery budget, the one-card-per-node reservation. A confirmation can satisfy a requirement; it cannot widen a
+  limit.
+* Every decision records its door, actor and session (`policy_decision`), so a write that came through the RPC
+  door without the pane is visible as such afterwards.
+
+There is no stronger native mechanism to use today: Hermes offers a plugin no "ask the human and prove the
+answer" primitive (its approval flow belongs to tool calls in a session; `ctx.request_client` asks the plugin's
+own desktop half, which is code, not a person). If Hermes adds one, the confirmation should move onto it.
 
 **Work goes only to allowed bots.** When *Settings ▸ Allowed agents* names bots (globally or for a project),
 the server refuses a plan that names another one (V14), an agent choice outside the list, and — checked on the
@@ -85,7 +110,7 @@ and credential markers are removed, free text is length-bounded, and nested valu
 so a host row cannot smuggle a document into our log. We store no prompt text, no task bodies, and no
 conversation content.
 
-## Known security gaps (not fixed in 0.1.0)
+## Known security gaps
 
 1. **The cron registration has never run live.** The write paths that touch a board have: the desktop E2E
    runs `create_tasks` (Hermes' own `kanban_create` on a real Kanban database in a sandbox), a worker's
@@ -103,7 +128,9 @@ conversation content.
    reachable as the host's own; we cannot add an auth layer the host does not ask for, and we do not.
 4. **No integrity attestation.** Revisions are content-hashed, but there is no signed manifest of the
    shipped files; verifying a tampered install means comparing against the repository.
-5. **Desktop bundle trust.** The pane runs in the Desktop renderer with the SDK's privileges. We keep the
+5. **A confirmation is an intent marker, not proof of a human** — see *What `confirmed: true` proves* above.
+   A local process that can act as the user (and obtain a gateway ticket) can send what the pane sends.
+6. **Desktop bundle trust.** The pane runs in the Desktop renderer with the SDK's privileges. We keep the
    externals list to `@hermes/plugin-sdk` and `react` (checked from the esbuild metafile by
    `desktop/check-externals.mjs`) so the bundle provably imports nothing else, but we do not ship a
    content hash the user can verify.

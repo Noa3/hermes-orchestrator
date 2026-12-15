@@ -77,6 +77,7 @@ import {
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import { GraphCanvas, type GraphDoc as CanvasGraph, type NodeActivity, type ProjectionRow as CanvasProjection, stateColor, type GraphDirection } from './graph'
+import { EMPTY_RESOURCE, latestOnly, resourceStart, scopeKey, type LatestOnly, type ResourceState } from './hooks/latest'
 import { interpolate, pluginLocaleBundles, translate, type Translate } from './i18n'
 import { VERSION } from './version'
 import { parseGraphText } from './payloads'
@@ -475,23 +476,26 @@ function Slot({ grow, children }: { grow: number; children: React.ReactNode }): 
 
 /** The three states a read can be in, kept visible. `error` renders its message rather than an
  *  empty table, because an empty table would be a lie about the system being empty. */
-type Load<T> = { data: T | null; loading: boolean; error: string | null; gaps: string[]; at: string | null }
+type Load<T> = ResourceState<T>
 
-function useResource<T>(load: () => Promise<T>, deps: readonly unknown[]): [Load<T>, () => void] {
-  const [state, setState] = useState<Load<T>>({ data: null, loading: false, error: null, gaps: [], at: null })
-  const alive = useRef(true)
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
+/** One read, kept honest against reordering. `deps` decide when it is read again; `scope` names *which thing* it
+ *  reads (the selected workflow, node, board …). Every request takes a ticket (`hooks/latest.ts`): an answer is
+ *  applied only while its ticket is the newest, so a slow answer for the workflow the person just left cannot
+ *  overwrite the one they now look at; and a change of `scope` drops the old data at once instead of showing it
+ *  as the new selection's while that loads. Without `scope`, a re-read keeps the data it has (a poll does not
+ *  flicker) and only the ordering guard applies. */
+function useResource<T>(load: () => Promise<T>, deps: readonly unknown[], scope: readonly unknown[] = []): [Load<T>, () => void] {
+  const [state, setState] = useState<ResourceState<T>>(EMPTY_RESOURCE as ResourceState<T>)
+  const gate = useRef<LatestOnly>(latestOnly())
+  const scopeNow = scopeKey(scope)
+  useEffect(() => () => gate.current.invalidate(), [])
 
   const run = useCallback(() => {
-    setState((s) => ({ ...s, loading: true, error: null }))
+    const ticket = gate.current.begin()
+    setState((s) => resourceStart(s, scopeNow))
     load().then(
       (data) => {
-        if (!alive.current) return
+        if (!gate.current.isCurrent(ticket)) return
         const gaps = (data as { gaps?: unknown; honesty?: { gaps?: unknown } }).gaps
         const honest = (data as { honesty?: { gaps?: unknown } }).honesty?.gaps
         setState({
@@ -500,17 +504,19 @@ function useResource<T>(load: () => Promise<T>, deps: readonly unknown[]): [Load
           error: null,
           gaps: [...(Array.isArray(gaps) ? gaps : []), ...(Array.isArray(honest) ? honest : [])].map(String),
           at: new Date().toLocaleTimeString(),
+          scope: scopeNow,
         })
       },
       (error: unknown) => {
-        if (!alive.current) return
+        if (!gate.current.isCurrent(ticket)) return
         const message = error instanceof Error ? error.message : String(error)
-        setState({ data: null, loading: false, error: message, gaps: error instanceof ReadFailure ? error.gaps : [], at: null })
+        setState({ data: null, loading: false, error: message, gaps: error instanceof ReadFailure ? error.gaps : [], at: null,
+          scope: scopeNow })
       },
     )
     // `load` is rebuilt by the caller alongside `deps`, which is what actually gates this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps)
+  }, [...deps, scopeNow])
 
   useEffect(() => {
     run()
@@ -621,16 +627,23 @@ function useEventLog(api: Api, workflowId: string | null): {
   const [tone, setTone] = useState<Tone>('plain')
   const [detail, setDetail] = useState('starting')
   const [paused, setPaused] = useState(false)
-  const inflight = useRef(false)
+  // The ticket of the read in flight (0: none). Per request, not a flag: when the workflow changes, a read for the
+  // old one may still be out — its answer is dropped (its ticket is no longer current), it may not clear the new
+  // read's slot, and it may not schedule a second poll loop.
+  const inflight = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const gate = useRef<LatestOnly>(latestOnly())
   const alive = useRef(true)
 
   useEffect(() => {
     alive.current = true
+    gate.current.invalidate()
+    inflight.current = 0
     setEvents([])
     setCursor(0)
     return () => {
       alive.current = false
+      gate.current.invalidate()
       if (timer.current !== null) clearTimeout(timer.current)
       timer.current = null
     }
@@ -646,11 +659,12 @@ function useEventLog(api: Api, workflowId: string | null): {
     }
 
     const tick = async (): Promise<void> => {
-      if (!alive.current || inflight.current) return
-      inflight.current = true
+      if (!alive.current || inflight.current !== 0) return
+      const ticket = gate.current.begin()
+      inflight.current = ticket
       try {
         const page = await api.events({ after: cursor, workflowId: workflowId ?? undefined, limit: 50 })
-        if (!alive.current) return
+        if (!alive.current || !gate.current.isCurrent(ticket)) return
         if (page.events.length > 0) {
           setEvents((prev) => {
             const merged = [...prev, ...page.events.filter((e) => !prev.some((p) => p.id === e.id))]
@@ -661,12 +675,12 @@ function useEventLog(api: Api, workflowId: string | null): {
         setTone('live')
         setDetail(`poll ${Math.round(POLL_MS / 1000)}s · cursor ${page.next_cursor}`)
       } catch (error) {
-        if (!alive.current) return
+        if (!alive.current || !gate.current.isCurrent(ticket)) return
         setTone('error')
         setDetail(error instanceof Error ? error.message : String(error))
       } finally {
-        inflight.current = false
-        if (alive.current) timer.current = setTimeout(() => void tick(), POLL_MS)
+        if (inflight.current === ticket) inflight.current = 0
+        if (alive.current && gate.current.isCurrent(ticket)) timer.current = setTimeout(() => void tick(), POLL_MS)
       }
     }
 
@@ -1741,7 +1755,7 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
   const t = useT()
   const [scope, setScope] = useState<string | null>(null)
   const [projects] = useResource(() => api.projects(), [])
-  const [read, reload] = useResource(() => api.settings({ projectId: scope }), [scope])
+  const [read, reload] = useResource(() => api.settings({ projectId: scope }), [scope], [scope])
   const mutation = useMutation()
   const [editing, setEditing] = useState<{ key: string; reset: boolean } | null>(null)
   const [draft, setDraft] = useState<SettingValue>('')
@@ -2437,7 +2451,7 @@ async function readPlanLog(api: Api, workflowId: string): Promise<ReplayEvent[]>
  *  (a revision never alters a card that was already made). A read, opened from the canvas's revision button. */
 function RevisionsPanel({ api, workflowId, head, onClose }: { api: Api; workflowId: string; head: number; onClose: () => void }): JSX.Element {
   const t = useT()
-  const [read] = useResource(() => api.revisions(workflowId), [workflowId, head])
+  const [read] = useResource(() => api.revisions(workflowId), [workflowId, head], [workflowId])
   const rows = read.data?.revisions ?? []
   const names = (list: Array<{ id: string; title: string }>): string => list.map((n) => n.title || n.id).join(', ')
   return (
@@ -3008,7 +3022,7 @@ function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () => void }
   const [ack, setAck] = useState(false)
   const [read, reload] = useResource(() => api.board({ limit: 50, preview: true }), [])
   const [board, setBoard] = useState<string | null>(null)
-  const [scoped, setScoped] = useResource(() => api.board({ board: board ?? undefined, limit: 50, preview: true }), [board])
+  const [scoped, setScoped] = useResource(() => api.board({ board: board ?? undefined, limit: 50, preview: true }), [board], [board])
   const data = scoped.data ?? read.data
 
   return (
@@ -3742,7 +3756,7 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
             onClick={() => {
               void assign
                 .run(
-                  () => api.mutate.assignAgent({ workflowId, nodeId: node.id, assignee }),
+                  () => api.mutate.assignAgent({ workflowId, nodeId: node.id, assignee, expectedRevision: revision }),
                   `${VERB.assignAgent} for ${node.id}`,
                 )
                 .then(() => {
@@ -4021,6 +4035,7 @@ function SessionPane({ api, workflowId }: { api: Api; workflowId: string | null 
   const [read, reload] = useResource(
     () => (workflowId ? api.events({ workflowId, limit: 50 }) : api.events({ limit: 50 })),
     [workflowId],
+    [workflowId],
   )
   const rows = (read.data?.events ?? []).filter((e) => e.session_id !== null)
   const bySession = new Map<string, EventRow[]>()
@@ -4214,6 +4229,7 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
   // Filtered by the displayed workflow so this pane cannot answer an item beside a graph of another one.
   const [attention, reload] = useResource(
     () => api.attention({ state: stateFilter, limit: 60, ...(workflowId === null ? {} : { workflowId }) }),
+    [stateFilter, workflowId],
     [stateFilter, workflowId],
   )
   const payload = attention.data
@@ -4729,10 +4745,12 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
   const [detail, reloadDetail] = useResource(
     () => (effectiveId ? api.detail(effectiveId) : Promise.reject(new Error('no workflow selected'))),
     [effectiveId, log.cursor, beat],
+    [effectiveId],
   )
   const [report, reloadReport] = useResource<ValidateReport>(
     () => (effectiveId ? api.validate(effectiveId) : Promise.resolve({ ok: true })),
     [effectiveId, log.cursor],
+    [effectiveId],
   )
   const cardsOut = (selectedWorkflow?.bindings.length ?? 0) > 0 && selectedWorkflow?.progress?.all_done !== true
   useEffect(() => {

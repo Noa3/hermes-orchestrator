@@ -58,6 +58,11 @@ test('importBoardParams confirms without inventing a board', () => {
   assert.equal(importBoardParams({ board: 'default' }).board, 'default')
 })
 
+test('assignAgentParams carries the revision the person looked at, so a moved plan refuses the choice', () => {
+  assert.equal(assignAgentParams({ workflowId: 'w', nodeId: 'n1', assignee: 'runa', expectedRevision: 3 }).expected_revision, 3)
+  assert.equal('expected_revision' in assignAgentParams({ workflowId: 'w', nodeId: 'n1', assignee: 'runa' }), false)
+})
+
 test('assignAgentParams names the node and the agent it was given', () => {
   assert.deepEqual(assignAgentParams({ workflowId: 'w', nodeId: 'n1', assignee: 'runa' }),
     { workflow_id: 'w', node_id: 'n1', assignee: 'runa', confirmed: true })

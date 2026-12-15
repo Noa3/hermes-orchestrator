@@ -56,6 +56,10 @@
       "dest": "orchestrator/kanban_view.py"
     },
     {
+      "source": "backend/orchestrator/lifecycle.py",
+      "dest": "orchestrator/lifecycle.py"
+    },
+    {
       "source": "backend/orchestrator/migrations.py",
       "dest": "orchestrator/migrations.py"
     },

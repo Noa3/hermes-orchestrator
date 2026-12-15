@@ -61,6 +61,8 @@ export interface AssignAgentInput {
   nodeId: string
   assignee: string
   reason?: string
+  /** The revision the person was looking at: the backend refuses the choice if the plan moved since. */
+  expectedRevision?: number
 }
 
 export function assignAgentParams(input: AssignAgentInput): Record<string, unknown> {
@@ -71,6 +73,7 @@ export function assignAgentParams(input: AssignAgentInput): Record<string, unkno
     confirmed: true,
   }
   if (input.reason) params.reason = input.reason
+  if (typeof input.expectedRevision === 'number') params.expected_revision = input.expectedRevision
   return params
 }
 

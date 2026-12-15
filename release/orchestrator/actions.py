@@ -81,6 +81,12 @@ PAUSE_GATE = "the workflow is paused: no Kanban work is created or changed until
 # A claim older than this with no settle is treated as a crashed attempt and reclaimed. The point is
 # only that a crash must never require a database edit to clear the button.
 STALE_CLAIM_S = 900
+# How long a create in flight holds its node against a create under ANOTHER op key (:func:`_node_reservation`).
+# A live create is one local host call — seconds, at most the host's lock waits; past this, the attempt is taken
+# for dead as far as the node is concerned, and the next create finds its card through the node-scoped host key.
+# Shorter than STALE_CLAIM_S on purpose: a live attempt and one that died a moment ago look the same, and a person
+# retrying after a crash should wait two minutes, not fifteen. The same op key keeps the longer window.
+RESERVATION_LEASE_S = 120
 
 #: Crash injection for the real-process crash test (desktop/e2e/orchestrator.crash.e2e.ts) — set only in that
 #: test's sandbox, never by the plugin. At the named point the process ends the way a power cut or an OOM kill
@@ -454,7 +460,7 @@ def _body_with_marker(node: model.Node, *, workflow_id: str, content_hash: str) 
     return (body + footer).strip()
 
 
-def _stale(created_at: Any) -> bool:
+def _stale(created_at: Any, seconds: int = STALE_CLAIM_S) -> bool:
     """True when a claim is old enough to be a crashed attempt rather than a live one."""
     if not created_at:
         return False
@@ -464,7 +470,34 @@ def _stale(created_at: Any) -> bool:
         return False
     if ts.tzinfo is None:
         ts = ts.replace(tzinfo=timezone.utc)
-    return datetime.now(timezone.utc) - ts > timedelta(seconds=STALE_CLAIM_S)
+    return datetime.now(timezone.utc) - ts > timedelta(seconds=seconds)
+
+
+def _node_reservation(conn, workflow_id: str, node_id: str) -> dict[str, Any] | None:
+    """Who already holds the create of this node, as a refusal — or ``None`` when it is free.
+
+    Held means: the node is bound to a card (``bound``, with that card, so the caller's gating can use it), or
+    another create of it is in flight — an intent still ``planned`` whose ledger claim is ``started`` and
+    younger than :data:`RESERVATION_LEASE_S` (``node_in_flight``). An older one belongs to a process that died;
+    it does not hold the node, and the next create finds the card such an attempt may have left through the
+    node-scoped host key (and says so: :func:`_earlier_unknown_attempts`).
+    """
+    bound = conn.execute("SELECT kanban_task_id FROM node_task_binding WHERE workflow_id = ? AND node_id = ?",
+                         (workflow_id, node_id)).fetchone()
+    if bound is not None and bound["kanban_task_id"]:
+        return {"ok": False, "kind": "bound", "task_id": str(bound["kanban_task_id"]),
+                "reason": f"node {node_id} is already bound to task {bound['kanban_task_id']}"}
+    rows = conn.execute(
+        "SELECT i.op_id, k.created_at FROM node_task_intent i JOIN idempotency_key k ON k.op_id = i.op_id"
+        " WHERE i.workflow_id = ? AND i.node_id = ? AND i.status = 'planned' AND k.state = 'started'",
+        (workflow_id, node_id)).fetchall()
+    live = [r for r in rows if not _stale(r["created_at"], RESERVATION_LEASE_S)]
+    if live:
+        return {"ok": False, "kind": "node_in_flight",
+                "reason": f"another create of node {node_id} is in flight (started {live[0]['created_at']}); "
+                          f"it decides this node's card — nothing was sent. If that attempt died, this node is free "
+                          f"again {RESERVATION_LEASE_S} s after it started"}
+    return None
 
 
 def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[str, Any] | None
@@ -476,6 +509,15 @@ def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[
     """
     def run(conn):
         reclaimed_from: str | None = None
+        if intent and idempotency.peek(conn, op) is None:
+            # The node's reservation, decided in this BEGIN IMMEDIATE transaction so that two processes cannot
+            # both pass it. The host's idempotency_key does not close this race: kanban_db.create_task looks the
+            # key up before its own write transaction ("a concurrent-create race may insert twice"). So a second
+            # create of the same node — another click, an agent's tool call, a different op key — must not reach
+            # the host while the first is out there, and must find the binding once the first settled.
+            held = _node_reservation(conn, str(intent["workflow_id"]), str(intent["node_id"]))
+            if held is not None:
+                return held
         try:
             begun = idempotency.begin(conn, op_id=op, caller=caller, request=request)
         except idempotency.ConflictError as exc:
@@ -1083,7 +1125,7 @@ ASSIGN_LIMIT = ("an assignment chooses who works the node when its task is creat
 
 
 def assign_agent(*, origin: Origin, workflow_id: str, node_id: str, assignee: str,
-                 reason: str | None = None) -> dict[str, Any]:
+                 reason: str | None = None, expected_revision: int | None = None) -> dict[str, Any]:
     """Record that *this* caller named *that* agent for *this* node.
 
     Before this verb existed, an agent could only be named twice: inside the graph payload when the plan
@@ -1112,6 +1154,11 @@ def assign_agent(*, origin: Origin, workflow_id: str, node_id: str, assignee: st
     The choice is stored as its own row, not as a graph edit: the plan's content hash stays what the plan
     *is*, and who the human picked stays a dated decision about a specific revision — which is also what
     lets :func:`create_tasks` honour it as evidence instead of asking the person to choose twice.
+
+    **Bound to the revision that was checked.** ``expected_revision`` is the revision the caller looked at; a
+    head that moved since is refused. And the checks above read the plan in one transaction while the row is
+    written in another, so the write re-reads the head and the binding *inside* its own transaction and refuses
+    when either changed: a decision checked against revision 3 is never stored against revision 4.
     """
     action = "assign_agent"
     wid = str(workflow_id or "").strip()
@@ -1135,6 +1182,11 @@ def assign_agent(*, origin: Origin, workflow_id: str, node_id: str, assignee: st
         graph = model.Graph.from_dict(row["head_graph"]) if row.get("head_graph") else model.Graph((), ())
         board = row.get("board")
         status = row.get("status")
+    checked_revision = head.get("revision")
+    if expected_revision is not None and checked_revision != int(expected_revision):
+        return {"ok": False, "action": action, "workflow_id": wid,
+                "error": f"you chose for revision {int(expected_revision)}, but the plan is now at revision "
+                         f"{checked_revision}: look at the current plan and choose again — nothing was recorded"}
 
     node = next((n for n in graph.nodes if n.id == node_id), None)
     if node is None:
@@ -1185,11 +1237,27 @@ def assign_agent(*, origin: Origin, workflow_id: str, node_id: str, assignee: st
     if not confirmed:
         gaps.append(f"{who} is not in the current Registry probe for board {board or 'unknown'}")
 
-    with db_mod.db() as conn:
+    def write(conn):
+        # Time of check, time of use: everything above was decided on `checked_revision` and an unbound node,
+        # read in another transaction. Re-read both here, where the row is written, and refuse on any change.
         head_now = store_mod.head_revision(conn, wid)
-    recorded = db_mod.with_write(lambda conn: _record_assignment(
-        conn, origin=origin, workflow_id=wid, node_id=node_id, who=who, head_now=head_now,
-        current=current, reason=reason, node_type=node.type, confirmed=confirmed))
+        if head_now != checked_revision:
+            return {"refused": f"the plan changed while this choice was being checked (revision {checked_revision}"
+                               f" → {head_now}): nothing was recorded — look at the current plan and choose again"}
+        bound_now = conn.execute("SELECT kanban_task_id FROM node_task_binding WHERE workflow_id = ? AND node_id = ?",
+                                 (wid, node_id)).fetchone()
+        if bound_now:
+            return {"refused": f"node {node_id} became Kanban task {bound_now['kanban_task_id']} while this choice "
+                               f"was being checked, and Hermes has no re-assign tool — {ASSIGN_LIMIT}"}
+        return _record_assignment(
+            conn, origin=origin, workflow_id=wid, node_id=node_id, who=who, head_now=head_now,
+            current=store_mod.active_assignment(conn, wid, node_id), reason=reason, node_type=node.type,
+            confirmed=confirmed)
+
+    recorded = db_mod.with_write(write)
+    if recorded.get("refused"):
+        return {"ok": False, "action": action, "workflow_id": wid, "error": recorded["refused"]}
+    head_now = checked_revision
 
     return _result(origin, action, ok=True,
                    reason=f"{who} now works node {node_id} of {wid} from revision {head_now} onwards"
@@ -1556,6 +1624,8 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                        intent={"workflow_id": workflow_id, "node_id": node.id,
                                "title": node.title[:200], "marker": marker})
         if not claim.get("ok"):
+            if claim.get("kind") == "bound":
+                bindings[node.id] = str(claim["task_id"])
             skipped.append({"node_id": node.id, "reason": claim["reason"], "kind": claim["kind"]})
             continue
         if claim.get("replay") is not None:

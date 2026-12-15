@@ -16,6 +16,7 @@ from . import advisor as advisor_mod
 from . import db as db_mod
 from . import events as events_mod
 from . import kanban_view
+from . import lifecycle as lifecycle_mod
 from . import model
 from . import policy as policy_mod
 from . import reconcile as reconcile_mod
@@ -38,6 +39,18 @@ def _bindings(conn, workflow_id: str) -> list[dict[str, Any]]:
     return [dict(r) for r in conn.execute(
         "SELECT node_id, kanban_task_id, board, bound_at FROM node_task_binding"
         " WHERE workflow_id = ? ORDER BY node_id", (workflow_id,)).fetchall()]
+
+
+def _task_nodes(graph_json: str | None) -> list[str]:
+    """The work nodes of a stored revision's canonical graph (control nodes have no card)."""
+    if not graph_json:
+        return []
+    try:
+        graph = json.loads(graph_json)
+    except (TypeError, ValueError):
+        return []
+    return [str(n.get("id")) for n in graph.get("nodes") or []
+            if isinstance(n, dict) and n.get("type") in model.TASK_NODE_TYPES]
 
 
 def _projection(conn, workflow_id: str) -> list[dict[str, Any]]:
@@ -173,6 +186,11 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                     " WHERE workflow_id = ? ORDER BY revision DESC LIMIT 1", (wid,)).fetchone()
                 projection_rows, live = reconcile_mod.board_projection(conn, wid, index_cache=board_cache, cost=read_cost)
                 live_gaps += live["gaps"]
+                bindings_now = _bindings(conn, wid)
+                progress_now = _progress(projection_rows, board_read_at=live["read_at"])
+                head_graph = conn.execute(
+                    "SELECT graph FROM workflow_revision WHERE workflow_id = ? ORDER BY revision DESC LIMIT 1",
+                    (wid,)).fetchone()
                 payloads.append({
                     "workflow_id": wid,
                     "key": row.get("key"),
@@ -184,10 +202,17 @@ def status(workflow_id: str | None = None, *, include_preflight: bool = False,
                     "policy": {k: store_mod.get_policy(conn, wid)[k]
                                for k in ("mode", "unattended", "source")},
                     "events": events_mod.counts(conn, workflow_id=wid),
-                    "bindings": _bindings(conn, wid),
+                    "bindings": bindings_now,
                     "projection": projection_rows,
                     "attention": _attention_counts(conn, wid),
-                    "progress": _progress(projection_rows, board_read_at=live["read_at"]),
+                    "progress": progress_now,
+                    # What a person should see, derived from the stored control state and this read; never
+                    # stored (lifecycle.py says which states are which).
+                    "lifecycle": lifecycle_mod.derive(
+                        row.get("status"), states=progress_now["states"],
+                        task_nodes=_task_nodes(head_graph["graph"] if head_graph else None),
+                        bound_nodes=[b["node_id"] for b in bindings_now],
+                        board_read=bool(live["read_at"]) or bool(projection_rows)),
                 })
             totals = events_mod.counts(conn)
             cursor = events_mod.latest(conn)

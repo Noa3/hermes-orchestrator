@@ -28,7 +28,7 @@ import sys
 import sqlite3
 import tempfile
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -185,6 +185,8 @@ class Board:
 
 
 BOARD = Board()
+#: Reads to slow down, by a substring of their path: seconds (set through `POST /__delay`).
+DELAYS: dict[str, float] = {}
 HOST_CALLS: list[dict[str, Any]] = []
 WORKER_HOMES = Path(tempfile.mkdtemp(prefix="hermes-orchestrator-workers-"))
 
@@ -328,6 +330,12 @@ class Handler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(length) or b"{}")
         if self.path == "/rpc":
             method, params = str(payload.get("method") or ""), payload.get("params") or {}
+            # A read the harness asked to slow down (`POST /__delay`): with the threaded server, an older read can
+            # then answer after a newer one — the reordering the pane must survive.
+            target = str(params.get("path") or "") if isinstance(params, dict) else ""
+            for needle, seconds in list(DELAYS.items()):
+                if needle and needle in target:
+                    time.sleep(seconds)
             handler = RPC_BY_NAME.get(method)
             if handler is not None:
                 return self._send(200, {"result": handler(params, session_id=None)})
@@ -345,6 +353,13 @@ class Handler(BaseHTTPRequestHandler):
             # open_attention answers (id, created): an open item for the same step and cause is returned, not repeated.
             item_id, created = db.with_write(raise_item)
             return self._send(200, {"ok": True, "id": item_id, "existed": not created})
+        if self.path == "/__delay":
+            needle = str(payload.get("match") or "")
+            if payload.get("ms"):
+                DELAYS[needle] = float(payload["ms"]) / 1000.0
+            else:
+                DELAYS.pop(needle, None)
+            return self._send(200, {"ok": True, "delays": DELAYS})
         if self.path == "/__board":
             moved = BOARD.move(str(payload.get("task_id")), str(payload.get("status")))
             return self._send(200 if moved else 404, {"ok": moved})
@@ -365,7 +380,8 @@ def main() -> int:
     for task in BOARD.tasks:
         if task.get("assignee"):
             seed_worker_sessions(str(task["assignee"]), [f"local-harness-{task['id']}-{n}" for n in (1, 2, 3)])
-    server = HTTPServer(("127.0.0.1", args.port), Handler)
+    # Threaded, so a slowed read does not hold the others up: answers can arrive out of order, as over a real socket.
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(json.dumps({"ready": True, "port": args.port, "data": os.environ["HERMES_ORCHESTRATOR_DATA"],
                       "seeded": Handler.seeded}), flush=True)
     try:

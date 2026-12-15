@@ -1000,7 +1000,7 @@ export const mutations = {
     send(RPC.importBoard, importBoardParams(input)),
 
   /** Name the agent for one node. Refused for a node already bound to a task (Hermes has no re-assign). */
-  assignAgent: (input: { workflowId: string; nodeId: string; assignee: string; reason?: string }) =>
+  assignAgent: (input: { workflowId: string; nodeId: string; assignee: string; reason?: string; expectedRevision?: number }) =>
     send(RPC.assignAgent, assignAgentParams(input)),
 
   projectCreate: (input: CreateProjectInput) => send(RPC.projectCreate, createProjectParams(input)),

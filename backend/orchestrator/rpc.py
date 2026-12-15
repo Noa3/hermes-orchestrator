@@ -83,15 +83,23 @@ def assign_agent_handler(params: dict[str, Any] | None = None, *, session_id: st
     the pane has no button yet either — the harness for that is finding A5 — so today this is reached by
     the page's own code path, a script, or the console.
 
-    No `confirmed` flag: naming an agent writes one row in our own database and touches no Kanban task,
-    so the choice *is* the confirmation. What a task actually gets is decided again by `create_tasks`.
+    The literal ``confirmed: true`` like every other write door (SECURITY.md, "What `confirmed` proves"), and
+    ``expected_revision``: the revision the person was looking at, so a choice is never applied to a plan that
+    moved since. What a task actually gets is decided again by `create_tasks`.
     """
     params = params or {}
+    if params.get("confirmed") is not True:
+        return {"ok": False, "error": "explicit confirmation required: choosing an agent needs the literal "
+                                      "confirmed: true the pane's button sends"}
+    expected = params.get("expected_revision")
+    if expected is not None and (type(expected) is not int or expected < 1):
+        return {"ok": False, "error": "expected_revision must be a positive integer (the revision you looked at)"}
     return actions_mod.assign_agent(
         origin=Origin.ui(rpc="assign_agent", actor="user",
                          confirmed=True, session_id=session_id),
         workflow_id=_str(params, "workflow_id"), node_id=_str(params, "node_id"),
-        assignee=_str(params, "assignee"), reason=_str(params, "reason") or None)
+        assignee=_str(params, "assignee"), reason=_str(params, "reason") or None,
+        expected_revision=expected)
 
 
 # --- the door that asks "is this plan valid?" ----------------------------------

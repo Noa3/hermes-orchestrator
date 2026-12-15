@@ -239,7 +239,12 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(52)} ${String(detail).slice(0, 160)}`)
 }
 
+// HARNESS_ONLY=<substring>: run only the checks whose name contains it (the setup checks before them still run
+// where a later check needs their state) — for proving one new check red before the fix, without the full tour.
+const ONLY = process.env.HARNESS_ONLY || ''
+
 async function attempt(name, body) {
+  if (ONLY && !name.includes(ONLY)) return
   try {
     const detail = await body()
     check(name, true, detail ?? '')
@@ -741,6 +746,44 @@ async function scenario(page, base, seeded) {
     const line = await page.js(`[...document.querySelectorAll('[data-diagnostics] div')].map((d) => d.textContent).find((x) => /-manual-/.test(x) && x.length < 200)`)
     await page.shot('settings-backup-de.png')
     return `answered with the copy; the card now says: ${line}`
+  })
+
+  await attempt("a late answer for the workflow the person left does not overwrite the one now shown", async () => {
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const other = await rpc('define_workflow', { key: 'race-other', title: 'Race other plan', confirmed: true,
+      graph: { nodes: [{ id: 'solo', type: 'task', title: 'Only step of the other plan' }, { id: 'fin', type: 'terminal', title: 'Fin' }],
+        edges: [{ source: 'solo', target: 'fin' }] } })
+    if (!other?.ok) throw new Error(`define: ${JSON.stringify(other).slice(0, 200)}`)
+    const otherId = other.workflow_id
+    const choose = (id) => page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify('__ID__')}.replace('__ID__', ${JSON.stringify(id)}));
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    const nodeTitles = `[...document.querySelectorAll('svg g[role="button"]')].map((g) => g.getAttribute('aria-label') || '').join(' | ')`
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(otherId)}]')`, 10000)
+    await choose(otherId)
+    await page.waitFor(`${nodeTitles}.includes('Only step of the other plan')`, 10000)
+    // The seeded plan's detail now answers 2.5 s late: switch to it, then straight back before it answers.
+    await fetch(`${base}/__delay`, { method: 'POST', body: JSON.stringify({ match: `/workflows/${seeded.workflow_id}`, ms: 2500 }) })
+    try {
+      await choose(seeded.workflow_id)
+      await new Promise((r) => setTimeout(r, 300))
+      await choose(otherId)
+      await page.waitFor(`${nodeTitles}.includes('Only step of the other plan')`, 10000)
+      await new Promise((r) => setTimeout(r, 3500)) // the late answer has arrived by now
+      const shown = await page.js(nodeTitles)
+      if (!shown.includes('Only step of the other plan') || shown.includes('Plan the')) throw new Error(`after the late answer the canvas shows: ${shown}`)
+      const selected = await page.js(`document.querySelector('select[aria-label="Workflow"]').value`)
+      if (selected !== otherId) throw new Error(`selection moved to ${selected}`)
+      await page.shot('late-answer-dropped-de.png')
+    } finally {
+      await fetch(`${base}/__delay`, { method: 'POST', body: JSON.stringify({ match: `/workflows/${seeded.workflow_id}` }) })
+    }
+    await choose(seeded.workflow_id)
+    await page.waitFor(`${nodeTitles}.includes('Plan the')`, 10000)
+    return `A (seeded) answered 2.5 s late after the person had gone back to B: B's plan stayed on the canvas`
   })
 
   await attempt('the plan flows top to bottom by default; "Richtung" turns it left to right, and that is kept', async () => {

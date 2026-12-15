@@ -19,6 +19,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 
 from _support import actions, db, events, kanban_view, model, store  # noqa: F401  (actions first)
 from _support import FakeBoard
@@ -160,8 +161,16 @@ class CrashAfterTheHostCreated(CrashRecovery):
             self.workflow_id, origin=actions.Origin.ui(rpc="create_tasks", confirmed=True),
             node_ids=["n1"], assignees={"n1": assignee}, op_id=op_id)
 
-    def _die_after_the_host_created(self, *, stale: bool) -> None:
-        claimed_at = "2026-01-01T00:00:00+00:00" if stale else model.utc_now()
+    def _die_after_the_host_created(self, *, stale: bool, just_now: bool = False) -> None:
+        # Not stale: the process died a few minutes ago — past the node's reservation lease (another op key may
+        # create again), inside the stale window (the same op key is still in flight). Just now: inside the lease.
+        if stale:
+            claimed_at = "2026-01-01T00:00:00+00:00"
+        elif just_now:
+            claimed_at = model.utc_now()
+        else:
+            claimed_at = (datetime.now(timezone.utc) - timedelta(seconds=actions.RESERVATION_LEASE_S + 180)
+                          ).replace(microsecond=0).isoformat()
 
         def run(conn):
             conn.execute("DELETE FROM node_task_binding WHERE workflow_id = ? AND node_id = 'n1'",
@@ -226,6 +235,19 @@ class CrashAfterTheHostCreated(CrashRecovery):
         open_claims = self.conn.execute("SELECT COUNT(*) AS n FROM idempotency_key WHERE state = 'started'"
                                         ).fetchone()["n"]
         self.assertEqual(open_claims, 0, "the dead attempt's claim was left open")
+
+    def test_right_after_a_crash_another_key_waits_for_the_lease_and_sends_nothing(self):
+        # A live attempt and one that died a moment ago look the same; the node is held either way.
+        self._create_as(assignee="coder", op_id="op-a")
+        self._die_after_the_host_created(stale=False, just_now=True)
+        calls = len(self.board.tool_args("kanban_create"))
+
+        again = self._create_as(assignee="coder", op_id="op-b")
+
+        self.assertEqual(len(self.board.tool_args("kanban_create")), calls, "nothing reaches the host")
+        self.assertEqual([s.get("kind") for s in again.get("skipped", [])], ["node_in_flight"], again)
+        self.assertIn(f"{actions.RESERVATION_LEASE_S} s", again["skipped"][0]["reason"])
+        self.assertEqual(len(self.board.cards), 1)
 
     def test_a_first_create_raises_no_false_alarm(self):
         out = self._create_as(assignee="coder")

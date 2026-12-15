@@ -5,6 +5,46 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **Every language Hermes Desktop ships.** The pane now speaks Chinese (simplified and traditional), Japanese,
+  Arabic, Russian, French and Spanish besides English and German — the nine languages Hermes Desktop bundles,
+  following the language chosen in Hermes' own settings. The register is one module per language
+  (`desktop/src/locales/<code>.ts`, 724 keys each) instead of one 1 600-line file; a test pins the list to the
+  host's own, and every language is checked for missing keys, placeholders and code spans (commands and tool
+  names stay as they are). Asked for by Noa3.
+* **The workflow lifecycle is derived, not guessed** (`backend/orchestrator/lifecycle.py`). The stored `status`
+  stays a control state (draft, validated, running, paused, blocked, completed, abandoned — a decision); a read
+  adds what the board says: `reviewing` (every step has a card and every card is done — the result awaits
+  acceptance; an agent's *done* is not a check, so nothing completes on its own), `blocked`, `failed`, `waiting`,
+  `running`. `GET /status` carries it per workflow as `lifecycle` with the reason in words. 10 tests.
+
+### Fixed
+
+* **Parallel creates of one step made several cards.** Hermes' `idempotency_key` is not an atomic guard —
+  `kanban_db.create_task` looks the key up before its write transaction ("a concurrent-create race may insert
+  twice"). Four processes creating the same node at once with different op keys made four cards (shown red by
+  a new multi-process test). The create of a node is now reserved inside the claim's `BEGIN IMMEDIATE`
+  transaction: a second create — another click, Alpha's tool call, a resent request, any op key — is refused
+  while the first is in flight (`node_in_flight`, nothing sent) and finds the binding once it settled (`bound`).
+  A crashed attempt holds the node for at most two minutes (`RESERVATION_LEASE_S`), then the crash path takes
+  over as before. `tests/test_concurrency.py` (real processes, a shared board modelling the host's
+  check-then-insert), and the crash tests gained the case *right after a crash, another key waits*.
+* **An agent choice could land on a revision nobody checked.** `assign_agent` checked the node on one read and
+  wrote the row in another transaction with a head it re-read. Now the write re-reads the head and the binding
+  inside its own transaction and refuses on any change, and the pane sends the revision the person looked at
+  (`expected_revision`) — a choice made for revision 1 is refused once the plan is at revision 2. 3 tests.
+* **`assign_agent` was the one write door without the literal confirmation.** It now demands `confirmed: true`
+  like every other RPC write; SECURITY.md says what that flag proves and what it does not.
+* **A late answer could overwrite the workflow you switched to.** `useResource` only checked that the
+  component still existed, and the event log's poll merged a page for the workflow you had left into the new
+  one. Every read now takes a ticket and only the newest may write (`desktop/src/hooks/latest.ts`, 6 tests with
+  answers settling out of order); a change of selection drops the old data instead of showing it as the new
+  one's. Harness: the seeded plan's detail answers 2.5 s late after the person went back to the other plan —
+  the canvas keeps the other plan (red with the old hook, green now).
+
 ## 0.5.20 — choose, then straight to the first project; the plan top to bottom
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway; after
