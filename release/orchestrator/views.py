@@ -258,6 +258,33 @@ def preflight_report(*, persist: bool = False, ctx: Any = None, served_by: str =
 
 # --- one workflow -------------------------------------------------------------
 
+def workflow_runs(workflow_id: str) -> dict[str, Any]:
+    """Every attempt the board recorded for this plan's bound cards, mapped to their nodes and ordered by when
+    they began — the replay's source for what happened on the board (REQUIREMENTS 39.2). Times readable and raw
+    (the board's unit is epoch seconds). A read: one query on our database, one read-only query on the board."""
+    with db_mod.db() as conn:
+        row = store_mod.get_workflow(conn, workflow_id)
+        if row is None:
+            return {"ok": False, "error": f"unknown workflow {workflow_id!r}", "not_found": workflow_id}
+        binding_rows = _bindings(conn, workflow_id)
+    by_task = {str(b["kanban_task_id"]): str(b["node_id"]) for b in binding_rows if b.get("kanban_task_id")}
+    attempts, gaps = kanban_view.card_runs(row.get("board"), list(by_task))
+    runs: list[dict[str, Any]] = []
+    for task_id, rows in attempts.items():
+        for attempt in rows:
+            started = model.host_timestamp(attempt["started_at"])
+            ended = model.host_timestamp(attempt["ended_at"])
+            runs.append({"node_id": by_task[task_id], "kanban_task_id": task_id, "attempt": attempt["attempt"],
+                         "status": attempt["status"], "outcome": attempt["outcome"], "profile": attempt["profile"],
+                         "started_at": started.isoformat(timespec="seconds") if started else None,
+                         "started_at_raw": attempt["started_at"],
+                         "ended_at": ended.isoformat(timespec="seconds") if ended else None,
+                         "ended_at_raw": attempt["ended_at"], "_order": (attempt["started_at"] or 0, attempt["run_id"])})
+    runs.sort(key=lambda r: r.pop("_order"))
+    return {"ok": True, "workflow_id": workflow_id, "board": row.get("board"), "runs": runs, "gaps": gaps,
+            "basis": "the board's task_runs: one row per attempt, written by Hermes itself; no content is read"}
+
+
 def workflow_detail(workflow_id: str) -> dict[str, Any]:
     try:
         with db_mod.db() as conn:

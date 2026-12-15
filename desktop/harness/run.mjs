@@ -808,7 +808,7 @@ async function scenario(page, base, seeded) {
     return 'revision 2 with its reason, the changed title, and its impact on the finished card; revision 1 marked as the first'
   })
 
-  await attempt('replay: the scrubber walks the node states the hooks recorded, and nothing runs again', async () => {
+  await attempt('replay: the scrubber walks what the hooks AND the board recorded, and nothing runs again', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
     await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
@@ -824,7 +824,10 @@ async function scenario(page, base, seeded) {
     if (!m || m[1] !== m[2]) throw new Error(`not at the last step: ${last}`)
     const planEnd = await page.js(nodeLabel('Plan the release notes'))
     const featuresEnd = await page.js(nodeLabel('Write the feature section'))
-    if (!/done/.test(planEnd) || !/running/.test(featuresEnd)) throw new Error(`last step: ${planEnd} | ${featuresEnd}`)
+    // "features" was finished on the board with no hook firing (an earlier check, like the dispatcher in another
+    // profile): our log alone ends at "running"; the board's record of the attempt makes the last step "done".
+    if (!/done/.test(planEnd) || !/done/.test(featuresEnd)) throw new Error(`last step: ${planEnd} | ${featuresEnd}`)
+    if (!/board\.attempt\.ended → features: done/.test(last)) throw new Error(`the last step is not the board's: ${last}`)
     await page.shot('canvas-replay-de.png')
     // Back to the first step: the feature node had no state yet.
     await page.js(`(() => { const r = document.querySelector('input[type=range][aria-label="Position im Verlauf des Plans"]');
@@ -836,7 +839,7 @@ async function scenario(page, base, seeded) {
     const after = (await (await fetch(`${base}/api/plugins/hermes-orchestrator/status`)).json()).event_cursor
     if (typeof before !== 'number' || after !== before) throw new Error(`the replay wrote events: cursor ${before} -> ${after}`)
     await page.click(byText('button', 'Live-Ansicht'))
-    return `${m[2]} steps from the hooks' events; last: plan done, features running; step 1: features without a state; `
+    return `${m[2]} steps from the hooks' events and the board's attempts; last: "${last.replace(/^Schritt \d+ von \d+ · /, '')}" (only the board saw it); step 1: features without a state; `
       + `event cursor ${before} -> ${after} (a replay writes nothing)`
   })
 

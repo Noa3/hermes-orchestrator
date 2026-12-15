@@ -88,7 +88,7 @@ import { decide, deliver, inQuietHours, markKey, nextDelaySeconds } from './noti
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
 import { SIDE_BOUNDS, clampSides, matchesProject, readSides, sameSetting, toggleAgent, type SettingValue, type StudioSides } from './studio'
 import { exportFileName, readExport, type ExportPreview } from './transfer'
-import { replayFrames, replayStates, type ReplayEvent } from './replay'
+import { replayFrames, replayStates, withBoardRuns, type ReplayEvent } from './replay'
 import { firstSteps, type FirstStep } from './onboarding'
 import { boardTimes, formatDuration, planRows as listRows, stateCounts, type StepTimes } from './listview'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
@@ -2403,6 +2403,13 @@ function PlanList({ rows, times, selectedId, onSelectNode, fill }: {
   )
 }
 
+/** A recorded time in the desktop's local clock (HH:MM:SS), like every other time in the pane; the raw value
+ *  when it cannot be read. */
+function localTime(ts: string): string {
+  const at = new Date(ts)
+  return Number.isNaN(at.getTime()) ? ts : at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+}
+
 /** The whole event log of one plan, paged by cursor (at most `REPLAY_MAX` events): what a replay folds. */
 const REPLAY_MAX = 5000
 async function readPlanLog(api: Api, workflowId: string): Promise<ReplayEvent[]> {
@@ -2510,7 +2517,7 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   const [view, setView] = useState<'graph' | 'list'>('graph')
   // Replay: the node states as the event log saw them, stepped through with a scrubber. A read, never a re-run.
   const [replaying, setReplaying] = useState(false)
-  const [replayLog, setReplayLog] = useState<{ events: ReplayEvent[]; error: string | null } | null>(null)
+  const [replayLog, setReplayLog] = useState<{ events: ReplayEvent[]; error: string | null; boardGap: string | null } | null>(null)
   const [step, setStep] = useState(0)
   const [playing, setPlaying] = useState(false)
   const cardToNode = useMemo(() => Object.fromEntries((detail.data?.bindings ?? []).map((b) => [b.kanban_task_id, b.node_id])),
@@ -2522,9 +2529,19 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
     if (!replaying || workflowId === null) return undefined
     let alive = true
     setReplayLog(null)
-    readPlanLog(api, workflowId)
-      .then((events) => { if (alive) { setReplayLog({ events, error: null }); setStep(Number.MAX_SAFE_INTEGER) } })
-      .catch((error: unknown) => { if (alive) setReplayLog({ events: [], error: error instanceof Error ? error.message : String(error) }) })
+    // Our log and the board's attempts: in real use the dispatcher moves cards where our hooks never see them,
+    // so the board's record is most of the history. A board that cannot be read leaves the log alone, and says so.
+    Promise.all([
+      readPlanLog(api, workflowId),
+      api.runs(workflowId).then((r) => ({ runs: r.runs, gap: r.gaps[0] ?? null }),
+        (error: unknown) => ({ runs: [], gap: error instanceof Error ? error.message : String(error) })),
+    ])
+      .then(([events, board]) => {
+        if (!alive) return
+        setReplayLog({ events: withBoardRuns(events, board.runs), error: null, boardGap: board.gap })
+        setStep(Number.MAX_SAFE_INTEGER)
+      })
+      .catch((error: unknown) => { if (alive) setReplayLog({ events: [], error: error instanceof Error ? error.message : String(error), boardGap: null }) })
     return () => { alive = false }
   }, [replaying, workflowId, api])
   const at = frames.length === 0 ? -1 : Math.min(step, frames.length - 1)
@@ -2615,10 +2632,13 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
                       onChange={(e) => { setPlaying(false); setStep(Number(e.target.value)) }} />
                   </div>
                   <div data-replay-step style={{ ...S.mono, fontSize: 12, marginTop: '0.3rem' }}>
-                    {t('replay.step', { n: at + 1, of: frames.length, time: frames[at]!.ts.slice(11, 19),
+                    {t('replay.step', { n: at + 1, of: frames.length, time: localTime(frames[at]!.ts),
                       type: frames[at]!.type, node: frames[at]!.node, state: frames[at]!.state })}
                   </div>
                   <div style={{ color: C.textMuted, fontSize: 12, marginTop: '0.15rem' }}>{t('replay.note')}</div>
+                  {replayLog.boardGap && (
+                    <div style={{ color: C.yellow, fontSize: 12, marginTop: '0.15rem' }}>{t('replay.boardGap', { gap: replayLog.boardGap })}</div>
+                  )}
                 </>
               )}
         </div>

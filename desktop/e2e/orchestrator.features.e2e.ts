@@ -62,9 +62,9 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     await shot(page(), 'tour-01-revisions')
   })
 
-  await test.step('replay: nothing recorded at node level yet, and it says so', async () => {
+  await test.step('replay: no card exists yet, so neither the log nor the board has a step, and it says so', async () => {
     await page().getByRole('button', { name: 'Replay', exact: true }).click()
-    await expect(visible('The event log has not seen a node change for this plan yet.')).toBeVisible()
+    await expect(visible(/Nothing recorded a step of this plan changing yet/)).toBeVisible()
     await page().getByRole('button', { name: 'Live view', exact: true }).click()
   })
 

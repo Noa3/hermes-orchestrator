@@ -86,6 +86,17 @@ class Board:
         wanted = {str(t) for t in task_ids}
         return {t["id"]: self._run_now(t) for t in self.tasks if t["id"] in wanted and t.get("_run")}, []
 
+    def card_runs(self, board, task_ids):
+        """``kanban_view.card_runs``' shape: every attempt of each card, oldest first (kept in ``_runs`` by move)."""
+        wanted = {str(t) for t in task_ids}
+        out = {}
+        for t in self.tasks:
+            if t["id"] in wanted and t.get("_runs"):
+                out[t["id"]] = [{"run_id": r["run_id"], "attempt": r["attempt"], "status": r["status"],
+                                 "profile": r["profile"], "started_at": r["started_at"], "ended_at": r["ended_at"],
+                                 "outcome": r["outcome"]} for r in t["_runs"]]
+        return out, []
+
     def parents_by_child(self, task_ids, *, board=None):
         return {"parents": {k: v for k, v in self.links.items() if k in {str(t) for t in task_ids}}, "gaps": []}
 
@@ -147,16 +158,19 @@ class Board:
                 if status == "running":
                     attempt = (run["attempt"] + 1) if run else 1
                     # Hermes sets tasks.started_at at the first claim and keeps it (kanban_db.py COALESCE).
-                    t["started_at"] = t.get("started_at") or now - 95
+                    t["started_at"] = t.get("started_at") or now
                     t["_run"] = {"run_id": attempt, "attempt": attempt, "status": "running",
-                                 "profile": t.get("assignee"), "started_at": now - 95, "last_heartbeat_at": now - 12,
+                                 "profile": t.get("assignee"), "started_at": now, "last_heartbeat_at": now,
                                  "ended_at": None, "outcome": None,
                                  "session_id": f"local-harness-{task_id}-{attempt}"}
+                    t.setdefault("_runs", []).append(t["_run"])
                 elif run and run["status"] == "running":
                     outcome = {"done": "completed", "blocked": "blocked"}.get(status, "reclaimed")
-                    t["_run"] = dict(run, status=status, ended_at=now - 30, outcome=outcome)
+                    # Never before it began: the replay orders by these times (a run starts after its card).
+                    t["_run"] = dict(run, status=status, ended_at=now, outcome=outcome)
+                    t["_runs"][-1] = t["_run"]
                 if status == "done":
-                    t["completed_at"] = now - 30
+                    t["completed_at"] = now
                 t["status"] = status
                 return True
         return False
@@ -191,7 +205,8 @@ def seed_worker_sessions(profile: str, session_ids: list[str]) -> None:
 
 def install_fakes() -> None:
     for name in ("task_list", "tasks_snapshot", "parents_by_child", "list_boards", "current_board",
-                 "assignee_probe", "availability", "status_counts", "comment_present", "_current_runs"):
+                 "assignee_probe", "availability", "status_counts", "comment_present", "_current_runs",
+                 "card_runs"):
         setattr(kanban_view, name, getattr(BOARD, name))
     # Worker profiles live in a scratch root; the trail reads their state.db for real (seed_worker_sessions).
     worker_trail._profile_home = lambda profile: WORKER_HOMES / str(profile)

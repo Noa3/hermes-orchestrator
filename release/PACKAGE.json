@@ -25,7 +25,7 @@
     },
     {
       "path": "orchestrator/api.py",
-      "sha256": "17224ce87722fffc3091ac3f3ef9d77bc049bf6c72a8f64762c87d4d1cef95a1"
+      "sha256": "9c331c895ef7c53ab47b98836e332da2998cbf6766fad4e19e15dba07eedafb5"
     },
     {
       "path": "orchestrator/db.py",
@@ -53,7 +53,7 @@
     },
     {
       "path": "orchestrator/kanban_view.py",
-      "sha256": "0a65b0c28a1f4ab8f4ba52881fa23f5180ce12c8fe1d72f0888fd843eab77c93"
+      "sha256": "701d89398b4efe26db1d77a8f3a28b9100941367cd2edda0b6b27455bac3b648"
     },
     {
       "path": "orchestrator/migrations.py",
@@ -125,7 +125,7 @@
     },
     {
       "path": "orchestrator/views.py",
-      "sha256": "9221e5d76868e937df6fce3de14e462cdf9b687627b258b8da1ead85d8c43df3"
+      "sha256": "de09f630353b6c6002b216fbbe6dcace57aa5bca916b0bf736e64cbb5624b0f8"
     },
     {
       "path": "orchestrator/worker_trail.py",
@@ -145,7 +145,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "4a53e6a6ae675faa3cecbe067a3d0f1a8cddb7115007a6d32090b4d74f7065e2"
+      "sha256": "58e85795fec9d1ea73448687e37b45af77d2c7099522000501bf3d20593603c8"
     }
   ]
 }

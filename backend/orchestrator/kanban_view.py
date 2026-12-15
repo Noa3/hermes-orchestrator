@@ -231,6 +231,49 @@ def _current_runs(board: str | None, task_ids: list[str]) -> tuple[dict[str, dic
     return runs, []
 
 
+#: The run columns the replay reads: when an attempt began and ended, and how. No pid, summary, error or metadata.
+ATTEMPT_COLUMNS: tuple[str, ...] = ("id", "task_id", "profile", "status", "started_at", "ended_at", "outcome")
+#: Attempts kept per card for the replay (the newest); a card that crashed a hundred times still reads quickly.
+ATTEMPTS_PER_CARD = 20
+
+
+def card_runs(board: str | None, task_ids: list[str]) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
+    """``{task_id: [attempt, ...]}`` — every run the board recorded for these cards, oldest first, numbered as
+    attempts (1, 2, …): when it began, when it ended, and how (``outcome``). This is what a replay needs, because
+    our own hooks never see a card the dispatcher moves in another profile; the board records every attempt.
+    Read-only, and only the columns in ``ATTEMPT_COLUMNS``. A card never claimed has no entry; a board without
+    ``task_runs`` says so in the gaps."""
+    if not task_ids:
+        return {}, []
+    try:
+        conn = open_board_ro(board)
+    except BoardUnavailable as exc:
+        return {}, [f"attempts not read: {exc}"]
+    try:
+        cols = _readable_columns(conn, "task_runs", ATTEMPT_COLUMNS)
+        if not {"id", "task_id", "status", "started_at"} <= set(cols):
+            return {}, ["this board records no runs (task_runs missing): there is nothing to replay from the board"]
+        marks = ", ".join("?" * len(task_ids))
+        rows = conn.execute(f"SELECT {', '.join(cols)} FROM task_runs WHERE task_id IN ({marks}) ORDER BY id",
+                            task_ids).fetchall()
+    except sqlite3.Error as exc:
+        return {}, [f"attempts not read: {type(exc).__name__}: {exc}"]
+    finally:
+        conn.close()
+    out: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        keys = set(row.keys())
+        attempts = out.setdefault(row["task_id"], [])
+        attempts.append({
+            "run_id": row["id"], "attempt": len(attempts) + 1, "status": row["status"],
+            "profile": row["profile"] if "profile" in keys else None,
+            "started_at": row["started_at"],
+            "ended_at": row["ended_at"] if "ended_at" in keys else None,
+            "outcome": row["outcome"] if "outcome" in keys else None,
+        })
+    return {task: attempts[-ATTEMPTS_PER_CARD:] for task, attempts in out.items()}, []
+
+
 def _receipt_session(payload: Any) -> str | None:
     """The worker session id from an ``owner_admitted`` receipt, and nothing else from it."""
     try:

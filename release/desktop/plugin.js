@@ -823,6 +823,7 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "replay.boardGap": "The board’s attempts could not be read ({gap}); this shows this plugin’s log only.",
   "view.col.started": "Started",
   "view.col.duration": "Took",
   "view.stillRunning": "still running",
@@ -898,14 +899,14 @@ var en = {
   "replay.hint": "Step through the node states as the event log recorded them — nothing is run again",
   "replay.loading": "Reading this plan’s event log …",
   "replay.failed": "The event log could not be read: {error}",
-  "replay.empty": "The event log has not seen a node change for this plan yet.",
+  "replay.empty": "Nothing recorded a step of this plan changing yet — neither this plugin’s log nor the board.",
   "replay.back": "One step back",
   "replay.forward": "One step forward",
   "replay.play": "Play",
   "replay.pause": "Pause",
   "replay.scrubber": "Position in the plan’s history",
   "replay.step": "step {n} of {of} · {time} · {type} → {node}: {state}",
-  "replay.note": "A look back at what this plugin’s log recorded; nothing is executed again. What it never saw (a gateway that was not running) is not filled in.",
+  "replay.note": "A look back at what was recorded — this plugin’s log and every attempt the board kept (board.attempt.*); nothing is executed again, and nothing unrecorded is filled in.",
   "revisions.button": "rev {n} ▾",
   "revisions.hint": "The plan’s revisions: why each was stored, what changed, which existing cards it touches",
   "revisions.title": "Revisions of this plan ({total})",
@@ -1562,6 +1563,7 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "replay.boardGap": "Die Versuche auf dem Board ließen sich nicht lesen ({gap}); gezeigt wird nur das Protokoll dieses Plugins.",
   "view.col.started": "Begonnen",
   "view.col.duration": "Dauer",
   "view.stillRunning": "läuft noch",
@@ -1637,14 +1639,14 @@ var de = {
   "replay.hint": "Die Knotenzustände durchgehen, wie das Ereignisprotokoll sie aufgezeichnet hat — nichts wird erneut ausgeführt",
   "replay.loading": "Das Ereignisprotokoll dieses Plans wird gelesen …",
   "replay.failed": "Das Ereignisprotokoll ließ sich nicht lesen: {error}",
-  "replay.empty": "Das Protokoll hat für diesen Plan noch keinen Knotenwechsel gesehen.",
+  "replay.empty": "Für diesen Plan ist noch kein Wechsel eines Schritts aufgezeichnet — weder im Protokoll dieses Plugins noch auf dem Board.",
   "replay.back": "Einen Schritt zurück",
   "replay.forward": "Einen Schritt vor",
   "replay.play": "Abspielen",
   "replay.pause": "Anhalten",
   "replay.scrubber": "Position im Verlauf des Plans",
   "replay.step": "Schritt {n} von {of} · {time} · {type} → {node}: {state}",
-  "replay.note": "Ein Rückblick auf das, was das Protokoll dieses Plugins aufgezeichnet hat; nichts wird erneut ausgeführt. Was es nie gesehen hat (ein Gateway, das nicht lief), wird nicht ergänzt.",
+  "replay.note": "Ein Rückblick auf das Aufgezeichnete — das Protokoll dieses Plugins und jeden Versuch, den das Board festgehalten hat (board.attempt.*); nichts wird erneut ausgeführt, und nichts Unaufgezeichnetes ergänzt.",
   "revisions.button": "Rev. {n} ▾",
   "revisions.hint": "Die Revisionen des Plans: warum jede gespeichert wurde, was sich geändert hat, welche bestehenden Karten sie betrifft",
   "revisions.title": "Revisionen dieses Plans ({total})",
@@ -2832,7 +2834,14 @@ function stateFor(event, current) {
       return "failed";
     case "kanban.task.claimed":
     case "kanban.worker.spawned":
+    case "board.attempt.began":
       return "running";
+    case "board.attempt.ended": {
+      const outcome = event.payload?.outcome;
+      if (outcome === "completed") return "done";
+      if (outcome === "blocked") return "blocked";
+      return current === "done" ? null : "waiting";
+    }
     case "kanban.task.blocked":
       return "blocked";
     case "kanban.task.completed":
@@ -2875,6 +2884,64 @@ function replayFrames(events, cardToNode) {
     frames.push({ ...event, node, state: next });
   }
   return frames;
+}
+function withBoardRuns(events, runs) {
+  const board = [];
+  for (const run of runs) {
+    if (run.started_at) {
+      board.push({
+        id: 0,
+        ts: run.started_at,
+        type: "board.attempt.began",
+        node_id: run.node_id,
+        kanban_task_id: run.kanban_task_id,
+        payload: { attempt: run.attempt }
+      });
+    }
+    if (run.ended_at) {
+      board.push({
+        id: 0,
+        ts: run.ended_at,
+        type: "board.attempt.ended",
+        node_id: run.node_id,
+        kanban_task_id: run.kanban_task_id,
+        payload: { attempt: run.attempt, outcome: run.outcome }
+      });
+    }
+  }
+  const time = (e) => {
+    const t = Date.parse(e.ts);
+    return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY;
+  };
+  const kind = (e) => {
+    switch (e.type) {
+      case "kanban.task.claimed":
+      case "kanban.worker.spawned":
+      case "board.attempt.began":
+        return "began";
+      case "kanban.task.completed":
+        return "completed";
+      case "kanban.task.blocked":
+        return "blocked";
+      case "kanban.worker.exited":
+      case "kanban.worker.stale_claim":
+        return "ended";
+      case "board.attempt.ended": {
+        const outcome = e.payload?.outcome;
+        return outcome === "completed" || outcome === "blocked" ? String(outcome) : "ended";
+      }
+      default:
+        return null;
+    }
+  };
+  const seen = events.filter((e) => e.kanban_task_id && kind(e));
+  const known = (b) => seen.some((e) => e.kanban_task_id === b.kanban_task_id && kind(e) === kind(b) && Math.abs(time(e) - time(b)) <= 2e3);
+  const all = [
+    ...[...events].sort((a, b) => a.id - b.id).map((e, i) => ({ e, rank: 0, i })),
+    ...board.filter((b) => !known(b)).map((e, i) => ({ e, rank: 1, i }))
+  ];
+  all.sort((a, b) => time(a.e) - time(b.e) || a.rank - b.rank || a.i - b.i);
+  return all.map(({ e }, i) => ({ ...e, id: i + 1 }));
 }
 
 // src/onboarding.ts
@@ -3218,6 +3285,7 @@ function makeApi(ctx) {
     diagnostics: () => call(ctx, "/diagnostics"),
     revisions: (workflowId) => call(ctx, `/workflows/${encodeURIComponent(workflowId)}/revisions`),
     templates: () => call(ctx, "/templates"),
+    runs: (workflowId) => call(ctx, `/workflows/${encodeURIComponent(workflowId)}/runs`),
     projectExport: (projectId) => call(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call(ctx, "/worker-trail", { task_ids: input.taskIds.join(","), board: input.board ?? void 0 }),
     mutate: mutations
@@ -5095,6 +5163,10 @@ function PlanList({ rows, times, selectedId, onSelectNode, fill }) {
     ] })
   ] });
 }
+function localTime(ts) {
+  const at = new Date(ts);
+  return Number.isNaN(at.getTime()) ? ts : at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
 var REPLAY_MAX = 5e3;
 async function readPlanLog(api, workflowId) {
   const out = [];
@@ -5195,13 +5267,18 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
     if (!replaying || workflowId === null) return void 0;
     let alive = true;
     setReplayLog(null);
-    readPlanLog(api, workflowId).then((events) => {
-      if (alive) {
-        setReplayLog({ events, error: null });
-        setStep(Number.MAX_SAFE_INTEGER);
-      }
+    Promise.all([
+      readPlanLog(api, workflowId),
+      api.runs(workflowId).then(
+        (r) => ({ runs: r.runs, gap: r.gaps[0] ?? null }),
+        (error) => ({ runs: [], gap: error instanceof Error ? error.message : String(error) })
+      )
+    ]).then(([events, board2]) => {
+      if (!alive) return;
+      setReplayLog({ events: withBoardRuns(events, board2.runs), error: null, boardGap: board2.gap });
+      setStep(Number.MAX_SAFE_INTEGER);
     }).catch((error) => {
-      if (alive) setReplayLog({ events: [], error: error instanceof Error ? error.message : String(error) });
+      if (alive) setReplayLog({ events: [], error: error instanceof Error ? error.message : String(error), boardGap: null });
     });
     return () => {
       alive = false;
@@ -5410,12 +5487,13 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
           /* @__PURE__ */ jsx2("div", { "data-replay-step": true, style: { ...S.mono, fontSize: 12, marginTop: "0.3rem" }, children: t("replay.step", {
             n: at + 1,
             of: frames.length,
-            time: frames[at].ts.slice(11, 19),
+            time: localTime(frames[at].ts),
             type: frames[at].type,
             node: frames[at].node,
             state: frames[at].state
           }) }),
-          /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.15rem" }, children: t("replay.note") })
+          /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.15rem" }, children: t("replay.note") }),
+          replayLog.boardGap && /* @__PURE__ */ jsx2("div", { style: { color: C.yellow, fontSize: 12, marginTop: "0.15rem" }, children: t("replay.boardGap", { gap: replayLog.boardGap }) })
         ] }) }),
         showRevisions && workflowId !== null && /* @__PURE__ */ jsx2(RevisionsPanel, { api, workflowId, head: headRevision, onClose: () => setShowRevisions(false) }),
         /* @__PURE__ */ jsx2("div", { style: fillMode ? { ...S.cardBody, padding: "1rem", flex: "1 1 auto", minHeight: 240, display: "flex", flexDirection: "column" } : { ...S.cardBody, overflowX: "auto", padding: "1rem" }, children: view === "list" && hasGraph ? /* @__PURE__ */ jsx2(PlanList, { rows: planRows2(

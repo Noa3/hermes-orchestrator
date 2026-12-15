@@ -19,7 +19,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from _support import kanban_view
+from _support import api, db, kanban_view, store
 
 def _host_schema() -> str | None:
     """``hermes_cli.kanban_db.SCHEMA_SQL`` read as a literal from the Hermes checkout this machine runs (the
@@ -113,6 +113,56 @@ class CurrentRun(unittest.TestCase):
         text = json.dumps(self.snapshot())
         for secret in ("state.db", "4242", "secret summary", "boom", "done it", "oom", "rq_1", "\"birth\"", "\"pid\""):
             self.assertNotIn(secret, text)
+
+    # --- every attempt, for the replay (REQUIREMENTS 39.2): what the board recorded, not our hooks -------------
+    def test_every_attempt_of_a_card_in_order_with_no_content(self) -> None:
+        runs, gaps = kanban_view.card_runs(None, ["t_run", "t_retry", "t_done", "t_new"])
+        self.assertEqual(gaps, [])
+        self.assertEqual([(r["attempt"], r["status"], r["outcome"]) for r in runs["t_run"]],
+                         [(1, "crashed", "crashed"), (2, "running", None)])
+        self.assertEqual(runs["t_run"][0]["started_at"], 1_800_000_000 - 900)
+        self.assertEqual(runs["t_run"][0]["ended_at"], 1_800_000_000 - 790)
+        self.assertEqual([r["outcome"] for r in runs["t_done"]], ["completed"])
+        self.assertNotIn("t_new", runs, "a card never claimed has no attempt")
+        text = json.dumps(runs)
+        for secret in ("secret summary", "boom", "done it", "oom", "4242", "\"worker_pid\"", "metadata", "local-"):
+            self.assertNotIn(secret, text)
+
+    def test_a_board_without_runs_says_so_instead_of_inventing_attempts(self) -> None:
+        conn = sqlite3.connect(self.path)
+        conn.executescript("DROP TABLE task_runs;")
+        conn.commit()
+        conn.close()
+        runs, gaps = kanban_view.card_runs(None, ["t_run"])
+        self.assertEqual(runs, {})
+        self.assertTrue(gaps and "task_runs" in gaps[0], gaps)
+
+    def test_the_route_maps_attempts_to_the_plan_nodes(self) -> None:
+        data = TemporaryDirectory()
+        self.addCleanup(data.cleanup)
+        with mock.patch.dict("os.environ", {"HERMES_ORCHESTRATOR_DATA": data.name}):
+            conn = db.connect(create=True)
+            try:
+                wf = store.ensure_workflow(conn, key="wf-runs", title="Runs", board="default")
+                conn.commit()
+            finally:
+                conn.close()
+            def bind(c):
+                for node, task in (("write", "t_run"), ("check", "t_done"), ("later", "t_new")):
+                    c.execute("INSERT INTO node_task_binding (workflow_id, node_id, kanban_task_id, board, op_id, bound_at)"
+                              " VALUES (?, ?, ?, 'default', 'v', 'now')", (wf["id"], node, task))
+            db.with_write(bind)
+            route, path, query = api.resolve_get(f"/workflows/{wf['id']}/runs")
+            status, body = route["handler"](query, path)
+            self.assertEqual(status, 200, body)
+            seen = [(r["node_id"], r["attempt"], r["outcome"]) for r in body["runs"]]
+            self.assertEqual(seen, [("write", 1, "crashed"), ("check", 1, "completed"), ("write", 2, None)],
+                             "every attempt, ordered by when it started")
+            first = body["runs"][0]
+            self.assertTrue(first["started_at"].startswith("2027-01-15T"), first["started_at"])
+            self.assertEqual(first["started_at_raw"], 1_800_000_000 - 900)
+            route, path, query = api.resolve_get("/workflows/wf_nope/runs")
+            self.assertEqual(route["handler"](query, path)[0], 404)
 
     def test_a_board_without_runs_still_reads_its_cards(self) -> None:
         conn = sqlite3.connect(self.path)

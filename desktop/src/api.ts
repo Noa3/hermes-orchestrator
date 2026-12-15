@@ -223,6 +223,17 @@ export type WorkflowSummary = {
   }
 }
 
+/** `GET /workflows/{id}/runs` (views.workflow_runs): every attempt the board recorded for the plan's cards. */
+export type RunsPayload = {
+  ok: boolean
+  workflow_id: string
+  board: string | null
+  runs: Array<{ node_id: string; kanban_task_id: string; attempt: number; status: string; outcome: string | null;
+    profile: string | null; started_at: string | null; ended_at: string | null }>
+  gaps: string[]
+  basis: string
+}
+
 /** `GET /templates` (templates.py): built-in templates first, then your own. */
 export type TemplateRow = { id: string; name: string; description: string; graph: { nodes: unknown[]; edges: unknown[] }; builtin: boolean; created_at: string | null }
 export type TemplatesPayload = { ok: boolean; templates: TemplateRow[]; folder: string; gaps: string[] }
@@ -809,6 +820,7 @@ export type Api = {
   diagnostics(): Promise<DiagnosticsPayload>
   revisions(workflowId: string): Promise<RevisionsPayload>
   templates(): Promise<TemplatesPayload>
+  runs(workflowId: string): Promise<RunsPayload>
   policy(): Promise<{ ok: boolean; modes: string[]; table: Array<Record<string, unknown>> }>
 }
 
@@ -849,6 +861,7 @@ export function makeApi(ctx: PluginContext): Api {
     diagnostics: () => call<DiagnosticsPayload>(ctx, '/diagnostics'),
     revisions: (workflowId) => call<RevisionsPayload>(ctx, `/workflows/${encodeURIComponent(workflowId)}/revisions`),
     templates: () => call<TemplatesPayload>(ctx, '/templates'),
+    runs: (workflowId) => call<RunsPayload>(ctx, `/workflows/${encodeURIComponent(workflowId)}/runs`),
     projectExport: (projectId) =>
       call<Record<string, unknown> & { ok: boolean; error?: string }>(ctx, `/projects/${encodeURIComponent(projectId)}/export`),
     workerTrails: (input) => call<WorkerTrailsPayload>(ctx, '/worker-trail', { task_ids: input.taskIds.join(','), board: input.board ?? undefined }),

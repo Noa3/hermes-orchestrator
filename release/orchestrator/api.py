@@ -132,6 +132,12 @@ def http_board(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     return (200, body) if body.get("ok") else (503, body)
 
 
+def http_runs(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
+    """Every attempt the board recorded for the plan's cards, for the replay."""
+    body = views.workflow_runs(path.get("workflow_id") or "")
+    return (200, body) if body.get("ok") else (404, body)
+
+
 def http_templates(query: dict[str, Any], path: dict[str, Any]) -> tuple[int, Any]:
     """Built-in templates and your own, each with its graph."""
     return 200, templates.list_templates()
@@ -223,6 +229,8 @@ ROUTES: tuple[dict[str, Any], ...] = (
     {"method": "GET", "path": "/workflows/{workflow_id}/revisions", "handler": http_revisions,
      "params": ("workflow_id", "limit"),
      "summary": "The plan's revisions, newest first: the reason, what changed, and which existing cards it touches."},
+    {"method": "GET", "path": "/workflows/{workflow_id}/runs", "handler": http_runs, "params": ("workflow_id",),
+     "summary": "Every attempt the board recorded for the plan's cards (began, ended, outcome), for the replay."},
     {"method": "GET", "path": "/templates", "handler": http_templates, "params": (),
      "summary": "Workflow templates: the built-in ones and your own (one file each in the data folder), with graphs."},
     {"method": "GET", "path": "/diagnostics", "handler": http_diagnostics, "params": (),

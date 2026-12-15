@@ -5,6 +5,24 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Fixed
+
+* **The replay shows what really happened, not only what our hooks saw.** In real use the dispatcher runs cards in
+  the workers' profiles, where this plugin's hooks never fire: `alpha`'s log held not one `kanban.*` event, so the
+  replay of a finished plan showed only that its cards were made. The replay now also folds the board's own record
+  of every attempt (`task_runs`: began, ended, outcome — crashed or timed-out attempts included), from a new
+  read-only route `GET /workflows/{id}/runs` that is loaded only when *Verlauf* opens. What both the hooks and the
+  board recorded counts once (same card and kind within two seconds), so nothing bounces from done back to
+  running. A board that cannot be read leaves the log alone and says so. Step times are now local, like the rest
+  of the pane. Checked on a copy of `alpha`'s real database against the real board: each of the four plans with a
+  card now has its attempt (e.g. began 18:45:58, completed 18:46:29) where the replay had nothing. 3 backend tests
+  (all attempts in order, no content; no `task_runs` → a gap, not invented attempts; the route maps attempts to
+  nodes — a mutation without the ordering fails), 3 pane tests (red first); the harness board records attempts
+  like Hermes, and the replay check's last step is now the board's (`board.attempt.ended → features: done`) for a
+  card finished with no hook firing.
+
 ## 0.5.17 — when each step began and how long it took
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the
