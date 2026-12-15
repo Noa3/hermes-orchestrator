@@ -132,22 +132,28 @@ class Writing(SettingsCase):
 
 class PaneWording(unittest.TestCase):
     """The pane renders `settings.key.<key>.label/summary` and `settings.choice.<c>` from the backend's
-    SPEC. A setting added here without its wording in both locales would show a raw key in the UI, so
-    this reads the register and fails on the gap."""
+    SPEC. A setting added here without its wording in every locale the pane ships would show a raw key in
+    the UI, so this reads each locale's register (desktop/src/locales/<code>.ts, the list in i18n.ts) and
+    fails on the gap."""
 
-    def test_every_declared_setting_has_pane_wording_in_both_locales(self):
+    def test_every_declared_setting_has_pane_wording_in_every_locale(self):
         import pathlib
         import re
-        source = (pathlib.Path(__file__).resolve().parents[1] / "desktop" / "src" / "i18n.ts").read_text(encoding="utf-8-sig")
-        en, de = source.split("const de: Messages = {", 1)
-        for name, block in (("en", en), ("de", de)):
-            keys = set(re.findall(r"^\s*'([^']+)':", block, flags=re.M))
+        src = pathlib.Path(__file__).resolve().parents[1] / "desktop" / "src"
+        listed = re.search(r"export const LOCALES = \[([^\]]*)\]", (src / "i18n.ts").read_text(encoding="utf-8-sig"))
+        self.assertIsNotNone(listed, "i18n.ts no longer lists LOCALES")
+        codes = re.findall(r"'([^']+)'", listed.group(1))
+        self.assertIn("en", codes)
+        self.assertIn("de", codes)
+        for code in codes:
+            path = src / "locales" / f"{code}.ts"
+            self.assertTrue(path.is_file(), f"locale {code} is listed but {path.name} is missing")
+            keys = set(re.findall(r"^\s*'([^']+)':", path.read_text(encoding="utf-8-sig"), flags=re.M))
             for key, spec in settings.SPEC.items():
                 for needed in (f"settings.key.{key}.label", f"settings.key.{key}.summary"):
-                    self.assertIn(needed, keys, f"{name} lacks {needed}")
+                    self.assertIn(needed, keys, f"{code} lacks {needed}")
                 for choice in spec.choices:
-                    self.assertIn(f"settings.choice.{choice}", keys, f"{name} lacks settings.choice.{choice}")
-
+                    self.assertIn(f"settings.choice.{choice}", keys, f"{code} lacks settings.choice.{choice}")
 
 if __name__ == "__main__":
     unittest.main()

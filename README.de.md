@@ -32,7 +32,7 @@ echter Worker es gebaut hat: 100 %, und **Complete** wird angeboten — einen Pl
 | **Einstellungen** | Autonomie für neue Pläne, automatisches Planen, zusätzliche Anweisungen für den Planer, welcher Bot der Orchestrator ist, und *Diagnose* (eine Support-Datei ohne deine Inhalte). |
 
 Die obere Leiste nennt den Orchestrator-Bot, sagt, ob sein Backend antwortet, und trägt den **Notstopp**.
-Der Tab folgt der Sprache (heute Englisch und Deutsch) und dem Theme von Hermes Desktop.
+Der Tab folgt der Sprache und dem Theme von Hermes Desktop — in allen neun Sprachen, die die App mitbringt.
 
 ## Was es bewusst nicht tut
 
@@ -170,18 +170,17 @@ falls vorhanden, und das Gateway wieder starten. Ein einzelnes Projekt reist sta
 Die Oberfläche spricht **die Sprache, die du für Hermes Desktop gewählt hast** — im Orchestrator-Tab gibt
 es dafür kein Bedienelement. Das Pane übergibt seine Bundles einmal an den Host (`ctx.i18n.register` in
 `register(ctx)`) und übersetzt über `usePluginI18n(id)`; das löst gegen die aktive Locale der App auf und
-rendert neu, sobald du die Sprache in den Einstellungen umstellst. Englisch und Deutsch sind enthalten;
-der Host fällt auf Englisch zurück, dann auf den rohen Schlüssel.
+rendert neu, sobald du die Sprache in den Einstellungen umstellst. Enthalten ist jede Sprache, die Hermes
+Desktop mitbringt — Englisch, Deutsch, Französisch, Spanisch, Russisch, Arabisch, Japanisch, Chinesisch
+(vereinfacht) und Chinesisch (traditionell); der Host fällt auf Englisch zurück, dann auf den rohen Schlüssel.
 
-Eine Sprache hinzuzufügen ist eine Datenänderung in [`desktop/src/i18n.ts`](desktop/src/i18n.ts):
+Jede Sprache ist ein Modul, [`desktop/src/locales/<code>.ts`](desktop/src/locales/), das genau die Schlüssel
+von `en.ts` übersetzt; [`desktop/src/i18n.ts`](desktop/src/i18n.ts) führt sie auf (`LOCALES`) und übergibt sie
+dem Host. Eine neue Sprache ist eine neue Datei und eine Zeile dort.
 
-```ts
-const fr: Messages = { 'pane.title': 'Orchestrateur visuel Hermes', /* … */ }
-export function pluginLocaleBundles() { return { en, de, fr } }   // dann in Hermes' Einstellungen wählen
-```
-
-Ein fehlender Schlüssel wird von `missingKeys()` gemeldet; die Testsuite prüft, dass diese Liste leer ist,
-und dass eine Übersetzung die Platzhalter des englischen Originals behält. Sätze aus dem Backend, die als
+Ein fehlender Schlüssel wird von `missingKeys()` gemeldet; die Testsuite prüft für jede Sprache, dass diese
+Liste leer ist, dass eine Übersetzung die Platzhalter und `Code-Stellen` des englischen Originals behält
+(Befehle und Werkzeugnamen werden nie übersetzt) und dass die Liste den Sprachen von Hermes Desktop entspricht. Sätze aus dem Backend, die als
 **Daten** ankommen (`reason`, `gaps[]`, `policy.requires[]`), werden wortgetreu angezeigt und absichtlich
 *nicht* übersetzt: die Oberfläche hat keinen eigenen Satz, den sie an die Stelle der Ablehnung des Motors
 setzen dürfte.
@@ -231,7 +230,7 @@ backend/orchestrator/        der Motor: db, migrations (mit Kopie vor jeder), mo
                              transfer (Export/Import), worker_trail, diagnostics
 backend/dashboard/           plugin_api.py + manifest.json — die HTTP-Tür, die der Host unter
                              /api/plugins/hermes-orchestrator einhängt
-desktop/src/                 die Oberfläche: index.tsx, graph.tsx, api.ts, i18n.ts, sdk.d.ts, theme.ts und die
+desktop/src/                 die Oberfläche: index.tsx, graph.tsx, api.ts, i18n.ts + locales/, sdk.d.ts, theme.ts und die
                              getestete Logik dahinter (studio, worker, orchestrator, transfer, notify, scope, …)
 desktop/harness/             der gebaute Tab in Headless-Chromium gegen das echte Backend
 desktop/e2e/                 der echte Hermes Desktop in einer Sandbox: Hauptweg, autonom, Absturz, zweiter

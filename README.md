@@ -31,7 +31,7 @@ Hermes' dispatcher hands each card to a worker. The tab shows the plan, the work
 | **Settings** | Autonomy for new plans, automatic planning, extra instructions for the planner, which bot is the orchestrator, and *Diagnose* (a support file without your content). |
 
 The top bar names the orchestrator bot, says whether its backend answers, and holds the **Emergency stop**.
-The tab follows Hermes Desktop's language (English and German today) and theme.
+The tab follows Hermes Desktop's language and theme — all nine languages the app ships.
 
 ## What it deliberately does not do
 
@@ -158,18 +158,17 @@ gateway again. A single project travels as a file instead: *Projects ▸ More �
 The pane speaks **whatever language you chose for Hermes Desktop** — there is no language control in the
 Orchestrator tab. It hands its bundles to the host once (`ctx.i18n.register`, in `register(ctx)`) and
 translates through `usePluginI18n(id)`, which resolves against the app's active locale and re-renders when
-you switch language in Settings. English and German ship today; the host falls back to English, then to
-the raw key.
+you switch language in Settings. It ships every language Hermes Desktop bundles — English, German, French,
+Spanish, Russian, Arabic, Japanese, Chinese (simplified) and Chinese (traditional); the host falls back to
+English, then to the raw key.
 
-Adding a language is a data change in [`desktop/src/i18n.ts`](desktop/src/i18n.ts), not a refactor:
+Each language is one module, [`desktop/src/locales/<code>.ts`](desktop/src/locales/), translating exactly the
+keys of `en.ts`; [`desktop/src/i18n.ts`](desktop/src/i18n.ts) lists them (`LOCALES`) and hands them to the
+host. Adding one is a new file plus one line there.
 
-```ts
-const fr: Messages = { 'pane.title': 'Orchestrateur visuel Hermes', /* … */ }
-export function pluginLocaleBundles() { return { en, de, fr } }   // and pick it in Hermes' settings
-```
-
-A missing key is reported by `missingKeys()`, which the suite asserts is empty, and the suite also checks
-that a translation keeps its English placeholders. Backend sentences that arrive as **data** (`reason`,
+A missing key is reported by `missingKeys()`, which the suite asserts is empty for every language; the suite
+also checks that a translation keeps its English placeholders and its `code spans` (commands and tool names
+are never translated), and that the list matches the languages Hermes Desktop bundles. Backend sentences that arrive as **data** (`reason`,
 `gaps[]`, `policy.requires[]`) are rendered verbatim and are intentionally *not* translated: the UI has no
 sentence of its own to substitute for the engine's refusal.
 
@@ -216,7 +215,7 @@ backend/orchestrator/        the engine: db, migrations (with a copy before each
                              transfer (export/import), worker_trail, diagnostics
 backend/dashboard/           plugin_api.py + manifest.json — the HTTP door the host mounts at
                              /api/plugins/hermes-orchestrator
-desktop/src/                 the pane: index.tsx, graph.tsx, api.ts, i18n.ts, sdk.d.ts, theme.ts, and the
+desktop/src/                 the pane: index.tsx, graph.tsx, api.ts, i18n.ts + locales/, sdk.d.ts, theme.ts, and the
                              tested logic it uses (studio, worker, orchestrator, transfer, notify, scope, …)
 desktop/harness/             the built pane in headless Chromium against the real backend
 desktop/e2e/                 the real Hermes Desktop in a sandbox: main path, autonomous, crash, second bot,

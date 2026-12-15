@@ -2,14 +2,29 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-import { interpolate, messageKeys, missingKeys, pluginLocaleBundles, translate } from '../src/i18n'
+import { interpolate, LOCALES, messageKeys, missingKeys, pluginLocaleBundles, translate } from '../src/i18n'
 
 // The pane has no language control of its own: it hands these bundles to Hermes Desktop once and the
 // host resolves them against the language the user chose in Settings. What stays testable without a host
 // is the part that would otherwise rot silently — completeness, placeholder parity, and the fallbacks
 // the host applies (English, then the raw key).
 
-const LOCALES = ['en', 'de'] as const
+// Every language Hermes Desktop bundles (apps/desktop/src/i18n/catalog.ts `TRANSLATIONS`), checked against the
+// host's own list so a language the app gains is noticed here instead of silently falling back to English.
+const HOST_LOCALES = ['en', 'zh', 'zh-hant', 'ja', 'ar', 'ru', 'fr', 'de', 'es']
+
+test('the pane speaks every language Hermes Desktop bundles', () => {
+  assert.deepEqual([...LOCALES].sort(), [...HOST_LOCALES].sort())
+})
+
+test('a code span stays what it is in every language: commands and tool names are not translated', () => {
+  const spans = (text: string): string => (text.match(/`[^`]+`/g) ?? []).sort().join(' | ')
+  for (const key of messageKeys()) {
+    for (const locale of LOCALES) {
+      assert.equal(spans(translate(locale, key)), spans(translate('en', key)), `${locale}:${key} changed a code span`)
+    }
+  }
+})
 
 test('every locale translates every key', () => {
   for (const locale of LOCALES) {
@@ -29,9 +44,9 @@ test('a translation keeps the placeholders of its English source', () => {
   }
 })
 
-test('the bundle carries both locales and nothing empty', () => {
+test('the bundle carries every locale and nothing empty', () => {
   const bundles = pluginLocaleBundles()
-  assert.deepEqual(Object.keys(bundles).sort(), ['de', 'en'])
+  assert.deepEqual(Object.keys(bundles).sort(), [...HOST_LOCALES].sort())
   assert.ok(messageKeys().length > 100, 'the register should hold the whole pane, not a sample')
 
   const leaves = (tree: Record<string, unknown>, prefix = ''): Array<[string, unknown]> =>
