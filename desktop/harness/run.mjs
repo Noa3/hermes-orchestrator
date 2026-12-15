@@ -715,6 +715,9 @@ async function scenario(page, base, seeded) {
     }
     await page.click(`document.querySelector('[role="group"][aria-label="Den Plan zeigen als"] button:nth-child(2)')`)
     await page.waitFor(`document.querySelector('[data-plan-list] tbody tr')`, 5000)
+    // Times from the board: plan was claimed and completed, so it has a start and a duration.
+    const planTimes = await page.js(`[...document.querySelector('[data-plan-list] tr[data-row="plan"]').cells].slice(5).map((c) => c.textContent.trim())`)
+    if (!/^\d\d:\d\d$/.test(planTimes[0]) || !/^\d+ (s|min)$/.test(planTimes[1])) throw new Error(`plan's times: ${JSON.stringify(planTimes)}`)
     const summary = await page.js(`document.querySelector('[data-plan-list]').firstElementChild.textContent`)
     await page.click(`document.querySelector('[data-plan-list] tr[data-row="features"]')`)
     await page.waitFor(`document.querySelector('[data-plan-list] tr[data-row="features"]').getAttribute('aria-selected') === 'true'`, 5000)
@@ -722,7 +725,7 @@ async function scenario(page, base, seeded) {
     await page.shot('plan-list-de.png')
     await page.click(`document.querySelector('[role="group"][aria-label="Den Plan zeigen als"] button:nth-child(1)')`)
     await page.waitFor(`!document.querySelector('[data-plan-list]') && !!document.querySelector('[data-canvas-scale] svg')`, 5000)
-    return `${rows.length} rows from "plan" on (plan ${plan[2]} on ${plan[3]}, features ${features[2]} for ${features[1]} on ${features[3]}; each state as on the canvas); "${summary}"; a click selected features; back to the graph`
+    return `${rows.length} rows from "plan" on (plan ${plan[2]} on ${plan[3]}, features ${features[2]} for ${features[1]} on ${features[3]}; each state as on the canvas; plan began ${planTimes[0]} and took ${planTimes[1]}); "${summary}"; a click selected features; back to the graph`
   })
 
   await attempt('Settings ▸ Diagnose: "Jetzt sichern" copies the database, and the card names that copy as the newest', async () => {

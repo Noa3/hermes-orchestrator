@@ -146,6 +146,8 @@ class Board:
                 run = t.get("_run")
                 if status == "running":
                     attempt = (run["attempt"] + 1) if run else 1
+                    # Hermes sets tasks.started_at at the first claim and keeps it (kanban_db.py COALESCE).
+                    t["started_at"] = t.get("started_at") or now - 95
                     t["_run"] = {"run_id": attempt, "attempt": attempt, "status": "running",
                                  "profile": t.get("assignee"), "started_at": now - 95, "last_heartbeat_at": now - 12,
                                  "ended_at": None, "outcome": None,
@@ -153,6 +155,8 @@ class Board:
                 elif run and run["status"] == "running":
                     outcome = {"done": "completed", "blocked": "blocked"}.get(status, "reclaimed")
                     t["_run"] = dict(run, status=status, ended_at=now - 30, outcome=outcome)
+                if status == "done":
+                    t["completed_at"] = now - 30
                 t["status"] = status
                 return True
         return False
@@ -223,6 +227,7 @@ def seed_studio() -> dict[str, Any]:
                                       graph=graph, board="default", project_id=project_id)
     wid = defined["workflow_id"]
     actions.create_tasks(wid, origin=ui, node_ids=["plan"], assignees={"plan": "alpha"})
+    BOARD.move(BOARD.tasks[0]["id"], "running")  # the host's path: claimed, then completed
     BOARD.move(BOARD.tasks[0]["id"], "done")
     actions.create_tasks(wid, origin=ui, node_ids=["features"], assignees={"features": "runa"})
     BOARD.move(BOARD.tasks[1]["id"], "running")

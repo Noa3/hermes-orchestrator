@@ -71,3 +71,28 @@ export function stateCounts(rows: readonly PlanRow[]): Record<string, number> {
   }
   return out
 }
+
+export type StepTimes = { started: string | null; finished: string | null; seconds: number | null }
+
+/** When each bound step first started and when it was done, as the BOARD recorded it (tasks.started_at is set at
+ *  the first claim and kept, completed_at at the end): retries are part of the step's time. A step whose card has
+ *  no start has no entry — nothing is estimated. */
+export function boardTimes(items: ReadonlyArray<{ node_id: string; started_at?: string | null; completed_at: string | null }>): Record<string, StepTimes> {
+  const out: Record<string, StepTimes> = {}
+  for (const item of items) {
+    if (!item.started_at) continue
+    const span = item.completed_at ? (Date.parse(item.completed_at) - Date.parse(item.started_at)) / 1000 : NaN
+    out[item.node_id] = { started: item.started_at, finished: item.completed_at,
+      seconds: Number.isFinite(span) && span >= 0 ? Math.round(span) : null }
+  }
+  return out
+}
+
+/** A step's duration for a table cell: "45 s", "4 min", "1 h 3 min"; unknown is a dash, never a guess. */
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds)) return '—'
+  if (seconds < 60) return `${Math.round(seconds)} s`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}

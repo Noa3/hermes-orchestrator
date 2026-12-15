@@ -42,3 +42,23 @@ test('the summary counts work nodes by state, not control nodes', () => {
   const rows = planRows(graph, [{ node_id: 'write', derived_state: 'done' }, { node_id: 'notes', derived_state: 'running' }], [])
   assert.deepEqual(stateCounts(rows), { done: 1, running: 1, 'not started': 1 })
 })
+
+test('a duration reads as seconds, minutes or hours and minutes', async () => {
+  const { formatDuration } = await import('../src/listview')
+  assert.equal(formatDuration(45), '45 s')
+  assert.equal(formatDuration(240), '4 min')
+  assert.equal(formatDuration(3780), '1 h 3 min')
+  assert.equal(formatDuration(null), '—')
+})
+
+test('times come from the board: first start to completed, retries included; no start, no entry', async () => {
+  const { boardTimes } = await import('../src/listview')
+  const times = boardTimes([
+    { node_id: 'write', started_at: '2026-12-15T01:00:10+00:00', completed_at: '2026-12-15T01:04:10+00:00' },
+    { node_id: 'review', started_at: '2026-12-15T01:05:00+00:00', completed_at: null },
+    { node_id: 'notes', started_at: null, completed_at: null },
+  ])
+  assert.deepEqual(times.write, { started: '2026-12-15T01:00:10+00:00', finished: '2026-12-15T01:04:10+00:00', seconds: 240 })
+  assert.deepEqual(times.review, { started: '2026-12-15T01:05:00+00:00', finished: null, seconds: null })
+  assert.equal(times.notes, undefined)
+})

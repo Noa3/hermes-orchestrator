@@ -5,6 +5,20 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **When each step began and how long it took.** The plan's list has two more columns, *Started* and *Took*,
+  from the board's own records: Hermes sets a card's `started_at` at its first claim and keeps it, and
+  `completed_at` when it is done — so the time includes retries. The workflow detail's verification items now
+  carry `started_at` (readable and raw) next to `completed_at`; the list reads them from the detail it already
+  has, no extra read. A step without a card, or one never started, shows a dash; a running one says so. A first
+  version took the times from our hook events — but `alpha`'s real log holds not one `kanban.*` event (the
+  dispatcher's cards move in other profiles), so it would have shown nothing in real use; the board is the
+  source. The harness board now follows the host here too (first start kept, completion stamped). 1 backend
+  test, 2 pane tests (a mutation that drops the "no start" rule fails); harness: *plan* began 04:23, took 1 min.
+
 ## 0.5.16 — back up now, and the tour covers the newest features
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

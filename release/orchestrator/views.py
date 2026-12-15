@@ -81,6 +81,7 @@ def _verification(board: Any, bindings: list[dict[str, Any]],
         else:
             where = "the host recorded no branch and no workspace kind for this card"
         completed = model.host_timestamp(task.get("completed_at"))
+        started = model.host_timestamp(task.get("started_at"))  # set at the first claim and kept (kanban_db COALESCE)
         items.append({
             "node_id": b["node_id"],
             "kanban_task_id": task_id or None,
@@ -91,6 +92,8 @@ def _verification(board: Any, bindings: list[dict[str, Any]],
             # tells the user nothing (`model.host_timestamp`); the raw value stays so nothing is hidden.
             "completed_at": completed.isoformat(timespec="seconds") if completed else None,
             "completed_at_raw": task.get("completed_at"),
+            "started_at": started.isoformat(timespec="seconds") if started else None,
+            "started_at_raw": task.get("started_at"),
             "workspace_kind": kind or None,
             "branch_name": branch or None,
             "bound_at": b.get("bound_at"),

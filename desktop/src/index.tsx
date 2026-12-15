@@ -90,7 +90,7 @@ import { SIDE_BOUNDS, clampSides, matchesProject, readSides, sameSetting, toggle
 import { exportFileName, readExport, type ExportPreview } from './transfer'
 import { replayFrames, replayStates, type ReplayEvent } from './replay'
 import { firstSteps, type FirstStep } from './onboarding'
-import { planRows as listRows, stateCounts } from './listview'
+import { boardTimes, formatDuration, planRows as listRows, stateCounts, type StepTimes } from './listview'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
 import {
@@ -2340,8 +2340,10 @@ function FirstStepsCard({ api, status, onGo }: {
 }
 
 /** The plan as a table: one row per node in the order the work flows; a click selects the node like on the canvas. */
-function PlanList({ rows, selectedId, onSelectNode, fill }: {
+function PlanList({ rows, times, selectedId, onSelectNode, fill }: {
   rows: ReturnType<typeof listRows>
+  /** When each step ran, from the board; null during a replay (the list then shows the replayed states). */
+  times: Record<string, StepTimes> | null
   selectedId: string | null
   onSelectNode: (id: string) => void
   fill: boolean
@@ -2351,7 +2353,7 @@ function PlanList({ rows, selectedId, onSelectNode, fill }: {
   const cell: CSSProperties = { padding: '0.35rem 0.5rem', borderTop: LINE, textAlign: 'left', verticalAlign: 'top' }
   return (
     <div data-plan-list style={fill ? { flex: '1 1 auto', minHeight: 0, overflow: 'auto' } : { overflowX: 'auto' }}>
-      <div style={{ color: C.textMuted, fontSize: 12, marginBottom: '0.4rem' }}>
+      <div style={{ color: C.textMuted, fontSize: 12, marginBottom: '0.4rem' }} title={t('view.timesBasis')}>
         {Object.entries(counts).map(([state, n]) => t('view.count', { n, state: state === 'not started' ? t('view.notStarted') : state })).join(' · ') || t('view.noWork')}
       </div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -2362,6 +2364,8 @@ function PlanList({ rows, selectedId, onSelectNode, fill }: {
             <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.bot')}</th>
             <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.state')}</th>
             <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.card')}</th>
+            <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.started')}</th>
+            <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.duration')}</th>
           </tr>
         </thead>
         <tbody>
@@ -2383,6 +2387,14 @@ function PlanList({ rows, selectedId, onSelectNode, fill }: {
                 )}
               </td>
               <td style={{ ...cell, ...S.mono, fontSize: 12 }}>{row.card ?? '—'}</td>
+              <td style={{ ...cell, fontSize: 12 }} title={times?.[row.id]?.started ?? undefined}>
+                {times?.[row.id]?.started ? new Date(times[row.id]!.started!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+              </td>
+              <td style={{ ...cell, fontSize: 12 }}>
+                {times?.[row.id]?.finished
+                  ? formatDuration(times[row.id]!.seconds)
+                  : times?.[row.id] && row.state === 'running' ? t('view.stillRunning') : '—'}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -2504,6 +2516,8 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   const cardToNode = useMemo(() => Object.fromEntries((detail.data?.bindings ?? []).map((b) => [b.kanban_task_id, b.node_id])),
     [detail.data?.bindings])
   const frames = useMemo(() => (replayLog ? replayFrames(replayLog.events, cardToNode) : []), [replayLog, cardToNode])
+  // Times per step for the list, from the board's own records in the detail read (no extra read).
+  const times = useMemo(() => boardTimes(detail.data?.verification?.items ?? []), [detail.data?.verification?.items])
   useEffect(() => {
     if (!replaying || workflowId === null) return undefined
     let alive = true
@@ -2617,7 +2631,7 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
         : { ...S.cardBody, overflowX: 'auto', padding: '1rem' }}>
         {view === 'list' && hasGraph ? (
           <PlanList rows={listRows(detail.data!.head_graph!, replayProjection ?? (detail.data?.projection ?? []),
-            detail.data?.bindings ?? [])} selectedId={nodeId} onSelectNode={onSelectNode} fill={fillMode} />
+            detail.data?.bindings ?? [])} times={replaying ? null : times} selectedId={nodeId} onSelectNode={onSelectNode} fill={fillMode} />
         ) : (
         <GraphCanvas
           fill={fillMode}

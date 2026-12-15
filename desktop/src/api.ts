@@ -451,6 +451,8 @@ export type VerificationItem = {
   derived_state: string | null
   assignee: string | null
   completed_at: string | null
+  /** The card's first start (the board sets it at the first claim and keeps it); with completed_at, how long it took. */
+  started_at?: string | null
   workspace_kind: string | null
   branch_name: string | null
   run?: RunNow | null

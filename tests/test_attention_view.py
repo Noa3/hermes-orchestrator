@@ -260,6 +260,16 @@ class AttentionView(unittest.TestCase):
         self.assertIn("does not read result", item["where_to_check"])
         self.assertEqual([], detail["verification"]["missing_tasks"])
 
+    def test_verification_says_when_the_card_first_started(self) -> None:
+        """Hermes sets tasks.started_at at the first claim and keeps it (kanban_db.py COALESCE): with
+        completed_at it is how long the step took, retries included -- from the board, not our hooks."""
+        self._bind(self.alpha, "n1", "t-1")
+        self._amend_board("alpha", "UPDATE tasks SET status='done', started_at=?, completed_at=? WHERE id='t-1'",
+                          (1797238543, 1797238783))
+        item = views.workflow_detail(self.alpha["id"])["verification"]["items"][0]
+        self.assertEqual("1797238543", str(item["started_at_raw"]))
+        self.assertTrue(str(item["started_at"]).startswith("2026-12-14T"), item["started_at"])
+
     def test_verification_quotes_nothing_the_worker_wrote(self) -> None:
         """The end-of-run view must not become a way to read another profile's output."""
         self._bind(self.alpha, "n1", "t-1")

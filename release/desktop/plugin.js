@@ -823,6 +823,10 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "view.col.started": "Started",
+  "view.col.duration": "Took",
+  "view.stillRunning": "still running",
+  "view.timesBasis": "Started and Took come from the board: the card’s first claim to its completion, retries included. A step without a card has none.",
   "backup.button": "Back up now",
   "backup.hint": "Copy the plugin’s database into its backups folder now",
   "backup.ack": "I understand this copies the plugin’s database into backups/ under {dir}; the newest five copies are kept. Restoring is a file copy with the gateway stopped (README).",
@@ -1558,6 +1562,10 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "view.col.started": "Begonnen",
+  "view.col.duration": "Dauer",
+  "view.stillRunning": "läuft noch",
+  "view.timesBasis": "Begonnen und Dauer stammen vom Board: erste Übernahme der Karte bis erledigt, Wiederholungen eingeschlossen. Ein Schritt ohne Karte hat keine.",
   "backup.button": "Jetzt sichern",
   "backup.hint": "Die Datenbank des Plugins jetzt in ihren Sicherungsordner kopieren",
   "backup.ack": "Ich verstehe, dass dies die Datenbank des Plugins nach backups/ unter {dir} kopiert; die neuesten fünf Kopien bleiben. Wiederherstellen ist ein Dateikopieren bei gestopptem Gateway (README).",
@@ -2943,6 +2951,26 @@ function stateCounts(rows) {
     out[key2] = (out[key2] ?? 0) + 1;
   }
   return out;
+}
+function boardTimes(items) {
+  const out = {};
+  for (const item of items) {
+    if (!item.started_at) continue;
+    const span2 = item.completed_at ? (Date.parse(item.completed_at) - Date.parse(item.started_at)) / 1e3 : NaN;
+    out[item.node_id] = {
+      started: item.started_at,
+      finished: item.completed_at,
+      seconds: Number.isFinite(span2) && span2 >= 0 ? Math.round(span2) : null
+    };
+  }
+  return out;
+}
+function formatDuration(seconds) {
+  if (seconds === null || !Number.isFinite(seconds)) return "—";
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
 // src/host-sessions.ts
@@ -5013,19 +5041,21 @@ function FirstStepsCard({ api, status, onGo }) {
     ))
   ] }) });
 }
-function PlanList({ rows, selectedId, onSelectNode, fill }) {
+function PlanList({ rows, times, selectedId, onSelectNode, fill }) {
   const t = useT();
   const counts = stateCounts(rows);
   const cell = { padding: "0.35rem 0.5rem", borderTop: LINE, textAlign: "left", verticalAlign: "top" };
   return /* @__PURE__ */ jsxs2("div", { "data-plan-list": true, style: fill ? { flex: "1 1 auto", minHeight: 0, overflow: "auto" } : { overflowX: "auto" }, children: [
-    /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginBottom: "0.4rem" }, children: Object.entries(counts).map(([state, n]) => t("view.count", { n, state: state === "not started" ? t("view.notStarted") : state })).join(" · ") || t("view.noWork") }),
+    /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginBottom: "0.4rem" }, title: t("view.timesBasis"), children: Object.entries(counts).map(([state, n]) => t("view.count", { n, state: state === "not started" ? t("view.notStarted") : state })).join(" · ") || t("view.noWork") }),
     /* @__PURE__ */ jsxs2("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 13 }, children: [
       /* @__PURE__ */ jsx2("thead", { children: /* @__PURE__ */ jsxs2("tr", { style: { color: C.textMuted, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.04em" }, children: [
         /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.step") }),
         /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.kind") }),
         /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.bot") }),
         /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.state") }),
-        /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.card") })
+        /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.card") }),
+        /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.started") }),
+        /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.duration") })
       ] }) }),
       /* @__PURE__ */ jsx2("tbody", { children: rows.map((row) => /* @__PURE__ */ jsxs2(
         "tr",
@@ -5055,7 +5085,9 @@ function PlanList({ rows, selectedId, onSelectNode, fill }) {
               /* @__PURE__ */ jsx2("span", { "aria-hidden": true, style: { width: 8, height: 8, borderRadius: 4, background: stateColor(row.state), display: "inline-block" } }),
               row.state ?? t("view.notStarted")
             ] }) }),
-            /* @__PURE__ */ jsx2("td", { style: { ...cell, ...S.mono, fontSize: 12 }, children: row.card ?? "—" })
+            /* @__PURE__ */ jsx2("td", { style: { ...cell, ...S.mono, fontSize: 12 }, children: row.card ?? "—" }),
+            /* @__PURE__ */ jsx2("td", { style: { ...cell, fontSize: 12 }, title: times?.[row.id]?.started ?? void 0, children: times?.[row.id]?.started ? new Date(times[row.id].started).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—" }),
+            /* @__PURE__ */ jsx2("td", { style: { ...cell, fontSize: 12 }, children: times?.[row.id]?.finished ? formatDuration(times[row.id].seconds) : times?.[row.id] && row.state === "running" ? t("view.stillRunning") : "—" })
           ]
         },
         row.id
@@ -5158,6 +5190,7 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
     [detail.data?.bindings]
   );
   const frames = useMemo2(() => replayLog ? replayFrames(replayLog.events, cardToNode) : [], [replayLog, cardToNode]);
+  const times = useMemo2(() => boardTimes(detail.data?.verification?.items ?? []), [detail.data?.verification?.items]);
   useEffect2(() => {
     if (!replaying || workflowId === null) return void 0;
     let alive = true;
@@ -5389,7 +5422,7 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
           detail.data.head_graph,
           replayProjection ?? (detail.data?.projection ?? []),
           detail.data?.bindings ?? []
-        ), selectedId: nodeId, onSelectNode, fill: fillMode }) : /* @__PURE__ */ jsx2(
+        ), times: replaying ? null : times, selectedId: nodeId, onSelectNode, fill: fillMode }) : /* @__PURE__ */ jsx2(
           GraphCanvas,
           {
             fill: fillMode,
