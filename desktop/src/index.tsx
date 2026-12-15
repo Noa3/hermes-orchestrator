@@ -1767,7 +1767,7 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
         const label = t(`settings.key.${row.key}.label`)
         const armed = editing?.key === row.key
         const fallback = scope === null ? row.default : undefined
-        const tooLong = row.kind === 'text' && typeof draft === 'string' && draft.length > row.max_len
+        const tooLong = (row.kind === 'text' || row.kind === 'roles') && typeof draft === 'string' && draft.length > row.max_len
         return (
           <div key={row.key} style={{ ...S.cardBody, borderTop: LINE }}>
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
@@ -1838,8 +1838,9 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
                         )}
                       </div>
                     )}
-                    {!editing.reset && row.kind === 'text' && (
-                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v); setAck(false) }} multiline />
+                    {!editing.reset && (row.kind === 'text' || row.kind === 'roles') && (
+                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v); setAck(false) }} multiline
+                        placeholder={row.kind === 'roles' ? t('settings.rolesPlaceholder') : undefined} />
                     )}
                     <ConfirmControl
                       ack={ack}

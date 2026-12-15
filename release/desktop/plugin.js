@@ -1525,6 +1525,9 @@ var en = {
   "settings.key.default_autonomy.summary": "Manual: the agent draws the plan, starting tasks needs your click. Assisted: it may start tasks and reports so you can veto. Autonomous: it acts within the policy limits.",
   "settings.key.auto_plan_on_create.label": "Plan automatically when a project is created",
   "settings.key.auto_plan_on_create.summary": "Starts the planning agent as soon as a project with a description exists. Off by default, because it starts a Hermes agent session on your configured model, which may cost tokens.",
+  "settings.key.agent_roles.label": "What each bot is for",
+  "settings.key.agent_roles.summary": "One line per bot, “bot: role”. The planner reads it and assigns work by it, and puts a review on a different bot than the work it checks. A bot without a line can still be used.",
+  "settings.rolesPlaceholder": "runa: rules and game-state regressions\nvela: review lane",
   "settings.key.planner_instructions.label": "Extra instructions for the planner",
   "settings.key.planner_instructions.summary": "Appended to every planning brief: conventions, tools to prefer, what to avoid. It is guidance for the planner, never an override of the safety rules.",
   "settings.choice.manual": "Manual",
@@ -2221,6 +2224,9 @@ var de = {
   "settings.key.default_autonomy.summary": "Manual: der Agent zeichnet den Plan, Aufgaben starten braucht deinen Klick. Assisted: er darf Aufgaben starten und meldet es, damit du widersprechen kannst. Autonomous: er handelt innerhalb der Policy-Grenzen.",
   "settings.key.auto_plan_on_create.label": "Automatisch planen, wenn ein Projekt angelegt wird",
   "settings.key.auto_plan_on_create.summary": "Startet den Planungs-Agenten, sobald ein Projekt mit Beschreibung existiert. Standardmäßig aus, weil dabei eine Hermes-Agentensitzung mit deinem Modell startet, was Tokens kosten kann.",
+  "settings.key.agent_roles.label": "Wofür jeder Bot da ist",
+  "settings.key.agent_roles.summary": "Eine Zeile pro Bot, „Bot: Rolle“. Der Planer liest das, verteilt die Arbeit danach und gibt eine Prüfung einem anderen Bot als der Arbeit, die sie prüft. Ein Bot ohne Zeile bleibt nutzbar.",
+  "settings.rolesPlaceholder": "runa: Regeln und Spielzustands-Regressionen\nvela: Review",
   "settings.key.planner_instructions.label": "Zusätzliche Anweisungen für den Planer",
   "settings.key.planner_instructions.summary": "Wird an jedes Planungs-Briefing angehängt: Konventionen, bevorzugte Werkzeuge, was zu vermeiden ist. Es ist eine Anleitung für den Planer, nie eine Übersteuerung der Sicherheitsregeln.",
   "settings.choice.manual": "Manual",
@@ -4373,7 +4379,7 @@ function SettingsPane({ api }) {
       const label = t(`settings.key.${row.key}.label`);
       const armed = editing?.key === row.key;
       const fallback = scope === null ? row.default : void 0;
-      const tooLong = row.kind === "text" && typeof draft === "string" && draft.length > row.max_len;
+      const tooLong = (row.kind === "text" || row.kind === "roles") && typeof draft === "string" && draft.length > row.max_len;
       return /* @__PURE__ */ jsxs2("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
         /* @__PURE__ */ jsxs2("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
           /* @__PURE__ */ jsx2("strong", { children: label }),
@@ -4468,10 +4474,19 @@ function SettingsPane({ api }) {
             ] }, name)),
             agentNames.length === 0 && draft.length === 0 && /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted }, children: t("settings.agents.noneRead") })
           ] }),
-          !editing.reset && row.kind === "text" && /* @__PURE__ */ jsx2(Field, { label, value: String(draft), onChange: (v2) => {
-            setDraft(v2);
-            setAck(false);
-          }, multiline: true }),
+          !editing.reset && (row.kind === "text" || row.kind === "roles") && /* @__PURE__ */ jsx2(
+            Field,
+            {
+              label,
+              value: String(draft),
+              onChange: (v2) => {
+                setDraft(v2);
+                setAck(false);
+              },
+              multiline: true,
+              placeholder: row.kind === "roles" ? t("settings.rolesPlaceholder") : void 0
+            }
+          ),
           /* @__PURE__ */ jsx2(
             ConfirmControl,
             {

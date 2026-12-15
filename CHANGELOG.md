@@ -9,6 +9,13 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **What each bot is for.** A new setting, *What each bot is for*: one `bot: role` line per bot (for example
+  `vela: review lane`). It is checked on the server — a line that is not `bot: role`, a name that is not a Hermes
+  bot name, or a bot named twice is refused with the line number — and the planning brief lists each bot with its
+  role and says that a review goes to a different bot than the work it checks (V15). A bot without a line stays
+  usable. Global or per project, like the other settings. 3 tests (red first); harness: a bad line refused in the
+  pane with its reason, two roles stored from the pane, and the brief *Plan & build* would send names both.
+
 * **An independent review.** A `review` node is not given to the bot that did the work it reviews — its nearest
   work nodes, looking through merge, parallel and other control nodes. The Validator refuses such a plan (**V15**,
   also in the validation report and the dry run), and `create_tasks` checks the assignees the cards would really

@@ -103,6 +103,12 @@ def build_brief(project: Mapping[str, Any], effective: Mapping[str, Mapping[str,
     if allowed:
         parts += ["", f"Assign tasks only to these Hermes bots (the person's allowed agents): {', '.join(allowed)}."
                       " A plan that names another bot is refused (V14), and no card is made for it."]
+    roles = settings_mod.roles(str((effective.get("agent_roles") or {}).get("value") or ""))
+    if roles:
+        parts += ["", "The bots and what each is for (from the person's settings; assign work by it):",
+                  *[f"- {name}: {role}" for name, role in roles],
+                  "A review step goes to a different bot than the work it reviews; the validator refuses a plan"
+                  " that has the author review their own work (V15)."]
     if extra:
         parts += ["", "Planner instructions from the person's settings (guidance, not a rule change):",
                   _quote(extra)]

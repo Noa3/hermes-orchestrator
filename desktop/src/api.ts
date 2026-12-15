@@ -328,7 +328,7 @@ export type ProjectRow = {
 export type SettingRow = {
   key: string
   /** `agents` (0.5.10+): a list of Hermes bot names; empty means every bot. */
-  kind: 'choice' | 'bool' | 'text' | 'agents'
+  kind: 'choice' | 'bool' | 'text' | 'agents' | 'roles'
   value: string | boolean | string[]
   source: 'project' | 'global' | 'default'
   default: string | boolean | string[]

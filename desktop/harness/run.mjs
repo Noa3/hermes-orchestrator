@@ -648,6 +648,49 @@ async function scenario(page, base, seeded) {
     return `offered ${offered.length} bots; ticked runa in the pane -> a plan for vela refused (V14), for runa stored; reset`
   })
 
+  await attempt('Settings ▸ Wofür jeder Bot da ist: roles typed in the pane reach the planning brief; a bad line is refused', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
+    await page.waitFor(hasText('Wofür jeder Bot da ist'))
+    const openRoles = `(() => { let n = [...document.querySelectorAll('strong')].find((e) => e.textContent === 'Wofür jeder Bot da ist');
+      while (n && ![...n.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Ändern')) n = n.parentElement;
+      return [...n.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ändern') })()`
+    const typeRoles = (text) => page.js(`(() => { const el = [...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith('Wofür jeder Bot da ist'))?.querySelector('textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(text)});
+      el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await page.click(openRoles)
+    await typeRoles('Runa ist für Regeln da')
+    await page.click(tickFor('/settings_set/'))
+    await page.click(sendButton('/settings_set/'))
+    await page.waitFor(hasText("write 'bot: role'"), 10000)
+    await page.shot('settings-roles-refused-de.png')
+    await page.click(`[...document.querySelectorAll('button')].find((b) => /^(Schließen|Ausblenden|OK)$/.test(b.textContent.trim()))`).catch(() => undefined)
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
+    await page.waitFor(hasText('Wofür jeder Bot da ist'))
+    await page.click(openRoles)
+    await typeRoles('runa: Regeln und Spielzustand\nvela: Review')
+    await page.click(tickFor('/settings_set/'))
+    await page.click(sendButton('/settings_set/'))
+    await page.waitFor(hasText('jetzt: runa: Regeln'), 10000)
+    // The brief the planner would get now names both roles and the review rule.
+    const created = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
+      method: 'plugin.hermes-orchestrator.project_create', params: { name: 'Rollenprobe', goal: 'Etwas bauen', confirmed: true } }) })).json()).result
+    // The brief "Plan & build" would send: project_plan_start records a planning run and returns it (no agent starts here).
+    const brief = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
+      method: 'plugin.hermes-orchestrator.project_plan_start', params: { project_id: created.effect.project_id, confirmed: true } }) })).json()).result
+    const text = String(brief?.effect?.brief || '')
+    for (const want of ['- runa: Regeln und Spielzustand', '- vela: Review', 'V15']) {
+      if (!text.includes(want)) throw new Error(`the brief lacks "${want}": ${JSON.stringify(brief).slice(0, 300)}`)
+    }
+    const back = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
+      method: 'plugin.hermes-orchestrator.settings_set', params: { key: 'agent_roles', reset: true, confirmed: true } }) })).json()).result
+    if (!back?.ok) throw new Error(`reset: ${JSON.stringify(back).slice(0, 200)}`)
+    return 'a line without "bot: role" refused with the reason; two roles stored from the pane; the planning brief names both and the review rule; reset'
+  })
+
   await attempt('the canvas: a minimap only when the plan is larger than its panel, a click there moves the view, and fullscreen', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))

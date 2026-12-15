@@ -69,7 +69,7 @@
     },
     {
       "path": "orchestrator/planning.py",
-      "sha256": "58c67cd1b95e6880bbee197f632eebeaad103c10334d1baea282258d7c502c06"
+      "sha256": "ce1d85c6136ca944779877dde3e002d9f43f990c450e0408f9fa31b683a4d718"
     },
     {
       "path": "orchestrator/policy.py",
@@ -97,7 +97,7 @@
     },
     {
       "path": "orchestrator/settings.py",
-      "sha256": "1a5c8a0a846ec1f3fa54d8c77ca6368657ff0fc79d3ae7fb5a79983c18d087a5"
+      "sha256": "5027387835d76efcc10331126f0540b37c4a2e61ed39b7f82eeeb5bdba338640"
     },
     {
       "path": "orchestrator/store.py",
@@ -145,7 +145,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "886cbc4cd1cc6b5ab831a57915b6dbc3b7473de15d63ca5b312059f882e1ece4"
+      "sha256": "853e6d92f5b3df3e59d77a51f06cee23e746fe37b1de29d238cdda5fa9020ceb"
     }
   ]
 }

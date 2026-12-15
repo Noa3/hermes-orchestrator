@@ -57,6 +57,9 @@ SPEC: dict[str, Spec] = {spec.key: spec for spec in (
     Spec("allowed_agents", "agents", [], max_len=64,
          summary="The Hermes bots the orchestrator may give work to. Empty: every bot Hermes has. Enforced on "
                  "the server wherever work gets an assignee — a stored plan, an agent choice, each new card."),
+    Spec("agent_roles", "roles", "", max_len=2000,
+         summary="What each bot is for, one 'bot: role' per line (e.g. 'vela: review lane'). The planner reads "
+                 "it and assigns work by it; a bot without a line is still usable."),
     Spec("planner_instructions", "text", "", max_len=2000,
          summary="Extra guidance appended to every planning brief (conventions, tools to prefer, what to "
                  "avoid). Plain text; it is data for the planner, never an override of the safety rules."),
@@ -85,6 +88,24 @@ def _validate(spec: Spec, value: Any) -> str | None:
             return f"{spec.key}: {bad[0]!r} is not a Hermes bot name (lower case, digits, - and _)"
         if len(set(value)) != len(value):
             return f"{spec.key} names a bot twice"
+    elif spec.kind == "roles":
+        if not isinstance(value, str):
+            return f"{spec.key} takes text: one 'bot: role' per line"
+        if len(value) > spec.max_len:
+            return f"{spec.key} is limited to {spec.max_len} characters (got {len(value)})"
+        seen: set[str] = set()
+        for number, line in enumerate(value.splitlines(), start=1):
+            if not line.strip():
+                continue
+            name, sep, role = line.partition(":")
+            name, role = name.strip(), role.strip()
+            if not sep or not role:
+                return f"{spec.key} line {number}: write 'bot: role' (got {line.strip()[:60]!r})"
+            if not AGENT_NAME.fullmatch(name):
+                return f"{spec.key} line {number}: {name!r} is not a Hermes bot name (lower case, digits, - and _)"
+            if name in seen:
+                return f"{spec.key} names {name!r} twice"
+            seen.add(name)
     elif spec.kind == "text":
         if not isinstance(value, str):
             return f"{spec.key} takes text"
@@ -122,6 +143,16 @@ def effective(conn: sqlite3.Connection, project_id: str | None = None) -> dict[s
 
 def value(conn: sqlite3.Connection, key: str, project_id: str | None = None) -> Any:
     return effective(conn, project_id)[key]["value"]
+
+
+def roles(text: str) -> list[tuple[str, str]]:
+    """``agent_roles`` as (bot, role) pairs, in the order written; a line that is not 'bot: role' is skipped."""
+    out: list[tuple[str, str]] = []
+    for line in str(text or "").splitlines():
+        name, sep, role = line.partition(":")
+        if sep and AGENT_NAME.fullmatch(name.strip()) and role.strip():
+            out.append((name.strip(), role.strip()))
+    return out
 
 
 def allowed_agents(conn: sqlite3.Connection, *, workflow_id: str | None = None,
