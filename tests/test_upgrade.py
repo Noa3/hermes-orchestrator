@@ -189,5 +189,32 @@ class From040Schema5(UpgradeFrom, unittest.TestCase):
         self.assertEqual(listed["Upgrade project"]["workflow_count"], 1)
 
 
+class From0522Schema6(UpgradeFrom, unittest.TestCase):
+    """The last release before 1.0.0: schema 7 adds the acceptance table; the old plan takes a verdict and a report."""
+    fixture = "schema6-v0.5.22.sql"
+
+    def test_its_project_is_still_there_and_holds_the_plan(self) -> None:
+        listed = {p["name"]: p for p in views.projects()["projects"]}
+        self.assertEqual(listed["Upgrade project"]["workflow_count"], 1)
+
+    def test_the_old_plan_takes_a_verdict_and_reads_a_closing_report(self) -> None:
+        from _support import rpc
+        wid = views.status()["workflows"][0]["workflow_id"]
+        self.assertIsNone(views.workflow_detail(wid)["verdict"], "an upgraded plan has no verdict, not an inferred one")
+        out = rpc.record_verdict_handler({"workflow_id": wid, "verdict": "accepted", "confirmed": True})
+        self.assertTrue(out["ok"], out)
+        report = views.closing_report(wid)
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["verdict"]["verdict"], "accepted")
+        self.assertGreaterEqual(report["total"], 1)
+
+    def test_its_limits_survive_a_mode_change(self) -> None:
+        from _support import rpc
+        wid = views.status()["workflows"][0]["workflow_id"]
+        before = views.status(wid)["workflows"][0]["policy"]["limits"]
+        rpc.policy_set_handler({"workflow_id": wid, "mode": "assisted", "confirmed": True})
+        self.assertEqual(views.status(wid)["workflows"][0]["policy"]["limits"], before)
+
+
 if __name__ == "__main__":
     unittest.main()

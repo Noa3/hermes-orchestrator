@@ -45,6 +45,18 @@ class WhatWaitsAndWhatNext(ActionCase):
         item = self.item(self.raise_item("api", "needs_input"))
         self.assertEqual([s["node_id"] for s in item["waiting_steps"]], ["api"])
 
+    def test_a_step_the_board_finished_does_not_wait_although_no_sweep_recorded_it(self) -> None:
+        # The item sits on "lobby"; "api" (not after it) is irrelevant, "tests" is after it and the board finished it.
+        self.board.model_kanban_idempotency()
+        out = actions.create_tasks(self.wid, origin=UI, node_ids=["api", "lobby", "tests"],
+                                   assignees={"api": "coder", "lobby": "coder", "tests": "coder"})
+        self.assertTrue(out["ok"], out.get("reason"))
+        bound = {b["node_id"]: b["kanban_task_id"] for b in views.workflow_detail(self.wid)["bindings"]}
+        self.board.tasks.append({"id": bound["tests"], "title": "Integration tests", "assignee": "coder",
+                                 "status": "done", "session_id": None})
+        item = self.item(self.raise_item("lobby", "needs_input"))
+        self.assertEqual([s["node_id"] for s in item["waiting_steps"]], ["lobby"])
+
     def test_what_happens_after_the_answer_follows_the_cause(self) -> None:
         cases = {"needs_input": "reply_resumes", "failed_attempt": "retry_or_change",
                  "blocked_too_long": "unblock_or_change", "apply_refused_by_validator": "fix_plan"}

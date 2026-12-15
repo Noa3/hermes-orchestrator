@@ -60,9 +60,11 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   as a person's statement about the revision (`record_verdict`, table `acceptance`, schema 7, event
   `orchestrator.verdict.recorded`); the latest counts, earlier ones stay in the history. There is no agent tool for
   it: an agent accepting its own work would be no check. Completing returns, and the panel shows, the **closing
-  report**, built from records only: the goal, every step with its bot, state, acceptance criteria, how long it took
-  and its card, the recoveries performed, what stays open, and the verdict (`GET /workflows/{id}/report`). 9 tests
-  (red first), 26 keys in nine languages, a harness check walking changes needed → accepted → completed → report.
+  report**, built from records and read-only board reads: the goal, every step with its bot, its state as the board
+  has it now, acceptance criteria, how long it took and its card, the recoveries performed, what stays open, and
+  the verdict (`GET /workflows/{id}/report`). 10 tests (red first), 26 keys in nine languages, a harness check
+  walking changes needed → accepted → completed → report. Run on a copy of a real database: every finished plan
+  reads its steps as done (a first version read our sweep-only table and said *0 of 1*; caught there, test added).
 * **A person sets the limits** (R10). *Autonomy* now lists the limits the engine enforces — cards at once, bots at
   once, branches per split, steps in the plan, automatic retries per step, automatic recoveries per plan, seconds
   blocked before an item — as number fields with their bounds; the confirmation names each change (*from → to*).
@@ -81,6 +83,10 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   `tests/test_release_hygiene.py` keeps it so: no home directory, private address or mail address in `release/`,
   and no defaulted model, port or VM in the check scripts (red against the old scripts).
 * **SECURITY.md** says that accepting work is page-only and stored as a statement, not a verification.
+* **Upgrading from 0.5.22 is tested**: a schema-6 fixture written by 0.5.22's own code migrates to schema 7, keeps
+  its project and plan, takes a verdict, reads a closing report and keeps its limits on a mode change
+  (`tests/fixtures/upgrade/schema6-v0.5.22.sql`, `tests/test_upgrade.py`). A copy of a real database with nine
+  plans migrated and read the same way.
 
 ### Fixed
 

@@ -94,6 +94,18 @@ class ClosingReport(ActionCase):
         self.assertEqual(report["recoveries"], 0)
         self.assertIn("records", report["basis"])
 
+    def test_a_step_the_board_finished_reads_done_although_no_sweep_recorded_it(self) -> None:
+        # In a real install the dispatcher and the worker run elsewhere; our projection table is written only by an
+        # applying sweep. Seen on alpha's real database: completed plans reported "0/1 steps done".
+        tid = self.board.cards[0]["id"]
+        self.board.tasks.append({"id": tid, "title": "Write", "assignee": "coder", "status": "done", "session_id": None,
+                                 "started_at": 1765790000, "completed_at": 1765790600})
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM projection WHERE workflow_id = ? AND derived_state = 'done'",
+                                           (self.wid,)).fetchone()[0], 0, "precondition: nothing recorded it")
+        report = views.closing_report(self.wid)
+        self.assertEqual((report["steps"][0]["state"], report["done"], report["total"]), ("done", 1, 1))
+        self.assertEqual(report["steps"][0]["started_at"][:4], "2025")
+
     def test_the_report_is_also_a_read(self) -> None:
         report = views.closing_report(self.wid)
         self.assertTrue(report["ok"])

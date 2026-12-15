@@ -129,7 +129,7 @@
     },
     {
       "path": "orchestrator/views.py",
-      "sha256": "2a7b630aa5154ae9fbc737110394d52f47702c173fef236dcb6dab6189863c2b"
+      "sha256": "99395f6281777cbfe8ed2871a15c63fb4dd036e65879a9a3a9d4a9bcada86352"
     },
     {
       "path": "orchestrator/worker_trail.py",

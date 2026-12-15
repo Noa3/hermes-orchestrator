@@ -393,7 +393,10 @@ def closing_report(workflow_id: str) -> dict[str, Any]:
                 return {"ok": False, "error": f"no workflow {workflow_id!r}"}
             graph = model.Graph.from_dict(row["head_graph"]) if row.get("head_graph") else model.Graph((), ())
             bindings = {str(b["node_id"]): b for b in _bindings(conn, workflow_id)}
-            projection = {str(p["node_id"]): p for p in _projection(conn, workflow_id)}
+            # The states as the board has them now — the stored projection alone said "0 of 1 done" for plans the
+            # workers had finished (seen on a real database): it is written only by an applying sweep.
+            live_rows, live = reconcile_mod.board_projection(conn, workflow_id)
+            projection = {str(p["node_id"]): p for p in live_rows}
             project = conn.execute(
                 "SELECT p.project_id, p.name, p.goal FROM project_workflow l JOIN project p ON p.project_id = l.project_id"
                 " WHERE l.workflow_id = ? ORDER BY l.linked_at LIMIT 1", (workflow_id,)).fetchone()
@@ -430,8 +433,9 @@ def closing_report(workflow_id: str) -> dict[str, Any]:
         "steps": steps,
         "done": sum(1 for s in steps if s["state"] == "done"), "total": len(steps),
         "recoveries": recoveries, "open_items": open_items, "verdict": verdict,
-        "basis": "our own records (plan, bindings, projection, attempts, attention, verdicts) and one read-only board "
-                 "read for the times; the workers' own output is not read — open the cards for it",
+        "states_read_at": live.get("read_at"), "gaps": list(live.get("gaps") or []),
+        "basis": "our own records (plan, bindings, attempts, attention, verdicts) and read-only board reads for the "
+                 "states and times; the workers' own output is not read — open the cards for it",
     }
 
 
@@ -743,12 +747,14 @@ def _waiting_steps(rows: list[dict[str, Any]]) -> dict[int, list[dict[str, str]]
     let move again. Control nodes are passed through, never listed; an item without a step waits for nothing named."""
     out: dict[int, list[dict[str, str]]] = {}
     plans: dict[str, tuple[model.Graph, dict[str, str]]] = {}
+    board_cache: dict[Any, Any] = {}
     with db_mod.db() as conn:
         for wid in {str(r.get("workflow_id") or "") for r in rows if r.get("node_id") and r.get("workflow_id")}:
             row = store_mod.get_workflow(conn, wid) or {}
             graph = model.Graph.from_dict(row["head_graph"]) if row.get("head_graph") else model.Graph((), ())
-            done = {str(r["node_id"]): str(r["derived_state"]) for r in conn.execute(
-                "SELECT node_id, derived_state FROM projection WHERE workflow_id = ?", (wid,)).fetchall()}
+            # What the board says now (our projection table is written only by an applying sweep).
+            done = {str(r["node_id"]): str(r.get("derived_state") or "")
+                    for r in reconcile_mod.board_projection(conn, wid, index_cache=board_cache)[0]}
             plans[wid] = (graph, done)
     for row in rows:
         node_id = str(row.get("node_id") or "")
