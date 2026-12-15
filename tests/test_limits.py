@@ -64,6 +64,19 @@ class SettableLimits(ActionCase):
         self.set({"max_parallel_tasks": 2})
         self.assertEqual(views.status(self.wid)["workflows"][0]["policy"]["limits"]["max_parallel_tasks"], 2)
 
+    def test_the_answer_says_what_changed_and_nothing_that_did_not(self) -> None:
+        only_limit = self.set({"max_parallel_tasks": 2}, mode="manual")
+        self.assertNotIn("autonomy changed", only_limit["reason"], "the mode stayed manual")
+        self.assertIn("max_parallel_tasks 4 → 2", only_limit["reason"])
+        only_mode = rpc.policy_set_handler({"workflow_id": self.wid, "mode": "assisted", "confirmed": True})
+        self.assertIn("autonomy changed from manual to assisted", only_mode["reason"])
+        self.assertNotIn("→", only_mode["reason"].split(";")[0].replace("manual to assisted", ""))
+        both = self.set({"max_automatic_retries": 2}, mode="manual")
+        self.assertIn("autonomy changed from assisted to manual", both["reason"])
+        self.assertIn("max_automatic_retries 1 → 2", both["reason"])
+        same = self.set({"max_automatic_retries": 2}, mode="manual")
+        self.assertIn("nothing changed", same["reason"])
+
     def test_the_change_is_audited_with_both_ends(self) -> None:
         self.set({"max_parallel_tasks": 2})
         self.set({"max_parallel_tasks": 6})

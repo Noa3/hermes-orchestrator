@@ -640,6 +640,52 @@ class TestAttentionReply(ActionCase):
                          "an agent inside the bound workflow may answer the question it can see")
 
 
+
+class TestAHandoffIsAnIntentNotAText(ActionCase):
+    """A person who unblocks a card, asks for a review or sends the same instruction a second time means it a second
+    time. The ledger keyed a handoff by its content only, so every repeat was answered "this identical handoff was
+    already performed" and nothing reached the board — a card blocked again could never be unblocked from the page.
+    A repeat now gets the next generation of the key (like retry_step); a claim still in flight keeps its key, so a
+    double submit is refused and a dead attempt is recovered exactly as before (TestCommentAfterACrash)."""
+
+    UI = Origin.ui(rpc="orchestrator.handoff", confirmed=True)
+
+    def test_a_card_blocked_again_can_be_unblocked_again(self) -> None:
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        first = actions.handoff(wid, origin=self.UI, kind="unblock", node_id="n1")
+        second = actions.handoff(wid, origin=self.UI, kind="unblock", node_id="n1")
+        self.assertTrue(first["ok"] and second["ok"], (first["reason"], second["reason"]))
+        self.assertEqual(len(self.board.tool_args("kanban_unblock")), 2, second["reason"])
+        self.assertNotIn("already performed", second["reason"])
+
+    def test_the_same_instruction_sent_again_is_posted_again(self) -> None:
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        for _ in range(3):
+            out = actions.handoff(wid, origin=self.UI, kind="comment", node_id="n1", body="please continue")
+            self.assertTrue(out["ok"], out["reason"])
+        self.assertEqual(len(self.board.tool_args("kanban_comment")), 3)
+        self.assertEqual(len(self.events_of("orchestrator.handoff.comment")), 3)
+
+    def test_a_second_review_request_with_the_same_summary_is_written(self) -> None:
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        self.board.default_reply = {"ok": True, "status": "review"}
+        for _ in range(2):
+            actions.handoff(wid, origin=self.UI, kind="review", node_id="n1", summary="please look again")
+        self.assertEqual(len(self.board.tool_args("kanban_request_review")), 2)
+
+    def test_a_handoff_still_in_flight_is_not_sent_twice(self) -> None:
+        wid = self.make_workflow(bindings={"n1": "t-1"})
+        actions.handoff(wid, origin=self.UI, kind="comment", node_id="n1", body="please continue")
+        # The next generation's claim taken and not yet answered: a double submit of the same click.
+        actions_mod_claims = self.conn.execute("SELECT op_id FROM idempotency_key").fetchall()
+        self.assertEqual(len(actions_mod_claims), 1)
+        db.with_write(lambda conn: conn.execute(
+            "UPDATE idempotency_key SET state = 'started', result = NULL, completed_at = NULL, created_at = ?",
+            (actions.model.utc_now(),)))
+        again = actions.handoff(wid, origin=self.UI, kind="comment", node_id="n1", body="please continue")
+        self.assertFalse(again["ok"], again["reason"])
+        self.assertEqual(len(self.board.tool_args("kanban_comment")), 1, "a claim in flight must not be posted twice")
+
 class TestCommentAfterACrash(ActionCase):
     """A comment is the one write the host cannot dedupe: ``kanban_db.add_comment`` has no key.
 

@@ -8,8 +8,10 @@ JSON-RPC 2.0 (``hermes gateway attach`` mints the ticket; ``plugin.<id>.<verb>``
 The path, in the goal's order:
 
     create a project -> refuse it without a tick -> define a validated workflow -> validate it ->
-    file it under the project -> set autonomy -> pause -> resume -> complete -> read it back ->
-    delete the project (which must keep the workflow)
+    file it under the project -> set autonomy -> pause -> resume -> (1.0) set a limit, refuse a wrong one, keep
+    it across mode changes -> (1.0) refuse a verdict without a tick or a note, record changes needed, then
+    accepted -> complete, with the closing report -> read it back -> delete the project (which must keep the
+    workflow)
 
 What it deliberately does NOT do: ``create_tasks``. That would put cards on the user's real Kanban
 board, which is an external side effect a smoke test has no business causing. The restart/duplicate
@@ -188,6 +190,42 @@ def version_at_least(reported: str, floor: tuple[int, ...]) -> bool:
         return False
 
 
+def _limits(status: dict[str, Any], workflow_id: str) -> dict[str, Any]:
+    row = next((w for w in status.get("workflows", []) if w.get("workflow_id") == workflow_id), {})
+    return dict((row.get("policy") or {}).get("limits") or {})
+
+
+async def limits_and_verdict(rpc: Rpc, report: Report, workflow_id: str) -> None:
+    """1.0.0's two new write doors on the running gateway: limits a person sets (R10) and the verdict (R9).
+
+    Both stay inside this plugin's own rows: a limit and a verdict write no Kanban card."""
+    limited = await rpc.call("policy_set", {"workflow_id": workflow_id, "mode": "assisted",
+                                            "limits": {"max_parallel_tasks": 2}, "confirmed": True})
+    now = _limits(await rpc.call("status", {"workflow_id": workflow_id}), workflow_id)
+    report.check("policy_set a limit", limited.get("ok") is True and now.get("max_parallel_tasks") == 2,
+                 f"max_parallel_tasks={now.get('max_parallel_tasks')} — {why(limited)}")
+    wrong = await rpc.call("policy_set", {"workflow_id": workflow_id, "mode": "assisted",
+                                          "limits": {"max_parallel_tasks": 0}, "confirmed": True})
+    still = _limits(await rpc.call("status", {"workflow_id": workflow_id}), workflow_id)
+    report.check("a wrong limit is refused", wrong.get("ok") is False and still.get("max_parallel_tasks") == 2,
+                 why(wrong))
+    for mode in ("manual", "assisted"):  # a mode change alone sends no limits and must keep them
+        await rpc.call("policy_set", {"workflow_id": workflow_id, "mode": mode, "confirmed": True})
+    kept = _limits(await rpc.call("status", {"workflow_id": workflow_id}), workflow_id)
+    report.check("mode changes keep the limits", kept == still, f"max_parallel_tasks={kept.get('max_parallel_tasks')}")
+
+    untick = await rpc.call("record_verdict", {"workflow_id": workflow_id, "verdict": "accepted"})
+    report.check("record_verdict without a tick", untick.get("ok") is False, why(untick))
+    no_note = await rpc.call("record_verdict", {"workflow_id": workflow_id, "verdict": "changes_needed",
+                                                "confirmed": True})
+    report.check("changes needed without a note", no_note.get("ok") is False, why(no_note))
+    changes = await rpc.call("record_verdict", {"workflow_id": workflow_id, "verdict": "changes_needed",
+                                                "note": "live smoke: the first round needs changes", "confirmed": True})
+    report.check("record_verdict changes needed", changes.get("ok") is True, why(changes))
+    accepted = await rpc.call("record_verdict", {"workflow_id": workflow_id, "verdict": "accepted", "confirmed": True})
+    report.check("record_verdict accepted", accepted.get("ok") is True, why(accepted))
+
+
 async def run(home: str) -> int:
     endpoint = attach(home)
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -245,11 +283,24 @@ async def run(home: str) -> int:
                                                "reason": "live smoke", "confirmed": True})
             report.check("resume", resumed.get("ok") is True, why(resumed))
 
+            is_100 = version_at_least(str(base.get("plugin_version") or ""), (1, 0, 0))
+            if is_100:
+                await limits_and_verdict(rpc, report, workflow_id)
+            else:
+                print(f"SKIP  1.0 steps                        gateway reports {base.get('plugin_version')}")
+
             done = await rpc.call("workflow_complete", {"workflow_id": workflow_id, "confirmed": True})
             effect = done.get("effect") or {}
             report.check("workflow_complete", done.get("ok") is True and effect.get("status") == "completed",
                          f"bound={effect.get('bound_cards')} open={len(effect.get('open_cards') or [])} "
                          f"never_read={len(effect.get('never_read') or [])}")
+            if is_100:
+                closing = effect.get("report") or {}
+                verdict = (closing.get("verdict") or {}).get("verdict")
+                report.check("closing report with the verdict", closing.get("ok") is True and verdict == "accepted"
+                             and closing.get("total") == 1 and closing.get("open_items") == 0,
+                             f"steps={closing.get('done')}/{closing.get('total')} verdict={verdict} "
+                             f"recoveries={closing.get('recoveries')} open_items={closing.get('open_items')}")
 
             after = await rpc.call("status", {"workflow_id": workflow_id})
             row = next((w for w in after.get("workflows", []) if w.get("workflow_id") == workflow_id), {})

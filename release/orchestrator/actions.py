@@ -519,6 +519,25 @@ def _node_reservation(conn, workflow_id: str, node_id: str) -> dict[str, Any] | 
     return None
 
 
+def _next_generation(base: str, limit: int = 1000) -> str:
+    """The key for the next *intent* with this content: the first generation whose claim is not settled ``done``.
+
+    A handoff keyed by its content alone made every deliberate repeat — unblocking a card that blocked again, the
+    same instruction sent twice — a "replay" that wrote nothing. Generation 1 is the bare content key (so ledger
+    rows written before 1.0.1 still count as the first), generation n > 1 is ``derive(base, n)``. A claim that is
+    ``started`` keeps its generation: a double submit is refused as in flight, and a dead attempt is reclaimed
+    and checked against the board exactly as before. A ``failed`` claim is retried under its own key."""
+    with db_mod.db() as conn:
+        op, generation = base, 1
+        while generation < limit:
+            row = idempotency.peek(conn, op[:128])
+            if row is None or row["state"] != "done":
+                return op
+            generation += 1
+            op = idempotency.derive_op_id(base, str(generation))
+    return op
+
+
 def _claim(op: str, *, caller: str, request: Mapping[str, Any], intent: Mapping[str, Any] | None
            ) -> dict[str, Any]:
     """Claim the idempotency key, and for creates write the intent row in the same transaction.
@@ -1936,8 +1955,8 @@ def handoff(workflow_id: str, *, origin: Origin, kind: str, node_id: str | None 
 
     payload_for_hash = {k: v for k, v in args.items() if k != "body"} | {
         "body": args.get("body") or args.get("summary") or ""}
-    op = (op_id or idempotency.derive_op_id("handoff", workflow_id, kind, str(target),
-                                            str(payload_for_hash)))[:128]
+    op = (op_id or _next_generation(idempotency.derive_op_id("handoff", workflow_id, kind, str(target),
+                                                             str(payload_for_hash))))[:128]
     claim = _claim(op, caller=origin.caller, request={"tool": tool, **payload_for_hash}, intent=None)
     if not claim.get("ok"):
         return _result(origin, "handoff", ok=False, reason=claim["reason"], workflow_id=workflow_id,
@@ -2536,14 +2555,21 @@ def set_policy(*, origin: Origin, workflow_id: str, mode: str,
                                              before.get("limits") or {}).to_json()),
                                          "workflow_id": workflow_id})
         return {"before": before["mode"], "after": updated["mode"], "limits": updated["limits"],
+                "limits_before": json.loads(policy_mod.Limits.from_json(before.get("limits") or {}).to_json()),
                 "unattended": updated["unattended"]}
 
     done: Any = db_mod.with_write(run)
     if not done.get("ok", True):
         return _result(origin, "policy.set", ok=False, reason=str(done["reason"]),
                        workflow_id=workflow_id, decision=decision)
+    # Say what changed and nothing that did not: "assisted to assisted" read like a change that never happened.
+    after_limits = json.loads(policy_mod.Limits.from_json(done["limits"] or {}).to_json())
+    moved = [f"{key} {done['limits_before'].get(key)} → {value}" for key, value in after_limits.items()
+             if done["limits_before"].get(key) != value]
+    said = ([f"autonomy changed from {done['before']} to {done['after']}"] if done["before"] != done["after"] else []) \
+        + ([f"limits changed: {', '.join(moved)}"] if moved else [])
     return _result(origin, "policy.set", ok=True,
-                   reason=f"autonomy changed from {done['before']} to {done['after']}; "
+                   reason=f"{'; '.join(said) if said else 'nothing changed: the mode and every limit were already so'}; "
                           f"{decision.reason}",
                    workflow_id=workflow_id, decision=decision,
                    effect={"mode": done["after"], "previous_mode": done["before"],

@@ -5,6 +5,28 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 1.0.1 — a second unblock reaches the board
+
+Found by checking 1.0.0 on the running gateway. After installing, restart the gateway once.
+
+### Fixed
+
+* **A repeated handoff did nothing.** A handoff's idempotency key was its content alone, so unblocking a card a
+  second time (after it blocked again), asking for a review again with the same summary, or sending the same
+  instruction twice (*Send instruction*, e.g. "please continue") was answered *this identical handoff was already
+  performed* and nothing reached the board. Each call is now its own intent: a repeat takes the next generation of
+  the key, as `retry_step` already did. A claim still in flight keeps its key, so a double submit is refused, and
+  a dead attempt is reclaimed and checked against the board exactly as before; ledger rows written by 1.0.0 count
+  as the first generation (`tests/test_actions.py`, four tests, three red first).
+* **A limits-only change no longer says "autonomy changed from assisted to assisted".** The answer names what
+  changed — the mode, the limits as *from → to*, or *nothing changed* — and nothing that did not.
+
+### Added
+
+* **The live smoke test covers 1.0's new doors** on the running gateway: setting a limit, refusing a wrong one,
+  keeping limits across mode changes, refusing a verdict without a tick or a note, recording *changes needed* and
+  *accepted*, and the closing report on completion (`tools/live_smoke.py`; 26 steps, all green against 1.0.0).
+
 ## 1.0.0 — a plan you can follow, answer, accept and close
 
 The screen from the mockup, with only real data behind it: the plan as a graph under the orchestrator bot, each
