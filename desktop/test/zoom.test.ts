@@ -46,3 +46,12 @@ test('a click on the minimap centres the view there, kept inside the content', (
   assert.deepEqual(minimapScroll(m, tall, { x: 18, y: 0 }), { left: 0, top: 0 })
   assert.deepEqual(minimapScroll(m, tall, { x: 18, y: 120 }), { left: 0, top: 1600 })
 })
+
+test('in a column of fixed height, fit takes the whole plan: the smaller of the two ratios, never below the floor', () => {
+  // A narrow, tall plan in a wide, short column: the height decides, not the width (it drew at the 150 % cap and
+  // cut off the lower half before).
+  assert.equal(canvasScale('fit', 1200, 600, 900, 1000), 0.9)
+  assert.equal(canvasScale('fit', 1200, 600, 2000, 1000), MAX_FIT)
+  assert.equal(canvasScale('fit', 1200, 600, 100, 1000), MIN_FIT, 'readable first: past the floor the plan scrolls')
+  assert.equal(canvasScale('fit', 1200, 600), MAX_FIT, 'without a height, only the width counts (a growing panel)')
+})

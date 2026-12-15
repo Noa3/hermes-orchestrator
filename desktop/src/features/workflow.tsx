@@ -3,14 +3,14 @@
 import { Button, SegmentedControl } from '@hermes/plugin-sdk'
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { type JSX } from 'react/jsx-runtime'
-import { GraphCanvas, stateColor, type GraphDirection } from '../graph'
+import { GraphCanvas, stateColor, type CanvasRoot, type GraphDirection } from '../graph'
 import { parseGraphText } from '../payloads'
 import { zoomStep, type CanvasZoom } from '../zoom'
 import { replayFrames, replayStates, withBoardRuns, type ReplayEvent } from '../replay'
 import { boardTimes, formatDuration, planRows as listRows, stateCounts, type StepTimes } from '../listview'
 import { boardCounts } from '../studio'
 import { C } from '../theme'
-import { type Api, type DetailPayload, type DryRunPayload, type StatusPayload, type ValidateReport } from '../api'
+import { acting, type Api, type DetailPayload, type DryRunPayload, type StatusPayload, type ValidateReport } from '../api'
 import { Badge, Card, ConfirmControl, Field, FillSlot, Findings, Gaps, LINE, MutationOutcomeView, ReadState, S, boardBadge, localTime } from '../components/kit'
 import { LOG_WINDOW, REPLAY_MAX, VERB } from '../constants'
 import { type Load, nodeActivity, toCanvasGraph, toCanvasProjection, useEventLog, useMutation, useResource, useRunningSteps, useT } from '../hooks/pane'
@@ -518,6 +518,16 @@ export function CanvasCard({ api, status, workflowId, detail, reloadDetail, repo
   onSelectNode: (id: string) => void
 }): JSX.Element {
   const t = useT()
+  // The orchestrator as the plan's first node: the bot that plans and steers it, and the plan's state as a whole —
+  // the derived lifecycle from /status, never a word of our own (1.0.0 R4).
+  const lifecycle = status.data?.workflows.find((w) => w.workflow_id === workflowId)?.lifecycle ?? null
+  const canvasRoot: CanvasRoot | null = workflowId ? {
+    title: acting().profile || t('canvas.root.unknown'),
+    subtitle: t('canvas.root.subtitle', { state: lifecycle ? t(`lifecycle.${lifecycle.state}`) : '—' }),
+    tone: lifecycle?.state === 'running' ? 'live' : lifecycle?.state === 'failed' ? 'error'
+      : lifecycle?.state === 'blocked' || lifecycle?.state === 'waiting' ? 'stale' : 'plain',
+    live: lifecycle?.state === 'running',
+  } : null
   const workflows = status.data?.workflows ?? []
   const current = workflows.find((w) => w.workflow_id === workflowId) ?? null
   const runningSteps = useRunningSteps(api, detail.data?.verification?.items ?? [], detail.data?.board ?? null)
@@ -698,6 +708,7 @@ export function CanvasCard({ api, status, workflowId, detail, reloadDetail, repo
         <GraphCanvas
           fill={fillMode}
           direction={direction}
+          root={replayProjection ? null : canvasRoot}
           graph={toCanvasGraph(detail.data?.head_graph ?? null)}
           projection={replayProjection ?? toCanvasProjection(detail.data?.projection ?? [])}
           activity={replayProjection ? {} : nodeActivity(detail.data?.verification?.items ?? [], t, runningSteps)}

@@ -24,7 +24,7 @@ import { canvasScale, minimap, minimapScroll, type CanvasView, type CanvasZoom }
 
 // ----------------------------------------------------------------------------------------------
 // Data contract (mirrors the Python read model; everything except nodes/edges is optional).
-export type GraphNode = { id: string; type: string; title?: string; assignee?: string | null }
+export type GraphNode = { id: string; type: string; title?: string; assignee?: string | null; summary?: string | null }
 export type GraphEdge = { source: string; target: string; condition?: string | null }
 export type GraphDoc = { nodes: GraphNode[]; edges: GraphEdge[] }
 export type ProjectionRow = {
@@ -42,7 +42,15 @@ export type GraphLayoutNode = GraphNode & { x: number; y: number; depth: number 
 
 /** What a node's worker is doing, already worded by the caller (`worker.ts` + the pane's translator): one short
  *  line drawn on the card. `live` marks a running attempt with a recent heartbeat — the only state that pulses. */
-export type NodeActivity = { text: string; tone: 'live' | 'stale' | 'error' | 'plain'; live: boolean }
+export type NodeActivity = { text: string; tone: 'live' | 'stale' | 'error' | 'plain'; live: boolean; detail?: string }
+
+/** The orchestrator itself, drawn as the plan's first node (1.0.0 R4): who plans and steers this plan, and how the
+ *  plan stands as a whole — real data from the caller (the orchestrator bot, the plan's lifecycle), never invented. */
+export type CanvasRoot = { title: string; subtitle: string; tone: NodeActivity['tone']; live: boolean }
+
+/** The id of that drawn node. Not a plan node: it is never selected, sent anywhere, or counted. */
+export const ROOT_ID = '__orchestrator__'
+const WORK_KINDS: ReadonlySet<string> = new Set(['task', 'review', 'recovery'])
 
 /**
  * The content bounding box (`x`/`y` are always the origin, node coordinates are absolute inside
@@ -63,8 +71,13 @@ export type GraphLayout = {
 // ----------------------------------------------------------------------------------------------
 // Geometry. Fixed box size keeps the collision maths and the layer pitch trivial; text is clipped
 // rather than the box grown, so a column never pushes the canvas wider than one node per layer.
-const NODE_W = 180
-const NODE_H = 76
+const NODE_W = 196
+const NODE_H = 92
+// Control nodes (split, merge, parallel, barrier, terminal …) are geometry, not work: a small pill, not a card.
+const COMPACT_W = 104
+const COMPACT_H = 26
+const ROOT_W = 236
+const ROOT_H = 56
 const COL_GAP = 56
 const ROW_GAP = 18
 const PAD = 16
@@ -75,10 +88,11 @@ const SIDE_GAP = 24
 /** Which way the plan flows on the canvas: down (the default — a plan reads like a list of steps) or right. */
 export type GraphDirection = 'down' | 'right'
 
-const TITLE_MAX = 28 // "truncated with an ellipsis at ~28 chars"
+const TITLE_MAX = 30 // "truncated with an ellipsis at ~30 chars"
 const CHIP_MAX = 16
 const STATE_MAX = 24
-const LINE_MAX = 30 // the worker line: fits the card at the small mono size
+const LINE_MAX = 34 // the worker line: fits the activity box at the small mono size
+const SUMMARY_LINE = 36
 const CONDITION_MAX = 22
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
@@ -424,19 +438,27 @@ export function layoutGraph(graph: GraphDoc, direction: GraphDirection = 'down')
 
 // ----------------------------------------------------------------------------------------------
 // Rendering helpers
+/** Half the drawn size of a node: a card for work, a pill for a control node, a wider band for the orchestrator. */
+function half(node: { id: string; type: string }): { w: number; h: number } {
+  if (node.id === ROOT_ID) return { w: ROOT_W / 2, h: ROOT_H / 2 }
+  if (!WORK_KINDS.has(node.type)) return { w: COMPACT_W / 2, h: COMPACT_H / 2 }
+  return { w: NODE_W / 2, h: NODE_H / 2 }
+}
+
 /** Where a line leaving a box centre toward another box crosses that box's outline, pulled back by
  *  `inset` so the arrowhead tip does not disappear under the node. */
 function borderToward(
-  from: { x: number; y: number },
+  from: { x: number; y: number; id?: string; type?: string },
   to: { x: number; y: number },
   inset: number,
 ): { x: number; y: number } {
   const dx = to.x - from.x
   const dy = to.y - from.y
   if (dx === 0 && dy === 0) return { x: from.x, y: from.y }
+  const size = from.id !== undefined && from.type !== undefined ? half({ id: from.id, type: from.type }) : { w: NODE_W / 2, h: NODE_H / 2 }
   const scale = Math.min(
-    dx === 0 ? Infinity : NODE_W / 2 / Math.abs(dx),
-    dy === 0 ? Infinity : NODE_H / 2 / Math.abs(dy),
+    dx === 0 ? Infinity : size.w / Math.abs(dx),
+    dy === 0 ? Infinity : size.h / Math.abs(dy),
   )
   const length = Math.hypot(dx, dy)
   return {
@@ -476,17 +498,22 @@ function claimLabelSlot(occupied: Set<string>, cx: number, cy: number, text: str
 
 type RenderEdge = {
   key: string
-  x1: number
-  y1: number
-  x2: number
-  y2: number
+  /** The connector as an SVG path: right-angled along the flow, straight for a back edge. */
+  d: string
+  /** Into a recovery step: drawn in the recovery colour. */
+  recovery: boolean
+  target: string
+  source: string
   label: string | null
   lx: number
   ly: number
 }
 
-/** Turns normalized edges into drawable segments plus the labels that survived the collision grid. */
-function buildRenderEdges(nodes: GraphLayoutNode[], edges: NormalizedEdge[]): RenderEdge[] {
+/** Turns normalized edges into drawable connectors plus the labels that survived the collision grid. Along the flow
+ *  a connector leaves the bottom (or right side) of its source, turns once halfway, and enters the top (or left
+ *  side) of its target — the plan reads like a chart, not a web of diagonals. A back edge (a cycle in a draft) stays
+ *  a straight line, so it cannot be mistaken for the flow. */
+function buildRenderEdges(nodes: GraphLayoutNode[], edges: NormalizedEdge[], direction: GraphDirection = 'down'): RenderEdge[] {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const occupied = new Set<string>()
   const out: RenderEdge[] = []
@@ -494,24 +521,58 @@ function buildRenderEdges(nodes: GraphLayoutNode[], edges: NormalizedEdge[]): Re
     const a = byId.get(edge.source)
     const b = byId.get(edge.target)
     if (!a || !b) continue
-    const start = borderToward(a, b, 0)
-    const end = borderToward(b, a, ARROW_INSET)
+    const ha = half(a)
+    const hb = half(b)
+    let d: string
+    let cx: number
+    let cy: number
+    if (direction === 'down' && b.y > a.y) {
+      const sy = a.y + ha.h
+      const ey = b.y - hb.h - ARROW_INSET
+      const my = (sy + ey) / 2
+      d = `M${a.x},${sy} V${my} H${b.x} V${ey}`
+      cx = (a.x + b.x) / 2
+      cy = my
+    } else if (direction === 'right' && b.x > a.x) {
+      const sx = a.x + ha.w
+      const ex = b.x - hb.w - ARROW_INSET
+      const mx = (sx + ex) / 2
+      d = `M${sx},${a.y} H${mx} V${b.y} H${ex}`
+      cx = mx
+      cy = (a.y + b.y) / 2
+    } else {
+      const start = borderToward(a, b, 0)
+      const end = borderToward(b, a, ARROW_INSET)
+      d = `M${start.x},${start.y} L${end.x},${end.y}`
+      cx = (start.x + end.x) / 2
+      cy = (start.y + end.y) / 2
+    }
     const condition = typeof edge.condition === 'string' ? edge.condition.trim() : ''
     let label: string | null = null
     let lx = 0
     let ly = 0
-    if (condition.length > 0) {
-      const cx = (start.x + end.x) / 2
-      const cy = (start.y + end.y) / 2
-      if (claimLabelSlot(occupied, cx, cy, condition)) {
-        label = clip(condition, CONDITION_MAX)
-        lx = cx
-        ly = cy
-      }
+    if (condition.length > 0 && claimLabelSlot(occupied, cx, cy, condition)) {
+      label = clip(condition, CONDITION_MAX)
+      lx = cx
+      ly = cy
     }
-    out.push({ key: `${edge.source}\u0000${edge.target}`, x1: start.x, y1: start.y, x2: end.x, y2: end.y, label, lx, ly })
+    out.push({ key: `${edge.source}\u0000${edge.target}`, d, recovery: b.type === 'recovery', source: a.id, target: b.id,
+      label, lx, ly })
   }
   return out
+}
+
+/** Up to two lines of plain text, broken at spaces, the second clipped. */
+function wrapTwo(text: string, width: number): [string, string] {
+  const words = text.trim().split(/\s+/)
+  let first = ''
+  let i = 0
+  while (i < words.length && (first + (first ? ' ' : '') + words[i]).length <= width) {
+    first += (first ? ' ' : '') + words[i]
+    i += 1
+  }
+  if (!first) return [clip(text.trim(), width), '']
+  return [first, clip(words.slice(i).join(' '), width)]
 }
 
 /** Latest row per node id: `seen_at` decides, ties go to the later row in the payload. */
@@ -555,23 +616,61 @@ export function GraphCanvas(props: {
   fill?: boolean
   /** Which way the plan flows: down (default) or right. */
   direction?: GraphDirection
+  /** The orchestrator as the plan's first node, joined to every step that starts the plan (1.0.0 R4). */
+  root?: CanvasRoot | null
 }): JSX.Element {
   const { graph, projection, selectedId, onSelectNode, emptyReason, activity, zoom = 'fit', onScale, t, fill = false,
-    direction = 'down' } = props
+    direction = 'down', root = null } = props
 
   const layout = useMemo(() => {
     if (!graph) return null
-    const normalized = normalizeGraph(graph)
-    const result = placeGraph(normalized, direction)
+    const plain = normalizeGraph(graph)
     // A graph whose nodes were all unusable has nothing honest to draw, so it renders as empty.
+    if (plain.nodes.length === 0) return null
+    let normalized = plain
+    if (root) {
+      const targets = new Set(plain.edges.map((e) => e.target))
+      const starts = plain.nodes.filter((n) => !targets.has(n.id))
+      normalized = {
+        ...plain,
+        nodes: [{ id: ROOT_ID, type: 'orchestrator', title: root.title }, ...plain.nodes],
+        edges: [...starts.map((n) => ({ source: ROOT_ID, target: n.id, condition: null })), ...plain.edges],
+      }
+    }
+    const result = placeGraph(normalized, direction)
     if (result.nodes.length === 0) return null
     return { normalized, result }
-  }, [graph, direction])
+  }, [graph, direction, root?.title])
 
   const projectionRows = useMemo(() => projectionByNode(projection), [projection])
+  // Where the work has arrived: a step with a state, a control node after a finished step (or a reached control node).
+  const reached = useMemo(() => {
+    const out = new Set<string>()
+    if (!layout) return out
+    const nodes = new Map(layout.normalized.nodes.map((n) => [n.id, n]))
+    const into = new Map<string, string[]>()
+    for (const e of layout.normalized.edges) into.set(e.target, [...(into.get(e.target) ?? []), e.source])
+    const visit = (id: string, seen: Set<string>): boolean => {
+      if (out.has(id)) return true
+      if (seen.has(id)) return false
+      seen.add(id)
+      const node = nodes.get(id)
+      if (!node || id === ROOT_ID) return false
+      const state = projectionRows.get(id)?.derived_state
+      const ok = WORK_KINDS.has(node.type) ? !!state : (into.get(id) ?? []).some((p) => {
+        const parent = nodes.get(p)
+        if (!parent || p === ROOT_ID) return false
+        return WORK_KINDS.has(parent.type) ? projectionRows.get(p)?.derived_state === 'done' : visit(p, seen)
+      })
+      if (ok) out.add(id)
+      return ok
+    }
+    for (const id of nodes.keys()) visit(id, new Set())
+    return out
+  }, [layout, projectionRows])
   const edges = useMemo(
-    () => (layout ? buildRenderEdges(layout.result.nodes, layout.normalized.edges) : []),
-    [layout],
+    () => (layout ? buildRenderEdges(layout.result.nodes, layout.normalized.edges, direction) : []),
+    [layout, direction],
   )
 
   const [focusedId, setFocusedId] = useState<string | null>(null)
@@ -579,6 +678,7 @@ export function GraphCanvas(props: {
   // The column's width, re-measured whenever it changes (a tab switch, a resized window), for "fit".
   const box = useRef<HTMLDivElement | null>(null)
   const [boxWidth, setBoxWidth] = useState(0)
+  const [boxHeight, setBoxHeight] = useState(0)
   // What the scroll box shows right now, for the minimap (zoom.ts decides whether there is one).
   const [view, setView] = useState<CanvasView | null>(null)
   const measure = useCallback(() => {
@@ -591,11 +691,16 @@ export function GraphCanvas(props: {
   useEffect(() => {
     const el = box.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver((entries) => { setBoxWidth(entries[0]?.contentRect.width ?? 0); measure() })
+    const observer = new ResizeObserver((entries) => {
+      setBoxWidth(entries[0]?.contentRect.width ?? 0)
+      setBoxHeight(entries[0]?.contentRect.height ?? 0)
+      measure()
+    })
     observer.observe(el)
     return () => observer.disconnect()
   }, [drawn, measure])
-  const scale = layout ? canvasScale(zoom, boxWidth, layout.result.width) : 1
+  // In a column of fixed height (fill) the whole plan fits; a panel that grows with the plan fits its width only.
+  const scale = layout ? canvasScale(zoom, boxWidth, layout.result.width, fill ? boxHeight : 0, layout.result.height) : 1
   useEffect(() => { onScale?.(scale) }, [scale, onScale])
   // A new scale or plan changes the content's size without a resize of the box.
   useEffect(() => { measure() }, [scale, layout, measure])
@@ -672,18 +777,24 @@ export function GraphCanvas(props: {
         </defs>
 
         <g>
-          {edges.map((edge) => (
-            <line
-              key={edge.key}
-              x1={edge.x1}
-              y1={edge.y1}
-              x2={edge.x2}
-              y2={edge.y2}
-              style={{ stroke: EDGE_STROKE }}
-              strokeWidth={1.2}
-              markerEnd={`url(#${markerId})`}
-            />
-          ))}
+          {edges.map((edge) => {
+            // Dashed: where the work has not arrived yet. A control node has no state of its own, so it counts as
+            // reached once a step before it is done (or a reached control node leads into it).
+            const pending = !reached.has(edge.target)
+            return (
+              <path
+                key={edge.key}
+                d={edge.d}
+                fill="none"
+                data-edge={edge.recovery ? 'recovery' : pending ? 'pending' : 'flow'}
+                style={{ stroke: edge.recovery ? C.orange : EDGE_STROKE }}
+                strokeWidth={edge.recovery ? 1.5 : 1.2}
+                strokeDasharray={edge.recovery || pending ? '5 4' : undefined}
+                strokeLinejoin="round"
+                markerEnd={`url(#${markerId})`}
+              />
+            )
+          })}
         </g>
 
         <g>
@@ -716,33 +827,33 @@ export function GraphCanvas(props: {
 
         <g>
           {result.nodes.map((node) => {
+            if (node.id === ROOT_ID && root) {
+              const left = node.x - ROOT_W / 2
+              const top = node.y - ROOT_H / 2
+              return (
+                <g key={node.id} role="img" aria-label={`${root.title}, ${root.subtitle}`} data-canvas-root>
+                  <rect x={left} y={top} width={ROOT_W} height={ROOT_H} rx={8}
+                    style={{ fill: soft(C.yellow, 9), stroke: C.yellow }} strokeWidth={1.5} />
+                  <text x={node.x} y={top + 23} textAnchor="middle" fill="currentColor"
+                    style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.6 }}>{clip(root.title.toUpperCase(), 26)}</text>
+                  <circle cx={node.x - Math.min(ROOT_W / 2 - 14, clip(root.subtitle, 40).length * 2.9 + 10)} cy={top + 39} r={3.2}
+                    style={{ fill: TONE_COLORS[root.tone] }} className={root.live ? 'hermes-graph-live' : undefined} />
+                  <text x={node.x + 4} y={top + 42} textAnchor="middle" fill="currentColor"
+                    style={{ fontSize: SMALL_FONT + 1, opacity: 0.8 }}>{clip(root.subtitle, 40)}</text>
+                </g>
+              )
+            }
             const row = projectionRows.get(node.id)
             const color = stateColor(row?.derived_state)
             const doing = activity?.[node.id] ?? null
             const isSelected = selectedId != null && selectedId === node.id
             const isFocused = focusedId === node.id && !isSelected
-            const left = node.x - NODE_W / 2
-            const top = node.y - NODE_H / 2
-            const title = clip(node.title ?? node.id, TITLE_MAX)
-            const typeText = clip(node.type, CHIP_MAX)
-            const chipWidth = Math.min(NODE_W - 24, typeText.length * CHAR_W + 12)
-            // The agent the node is meant for, beside its type — the card says who, not only what.
-            const agentText = node.assignee ? clip(`@${node.assignee}`, Math.max(0, Math.floor((NODE_W - 30 - chipWidth) / CHAR_W) - 2)) : ''
-            const agentWidth = agentText.length > 1 ? agentText.length * CHAR_W + 12 : 0
-            // derived_state carries the colour; lease_state is text only, because this pane has no
-            // colour vocabulary for leasing and inventing one would read as a second health signal.
-            const stateParts = row
-              ? [
-                  row.derived_state ?? null,
-                  row.lease_state ? t('graphCanvas.lease', { lease: row.lease_state }) : null,
-                ].filter((part): part is string => typeof part === 'string' && part.length > 0)
-              : []
-            const stateText = clip(stateParts.join('  ·  '), STATE_MAX)
-            // The worker line replaces the lease detail when there is a worker: it is the same question
-            // ("is anyone on this?") answered from the run record instead of the claim column.
-            const lineText = doing ? clip(doing.text, LINE_MAX) : stateText
-            // A finished attempt (tone plain) keeps the node's own state colour: a done card's dot stays green.
-            const lineColor = doing && doing.tone !== 'plain' ? TONE_COLORS[doing.tone] : color
+            const work = WORK_KINDS.has(node.type)
+            const size = half(node)
+            const left = node.x - size.w
+            const top = node.y - size.h
+            const started = !!row?.derived_state
+            const stateWord = row?.derived_state ? t(`node.state.${row.derived_state}`) : t('node.state.not_started')
             const describe = [
               node.title ?? node.id,
               t('graphCanvas.type', { type: node.type }),
@@ -750,98 +861,97 @@ export function GraphCanvas(props: {
               row?.derived_state ? t('graphCanvas.state', { state: row.derived_state }) : null,
               row?.lease_state && !doing ? t('graphCanvas.lease', { lease: row.lease_state }) : null,
               doing ? doing.text : null,
+              doing?.detail ?? null,
               isSelected ? t('graphCanvas.selected') : null,
             ]
               .filter((part): part is string => typeof part === 'string' && part.length > 0)
               .join(', ')
-
+            const focusRing = isFocused ? (
+              <rect x={left - 4} y={top - 4} width={size.w * 2 + 8} height={size.h * 2 + 8} rx={9} fill="none"
+                style={{ stroke: ACCENT }} strokeWidth={1.5} strokeDasharray="3 3" opacity={0.8} />
+            ) : null
+            const shell = {
+              tabIndex: 0, role: 'button' as const, 'aria-label': describe, 'aria-pressed': isSelected,
+              onClick: () => select(node.id), onKeyDown: (event: ReactKeyboardEvent<SVGGElement>) => onKeyDown(event, node.id),
+              onFocus: () => setFocusedId(node.id),
+              onBlur: () => setFocusedId((current) => (current === node.id ? null : current)),
+              style: { cursor: 'pointer', outline: 'none' },
+            }
+            if (!work) {
+              // Geometry, not work: a pill with its label, coloured only by a state the board actually gave it.
+              const label = clip(node.title || node.type, 16)
+              return (
+                <g key={node.id} {...shell} data-node-kind="control">
+                  {focusRing}
+                  <rect x={left} y={top} width={COMPACT_W} height={COMPACT_H} rx={COMPACT_H / 2}
+                    style={{ fill: isSelected ? NODE_FILL_SELECTED : CHIP_FILL, stroke: isSelected ? ACCENT : C.stroke }}
+                    strokeWidth={isSelected ? 2 : 1} />
+                  <text x={node.x} y={node.y + 3.5} textAnchor="middle" fill="currentColor"
+                    style={{ fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.8 }}>{label}</text>
+                </g>
+              )
+            }
+            const title = clip(node.title ?? node.id, TITLE_MAX)
+            const agentText = node.assignee ? clip(`@${node.assignee}`, 16) : ''
+            const agentWidth = agentText ? agentText.length * CHAR_W + 12 : 0
+            const typeText = node.type === 'task' ? '' : clip(node.type, CHIP_MAX)
+            const typeWidth = typeText ? typeText.length * CHAR_W + 12 : 0
+            // The activity box: what the worker does now (real tool calls only), why a card waits, or — before anything
+            // ran — what the step is for, from the plan's own summary. Nothing is filled in that was not read.
+            const lineColor = doing && doing.tone !== 'plain' ? TONE_COLORS[doing.tone] : color
+            const summary = !doing && node.summary ? wrapTwo(node.summary, SUMMARY_LINE) : null
             return (
-              <g
-                key={node.id}
-                tabIndex={0}
-                role="button"
-                aria-label={describe}
-                aria-pressed={isSelected}
-                onClick={() => select(node.id)}
-                onKeyDown={(event) => onKeyDown(event, node.id)}
-                onFocus={() => setFocusedId(node.id)}
-                onBlur={() => setFocusedId((current) => (current === node.id ? null : current))}
-                style={{ cursor: 'pointer', outline: 'none' }}
-              >
-                {isFocused ? (
-                  <rect
-                    x={left - 4}
-                    y={top - 4}
-                    width={NODE_W + 8}
-                    height={NODE_H + 8}
-                    rx={9}
-                    fill="none"
-                    style={{ stroke: ACCENT }}
-                    strokeWidth={1.5}
-                    strokeDasharray="3 3"
-                    opacity={0.8}
-                  />
-                ) : null}
-                <rect
-                  x={left}
-                  y={top}
-                  width={NODE_W}
-                  height={NODE_H}
-                  rx={6}
-                  style={{ fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : C.stroke }}
-                  strokeWidth={isSelected ? 2 : 1}
-                />
+              <g key={node.id} {...shell} data-node-kind="work" data-started={started ? 'yes' : 'no'}>
+                {focusRing}
+                <rect x={left} y={top} width={NODE_W} height={NODE_H} rx={7}
+                  style={{ fill: isSelected ? NODE_FILL_SELECTED : NODE_FILL, stroke: isSelected ? ACCENT : started ? color : C.stroke }}
+                  strokeWidth={isSelected ? 2 : started ? 1.2 : 1}
+                  strokeDasharray={started || isSelected ? undefined : '5 4'} />
                 {/* The status edge: the card's state at a glance, in the same colour as its state dot. */}
                 <rect x={left + 1.5} y={top + 7} width={3} height={NODE_H - 14} rx={1.5}
-                  style={{ fill: row?.derived_state ? color : C.stroke }} />
-                <text
-                  x={left + 13}
-                  y={top + 20}
-                  fill="currentColor"
-                  style={{ fontSize: 11.5, fontWeight: 600 }}
-                >
-                  {title}
-                </text>
-                <rect
-                  x={left + 13}
-                  y={top + 28}
-                  width={chipWidth}
-                  height={14}
-                  rx={4}
-                  style={{ fill: CHIP_FILL, stroke: CHIP_STROKE }}
-                  strokeWidth={0.8}
-                />
-                <text
-                  x={left + 13 + chipWidth / 2}
-                  y={top + 38}
-                  textAnchor="middle"
-                  fill="currentColor"
-                  style={{ fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.8 }}
-                >
-                  {typeText}
-                </text>
+                  style={{ fill: started ? color : C.stroke }} />
+                <text x={left + 13} y={top + 19} fill="currentColor" style={{ fontSize: 12, fontWeight: 600 }}>{title}</text>
                 {agentWidth > 0 ? (
                   <g>
-                    <rect x={left + 17 + chipWidth} y={top + 28} width={agentWidth} height={14} rx={7}
+                    <rect x={left + 13} y={top + 26} width={agentWidth} height={14} rx={7}
                       style={{ fill: soft(C.primary, 10), stroke: soft(C.primary, 35) }} strokeWidth={0.8} />
-                    <text x={left + 17 + chipWidth + agentWidth / 2} y={top + 38} textAnchor="middle" fill="currentColor"
-                      style={{ fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.9 }}>
-                      {agentText}
-                    </text>
+                    <text x={left + 13 + agentWidth / 2} y={top + 36} textAnchor="middle" fill="currentColor"
+                      style={{ fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.9 }}>{agentText}</text>
                   </g>
                 ) : null}
-                {lineText.length > 0 ? (
+                {typeWidth > 0 ? (
                   <g>
-                    <circle cx={left + 17} cy={top + 59} r={3.5} style={{ fill: lineColor }}
-                      className={doing?.live ? 'hermes-graph-live' : undefined} />
-                    <text
-                      x={left + 25}
-                      y={top + 62}
-                      fill="currentColor"
-                      style={{ fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.85 }}
-                    >
-                      {lineText}
-                    </text>
+                    <rect x={left + 17 + agentWidth} y={top + 26} width={typeWidth} height={14} rx={4}
+                      style={{ fill: CHIP_FILL, stroke: CHIP_STROKE }} strokeWidth={0.8} />
+                    <text x={left + 17 + agentWidth + typeWidth / 2} y={top + 36} textAnchor="middle" fill="currentColor"
+                      style={{ fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.8 }}>{typeText}</text>
+                  </g>
+                ) : null}
+                <text x={left + NODE_W - 10} y={top + 36} textAnchor="end"
+                  style={{ fontSize: SMALL_FONT + 1, fontWeight: 600, fill: started ? color : NEUTRAL }}>
+                  {clip(stateWord, 14)}
+                </text>
+                {doing || summary ? (
+                  <g data-node-activity>
+                    <rect x={left + 10} y={top + 46} width={NODE_W - 20} height={NODE_H - 54} rx={4}
+                      style={{ fill: CHIP_FILL }} />
+                    {doing ? (
+                      <>
+                        <circle cx={left + 19} cy={top + 59} r={3.2} style={{ fill: lineColor }}
+                          className={doing.live ? 'hermes-graph-live' : undefined} />
+                        <text x={left + 27} y={top + 62} fill="currentColor"
+                          style={{ fontSize: SMALL_FONT + 0.5, fontFamily: MONO, opacity: 0.9 }}>{clip(doing.text, LINE_MAX)}</text>
+                        {doing.detail ? (
+                          <text x={left + 17} y={top + 76} fill="currentColor"
+                            style={{ fontSize: SMALL_FONT, fontFamily: MONO, opacity: 0.6 }}>{clip(doing.detail, LINE_MAX + 2)}</text>
+                        ) : null}
+                      </>
+                    ) : summary ? (
+                      <>
+                        <text x={left + 17} y={top + 61} fill="currentColor" style={{ fontSize: SMALL_FONT + 0.5, opacity: 0.75 }}>{summary[0]}</text>
+                        <text x={left + 17} y={top + 74} fill="currentColor" style={{ fontSize: SMALL_FONT + 0.5, opacity: 0.75 }}>{summary[1]}</text>
+                      </>
+                    ) : null}
                   </g>
                 ) : null}
               </g>
@@ -865,10 +975,13 @@ export function GraphCanvas(props: {
             background: C.elevated, border: `1px solid ${C.stroke}`, borderRadius: 6, opacity: 0.95 }}>
           <svg width={map.width} height={map.height} viewBox={`0 0 ${result.width} ${result.height}`}
             preserveAspectRatio="none" style={{ display: 'block' }}>
-            {result.nodes.map((node) => (
-              <rect key={node.id} x={node.x - NODE_W / 2} y={node.y - NODE_H / 2} width={NODE_W} height={NODE_H} rx={10}
-                style={{ fill: stateColor(projectionRows.get(node.id)?.derived_state), opacity: 0.55 }} />
-            ))}
+            {result.nodes.map((node) => {
+              const size = half(node)
+              return (
+                <rect key={node.id} x={node.x - size.w} y={node.y - size.h} width={size.w * 2} height={size.h * 2} rx={10}
+                  style={{ fill: node.id === ROOT_ID ? C.yellow : stateColor(projectionRows.get(node.id)?.derived_state), opacity: 0.55 }} />
+              )
+            })}
           </svg>
           <div style={{ position: 'absolute', left: MINIMAP_PAD + map.frame.x, top: MINIMAP_PAD + map.frame.y,
             width: map.frame.width, height: map.frame.height, boxSizing: 'border-box',

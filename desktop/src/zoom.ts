@@ -17,10 +17,13 @@ export const ZOOM_STEPS: readonly number[] = [0.5, 0.65, 0.8, 1, 1.25, 1.5, 2]
 
 /** The scale to draw at: a chosen step as is; "fit" as the column allows, between MIN_FIT and MAX_FIT. Before the
  *  column has been measured (width 0) fit draws at 1. */
-export function canvasScale(zoom: CanvasZoom, boxWidth: number, contentWidth: number): number {
+export function canvasScale(zoom: CanvasZoom, boxWidth: number, contentWidth: number, boxHeight = 0,
+  contentHeight = 0): number {
   if (zoom !== 'fit') return zoom
   if (boxWidth <= 0 || contentWidth <= 0) return 1
-  return Math.min(MAX_FIT, Math.max(MIN_FIT, boxWidth / contentWidth))
+  // In a column of fixed height (the studio, fullscreen) the whole plan has to fit: the smaller ratio decides.
+  const byHeight = boxHeight > 0 && contentHeight > 0 ? boxHeight / contentHeight : Infinity
+  return Math.min(MAX_FIT, Math.max(MIN_FIT, Math.min(boxWidth / contentWidth, byHeight)))
 }
 
 /** The next step from the scale currently drawn (which, under "fit", is usually between two steps). */

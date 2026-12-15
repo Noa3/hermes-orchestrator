@@ -18,6 +18,17 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   with a bar, then each phase numbered with its mark (✓ done, ● running, ! stuck, ○ not started) and its count, and
   its steps beneath as 1.1, 1.2 … A plan without phases is one numbered list; steps without a phase in a phased
   plan are kept under *Other steps*. `desktop/src/phases.ts` (4 tests); harness.
+* **The canvas reads like the mockup** (R4). The orchestrator bot is the plan's first node, with the plan's state as
+  a whole (the derived lifecycle — *running*, *awaiting acceptance* …), joined to every step that starts the plan.
+  Control nodes (fan out, join, done …) are small pills instead of full cards; connectors are right-angled along
+  the flow; what the work has not reached yet is dashed (a control node counts as reached once a step before it is
+  done), and an edge into a recovery step is orange. Each step card shows its bot, its state in words, and an
+  activity box: the worker's latest tool call (*toolcall: terminal*) with its heartbeat beneath, why a blocked
+  card waits in the host's own word (*waiting for an answer*, *waiting for another step*, *Hermes gave up after
+  failures* …), or — before anything ran — the step's summary from the plan. Nothing in the box is invented: tool
+  names come from the worker's session store, the block kind from the board (`verification[].block_kind`).
+  *Fit* now fits the whole plan into the studio column (width and height), never below the readable floor; past
+  it the minimap takes over. 31 keys in nine languages; harness check; one zoom test.
 
 ### Fixed
 

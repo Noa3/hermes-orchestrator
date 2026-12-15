@@ -287,7 +287,7 @@ async function scenario(page, base, seeded) {
   await page.shot('studio-1920-dark-de.png')
 
   await attempt('a plan row selects the node in the inspector', async () => {
-    await page.click(byTextStart('button', '2Write the feature section'))
+    await page.click(`[...document.querySelectorAll('[data-plan-phases] button')].find((b) => b.textContent.includes('Write the feature section'))`)
     await page.waitFor(`[...document.querySelectorAll('select')].some((s) => s.value === 'features')`)
     return 'inspector select = features'
   })
@@ -746,6 +746,28 @@ async function scenario(page, base, seeded) {
     const line = await page.js(`[...document.querySelectorAll('[data-diagnostics] div')].map((d) => d.textContent).find((x) => /-manual-/.test(x) && x.length < 200)`)
     await page.shot('settings-backup-de.png')
     return `answered with the copy; the card now says: ${line}`
+  })
+
+  await attempt('the canvas reads like the mockup: the orchestrator on top, pills for control nodes, an activity box', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`!!document.querySelector('[data-canvas-root]')`, 10000)
+    const rootLabel = await page.js(`document.querySelector('[data-canvas-root]').getAttribute('aria-label')`)
+    if (!/Planung & Orchestrierung/.test(rootLabel)) throw new Error(`root: ${rootLabel}`)
+    const rootTop = await page.js(`document.querySelector('[data-canvas-root]').getBoundingClientRect().top`)
+    const firstStep = await page.js(`[...document.querySelectorAll('svg g[role="button"]')].find((g) => (g.getAttribute('aria-label') || '').startsWith('Plan the')).getBoundingClientRect().top`)
+    if (!(rootTop < firstStep)) throw new Error(`the orchestrator is not above the first step (${rootTop} vs ${firstStep})`)
+    const pills = await page.js(`document.querySelectorAll('g[data-node-kind="control"]').length`)
+    if (pills < 3) throw new Error(`control nodes drawn as pills: ${pills}`)
+    const boxes = await page.js(`document.querySelectorAll('g[data-node-kind="work"] [data-node-activity]').length`)
+    if (boxes < 2) throw new Error(`activity boxes: ${boxes}`)
+    const pending = await page.js(`document.querySelectorAll('path[data-edge="pending"]').length`)
+    if (pending < 1) throw new Error('no dashed edge into work that has not started')
+    await page.shot('canvas-mockup-de.png')
+    return `root "${rootLabel}", ${pills} control pills, ${boxes} activity boxes, ${pending} dashed edges`
   })
 
   await attempt('the project plan reads as phases: numbered, marked, counted, with the revision and a bar', async () => {

@@ -99,6 +99,9 @@ def _verification(board: Any, bindings: list[dict[str, Any]],
             "node_id": b["node_id"],
             "kanban_task_id": task_id or None,
             "board_status": task.get("status"),
+            # Which kind of stopped, in the host's own word (needs_input, dependency, capability, transient; none when
+            # Hermes' failure path parked it) — what the card says when it waits, instead of a bare "blocked".
+            "block_kind": task.get("block_kind"),
             "derived_state": by_task.get(task_id, {}).get("derived_state"),
             "assignee": task.get("assignee"),
             # Both forms, because the board's unit is epoch seconds and a pane that prints that number

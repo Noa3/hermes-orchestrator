@@ -236,6 +236,8 @@ export type WorkflowSummary = {
     seen_at: string | null
     basis: string
   }
+  /** `lifecycle.derive` (0.5.21): the state a person should see — stored decision or derived from the board. */
+  lifecycle?: { state: string; stored: string; derived: boolean; reason: string }
 }
 
 /** `GET /workflows/{id}/runs` (views.workflow_runs): every attempt the board recorded for the plan's cards. */
@@ -501,6 +503,8 @@ export type VerificationItem = {
   node_id: string
   kanban_task_id: string | null
   board_status: string | null
+  /** The host's word for which kind of stopped (null: parked by Hermes' failure path). */
+  block_kind?: string | null
   derived_state: string | null
   assignee: string | null
   completed_at: string | null

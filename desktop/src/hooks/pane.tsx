@@ -283,17 +283,34 @@ export function nodeActivity(items: readonly VerificationItem[], t: Translate,
   const out: Record<string, NodeActivity> = {}
   for (const item of items) {
     const line = workerLine(item.run ?? null)
-    if (!line) continue
-    const kind = line.key.slice('worker.'.length)
-    // A live worker's latest tool call takes the pulse's place on its card line (GET /worker-trail): a fresh call
-    // is itself a sign of life, and the line has room for one detail. A stale pulse keeps its own words.
-    const step = kind === 'running' ? steps[item.node_id] ?? null : null
-    const text = step ? t('worker.node.runningStep', { ...line.vars, step: stepLabel(step) }) : t(`worker.node.${kind}`, line.vars)
-    out[item.node_id] = { text: item.run && item.run.attempt > 1 ? `#${item.run.attempt} ${text}` : text,
-      tone: line.tone, live: line.tone === 'live' }
+    const blocked = item.board_status === 'blocked'
+    if (!line && !blocked) continue
+    let worker: { text: string; tone: NodeActivity['tone']; live: boolean } | null = null
+    let detail: string | undefined
+    if (line) {
+      const kind = line.key.slice('worker.'.length)
+      // A live worker's latest tool call is the card's first line (GET /worker-trail): a fresh call is itself a sign
+      // of life. The heartbeat line moves below it. A stale pulse keeps its own words.
+      const step = kind === 'running' ? steps[item.node_id] ?? null : null
+      const own = t(`worker.node.${kind}`, line.vars)
+      const text = step ? t('node.toolcall', { tool: stepLabel(step) }) : own
+      if (step) detail = own
+      worker = { text: item.run && item.run.attempt > 1 ? `#${item.run.attempt} ${text}` : text, tone: line.tone,
+        live: line.tone === 'live' }
+    }
+    if (blocked) {
+      // Why it waits, in the host's own word (block_kind) — or that Hermes gave up on it (A15) — before the worker line.
+      const why = item.derived_state === 'failed' ? 'failed' : item.block_kind ? item.block_kind : 'stopped'
+      const known = ['failed', 'stopped', 'needs_input', 'dependency', 'capability', 'transient'].includes(why)
+      out[item.node_id] = { text: t(`node.blocked.${known ? why : 'other'}`), tone: why === 'failed' ? 'error' : 'stale',
+        live: false, ...(worker ? { detail: worker.text } : {}) }
+      continue
+    }
+    if (worker) out[item.node_id] = { ...worker, ...(detail ? { detail } : {}) }
   }
   return out
 }
+
 
 /** Every running card's latest tool call, by node: one batched read of `GET /worker-trail` every 3 s while any
  *  node's attempt runs, nothing while none does. */
@@ -340,6 +357,7 @@ export function toCanvasGraph(graph: GraphDoc | null): CanvasGraph | null {
       type: n.type,
       ...(n.title !== null && n.title !== undefined ? { title: n.title } : {}),
       ...(n.assignee !== null && n.assignee !== undefined ? { assignee: n.assignee } : {}),
+      ...(n.summary ? { summary: n.summary } : {}),
     })),
     edges: graph.edges.map((e) => ({
       source: e.source,
