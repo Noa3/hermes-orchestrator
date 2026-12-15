@@ -4493,6 +4493,8 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
   const [health, reloadHealth] = useResource(() => api.health(), [])
   const [workflowId, setWorkflowId] = useState<string | null>(null)
   const [emergencyOpen, setEmergencyOpen] = useState(false)
+  // Each click on the top-bar button opens a fresh panel (stop or the way back); the panel's own Close closes it.
+  const [emergencyKey, setEmergencyKey] = useState(0)
   const [node, setNode] = useState<{ workflowId: string; id: string } | null>(null)
   const [tab, setTab] = useState<Tab>('graph')
   const [beat, setBeat] = useState(0)
@@ -4670,7 +4672,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
           <Badge tone={log.tone}>{log.detail}</Badge>
           {emergency && (emergency.open > 0 || emergency.held_by_stop > 0) && (
             <Button variant={emergencyOpen ? 'secondary' : 'outline'} size="sm" type="button"
-              title={t('emergency.hint')} onClick={() => setEmergencyOpen(!emergencyOpen)}>
+              title={t('emergency.hint')} onClick={() => { setEmergencyOpen(true); setEmergencyKey((k) => k + 1) }}>
               {emergency.open > 0 ? t('emergency.button') : t('emergency.resumeButton')}
             </Button>
           )}
@@ -4680,7 +4682,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginContext; 
         </span>
       </div>
       {emergencyOpen && emergency && (
-        <EmergencyPanel api={api} counts={emergency} onDone={() => reloadStatus()} onClose={() => setEmergencyOpen(false)} />
+        <EmergencyPanel key={emergencyKey} api={api} counts={emergency} onDone={() => reloadStatus()} onClose={() => setEmergencyOpen(false)} />
       )}
 
       {/* The project head: what this is and where it stands on the left; what can be done to it on the right.

@@ -6554,6 +6554,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   const [health, reloadHealth] = useResource(() => api.health(), []);
   const [workflowId, setWorkflowId] = useState2(null);
   const [emergencyOpen, setEmergencyOpen] = useState2(false);
+  const [emergencyKey, setEmergencyKey] = useState2(0);
   const [node, setNode] = useState2(null);
   const [tab, setTab] = useState2("graph");
   const [beat, setBeat] = useState2(0);
@@ -6697,7 +6698,10 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             size: "sm",
             type: "button",
             title: t("emergency.hint"),
-            onClick: () => setEmergencyOpen(!emergencyOpen),
+            onClick: () => {
+              setEmergencyOpen(true);
+              setEmergencyKey((k) => k + 1);
+            },
             children: emergency.open > 0 ? t("emergency.button") : t("emergency.resumeButton")
           }
         ),
@@ -6708,7 +6712,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         }, children: t("pane.reload") })
       ] })
     ] }),
-    emergencyOpen && emergency && /* @__PURE__ */ jsx2(EmergencyPanel, { api, counts: emergency, onDone: () => reloadStatus(), onClose: () => setEmergencyOpen(false) }),
+    emergencyOpen && emergency && /* @__PURE__ */ jsx2(EmergencyPanel, { api, counts: emergency, onDone: () => reloadStatus(), onClose: () => setEmergencyOpen(false) }, emergencyKey),
     /* @__PURE__ */ jsxs2("div", { style: {
       display: "flex",
       justifyContent: "space-between",

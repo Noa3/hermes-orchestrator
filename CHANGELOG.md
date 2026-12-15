@@ -5,6 +5,24 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Tests
+
+* **The new features, clicked through in the real Hermes Desktop** (`orchestrator.features.e2e.ts`, part of
+  `npm run e2e`, ~30 s): first steps on a fresh install, a new workflow from the built-in *Build with review*, a
+  second revision from *Bug fix* and its panel (*+3 … −2 …*), the replay bar saying the log has no node change
+  yet, fullscreen in Electron and back, *Save as template*, the emergency stop and its way back, allowed agents
+  in Settings, the diagnostics card, and a project duplicated through its *More …* menu. Native save dialogs
+  (export, saving diagnostics) are left out on purpose.
+
+### Fixed
+
+* **The way back after an emergency stop was one click too far.** After the stop, the panel still showed its
+  answer and the top-bar button already read *Resume after the stop* — but a click on it toggled the panel shut.
+  The button now always opens a fresh panel (stop or way back); the panel's own *Close* closes it. Found by the
+  real-app tour above.
+
 ## 0.5.13 — templates and first steps
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

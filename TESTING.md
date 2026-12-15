@@ -88,6 +88,15 @@ Flakiness, counted: of the last seven full runs (both install variants) six were
 version bump whose pane was not rebuilt, and has not recurred in five runs since. Not explained; not claimed
 fixed.
 
+### The features tour in the real app
+
+`desktop/e2e/orchestrator.features.e2e.ts` (part of `npm run e2e`, ~30 s, scripted model): what the harness
+checks against stand-ins of the host's components, clicked with the host's own — first steps, a workflow from a
+built-in template, a second revision and its panel, the replay bar, fullscreen in Electron, *Save as template*,
+the emergency stop and its way back, allowed agents, the diagnostics card, and duplicating a project through the
+host's dropdown. It found that the way back after an emergency stop toggled the panel shut (fixed). Export and
+saving diagnostics open the desktop's native save dialog and are left to the harness.
+
 ### Native Windows
 
 `tools/vm/check-windows.sh` (with `tools/vm/check-windows.ps1`) does on a Windows guest with OpenSSH what

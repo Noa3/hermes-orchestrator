@@ -1,0 +1,121 @@
+/**
+ * The features added on top of the main path, clicked through in the REAL Hermes Desktop (the harness checks them
+ * against stand-ins of the host's components; this spec uses the host's own): first steps on a fresh install, a
+ * new workflow from a built-in template, a second revision and its panel, the replay bar, fullscreen in Electron,
+ * saving the plan as a template, allowed agents in Settings, the emergency stop and its way back, a project
+ * duplicated through its "More …" menu, and the diagnostics card. Actions that open a native save dialog (export,
+ * saving diagnostics) are left out on purpose: a modal dialog would hold the test. Started by desktop/e2e/run.mjs.
+ */
+import { execFileSync } from 'node:child_process'
+import path from 'node:path'
+
+import { confirmAndSend, createRig, expect, openOrchestrator, shot, test } from './rig.ts'
+
+const REPO = process.env.ORCH_E2E_REPO as string
+
+test.describe.configure({ mode: 'serial' })
+
+let rig: Awaited<ReturnType<typeof createRig>>
+
+test.beforeAll(async () => {
+  rig = await createRig({ kind: 'mock' })
+})
+
+test.afterAll(async () => {
+  await rig?.teardown()
+})
+
+test('features tour: templates, revisions, replay, fullscreen, allowed agents, emergency stop, duplicate — in the real app', async () => {
+  test.setTimeout(10 * 60_000)
+  const page = () => rig.page()
+  const visible = (text: string | RegExp) => page().getByText(text).filter({ visible: true }).first()
+
+  await test.step('install, open: the first steps on a fresh install', async () => {
+    execFileSync('bash', [path.join(REPO, 'install.sh')], { env: rig.cliEnv, cwd: REPO, encoding: 'utf8' })
+    await rig.launch()
+    await openOrchestrator(page())
+    await expect(visible('First steps')).toBeVisible()
+    await expect(page().locator('[data-first-steps] [data-step="project"]')).toHaveAttribute('data-state', 'open')
+  })
+
+  await test.step('a new workflow from a built-in template', async () => {
+    await page().getByRole('button', { name: 'New workflow' }).click()
+    await page().getByLabel('Start from a template').selectOption({ label: 'Build with review (built in)' })
+    await expect(page().getByLabel(/^Key/)).toHaveValue('build-with-review')
+    await confirmAndSend(page(), /Send define_workflow/)
+    await expect(visible(/stored revision 1/)).toBeVisible()
+    await page().getByRole('button', { name: 'Close' }).first().click()
+  })
+
+  await test.step('a second revision, and its panel names what changed', async () => {
+    await page().getByRole('button', { name: 'New workflow' }).click()
+    await page().getByLabel('Start from a template').selectOption({ label: 'Bug fix (built in)' })
+    await page().getByLabel(/^Key/).fill('build-with-review')
+    await confirmAndSend(page(), /Send define_workflow/)
+    await expect(visible(/stored revision 2/)).toBeVisible()
+    await page().getByRole('button', { name: 'Close' }).first().click()
+    await page().getByRole('button', { name: 'Reload', exact: true }).click()
+    await page().getByRole('button', { name: /^rev 2/ }).click()
+    await expect(visible('Revisions of this plan (2)')).toBeVisible()
+    await expect(page().locator('[data-revision="2"]')).toContainText('+3 (')
+    await expect(page().locator('[data-revision="2"]')).toContainText('−2 (')
+    await shot(page(), 'tour-01-revisions')
+  })
+
+  await test.step('replay: nothing recorded at node level yet, and it says so', async () => {
+    await page().getByRole('button', { name: 'Replay', exact: true }).click()
+    await expect(visible('The event log has not seen a node change for this plan yet.')).toBeVisible()
+    await page().getByRole('button', { name: 'Live view', exact: true }).click()
+  })
+
+  await test.step('fullscreen in Electron, and back', async () => {
+    await page().getByRole('button', { name: 'Fullscreen', exact: true }).click()
+    await page().waitForFunction(() => document.fullscreenElement !== null, undefined, { timeout: 10_000 })
+    await shot(page(), 'tour-02-fullscreen')
+    await page().getByRole('button', { name: 'Exit fullscreen', exact: true }).click()
+    await page().waitForFunction(() => document.fullscreenElement === null, undefined, { timeout: 10_000 })
+  })
+
+  await test.step('save the plan as a template', async () => {
+    await page().getByRole('button', { name: 'Save as template', exact: true }).click()
+    await page().getByLabel('Template name').fill('Tour template')
+    await confirmAndSend(page(), /Send template_save/)
+    await expect(visible(/saved template 'Tour template'/)).toBeVisible()
+  })
+
+  await test.step('the emergency stop pauses the open plan, and the way back resumes it', async () => {
+    await page().getByRole('button', { name: 'Emergency stop', exact: true }).click()
+    await confirmAndSend(page(), /Send pause_all \(paused: true\)/)
+    await expect(visible(/paused 1 plan/)).toBeVisible()
+    await shot(page(), 'tour-03-emergency')
+    // Straight from the stop's answer to the way back: the top-bar button now offers it, and a click opens it.
+    await page().getByRole('button', { name: 'Resume after the stop', exact: true }).click()
+    await confirmAndSend(page(), /Send pause_all \(paused: false\)/)
+    await expect(visible(/resumed 1 plan/)).toBeVisible()
+  })
+
+  await test.step('Settings: allowed agents, and the diagnostics card', async () => {
+    await page().getByRole('tab', { name: 'Settings' }).click()
+    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Allowed agents$/ }) }).last()
+    await row.getByRole('button', { name: 'Change' }).click()
+    await page().getByRole('checkbox', { name: 'Allow default' }).click()
+    await confirmAndSend(page(), /Send settings_set/)
+    await expect(visible(/now: default/)).toBeVisible()
+    await expect(page().locator('[data-diagnostics]')).toContainText(/hermes-orchestrator 0\.\d+\.\d+ · schema \d+ · Hermes/)
+    await shot(page(), 'tour-04-settings')
+  })
+
+  await test.step('a project duplicated through its "More …" menu', async () => {
+    await page().getByRole('tab', { name: 'Projects' }).click()
+    await page().getByRole('button', { name: 'New project' }).click()
+    await page().getByLabel('Name').first().fill('Tour project')
+    await confirmAndSend(page(), /Send project_create/)
+    await expect(visible('Tour project')).toBeVisible()
+    await page().getByRole('button', { name: 'More actions for “Tour project”' }).click()
+    await page().getByRole('menuitem', { name: 'Duplicate' }).click()
+    await expect(page().getByRole('textbox', { name: 'Name', exact: true }).last()).toHaveValue('Tour project (copy)')
+    await confirmAndSend(page(), /Send project_duplicate/)
+    await expect(visible('Tour project (copy)')).toBeVisible({ timeout: 15_000 })
+    await shot(page(), 'tour-05-duplicated')
+  })
+})
