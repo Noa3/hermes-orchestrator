@@ -1497,6 +1497,20 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                             "reason": "no assignee was chosen and the node has none; Kanban never "
                                       "dispatches an unassigned task"})
             continue
+        if node.type == "review":
+            # V15 at the moment it matters: the assignees the reviewed work really has, however they were chosen.
+            def resolved(nid: str) -> str:
+                other = next((n for n in graph.nodes if n.id == nid), None)
+                stored_other = (choices or {}).get(nid)
+                here = stored_other if stored_other and int(stored_other.get("revision") or 0) == head_rev else None
+                return (str((assignees or {}).get(nid) or "").strip() or (here or {}).get("assignee")
+                        or str(getattr(other, "assignee", "") or "")).strip()
+            authors = [w for w in validate_mod.reviewed_work(graph, node.id) if resolved(w) == assignee]
+            if authors:
+                skipped.append({"node_id": node.id, "assignee": assignee,
+                                "reason": f"{assignee!r} also does {', '.join(authors)}: a review must be independent "
+                                          f"of the work it checks (V15); choose another reviewer"})
+                continue
         if allowed and assignee not in allowed:
             skipped.append({"node_id": node.id, "assignee": assignee,
                             "reason": f"{assignee!r} is not among the allowed agents ({', '.join(allowed)}; "

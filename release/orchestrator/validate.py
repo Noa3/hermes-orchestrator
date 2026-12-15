@@ -197,6 +197,28 @@ def probe_assignees(registry: Mapping[str, Any] | None) -> set[str] | None:
     return names or None
 
 
+def reviewed_work(graph: Graph, review_id: str) -> list[str]:
+    """The task-like nodes a review node reviews: its nearest predecessors that are work, looking through control
+    nodes (parallel, merge, branch, …). Shared by V15 and ``create_tasks``, so both judge the same nodes."""
+    parents: dict[str, list[str]] = {}
+    for edge in graph.edges:
+        parents.setdefault(edge.target, []).append(edge.source)
+    kinds = {n.id: n.type for n in graph.nodes}
+    found: list[str] = []
+    seen: set[str] = set()
+    stack = list(parents.get(review_id, []))
+    while stack:
+        nid = stack.pop()
+        if nid in seen:
+            continue
+        seen.add(nid)
+        if kinds.get(nid) in CONTROL_NODE_TYPES:
+            stack.extend(parents.get(nid, []))
+        elif kinds.get(nid) in ("task", "review", "recovery"):
+            found.append(nid)
+    return sorted(found)
+
+
 def validate_graph(
     graph: Graph,
     *,
@@ -285,6 +307,18 @@ def validate_graph(
             continue
         if node.type not in ("task", "review", "recovery"):
             continue
+
+    # V15 — an independent review: a review node is not given to the bot that did the work it reviews.
+    by_id = {n.id: n for n in graph.nodes}
+    for node in graph.nodes:
+        if node.type != "review" or not node.assignee or node.assignee == "unassigned":
+            continue
+        authors = [w for w in reviewed_work(graph, node.id)
+                   if by_id[w].assignee and by_id[w].assignee == node.assignee]
+        if authors:
+            add(Finding("V15", f"review {node.id} is assigned to {node.assignee!r}, who also does "
+                               f"{', '.join(authors)} — a review must be independent of the work it checks",
+                        (node.id, *authors)))
 
     # V14 — when the person limited which bots get work (Settings ▸ allowed agents), a plan names only those.
     if allowed_assignees:

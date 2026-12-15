@@ -7,6 +7,14 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Added
+
+* **An independent review.** A `review` node is not given to the bot that did the work it reviews — its nearest
+  work nodes, looking through merge, parallel and other control nodes. The Validator refuses such a plan (**V15**,
+  also in the validation report and the dry run), and `create_tasks` checks the assignees the cards would really
+  get (start dialog, stored choice or plan), so a review cannot be routed back to its author from the dialog
+  either. 5 tests (red first); harness and all E2Es unchanged and green.
+
 ### Tests
 
 * **The new features, clicked through in the real Hermes Desktop** (`orchestrator.features.e2e.ts`, part of

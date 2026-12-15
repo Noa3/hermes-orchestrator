@@ -17,7 +17,7 @@
     },
     {
       "path": "orchestrator/actions.py",
-      "sha256": "03c80553d33fb36f341c984fbce8e3f9c82a3c2018521d1d48e1ed16e63a4024"
+      "sha256": "d97722d33a60a7dbf05de198f542ce18bb3396a9a51a28abd8238c9d6201210b"
     },
     {
       "path": "orchestrator/advisor.py",
@@ -117,7 +117,7 @@
     },
     {
       "path": "orchestrator/validate.py",
-      "sha256": "0697be0f974f3324531e1f5a041bdc05d0d2dbe37347fb15e886ce76c58b41ab"
+      "sha256": "571560150b30fe2369b5107078aa99e4e9983c5c7491ef347160fbc15dd5a733"
     },
     {
       "path": "orchestrator/version.py",
