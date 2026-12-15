@@ -39,3 +39,24 @@ export function nextDelaySeconds(consecutiveFailures: number): number {
 export function markKey(profile: string): string {
   return `attentionMark:${(profile.trim() || 'default').toLowerCase()}`
 }
+
+/** Whether `now` (the desktop's local time) falls inside a quiet-hours window "HH:MM-HH:MM"; the end may be
+ *  earlier than the start (overnight). An empty or unreadable window is never quiet — the server refuses a bad
+ *  one, so this only guards against an old value. */
+export function inQuietHours(window: string, now: Date): boolean {
+  const m = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(window.trim())
+  if (!m) return false
+  const start = Number(m[1]) * 60 + Number(m[2])
+  const end = Number(m[3]) * 60 + Number(m[4])
+  if (start === end || start >= 1440 || end >= 1440) return false
+  const at = now.getHours() * 60 + now.getMinutes()
+  return start < end ? at >= start && at < end : at >= start || at < end
+}
+
+/** What to announce and which mark to keep. During quiet hours nothing is announced and the old mark stays, so
+ *  what came up meanwhile is announced once, when the window ends; the very first read only sets the baseline. */
+export function deliver<T extends OpenItem>(decision: Decision<T>, mark: number | null, quiet: boolean): { announce: T[]; mark: number } {
+  if (decision.baseline || mark === null) return { announce: [], mark: decision.mark }
+  if (quiet && decision.fresh.length > 0) return { announce: [], mark }
+  return { announce: decision.fresh, mark: decision.mark }
+}

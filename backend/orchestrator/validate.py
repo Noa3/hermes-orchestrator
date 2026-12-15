@@ -308,14 +308,25 @@ def validate_graph(
         if node.type not in ("task", "review", "recovery"):
             continue
 
-    # V15 — an independent review: a review node is not given to the bot that did the work it reviews.
+    # V15 — an independent review: a review node is not given to the bot that did the work it reviews. An error
+    # only when another bot could review (the allowed agents, else the probe's bots; unknown counts as "could");
+    # with a single bot an independent review is impossible, and refusing would leave the plan unfinishable, so
+    # it is a warning that says so.
     by_id = {n.id: n for n in graph.nodes}
+    probed = probe_assignees(registry)
+    candidates = set(allowed_assignees) if allowed_assignees else probed
     for node in graph.nodes:
         if node.type != "review" or not node.assignee or node.assignee == "unassigned":
             continue
         authors = [w for w in reviewed_work(graph, node.id)
                    if by_id[w].assignee and by_id[w].assignee == node.assignee]
-        if authors:
+        if not authors:
+            continue
+        if candidates is not None and not (candidates - {node.assignee}):
+            add(Finding("V15", f"review {node.id} is done by {node.assignee!r}, who also does {', '.join(authors)}: "
+                               f"not independent, because {node.assignee!r} is the only bot available",
+                        (node.id, *authors), severity="warning"))
+        else:
             add(Finding("V15", f"review {node.id} is assigned to {node.assignee!r}, who also does "
                                f"{', '.join(authors)} — a review must be independent of the work it checks",
                         (node.id, *authors)))

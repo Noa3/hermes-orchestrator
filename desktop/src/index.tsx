@@ -84,7 +84,7 @@ import { agentState, runPlanning, type PlanRunResult } from './planRun'
 import { versionSkew } from './versionSkew'
 import { cardStep, stepLabel, workerLine, type RunNow, type TrailStep } from './worker'
 import { zoomStep, type CanvasZoom } from './zoom'
-import { decide, markKey, nextDelaySeconds } from './notify'
+import { decide, deliver, inQuietHours, markKey, nextDelaySeconds } from './notify'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
 import { SIDE_BOUNDS, clampSides, matchesProject, readSides, sameSetting, toggleAgent, type SettingValue, type StudioSides } from './studio'
 import { exportFileName, readExport, type ExportPreview } from './transfer'
@@ -1838,6 +1838,10 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
                           <div style={{ color: C.textMuted }}>{t('settings.agents.noneRead')}</div>
                         )}
                       </div>
+                    )}
+                    {!editing.reset && row.kind === 'hours' && (
+                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v.trim()); setAck(false) }}
+                        placeholder="22:00-07:00" />
                     )}
                     {!editing.reset && (row.kind === 'text' || row.kind === 'roles') && (
                       <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v); setAck(false) }} multiline
@@ -4991,6 +4995,20 @@ function startAttentionWatch(ctx: PluginContext): void {
   let failures = 0
   let stopped = false
   let timer: ReturnType<typeof setTimeout> | null = null
+  // Quiet hours (Settings): read only when there is something new to announce, and kept for ten minutes, so an
+  // idle tab reads nothing more than before.
+  let quiet: { window: string; readAt: number } | null = null
+  const quietWindow = async (): Promise<string> => {
+    if (quiet && Date.now() - quiet.readAt < scaled(600_000)) return quiet.window
+    try {
+      const read = await api.settings({ projectId: null })
+      const value = read.settings.find((s) => s.key === 'quiet_hours')?.value
+      quiet = { window: typeof value === 'string' ? value : '', readAt: Date.now() }
+    } catch {
+      quiet = { window: '', readAt: Date.now() }  // unreadable: notify as before rather than stay silent
+    }
+    return quiet.window
+  }
   // The browser harness runs this clock faster (`?watch=fast`); the app never sets it.
   const scaled = (ms: number): number => {
     const scale = (globalThis as { __orchestratorTimeScale?: unknown }).__orchestratorTimeScale
@@ -5001,14 +5019,17 @@ function startAttentionWatch(ctx: PluginContext): void {
       const key = markKey(acting().profile)
       const page = await api.attention({ state: 'open', limit: 20 })
       const stored = storage.get<unknown>(key, null)
-      const decision = decide(page.items, typeof stored === 'number' ? stored : null)
-      storage.set(key, decision.mark)
-      const first = decision.fresh[0]
+      const mark = typeof stored === 'number' ? stored : null
+      const decision = decide(page.items, mark)
+      const hush = decision.fresh.length > 0 && inQuietHours(await quietWindow(), new Date())
+      const out = deliver(decision, mark, hush)
+      storage.set(key, out.mark)
+      const first = out.announce[0]
       if (first) {
         const where = first.workflow_title ? `${first.workflow_title}: ` : ''
         const what = `${where}${first.problem}`
         notify({
-          title: decision.fresh.length === 1 ? tr('notify.one') : tr('notify.many', { count: decision.fresh.length }),
+          title: out.announce.length === 1 ? tr('notify.one') : tr('notify.many', { count: out.announce.length }),
           body: what.length > 160 ? `${what.slice(0, 159)}…` : what,
           activate: PAGE_PATH,
         })

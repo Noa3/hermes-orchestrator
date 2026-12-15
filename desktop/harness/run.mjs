@@ -1005,6 +1005,46 @@ async function scenario(page, base, seeded) {
     return `item #${raised.id} → "${sent[0].title}: ${sent[0].body}"`
   })
 
+  await attempt('quiet hours: nothing is announced inside the window, and everything once it ends', async () => {
+    const set = async (value) => (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
+      method: 'plugin.hermes-orchestrator.settings_set',
+      params: value === null ? { key: 'quiet_hours', reset: true, confirmed: true } : { key: 'quiet_hours', value, confirmed: true } }) })).json()).result
+    // A window around the browser's own "now", so the check does not depend on when it runs.
+    const window = await page.js(`(() => { const pad = (n) => String(n).padStart(2, '0'); const at = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
+      return at(new Date(Date.now() - 3600e3)) + '-' + at(new Date(Date.now() + 3600e3)) })()`)
+    const stored = await set(window)
+    if (!stored?.ok) throw new Error(`quiet hours not stored: ${JSON.stringify(stored).slice(0, 200)}`)
+    await page.goto(`${studio}&watch=fast`)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`Object.keys(localStorage).some((k) => k.startsWith('hermes.plugin.hermes-orchestrator.attentionMark:'))`, 15000)
+    // Two NEW questions (open_attention folds a repeat of the same cause on the same step into its open item).
+    const raised = []
+    for (const [cause_class, problem] of [['quiet_check_one', 'Ruhezeit-Frage eins'], ['quiet_check_two', 'Ruhezeit-Frage zwei']]) {
+      const r = await (await fetch(`${base}/__attention`, { method: 'POST', body: JSON.stringify({ cause_class, problem }) })).json()
+      if (!r.ok || r.existed) throw new Error(`no new item for ${cause_class}: ${JSON.stringify(r)}`)
+      raised.push(r.id)
+    }
+    await new Promise((r) => setTimeout(r, 6000)) // several reads inside the window
+    const during = await page.js(`window.__harness.calls.filter((c) => c.method === 'notify').length`)
+    if (during !== 0) throw new Error(`notified ${during}× inside quiet hours ${window}`)
+    const off = await set(null)
+    if (!off?.ok) throw new Error(`reset: ${JSON.stringify(off).slice(0, 200)}`)
+    // The window is re-read after (scaled) ten minutes; then both questions come as one notification.
+    try {
+      await page.waitFor(`window.__harness.calls.some((c) => c.method === 'notify')`, 40000)
+    } catch (error) {
+      const reads = await page.js(`window.__harness.calls.slice(-12).map((c) => c.method + ' ' + (c.params?.path ?? ''))`)
+      const mark = await page.js(`Object.entries(localStorage).filter(([k]) => k.includes('attentionMark')).map(([k, v]) => k + '=' + v)`)
+      const now = (await (await fetch(`${base}/api/plugins/hermes-orchestrator/settings`)).json()).settings?.find((x) => x.key === 'quiet_hours')
+      const open = (await (await fetch(`${base}/api/plugins/hermes-orchestrator/attention?state=open&limit=20`)).json()).items?.map((i) => i.id)
+      throw new Error(`no notification after the window: open ${JSON.stringify(open)}; mark ${JSON.stringify(mark)}; quiet_hours ${JSON.stringify(now?.value)}; last ${JSON.stringify(reads.slice(-3))}`)
+    }
+    await new Promise((r) => setTimeout(r, 3000))
+    const sent = await page.js(`window.__harness.calls.filter((c) => c.method === 'notify').map((c) => c.params)`)
+    if (sent.length !== 1 || sent[0].title !== 'Der Orchestrator braucht dich (2 neue Punkte)') throw new Error(`after: ${JSON.stringify(sent)}`)
+    return `quiet ${window}: new items #${raised.join(', #')}, no notification; after the window: one, "${sent[0].title}"`
+  })
+
   // --- one orchestrator for every bot ---------------------------------------------------------------------------
   await attempt('reads go through the shared read verb, to the focused bot while none is chosen', async () => {
     const reads = await page.js(`window.__harness.calls.filter((c) => c.method === 'plugin.hermes-orchestrator.read')

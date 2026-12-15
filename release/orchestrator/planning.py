@@ -107,8 +107,8 @@ def build_brief(project: Mapping[str, Any], effective: Mapping[str, Mapping[str,
     if roles:
         parts += ["", "The bots and what each is for (from the person's settings; assign work by it):",
                   *[f"- {name}: {role}" for name, role in roles],
-                  "A review step goes to a different bot than the work it reviews; the validator refuses a plan"
-                  " that has the author review their own work (V15)."]
+                  "A review step goes to a different bot than the work it reviews; while another bot is available,"
+                  " the validator refuses a plan that has the author review their own work (V15)."]
     if extra:
         parts += ["", "Planner instructions from the person's settings (guidance, not a rule change):",
                   _quote(extra)]

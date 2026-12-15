@@ -9,6 +9,25 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **Quiet hours for desktop notifications.** A setting, *Quiet hours* (`HH:MM-HH:MM`, the desktop's local time,
+  overnight like `22:00-07:00` allowed, empty for none; checked on the server). Inside the window the pane sends
+  no desktop notification and keeps its mark, so what came up meanwhile is announced **once** when the window
+  ends ("… (2 new items)"). The window is read only when there is something new to announce and kept for ten
+  minutes, so an idle tab reads no more than before. Needs Attention itself is unaffected. `notify.ts`
+  `inQuietHours` / `deliver` (2 tests; a mutation that ignores the window fails them), a settings test;
+  harness: two new questions inside a window around "now" — no notification; the window cleared — one
+  notification for both.
+
+### Fixed
+
+* **An independent review is no dead end with a single bot.** V15 (0.5.14) refused a review by the author of the
+  work, also at start time — with only one bot, such a plan could never be finished. It is now an error only when
+  another bot could review (the allowed agents, else the bots Hermes reports); with a single bot it is a warning,
+  and `create_tasks` makes the card and says in its answer that the review is not independent. 2 tests (red
+  first). The planning brief says "while another bot is available".
+
+### Added
+
 * **The plan as a list.** *Graph | Liste* in the canvas header shows the same plan as a table: one row per node in
   the order the work flows (from where the plan starts; ties as the plan lists them; a cycle loses no node), with
   its kind, bot, state (the canvas's colour) and card, and a summary per state above it. Control nodes are muted.
@@ -18,6 +37,10 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Tests
 
+* The harness server reported a newly raised Needs Attention item as `existed: true` (it unpacked
+  `open_attention`'s `(id, created)` as `(id, existed)`); found when the quiet-hours check's items seemed to
+  vanish. Fixed in `tools/pane_server.py`.
+* Both real-model E2Es (Strata) pass with the single-bot V15 rule: a real planner and real workers get through.
 * The size-limit check read the zoom value from the first pressed button on the page; with the Graph/List
   toggle before it, that was the wrong one. It now reads the zoom group's own button.
 

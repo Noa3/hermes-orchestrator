@@ -80,6 +80,15 @@ class Writing(SettingsCase):
         out = rpc.settings_set_handler({"key": "auto_plan_on_create", "value": "false", "confirmed": True})
         self.assertFalse(out["ok"])
 
+    def test_quiet_hours_take_a_window_or_nothing(self):
+        def put(value):
+            return rpc.settings_set_handler({"key": "quiet_hours", "value": value, "confirmed": True})
+        for good in ("22:00-07:00", "12:00-13:30", ""):
+            self.assertTrue(put(good)["ok"], good)
+        self.assertEqual(self.effective()["quiet_hours"]["value"], "")
+        for bad in ("22-07", "25:00-07:00", "22:00-22:00", "22:00 - 07:00", 7, None):
+            self.assertFalse(put(bad)["ok"], bad)
+
     def test_a_global_write_is_read_back_and_audited(self):
         out = rpc.settings_set_handler({"key": "default_autonomy", "value": "assisted", "confirmed": True})
         self.assertTrue(out["ok"], out)

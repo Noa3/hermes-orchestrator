@@ -17,7 +17,7 @@
     },
     {
       "path": "orchestrator/actions.py",
-      "sha256": "d97722d33a60a7dbf05de198f542ce18bb3396a9a51a28abd8238c9d6201210b"
+      "sha256": "4ae96dc70e197fcfdb1836edede15f6a538ac578cd4b5ff8d6851fa992595ac9"
     },
     {
       "path": "orchestrator/advisor.py",
@@ -69,7 +69,7 @@
     },
     {
       "path": "orchestrator/planning.py",
-      "sha256": "ce1d85c6136ca944779877dde3e002d9f43f990c450e0408f9fa31b683a4d718"
+      "sha256": "c2f24cf16eafc4c4c90011d589862d781ec0a13452ad147b00da46de25cb0da0"
     },
     {
       "path": "orchestrator/policy.py",
@@ -97,7 +97,7 @@
     },
     {
       "path": "orchestrator/settings.py",
-      "sha256": "5027387835d76efcc10331126f0540b37c4a2e61ed39b7f82eeeb5bdba338640"
+      "sha256": "19869c93942cb16b42577354ed843d0f5571a0ce0f8da5aaba8ee80772ad9eba"
     },
     {
       "path": "orchestrator/store.py",
@@ -117,7 +117,7 @@
     },
     {
       "path": "orchestrator/validate.py",
-      "sha256": "571560150b30fe2369b5107078aa99e4e9983c5c7491ef347160fbc15dd5a733"
+      "sha256": "a9324a7b796763b1da8e4a266c3d663b7e759b4437d5e13f3bb22422ce32c516"
     },
     {
       "path": "orchestrator/version.py",
@@ -145,7 +145,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "9ce8c68fac146dea5f6cddede26575879a142f4780995a4dc9bc46ef2169f52a"
+      "sha256": "05474fcb50eae80995a2bded8eb1d806a0fc0b02ef00997e0a07aec1f629b1b5"
     }
   ]
 }

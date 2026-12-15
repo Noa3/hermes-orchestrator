@@ -314,8 +314,9 @@ class Handler(BaseHTTPRequestHandler):
                     cause_class=str(payload.get("cause_class") or "needs_input"),
                     problem=str(payload.get("problem") or "A worker asks which file format to use"),
                     observed_cause="harness")
-            item_id, existed = db.with_write(raise_item)
-            return self._send(200, {"ok": True, "id": item_id, "existed": existed})
+            # open_attention answers (id, created): an open item for the same step and cause is returned, not repeated.
+            item_id, created = db.with_write(raise_item)
+            return self._send(200, {"ok": True, "id": item_id, "existed": not created})
         if self.path == "/__board":
             moved = BOARD.move(str(payload.get("task_id")), str(payload.get("status")))
             return self._send(200 if moved else 404, {"ok": moved})

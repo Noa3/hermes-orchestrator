@@ -1470,6 +1470,7 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
     bindings = dict(ctx["bindings"])
     created: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
+    notes: list[str] = []  # facts the person should know about cards that were made (V15 with one bot)
     for node in selected:
         # Named through the control nodes, because a merge has no card of its own to wait on.
         ancestors = graph.task_ancestors(node.id)
@@ -1506,11 +1507,16 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
                 return (str((assignees or {}).get(nid) or "").strip() or (here or {}).get("assignee")
                         or str(getattr(other, "assignee", "") or "")).strip()
             authors = [w for w in validate_mod.reviewed_work(graph, node.id) if resolved(w) == assignee]
-            if authors:
+            others = (set(allowed) if allowed else set(known)) - {assignee}
+            if authors and others:
                 skipped.append({"node_id": node.id, "assignee": assignee,
                                 "reason": f"{assignee!r} also does {', '.join(authors)}: a review must be independent "
-                                          f"of the work it checks (V15); choose another reviewer"})
+                                          f"of the work it checks (V15); choose another reviewer "
+                                          f"({', '.join(sorted(others))})"})
                 continue
+            if authors:
+                notes.append(f"review {node.id} by {assignee!r} is not independent: {assignee!r} also does "
+                             f"{', '.join(authors)} and is the only bot available (V15)")
         if allowed and assignee not in allowed:
             skipped.append({"node_id": node.id, "assignee": assignee,
                             "reason": f"{assignee!r} is not among the allowed agents ({', '.join(allowed)}; "
@@ -1645,12 +1651,13 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
     ok = bool(created)
     reason = (f"created {len(created)} Kanban task(s) on board {board!r}"
               + (f"; {len(skipped)} node(s) not created" if skipped else "")
+              + "".join(f"; {note}" for note in notes)
               if ok else
               (f"nothing was created: {skipped[0]['reason'] if skipped else 'no node was selected'}"))
     return _result(origin, "create_tasks", ok=ok, reason=reason, workflow_id=workflow_id,
                    decision=decision, gaps=gaps,
                    effect={"tool": KANBAN_CREATE, "board": board, "created": created,
-                           "skipped": skipped, "bindings_now": len(bindings),
+                           "skipped": skipped, "notes": notes, "bindings_now": len(bindings),
                            "kanban_writes": f"{len(created)} kanban_create call(s); no status column "
                                             f"was written by us"},
                    created=created, skipped=skipped)

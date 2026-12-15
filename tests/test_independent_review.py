@@ -44,6 +44,14 @@ class IndependentReview(unittest.TestCase):
     def test_control_nodes_in_between_do_not_hide_the_author(self) -> None:
         self.assertIn("V15", rules(plan("coder", "coder", through_merge=True)))
 
+    def test_with_only_one_bot_it_is_a_warning_not_a_dead_end(self) -> None:
+        # A person with a single bot cannot have an independent review; refusing would leave the plan unfinishable.
+        def findings(**kw):
+            return {(f.rule, f.severity) for f in validate.validate_graph(model.Graph.from_dict(plan("coder", "coder")), **kw).findings}
+        self.assertIn(("V15", "warning"), findings(registry={"assignees": ["coder"]}))
+        self.assertIn(("V15", "warning"), findings(registry={"assignees": ["coder", "vela"]}, allowed_assignees=["coder"]))
+        self.assertIn(("V15", "error"), findings(registry={"assignees": ["coder", "vela"]}))
+
     def test_without_both_assignees_there_is_nothing_to_judge_yet(self) -> None:
         self.assertNotIn("V15", rules(plan("coder", None)))
         self.assertNotIn("V15", rules(plan(None, "coder")))
@@ -77,6 +85,17 @@ class IndependentReviewAtStart(unittest.TestCase):
         self.assertIn("independent", str(out))
         ok = actions.create_tasks(wid, origin=UI, node_ids=["review"], assignees={"review": "vela"})
         self.assertEqual([a["assignee"] for a in self.board.tool_args("kanban_create")], ["vela"], ok.get("reason"))
+
+    def test_a_single_bot_may_review_its_own_work_and_the_answer_says_so(self) -> None:
+        single = FakeBoard(assignees=("coder",), tasks=[])
+        single.patch(self)
+        actions.set_handles(dispatch=single.dispatch)
+        wid = actions.define_workflow(origin=UI, key="solo", graph=plan("coder", None))["workflow_id"]
+        actions.create_tasks(wid, origin=UI, node_ids=["write"], assignees={"write": "coder"})
+        single.calls.clear()
+        out = actions.create_tasks(wid, origin=UI, node_ids=["review"], assignees={"review": "coder"})
+        self.assertEqual([a["assignee"] for a in single.tool_args("kanban_create")], ["coder"], out.get("reason"))
+        self.assertIn("not independent", str(out))
 
 
 if __name__ == "__main__":

@@ -1540,6 +1540,8 @@ var en = {
   "settings.key.agent_roles.label": "What each bot is for",
   "settings.key.agent_roles.summary": "One line per bot, “bot: role”. The planner reads it and assigns work by it, and puts a review on a different bot than the work it checks. A bot without a line can still be used.",
   "settings.rolesPlaceholder": "runa: rules and game-state regressions\nvela: review lane",
+  "settings.key.quiet_hours.label": "Quiet hours for desktop notifications",
+  "settings.key.quiet_hours.summary": "A daily window like 22:00-07:00 (your computer’s time) without desktop notifications from the orchestrator. What comes up meanwhile is announced once, when it ends. Empty: none. Needs Attention is unaffected.",
   "settings.key.planner_instructions.label": "Extra instructions for the planner",
   "settings.key.planner_instructions.summary": "Appended to every planning brief: conventions, tools to prefer, what to avoid. It is guidance for the planner, never an override of the safety rules.",
   "settings.choice.manual": "Manual",
@@ -2251,6 +2253,8 @@ var de = {
   "settings.key.agent_roles.label": "Wofür jeder Bot da ist",
   "settings.key.agent_roles.summary": "Eine Zeile pro Bot, „Bot: Rolle“. Der Planer liest das, verteilt die Arbeit danach und gibt eine Prüfung einem anderen Bot als der Arbeit, die sie prüft. Ein Bot ohne Zeile bleibt nutzbar.",
   "settings.rolesPlaceholder": "runa: Regeln und Spielzustands-Regressionen\nvela: Review",
+  "settings.key.quiet_hours.label": "Ruhezeit für Desktop-Benachrichtigungen",
+  "settings.key.quiet_hours.summary": "Ein tägliches Zeitfenster wie 22:00-07:00 (Uhrzeit deines Rechners) ohne Desktop-Benachrichtigungen des Orchestrators. Was in der Zeit anfällt, wird einmal gemeldet, wenn sie endet. Leer: keine. Needs Attention bleibt unberührt.",
   "settings.key.planner_instructions.label": "Zusätzliche Anweisungen für den Planer",
   "settings.key.planner_instructions.summary": "Wird an jedes Planungs-Briefing angehängt: Konventionen, bevorzugte Werkzeuge, was zu vermeiden ist. Es ist eine Anleitung für den Planer, nie eine Übersteuerung der Sicherheitsregeln.",
   "settings.choice.manual": "Manual",
@@ -2552,6 +2556,20 @@ function nextDelaySeconds(consecutiveFailures) {
 }
 function markKey(profile) {
   return `attentionMark:${(profile.trim() || "default").toLowerCase()}`;
+}
+function inQuietHours(window2, now) {
+  const m = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(window2.trim());
+  if (!m) return false;
+  const start = Number(m[1]) * 60 + Number(m[2]);
+  const end = Number(m[3]) * 60 + Number(m[4]);
+  if (start === end || start >= 1440 || end >= 1440) return false;
+  const at = now.getHours() * 60 + now.getMinutes();
+  return start < end ? at >= start && at < end : at >= start || at < end;
+}
+function deliver(decision, mark, quiet) {
+  if (decision.baseline || mark === null) return { announce: [], mark: decision.mark };
+  if (quiet && decision.fresh.length > 0) return { announce: [], mark };
+  return { announce: decision.fresh, mark: decision.mark };
 }
 
 // src/orchestrator.ts
@@ -4553,6 +4571,18 @@ function SettingsPane({ api }) {
             ] }, name)),
             agentNames.length === 0 && draft.length === 0 && /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted }, children: t("settings.agents.noneRead") })
           ] }),
+          !editing.reset && row.kind === "hours" && /* @__PURE__ */ jsx2(
+            Field,
+            {
+              label,
+              value: String(draft),
+              onChange: (v2) => {
+                setDraft(v2.trim());
+                setAck(false);
+              },
+              placeholder: "22:00-07:00"
+            }
+          ),
           !editing.reset && (row.kind === "text" || row.kind === "roles") && /* @__PURE__ */ jsx2(
             Field,
             {
@@ -7170,6 +7200,18 @@ function startAttentionWatch(ctx) {
   let failures = 0;
   let stopped = false;
   let timer = null;
+  let quiet = null;
+  const quietWindow = async () => {
+    if (quiet && Date.now() - quiet.readAt < scaled(6e5)) return quiet.window;
+    try {
+      const read = await api.settings({ projectId: null });
+      const value = read.settings.find((s) => s.key === "quiet_hours")?.value;
+      quiet = { window: typeof value === "string" ? value : "", readAt: Date.now() };
+    } catch {
+      quiet = { window: "", readAt: Date.now() };
+    }
+    return quiet.window;
+  };
   const scaled = (ms) => {
     const scale = globalThis.__orchestratorTimeScale;
     return typeof scale === "number" && scale > 0 ? ms * scale : ms;
@@ -7179,14 +7221,17 @@ function startAttentionWatch(ctx) {
       const key2 = markKey(acting().profile);
       const page = await api.attention({ state: "open", limit: 20 });
       const stored = storage.get(key2, null);
-      const decision = decide(page.items, typeof stored === "number" ? stored : null);
-      storage.set(key2, decision.mark);
-      const first = decision.fresh[0];
+      const mark = typeof stored === "number" ? stored : null;
+      const decision = decide(page.items, mark);
+      const hush = decision.fresh.length > 0 && inQuietHours(await quietWindow(), /* @__PURE__ */ new Date());
+      const out = deliver(decision, mark, hush);
+      storage.set(key2, out.mark);
+      const first = out.announce[0];
       if (first) {
         const where = first.workflow_title ? `${first.workflow_title}: ` : "";
         const what = `${where}${first.problem}`;
         notify({
-          title: decision.fresh.length === 1 ? tr("notify.one") : tr("notify.many", { count: decision.fresh.length }),
+          title: out.announce.length === 1 ? tr("notify.one") : tr("notify.many", { count: out.announce.length }),
           body: what.length > 160 ? `${what.slice(0, 159)}…` : what,
           activate: PAGE_PATH
         });

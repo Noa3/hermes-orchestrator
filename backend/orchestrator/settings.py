@@ -60,11 +60,18 @@ SPEC: dict[str, Spec] = {spec.key: spec for spec in (
     Spec("agent_roles", "roles", "", max_len=2000,
          summary="What each bot is for, one 'bot: role' per line (e.g. 'vela: review lane'). The planner reads "
                  "it and assigns work by it; a bot without a line is still usable."),
+    Spec("quiet_hours", "hours", "",
+         summary="A daily window (HH:MM-HH:MM, local time of the desktop; overnight like 22:00-07:00 is fine) in "
+                 "which the pane sends no desktop notifications. What comes up meanwhile is announced once, when "
+                 "the window ends. Empty: no quiet hours. Needs Attention itself is unaffected."),
     Spec("planner_instructions", "text", "", max_len=2000,
          summary="Extra guidance appended to every planning brief (conventions, tools to prefer, what to "
                  "avoid). Plain text; it is data for the planner, never an override of the safety rules."),
 )}
 
+
+#: A quiet-hours window, 24-hour clock: start-end, the end may be earlier (overnight).
+QUIET_WINDOW = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d-(?:[01]\d|2[0-3]):[0-5]\d")
 
 #: Hermes' profile name rule (hermes_cli/profiles.py): what a bot name can be.
 AGENT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
@@ -88,6 +95,13 @@ def _validate(spec: Spec, value: Any) -> str | None:
             return f"{spec.key}: {bad[0]!r} is not a Hermes bot name (lower case, digits, - and _)"
         if len(set(value)) != len(value):
             return f"{spec.key} names a bot twice"
+    elif spec.kind == "hours":
+        if not isinstance(value, str):
+            return f"{spec.key} takes a window like 22:00-07:00, or empty text for none"
+        if value and not QUIET_WINDOW.fullmatch(value):
+            return f"{spec.key}: write HH:MM-HH:MM in 24-hour time, e.g. 22:00-07:00 (got {value[:40]!r})"
+        if value and value[:5] == value[6:]:
+            return f"{spec.key}: start and end are the same time, which is no window"
     elif spec.kind == "roles":
         if not isinstance(value, str):
             return f"{spec.key} takes text: one 'bot: role' per line"
