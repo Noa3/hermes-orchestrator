@@ -1,5 +1,8 @@
 # PLAN — Hermes Visual Orchestrator
 
+> **From 1.0.2 on, the plan lives in [`MASTER_ROADMAP.md`](MASTER_ROADMAP.md)** (milestones 1.0.2–1.5.0, work
+> packages with stable IDs and status). This file is the record up to 1.0.1 and is no longer extended.
+
 Living plan. Update the status column in the same commit as the code it describes.
 Status values: `Planned` · `In Development` · `Implemented` · `Tested` · `Blocked`.
 

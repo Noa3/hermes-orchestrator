@@ -279,7 +279,7 @@ tests/                       unittest-Suite der Standardbibliothek gegen die dek
 | du es für Produktion prüfst | [`SECURITY.md`](SECURITY.md) — Reichweite, Vertrauensgrenzen, Audit-Trail und die Sicherheitslücken, die wir nicht geschlossen haben |
 | du einen Test ergänzt oder fragst, was ungetestet ist | [`TESTING.md`](TESTING.md) — die geforderte Matrix mit Status je Kategorie |
 | etwas fehlgeschlagen ist | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) — geordnet nach der Meldung, die du tatsächlich gesehen hast |
-| du die Release-Geschichte willst | [`CHANGELOG.md`](CHANGELOG.md) · [`PLAN.md`](PLAN.md) |
+| du die Release-Geschichte willst oder was als Nächstes kommt | [`CHANGELOG.md`](CHANGELOG.md) · [`MASTER_ROADMAP.md`](MASTER_ROADMAP.md) (1.0.2–1.5.0, mit Status) · [`PLAN.md`](PLAN.md) (bis 1.0.1) |
 
 ## Ein Problem melden
 

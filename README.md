@@ -260,7 +260,7 @@ tests/                       stdlib unittest suite; each test asserts against th
 | You are reviewing it for production | [`SECURITY.md`](SECURITY.md) — reach, trust boundaries, audit trail, and the security gaps we did not fix |
 | You are adding a test, or asking what is untested | [`TESTING.md`](TESTING.md) — the mandated matrix with a status per category |
 | Something failed | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) — organised by the message you actually saw |
-| You want the release story | [`CHANGELOG.md`](CHANGELOG.md) · [`PLAN.md`](PLAN.md) |
+| You want the release story, or what comes next | [`CHANGELOG.md`](CHANGELOG.md) · [`MASTER_ROADMAP.md`](MASTER_ROADMAP.md) (1.0.2–1.5.0, with status) · [`PLAN.md`](PLAN.md) (up to 1.0.1) |
 
 ## Reporting a problem
 
