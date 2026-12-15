@@ -5,6 +5,25 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **A parked step is tried again — performed, bounded, counted.** Until now the advisor only *proposed* a recovery,
+  and the recovery budget counted rows nothing ever wrote. When Hermes' failure breaker parks a card (blocked after
+  repeated failed attempts), its open *failed attempt* item in Needs Attention now offers *Try again*: one
+  confirmed click runs `kanban_unblock` on that card (Hermes moves it back to ready and resets its failure counter,
+  so the dispatcher tries again), counts it as a recovery (`attempt.recovery = 1`), resolves the item and audits it
+  as `orchestrator.recovery.retried`. Only where it can work: a card that is ready, running, done, or blocked
+  waiting for an answer, another card or a capability is refused with the reason, and the pane offers the button
+  only for a card the board shows blocked right now. Agents get the same door as the tool
+  `orchestrator_retry_step`, bounded: Assisted/Autonomous only, only for a step whose plan declares
+  `max_automatic_retries > 0` (default 0), one retry per step and cause, at most two per plan by default — a
+  refusal hands it to a person (escalation). A person's confirmed click is always allowed and counted. One op key
+  per recovery: a repeated click or a crash cannot unblock twice, a later legitimate retry is not mistaken for a
+  replay; a refused unblock spends nothing. 9 tests (red first); harness: card parked → one confirmed click →
+  `kanban_unblock`, the item resolved. RPC `retry_step`, tool `orchestrator_retry_step` (API.md).
+
 ## 0.5.18 — the replay shows what really happened
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

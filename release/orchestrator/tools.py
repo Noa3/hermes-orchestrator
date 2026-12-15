@@ -28,7 +28,7 @@ from . import policy as policy_mod
 from . import views
 from .actions import Origin
 from .version import (TOOL_CREATE_TASKS, TOOL_DEFINE_WORKFLOW, TOOL_HANDOFF, TOOL_READ_EVENTS,
-                      TOOL_READ_STATUS, TOOL_RECONCILE, TOOL_REPLY_ATTENTION,
+                      TOOL_READ_STATUS, TOOL_RECONCILE, TOOL_REPLY_ATTENTION, TOOL_RETRY_STEP,
                       TOOL_VALIDATE_REVISION)
 
 TOOLSET = "orchestrator"
@@ -302,6 +302,38 @@ def handoff_handler(args: dict[str, Any], **_kw: Any) -> str:
                                       kind=str(args.get("kind") or ""), **text))
 
 
+# --- orchestrator_retry_step ---------------------------------------------------
+
+RETRY_STEP_SCHEMA = {
+    "name": TOOL_RETRY_STEP,
+    "description": (
+        "Try a step again whose card Hermes' failure breaker parked (blocked after repeated failed attempts):"
+        " kanban_unblock on that card, so the dispatcher tries it again with its failure counter reset."
+        " Bounded: only in Assisted or Autonomous mode, only when the plan gives the step an allowance"
+        " (max_automatic_retries > 0), one retry per step and cause, and a cap per plan. A refusal is the answer"
+        " — it means a person decides now (Needs Attention); do not work around it. A card that waits for an"
+        " answer, for another card, or for a capability is not retried."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "workflow_id": {"type": "string", "description": "The plan the step belongs to."},
+            "node_id": {"type": "string", "description": "The step (node) whose card to try again."},
+        },
+        "required": ["workflow_id", "node_id"],
+    },
+}
+
+
+def retry_step_handler(args: dict[str, Any], **_kw: Any) -> str:
+    args = args or {}
+    workflow_id, node_id = str(args.get("workflow_id") or ""), str(args.get("node_id") or "")
+    if not workflow_id or not node_id:
+        return _dumps({"ok": False, "error": "workflow_id and node_id are required"})
+    return _dumps(actions_mod.retry_step(workflow_id, node_id=node_id,
+                                         origin=Origin.tool(tool=TOOL_RETRY_STEP, session_id=_kw.get("session_id"))))
+
+
 # --- orchestrator_reply_attention ---------------------------------------------
 
 REPLY_ATTENTION_SCHEMA = {
@@ -378,6 +410,7 @@ TOOLS: tuple[tuple[str, dict, Callable[..., str]], ...] = (
     (TOOL_HANDOFF, HANDOFF_SCHEMA, handoff_handler),
     (TOOL_REPLY_ATTENTION, REPLY_ATTENTION_SCHEMA, reply_attention_handler),
     (TOOL_RECONCILE, RECONCILE_SCHEMA, reconcile_handler),
+    (TOOL_RETRY_STEP, RETRY_STEP_SCHEMA, retry_step_handler),
 )
 
 

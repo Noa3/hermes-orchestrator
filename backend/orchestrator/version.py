@@ -62,6 +62,7 @@ TOOL_CREATE_TASKS = "orchestrator_create_tasks"
 TOOL_HANDOFF = "orchestrator_handoff"
 TOOL_REPLY_ATTENTION = "orchestrator_reply_attention"
 TOOL_RECONCILE = "orchestrator_reconcile"
+TOOL_RETRY_STEP = "orchestrator_retry_step"
 TOOL_NAMES: tuple[str, ...] = (
     TOOL_READ_STATUS,
     TOOL_READ_EVENTS,
@@ -71,6 +72,7 @@ TOOL_NAMES: tuple[str, ...] = (
     TOOL_HANDOFF,
     TOOL_REPLY_ATTENTION,
     TOOL_RECONCILE,
+    TOOL_RETRY_STEP,
 )
 
 # There is deliberately no ``orchestrator_set_pause``. Pausing is the human's control over the
@@ -104,6 +106,7 @@ RPC_PAUSE_ALL = "pause_all"
 RPC_TEMPLATE_SAVE = "template_save"
 RPC_TEMPLATE_DELETE = "template_delete"
 RPC_BACKUP_NOW = "backup_now"
+RPC_RETRY_STEP = "retry_step"
 RPC_PROJECT_DUPLICATE = "project_duplicate"
 RPC_WORKFLOW_COMPLETE = "workflow_complete"
 RPC_SETTINGS_SET = "settings_set"
@@ -136,6 +139,7 @@ RPC_NAMES: tuple[str, ...] = (
     RPC_TEMPLATE_SAVE,
     RPC_TEMPLATE_DELETE,
     RPC_BACKUP_NOW,
+    RPC_RETRY_STEP,
     RPC_PROJECT_IMPORT,
     RPC_PROJECT_DUPLICATE,
     RPC_PROJECT_ARCHIVE,

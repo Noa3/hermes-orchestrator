@@ -98,6 +98,10 @@ export function renameProjectParams(input: { projectId: string; name: string }):
   return { project_id: input.projectId, name: input.name.trim(), confirmed: true }
 }
 
+export function retryStepParams(input: { workflowId: string; nodeId: string }): Record<string, unknown> {
+  return { workflow_id: input.workflowId, node_id: input.nodeId, confirmed: true }
+}
+
 export function backupNowParams(): Record<string, unknown> {
   return { confirmed: true }
 }

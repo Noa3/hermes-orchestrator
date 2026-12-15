@@ -146,6 +146,14 @@ class Board:
             return json.dumps({"ok": True, "task_id": args.get("task_id"), "comment_id": len(self.comments)})
         if tool == "kanban_list":
             return json.dumps({"tasks": [], "count": 0, "limit": 1, "truncated": False})
+        if tool == "kanban_unblock":
+            # As Hermes' unblock_task: only a blocked card moves (to ready), with its failure counter reset;
+            # anything else is the handler's own refusal text.
+            for t in self.tasks:
+                if t["id"] == str(args.get("task_id")) and t["status"] == "blocked":
+                    t.update(status="ready", consecutive_failures=0, block_kind=None)
+                    return json.dumps({"ok": True, "task_id": t["id"], "status": "ready"})
+            return json.dumps({"error": f"could not unblock {args.get('task_id')} (not blocked or unknown)"})
         return json.dumps({"ok": True, "task_id": args.get("task_id")})
 
     def move(self, task_id: str, status: str) -> bool:

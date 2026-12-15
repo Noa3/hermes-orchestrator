@@ -2039,6 +2039,139 @@ def reply_attention(attention_id: int, *, origin: Origin, text: str, resolve: bo
 
 # --- 6. pause / resume the control plane ---------------------------------------
 
+#: Block kinds a retry cannot help: the card waits for something else (Hermes' own words, kanban_db.py:112).
+RETRY_NOT_FOR = {"needs_input": "it waits for an answer: reply in Needs Attention instead",
+                 "dependency": "it waits for another card to finish",
+                 "capability": "the worker lacks a capability; another bot or a change of plan is needed"}
+RETRY_CAUSE = "failed_attempt"  # advisor.CAUSE_FAILED_ATTEMPT; the budget counts recoveries per cause
+
+
+def retry_step(workflow_id: str, *, origin: Origin, node_id: str) -> dict[str, Any]:
+    """Try a parked step again (REQUIREMENTS 38.16): ``kanban_unblock`` on the step's card, which Hermes moves back
+    to ready with its failure counter reset, so its dispatcher tries again.
+
+    Only for a card Hermes' failure breaker parked (blocked, no block kind) or one blocked as ``transient``; a card
+    that is still being tried, finished, or waits for an answer gets the reason instead. Agents (and later the
+    automatic recovery) are bounded by the recovery budget — one per step and cause, and a cap per plan — and get
+    a refusal that says so when it is spent: that is the escalation to a person. A person's confirmed click is
+    always allowed, because the person is where it escalates to. Either way it is counted as a recovery
+    (``attempt.recovery = 1``), resolves the step's open failure item, and is audited.
+    """
+    from . import advisor as advisor_mod  # local: advisor's sweep is a client of this module's doors
+
+    action = "retry_step"
+    refused = _outside_own_project(origin, action, workflow_id=workflow_id)
+    if refused:
+        return refused
+    ctx = _read_context(workflow_id)
+    if not ctx:
+        return _result(origin, action, ok=False, reason=f"workflow {workflow_id!r} does not exist",
+                       workflow_id=workflow_id)
+    gated = _paused(origin, policy_mod.ACTION_CREATE_RECOVERY, ctx=ctx, workflow_id=workflow_id,
+                    usage={"task_bound_to_workflow": True}, context={"node_id": node_id})
+    if gated:
+        return gated
+    task_id = ctx["bindings"].get(str(node_id))
+    if not task_id:
+        return _result(origin, action, ok=False, workflow_id=workflow_id,
+                       reason=f"step {node_id} has no card yet, so there is nothing to try again")
+    board, gaps = _pin_board(workflow_id, ctx)
+    if board is None:
+        return _result(origin, action, ok=False, workflow_id=workflow_id, gaps=gaps,
+                       reason="no board could be resolved, so nothing was written to Kanban (I7)")
+    snapshot = kanban_view.tasks_snapshot([task_id], board=board)
+    card = (snapshot.get("tasks") or {}).get(task_id)
+    if card is None:
+        return _result(origin, action, ok=False, workflow_id=workflow_id, gaps=gaps + list(snapshot.get("gaps") or []),
+                       reason=f"card {task_id} could not be read on board {board!r}; nothing was retried")
+    status, kind = str(card.get("status") or ""), card.get("block_kind")
+    if status != "blocked":
+        why = {"done": "it is done", "ready": "Hermes' dispatcher will pick it up on its own",
+               "running": "a worker is on it right now", "todo": "it waits for the steps before it"}.get(
+            status, "only a blocked card can be tried again")
+        return _result(origin, action, ok=False, workflow_id=workflow_id, gaps=gaps,
+                       reason=f"card {task_id} is {status}: {why}; nothing was retried")
+    if kind in RETRY_NOT_FOR:
+        return _result(origin, action, ok=False, workflow_id=workflow_id, gaps=gaps,
+                       reason=f"card {task_id} is blocked as {kind}: {RETRY_NOT_FOR[kind]}; nothing was retried")
+
+    node = next((n for n in ctx["graph"].nodes if n.id == str(node_id)), None)
+    limits = policy_mod.Limits.from_json(ctx["limits"])
+    with db_mod.db() as conn:
+        budget = advisor_mod.recovery_budget(conn, workflow_id, limits=limits)
+    person = origin.door == policy_mod.DOOR_UI
+    if not person:
+        if node is None:
+            return _result(origin, action, ok=False, workflow_id=workflow_id,
+                           reason=f"step {node_id} is not in the current revision; a person decides")
+        allowed, why = advisor_mod.recovery_allowance(node, budget, RETRY_CAUSE, limits)
+        if not allowed:
+            return _result(origin, action, ok=False, workflow_id=workflow_id, gaps=gaps,
+                           reason=f"{why}; nothing was retried, and it stays for a person to decide",
+                           effect={"budget": budget, "kanban_writes": "none"})
+    used_here = int(budget["per_node"].get(str(node_id), 0))
+    decision = _decide(origin, policy_mod.ACTION_CREATE_RECOVERY, workflow_id=workflow_id,
+                       usage={"retries": None if person else used_here + 1, "task_bound_to_workflow": True},
+                       context={"node_id": node_id, "task_id": task_id, "board": board,
+                                "consecutive_failures": card.get("consecutive_failures")})
+    unmet = policy_mod.unmet_requires(decision, door=origin.door, facts={
+        "confirmed": origin.confirmed, "task_bound_to_workflow": True, "advisor_reason": origin.advisor_reason})
+    if not decision.allowed or unmet:
+        return _deny(origin, action, decision, workflow_id=workflow_id, unmet=unmet, gaps=gaps,
+                     effect={"target_task": task_id, "kanban_writes": "none"})
+
+    # One op per recovery: the n-th retry of this step has its own key, so a repeated click (or a crash and a
+    # retry of the call) cannot unblock twice, while a later, legitimate retry is not mistaken for a replay.
+    op = idempotency.derive_op_id(action, workflow_id, str(node_id), task_id, str(used_here + 1))[:128]
+    args = {"board": board, "task_id": task_id}
+    claim = _claim(op, caller=origin.caller, request={"tool": KANBAN_UNBLOCK, **args}, intent=None)
+    if not claim.get("ok"):
+        return _result(origin, action, ok=False, reason=claim["reason"], workflow_id=workflow_id,
+                       decision=decision, gaps=gaps, effect={"kanban_writes": "none"})
+    if claim.get("replay") is not None:
+        return _result(origin, action, ok=True, workflow_id=workflow_id, decision=decision, gaps=gaps,
+                       reason="this retry was already performed; nothing was written twice",
+                       effect={"replay": claim["replay"], "kanban_writes": "none this call"})
+    outcome = _call(KANBAN_UNBLOCK, args)
+    event = {"source": origin.event_source, "source_ref": origin.source_ref, "workflow_id": workflow_id,
+             "node_id": str(node_id), "kanban_task_id": task_id, "board": board, "actor": origin.actor,
+             "type": "orchestrator.recovery.retried",
+             "payload": {"tool": KANBAN_UNBLOCK, "recovery": used_here + 1, "by": "person" if person else "agent",
+                         "consecutive_failures": card.get("consecutive_failures")}}
+    if not outcome.get("ok"):
+        error = str(outcome.get("error"))
+        event["type"] = "orchestrator.recovery.retry_failed"
+        event["reason"] = error[:500]
+        _settle(op, ok=False, error=error, event=event)
+        return _result(origin, action, ok=False, workflow_id=workflow_id, decision=decision, gaps=gaps,
+                       reason=f"{KANBAN_UNBLOCK} refused: {error[:300]}; the recovery budget is unchanged",
+                       effect={"target_task": task_id, "kanban_writes": "none accepted"})
+    data = outcome.get("data") or {}
+    event["reason"] = f"step {node_id} tried again: card {task_id} unblocked (recovery {used_here + 1})"
+    _settle(op, ok=True, result={k: v for k, v in data.items() if isinstance(v, (str, int, float, bool))}, event=event)
+
+    def book(conn):
+        # Counted where the budget reads it. A process that dies between Hermes' unblock and this write leaves
+        # the retry uncounted (the card WAS retried): the one window, named in the answer's gaps.
+        conn.execute("INSERT INTO attempt (workflow_id, node_id, kanban_task_id, run_id, outcome, reason, recovery,"
+                     " evidence, observed_at) VALUES (?, ?, ?, NULL, 'retried', ?, 1, ?, ?)",
+                     (workflow_id, str(node_id), task_id, event["reason"],
+                      model.canonical_json({"cause_class": RETRY_CAUSE, "op_id": op,
+                                            "by": "person" if person else "agent"}), model.utc_now()))
+        return conn.execute("UPDATE attention SET state = 'resolved', resolved_at = ?, resolution = ?"
+                            " WHERE workflow_id = ? AND node_id = ? AND state = 'open' AND cause_class IN (?, ?)",
+                            (model.utc_now(), f"tried again (recovery {used_here + 1}): card {task_id} unblocked",
+                             workflow_id, str(node_id), RETRY_CAUSE, "blocked_too_long")).rowcount
+    resolved = db_mod.with_write(book)
+    return _result(origin, action, ok=True, workflow_id=workflow_id, decision=decision,
+                   gaps=gaps + ["Hermes resets the card's failure counter on unblock, so its breaker allows another "
+                                f"{reconcile_mod.FAILURE_LIMIT} attempts before it parks the card again"],
+                   reason=(f"step {node_id} is tried again: card {task_id} unblocked (status now "
+                           f"{data.get('status') or 'unknown'}); recovery {used_here + 1} for this step"),
+                   effect={"target_task": task_id, "recovery": used_here + 1, "attention_resolved": resolved,
+                           "kanban_writes": f"1 {KANBAN_UNBLOCK} call"})
+
+
 def set_pause(workflow_id: str, *, origin: Origin, paused: bool, reason: str = "") -> dict[str, Any]:
     """Pause or resume *our* next step, and say out loud what that does not stop.
 

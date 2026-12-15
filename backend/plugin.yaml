@@ -33,6 +33,7 @@ provides_tools:
   - orchestrator_handoff
   - orchestrator_reply_attention
   - orchestrator_reconcile
+  - orchestrator_retry_step
 provides_hooks:
   - kanban_task_claimed
   - kanban_task_completed

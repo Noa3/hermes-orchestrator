@@ -32,6 +32,7 @@ import {
   pauseAllParams,
   templateSaveParams,
   backupNowParams,
+  retryStepParams,
   templateDeleteParams,
   duplicateProjectParams,
   restoreProjectParams,
@@ -888,6 +889,7 @@ export const RPC = {
   pauseAll: `plugin.${PLUGIN_ID}.pause_all`,
   templateSave: `plugin.${PLUGIN_ID}.template_save`,
   backupNow: `plugin.${PLUGIN_ID}.backup_now`,
+  retryStep: `plugin.${PLUGIN_ID}.retry_step`,
   templateDelete: `plugin.${PLUGIN_ID}.template_delete`,
   projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
@@ -1000,6 +1002,7 @@ export const mutations = {
   pauseAll: (input: { paused: boolean }) => send(RPC.pauseAll, pauseAllParams(input)),
   templateSave: (input: { workflowId: string; name: string; description?: string }) => send(RPC.templateSave, templateSaveParams(input)),
   backupNow: () => send(RPC.backupNow, backupNowParams()),
+  retryStep: (input: { workflowId: string; nodeId: string }) => send(RPC.retryStep, retryStepParams(input)),
   templateDelete: (input: { templateId: string }) => send(RPC.templateDelete, templateDeleteParams(input)),
   projectImport: (input: { document: Record<string, unknown>; name?: string }) =>
     send(RPC.projectImport, importProjectParams(input)),

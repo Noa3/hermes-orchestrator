@@ -823,6 +823,8 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "retry.what": "Hermes stopped trying card {task} after repeated failures. Trying again resets its failure counter, so the dispatcher gives it new attempts.",
+  "retry.ack": "I understand this unblocks card {task} so step {node} is tried again; it counts against this plan’s recovery budget.",
   "replay.boardGap": "The board’s attempts could not be read ({gap}); this shows this plugin’s log only.",
   "view.col.started": "Started",
   "view.col.duration": "Took",
@@ -1563,6 +1565,8 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "retry.what": "Hermes hat Karte {task} nach wiederholten Fehlschlägen angehalten. Erneut versuchen setzt ihren Fehlerzähler zurück, der Dispatcher versucht es dann wieder.",
+  "retry.ack": "Ich verstehe, dass dies Karte {task} entsperrt, damit Schritt {node} erneut versucht wird; das zählt gegen das Recovery-Budget dieses Plans.",
   "replay.boardGap": "Die Versuche auf dem Board ließen sich nicht lesen ({gap}); gezeigt wird nur das Protokoll dieses Plugins.",
   "view.col.started": "Begonnen",
   "view.col.duration": "Dauer",
@@ -2364,6 +2368,9 @@ function createProjectParams(input) {
 }
 function renameProjectParams(input) {
   return { project_id: input.projectId, name: input.name.trim(), confirmed: true };
+}
+function retryStepParams(input) {
+  return { workflow_id: input.workflowId, node_id: input.nodeId, confirmed: true };
 }
 function backupNowParams() {
   return { confirmed: true };
@@ -3307,6 +3314,7 @@ var RPC = {
   pauseAll: `plugin.${PLUGIN_ID}.pause_all`,
   templateSave: `plugin.${PLUGIN_ID}.template_save`,
   backupNow: `plugin.${PLUGIN_ID}.backup_now`,
+  retryStep: `plugin.${PLUGIN_ID}.retry_step`,
   templateDelete: `plugin.${PLUGIN_ID}.template_delete`,
   projectDuplicate: `plugin.${PLUGIN_ID}.project_duplicate`,
   projectArchive: `plugin.${PLUGIN_ID}.project_archive`,
@@ -3379,6 +3387,7 @@ var mutations = {
   pauseAll: (input) => send(RPC.pauseAll, pauseAllParams(input)),
   templateSave: (input) => send(RPC.templateSave, templateSaveParams(input)),
   backupNow: () => send(RPC.backupNow, backupNowParams()),
+  retryStep: (input) => send(RPC.retryStep, retryStepParams(input)),
   templateDelete: (input) => send(RPC.templateDelete, templateDeleteParams(input)),
   projectImport: (input) => send(RPC.projectImport, importProjectParams(input)),
   projectDuplicate: (input) => send(RPC.projectDuplicate, duplicateProjectParams(input)),
@@ -3420,6 +3429,7 @@ var VERB = {
   pauseAll: bare(RPC.pauseAll),
   templateSave: bare(RPC.templateSave),
   backupNow: bare(RPC.backupNow),
+  retryStep: bare(RPC.retryStep),
   templateDelete: bare(RPC.templateDelete),
   projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
@@ -6488,6 +6498,35 @@ function HostStateCard({ viewport }) {
 }
 var TABS = ["graph", "projects", "board", "agents", "sessions", "attention", "settings"];
 var ATTENTION_FILTERS = ["open", "resolved", "dismissed", "all"];
+function RetryStep({ api, item, onSettled }) {
+  const t = useT();
+  const mutation = useMutation();
+  const [ack, setAck] = useState2(false);
+  return /* @__PURE__ */ jsxs2("div", { "data-retry-step": true, style: { borderTop: LINE }, children: [
+    /* @__PURE__ */ jsx2("div", { style: { ...S.cardBody, paddingBottom: 0, color: C.textMuted }, children: t("retry.what", { task: item.kanban_task_id ?? "—" }) }),
+    mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx2(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
+      mutation.reset();
+      setAck(false);
+      onSettled();
+    } }) : /* @__PURE__ */ jsx2(
+      ConfirmControl,
+      {
+        ack,
+        onAck: setAck,
+        disabled: null,
+        busy: mutation.outcome.phase === "running",
+        buttonLabel: t("send.verb", { verb: VERB.retryStep }),
+        onClick: () => {
+          void mutation.run(
+            () => api.mutate.retryStep({ workflowId: item.workflow_id, nodeId: item.node_id }),
+            `${VERB.retryStep} ${item.node_id}`
+          );
+        },
+        children: t("retry.ack", { node: item.node_id ?? "—", task: item.kanban_task_id ?? "—" })
+      }
+    )
+  ] });
+}
 function AttentionReply({ api, item, onSettled }) {
   const t = useT();
   const mutation = useMutation();
@@ -6614,6 +6653,7 @@ function AttentionView({ api, workflowId }) {
               }
             )
           ] }),
+          item.state === "open" && item.cause_class === "failed_attempt" && item.workflow_id && item.node_id && item.task_now?.status === "blocked" && /* @__PURE__ */ jsx2(RetryStep, { api, item, onSettled: reload }),
           item.task_missing ? /* @__PURE__ */ jsx2("div", { style: { ...S.empty, borderTop: LINE }, children: t("attention.taskGone", { note: item.routing_note }) }) : !item.replyable ? /* @__PURE__ */ jsx2("div", { style: { ...S.empty, borderTop: LINE }, children: t("attention.noReplyBox", { note: item.routing_note }) }) : item.state !== "open" ? /* @__PURE__ */ jsx2("div", { style: { ...S.empty, borderTop: LINE }, children: t("attention.notOpen", { state: item.state }) }) : /* @__PURE__ */ jsx2(AttentionReply, { api, item, onSettled: reload })
         ]
       },

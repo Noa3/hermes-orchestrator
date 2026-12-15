@@ -37,7 +37,7 @@ from .version import (RPC_ADVISOR, RPC_ADVISOR_JOB, RPC_ADVISOR_RUN, RPC_ASSIGN_
                       RPC_IMPORT_BOARD, RPC_PAUSE, RPC_POLICY_SET, RPC_PREFLIGHT, RPC_PROJECT_ARCHIVE,
                       RPC_PROJECT_CREATE, RPC_PROJECT_DELETE, RPC_PROJECT_LINK, RPC_PROJECT_PLAN_RECORD,
                       RPC_PROJECT_PLAN_START, RPC_PROJECT_RENAME,
-                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_PROJECT_IMPORT, RPC_PROJECT_DUPLICATE, RPC_PAUSE_ALL, RPC_TEMPLATE_SAVE, RPC_TEMPLATE_DELETE, RPC_BACKUP_NOW,
+                      RPC_PROJECT_RESTORE, RPC_PROJECT_UNLINK, RPC_PROJECT_IMPORT, RPC_PROJECT_DUPLICATE, RPC_PAUSE_ALL, RPC_TEMPLATE_SAVE, RPC_TEMPLATE_DELETE, RPC_BACKUP_NOW, RPC_RETRY_STEP,
                       RPC_READ, RPC_RECONCILE, RPC_SETTINGS_SET,
                       RPC_STATUS, RPC_VALIDATE_REVISION, RPC_WORKFLOW_COMPLETE)
 from . import api as api_mod
@@ -303,6 +303,16 @@ def project_rename_handler(params: dict[str, Any] | None = None, *, session_id: 
     return actions_mod.rename_project(
         origin=Origin.ui(rpc=RPC_PROJECT_RENAME, confirmed=True, session_id=session_id),
         project_id=project_id, name=name)
+
+
+def retry_step_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None) -> dict[str, Any]:
+    """Try a parked step again (needs a confirmed click): kanban_unblock on its card, counted as a recovery."""
+    params = params or {}
+    workflow_id, node_id = _str(params, "workflow_id"), _str(params, "node_id")
+    if not workflow_id or not node_id:
+        return {"ok": False, "error": "workflow_id and node_id are required"}
+    return actions_mod.retry_step(workflow_id, node_id=node_id, origin=Origin.ui(
+        rpc=RPC_RETRY_STEP, confirmed=params.get("confirmed") is True, session_id=session_id))
 
 
 def backup_now_handler(params: dict[str, Any] | None = None, *, session_id: str | None = None) -> dict[str, Any]:
@@ -641,6 +651,8 @@ RPC_METHODS: tuple[tuple[str, Callable[..., dict[str, Any]], str], ...] = (
      "Open a project — this plugin's own row; it touches no board, no file and no profile"),
     (RPC_PROJECT_RENAME, project_rename_handler,
      "Rename a project (needs a confirmed click; writes our row and an event)"),
+    (RPC_RETRY_STEP, retry_step_handler,
+     "Try a parked step again: kanban_unblock on its card (confirmed click; counted as a recovery)"),
     (RPC_BACKUP_NOW, backup_now_handler,
      "Copy the plugin database into its backups folder now (needs a confirmed click; the newest five are kept)"),
     (RPC_TEMPLATE_SAVE, template_save_handler,

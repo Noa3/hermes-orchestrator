@@ -1066,6 +1066,31 @@ async function scenario(page, base, seeded) {
     return `quiet ${window}: new items #${raised.join(', #')}, no notification; after the window: one, "${sent[0].title}"`
   })
 
+  await attempt('Needs Attention ▸ a step Hermes parked is tried again: one confirmed click, counted, the item resolved', async () => {
+    const card = seeded.cards[1]
+    // Hermes' failure breaker parks the card (blocked, no block kind), and the advisor's failed-attempt item is open.
+    await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: card, status: 'blocked' }) })
+    const raised = await (await fetch(`${base}/__attention`, { method: 'POST', body: JSON.stringify({
+      node_id: 'features', kanban_task_id: card, cause_class: 'failed_attempt', problem: 'An attempt at this node ended in failure.' }) })).json()
+    if (!raised.ok || raised.existed) throw new Error(`no new item: ${JSON.stringify(raised)}`)
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    // Needs Attention lists the selected plan's items; an earlier check left another plan selected.
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Needs Attention'))`)
+    await page.waitFor(`document.querySelector('[data-retry-step]')`, 10000)
+    await page.shot('attention-retry-de.png')
+    await page.click(tickFor('/retry_step/'))
+    await page.click(sendButton('/retry_step/'))
+    await page.waitFor(hasText('is tried again'), 10000)
+    const status = await (await fetch(`${base}/api/plugins/hermes-orchestrator/attention?state=open&limit=50`)).json()
+    if (status.items.some((i) => i.id === raised.id)) throw new Error(`item #${raised.id} is still open`)
+    const unblocks = await page.js(`window.__harness.calls.filter((c) => c.method === 'plugin.hermes-orchestrator.retry_step').length`)
+    return `card ${card} parked → one confirmed click → kanban_unblock, item #${raised.id} resolved (${unblocks} retry call)`
+  })
+
   // --- one orchestrator for every bot ---------------------------------------------------------------------------
   await attempt('reads go through the shared read verb, to the focused bot while none is chosen', async () => {
     const reads = await page.js(`window.__harness.calls.filter((c) => c.method === 'plugin.hermes-orchestrator.read')

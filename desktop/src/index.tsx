@@ -161,6 +161,7 @@ const VERB = {
   pauseAll: bare(RPC.pauseAll),
   templateSave: bare(RPC.templateSave),
   backupNow: bare(RPC.backupNow),
+  retryStep: bare(RPC.retryStep),
   templateDelete: bare(RPC.templateDelete),
   projectDuplicate: bare(RPC.projectDuplicate),
   projectArchive: bare(RPC.projectArchive),
@@ -4093,6 +4094,32 @@ type AttentionFilter = (typeof ATTENTION_FILTERS)[number]
 /** One item's reply box. It exists only when the backend said this item can be answered — see
  *  `AttentionItem.replyable`, which is a fresh read of the task and its `session_id`
  *  (backend/orchestrator/views.py:341-347), not a property of the item row. */
+/** Try a parked step again (REQUIREMENTS 38.16): offered only where it can work — an open failed-attempt item
+ *  whose card the board shows blocked right now (Hermes' failure breaker parked it). A confirmed click runs
+ *  `kanban_unblock` through the backend, which counts it as a recovery and resolves this item. */
+function RetryStep({ api, item, onSettled }: { api: Api; item: AttentionItem; onSettled: () => void }): JSX.Element {
+  const t = useT()
+  const mutation = useMutation()
+  const [ack, setAck] = useState(false)
+  return (
+    <div data-retry-step style={{ borderTop: LINE }}>
+      <div style={{ ...S.cardBody, paddingBottom: 0, color: C.textMuted }}>{t('retry.what', { task: item.kanban_task_id ?? '—' })}</div>
+      {mutation.outcome.phase === 'settled'
+        ? <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setAck(false); onSettled() }} />
+        : (
+          <ConfirmControl ack={ack} onAck={setAck} disabled={null} busy={mutation.outcome.phase === 'running'}
+            buttonLabel={t('send.verb', { verb: VERB.retryStep })}
+            onClick={() => {
+              void mutation.run(() => api.mutate.retryStep({ workflowId: item.workflow_id!, nodeId: item.node_id! }),
+                `${VERB.retryStep} ${item.node_id}`)
+            }}>
+            {t('retry.ack', { node: item.node_id ?? '—', task: item.kanban_task_id ?? '—' })}
+          </ConfirmControl>
+        )}
+    </div>
+  )
+}
+
 function AttentionReply({ api, item, onSettled }: {
   api: Api
   item: AttentionItem
@@ -4253,6 +4280,8 @@ function AttentionView({ api, workflowId }: { api: Api; workflowId: string | nul
             )}
           </div>
 
+          {item.state === 'open' && item.cause_class === 'failed_attempt' && item.workflow_id && item.node_id
+            && item.task_now?.status === 'blocked' && <RetryStep api={api} item={item} onSettled={reload} />}
           {/* The three reply-availability cases, each with the backend's own words. */}
           {item.task_missing ? (
             <div style={{ ...S.empty, borderTop: LINE }}>
