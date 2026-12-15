@@ -698,6 +698,13 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "settings.key.allowed_agents.label": "Allowed agents",
+  "settings.key.allowed_agents.summary": "Which of Hermes’ bots the orchestrator may give work to. None ticked: every bot Hermes has. Checked on the server wherever work gets an assignee — a stored plan, an agent choice, each new card — and named in the planner’s brief.",
+  "settings.agents.all": "every bot",
+  "settings.agents.hint": "Tick the bots that may get work. None ticked means every bot Hermes has.",
+  "settings.agents.one": "Allow {name}",
+  "settings.agents.unknown": "not among the bots Hermes reports now",
+  "settings.agents.noneRead": "No bot list could be read right now; the current choice is kept.",
   "diag.title": "Diagnostics",
   "diag.save": "Save diagnostics",
   "diag.saveHint": "Save a support file: versions, sizes, probes and the last problems — no plans, prompts or keys",
@@ -1322,6 +1329,13 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "settings.key.allowed_agents.label": "Erlaubte Agenten",
+  "settings.key.allowed_agents.summary": "Welchen Bots von Hermes der Orchestrator Arbeit geben darf. Keiner angehakt: jedem Bot, den Hermes hat. Der Server prüft das überall, wo Arbeit einen Zuständigen bekommt — beim Speichern eines Plans, bei einer Agentenwahl, bei jeder neuen Karte — und das Briefing des Planers nennt die Liste.",
+  "settings.agents.all": "jeder Bot",
+  "settings.agents.hint": "Hake die Bots an, die Arbeit bekommen dürfen. Keiner angehakt heißt: jeder Bot, den Hermes hat.",
+  "settings.agents.one": "{name} erlauben",
+  "settings.agents.unknown": "nicht unter den Bots, die Hermes gerade meldet",
+  "settings.agents.noneRead": "Die Liste der Bots ließ sich gerade nicht lesen; die aktuelle Wahl bleibt.",
   "diag.title": "Diagnose",
   "diag.save": "Diagnose speichern",
   "diag.saveHint": "Eine Support-Datei speichern: Versionen, Größen, Prüfungen und die letzten Probleme — keine Pläne, Prompts oder Schlüssel",
@@ -2393,6 +2407,21 @@ function matchesProject(project, query) {
   if (words.length === 0) return true;
   const text = [project.name, project.goal ?? "", project.description ?? "", project.project_id].join("\n").toLowerCase();
   return words.every((w) => text.includes(w));
+}
+function sameSetting(a, b) {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
+  }
+  return a === b;
+}
+function toggleAgent(list, name, on, order) {
+  const chosen = new Set(list);
+  if (on) chosen.add(name);
+  else chosen.delete(name);
+  const shown = order.filter((n) => chosen.has(n));
+  const rest = list.filter((n) => chosen.has(n) && !order.includes(n));
+  if (on && !order.includes(name) && !rest.includes(name)) rest.push(name);
+  return [...shown, ...rest];
 }
 
 // src/transfer.ts
@@ -3919,6 +3948,8 @@ function SettingsPane({ api }) {
   const [editing, setEditing] = useState2(null);
   const [draft, setDraft] = useState2("");
   const [ack, setAck] = useState2(false);
+  const [agentsRead] = useResource(() => api.agents(), []);
+  const agentNames = (agentsRead.data?.agents ?? []).map((a) => a.name);
   useEffect2(() => {
     setEditing(null);
     setAck(false);
@@ -3926,7 +3957,7 @@ function SettingsPane({ api }) {
   }, [scope]);
   const projectRows = projects.data?.projects ?? [];
   const scopeName = scope === null ? t("settings.scope.global") : t("settings.scope.project", { name: projectRows.find((p) => p.project_id === scope)?.name ?? scope });
-  const show = (row, v2) => row.kind === "bool" ? v2 ? t("settings.on") : t("settings.off") : row.kind === "choice" ? t(`settings.choice.${String(v2)}`) : String(v2) === "" ? t("settings.empty") : String(v2);
+  const show = (row, v2) => Array.isArray(v2) ? v2.length === 0 ? t("settings.agents.all") : v2.join(", ") : row.kind === "bool" ? v2 ? t("settings.on") : t("settings.off") : row.kind === "choice" ? t(`settings.choice.${String(v2)}`) : String(v2) === "" ? t("settings.empty") : String(v2);
   const sourceLabel = (s) => t(`settings.source.${s}`);
   const ownSource = scope === null ? "global" : "project";
   const busy = mutation.outcome.phase === "running";
@@ -3971,7 +4002,7 @@ function SettingsPane({ api }) {
               onClick: () => {
                 mutation.reset();
                 setAck(false);
-                setDraft(row.value);
+                setDraft(Array.isArray(row.value) ? [...row.value] : row.value);
                 setEditing({ key: row.key, reset: false });
               },
               children: t("settings.change")
@@ -4031,6 +4062,26 @@ function SettingsPane({ api }) {
               ]
             }
           ),
+          !editing.reset && row.kind === "agents" && Array.isArray(draft) && /* @__PURE__ */ jsxs2("div", { role: "group", "aria-label": label, style: { display: "flex", flexDirection: "column", gap: "0.3rem", margin: "0.3rem 0" }, children: [
+            /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.hint") }),
+            [...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => /* @__PURE__ */ jsxs2("label", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem" }, children: [
+              /* @__PURE__ */ jsx2(
+                Checkbox,
+                {
+                  checked: draft.includes(name),
+                  disabled: busy,
+                  "aria-label": t("settings.agents.one", { name }),
+                  onCheckedChange: (next) => {
+                    setDraft(toggleAgent(draft, name, next === true, agentNames));
+                    setAck(false);
+                  }
+                }
+              ),
+              /* @__PURE__ */ jsx2("span", { style: S.mono, children: name }),
+              !agentNames.includes(name) && /* @__PURE__ */ jsx2("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.unknown") })
+            ] }, name)),
+            agentNames.length === 0 && draft.length === 0 && /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted }, children: t("settings.agents.noneRead") })
+          ] }),
           !editing.reset && row.kind === "text" && /* @__PURE__ */ jsx2(Field, { label, value: String(draft), onChange: (v2) => {
             setDraft(v2);
             setAck(false);
@@ -4041,7 +4092,7 @@ function SettingsPane({ api }) {
               ack,
               onAck: setAck,
               busy,
-              disabled: editing.reset ? null : tooLong ? t("settings.tooLong", { max: row.max_len }) : draft === row.value ? t("settings.unchanged") : null,
+              disabled: editing.reset ? null : tooLong ? t("settings.tooLong", { max: row.max_len }) : sameSetting(draft, row.value) ? t("settings.unchanged") : null,
               buttonLabel: t("settings.send"),
               onClick: () => {
                 const target = editing;

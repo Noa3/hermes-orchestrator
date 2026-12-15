@@ -7,6 +7,18 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased
 
+### Security
+
+* **Allowed agents.** *Settings ▸ Allowed agents* (global, overridable per project) names the Hermes bots the
+  orchestrator may give work to; none ticked means every bot, so nothing changes until someone sets it. The
+  server enforces it wherever work gets an assignee: a plan that names another bot is not stored (new validator
+  rule **V14**, also shown in the validation report and the dry run), an agent choice outside the list is
+  refused, and `create_tasks` checks each card's resolved assignee — the start dialog's pick, a stored choice or
+  the plan — so a plan stored before the list changed, a planning agent or an imported file cannot route work
+  past it. The planning brief names the list. Before this, a card for any bot Hermes has was created (the first
+  test run showed `kanban_create` for a bot outside the list). 8 backend tests, 2 pane tests, harness: ticked in
+  the real Settings UI, then a plan for another bot is refused with V14 and one for the ticked bot is stored.
+
 ### Tests
 
 * **"Created with a description, it plans and builds by itself", as an E2E in the real app.** The setting

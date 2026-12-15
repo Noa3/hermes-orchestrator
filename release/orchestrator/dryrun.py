@@ -212,9 +212,13 @@ def simulate(workflow_id: str) -> dict[str, Any]:
     }
 
     # The validator, exactly as the start door calls it.
+    from . import db as db_mod, settings as settings_mod  # Settings ▸ allowed agents (V14), as a start sees it
+    with db_mod.db() as conn:
+        allowed = settings_mod.allowed_agents(conn, workflow_id=workflow_id)
     report = validate_mod.validate_graph(
         graph, limits=limits, mode=ctx["mode"], registry=probe, bindings=dict(bindings),
-        boards=live_boards or None, workflow_board=board, caller=policy_mod.USER_CALLER)
+        boards=live_boards or None, workflow_board=board, caller=policy_mod.USER_CALLER,
+        allowed_assignees=allowed)
     gaps += list(report.gaps)
 
     # Bottlenecks: where the work will queue, each with the reason it was flagged.

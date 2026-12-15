@@ -17,7 +17,7 @@
     },
     {
       "path": "orchestrator/actions.py",
-      "sha256": "ae5c540e413f244db94bf901ecaa87566dbd3f492995e32e080904f7543fd8be"
+      "sha256": "03c80553d33fb36f341c984fbce8e3f9c82a3c2018521d1d48e1ed16e63a4024"
     },
     {
       "path": "orchestrator/advisor.py",
@@ -37,7 +37,7 @@
     },
     {
       "path": "orchestrator/dryrun.py",
-      "sha256": "ddab909d5e8f4fbec8ede50f6b4dbe60f63e0234f68f188b9dd7df7f002d655b"
+      "sha256": "b14df7428b99bdb06eeba517704224fc335527a8f374cf7eb57e4c8b568a8c4a"
     },
     {
       "path": "orchestrator/events.py",
@@ -69,7 +69,7 @@
     },
     {
       "path": "orchestrator/planning.py",
-      "sha256": "561b6063803b0f37550083dc57a4d4f98ed5743c466d54232fc0a580e3357f8e"
+      "sha256": "58c67cd1b95e6880bbee197f632eebeaad103c10334d1baea282258d7c502c06"
     },
     {
       "path": "orchestrator/policy.py",
@@ -93,7 +93,7 @@
     },
     {
       "path": "orchestrator/settings.py",
-      "sha256": "af61a96f691a45fd7db7fb20e52d0bfa486de782517f31ee56dcae9f02550108"
+      "sha256": "1a5c8a0a846ec1f3fa54d8c77ca6368657ff0fc79d3ae7fb5a79983c18d087a5"
     },
     {
       "path": "orchestrator/store.py",
@@ -109,7 +109,7 @@
     },
     {
       "path": "orchestrator/validate.py",
-      "sha256": "b600f59336c07949d3863d86dfaf856a70a1fdcc4f7120e87a20a803c217b7bc"
+      "sha256": "0697be0f974f3324531e1f5a041bdc05d0d2dbe37347fb15e886ce76c58b41ab"
     },
     {
       "path": "orchestrator/version.py",
@@ -117,7 +117,7 @@
     },
     {
       "path": "orchestrator/views.py",
-      "sha256": "e5454e13c74255b4e70e547ef367102132c03694dcb4df0918e74631ede9a8fd"
+      "sha256": "0de06cdf02bd10b987c6b4a8fa7378affeb3c2b985335f0ba5078071e49e97ae"
     },
     {
       "path": "orchestrator/worker_trail.py",
@@ -137,7 +137,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "923eaa41abf94d20438d386d295e5a65f8cb70662c7be5dadb1d16cdbe9dc202"
+      "sha256": "58d1f867c21227a807cb70775eb77627210d1d44dd47f34a1db1e009d3434cee"
     }
   ]
 }

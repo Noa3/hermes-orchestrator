@@ -46,6 +46,11 @@ door, so Manual mode answers with the unmet requirement instead of accepting a m
 and any agent caller are refused the scheduling action in every mode. Pausing is RPC-only for the same
 reason: there is no `orchestrator_set_pause`.
 
+**Work goes only to allowed bots.** When *Settings ▸ Allowed agents* names bots (globally or for a project),
+the server refuses a plan that names another one (V14), an agent choice outside the list, and — checked on the
+assignee each card would really get — any card for another bot, however it was chosen
+(`tests/test_allowlist.py`). An empty list means every bot Hermes has.
+
 **A planning agent works in its own project only.** The pane records the session that received a project's
 brief (`project_run.session_id`), and Hermes hands every plugin tool the calling agent's session
 (`agent/tool_executor.py`: `session_id=agent.session_id`; the two were seen equal in the real-app E2E). A call

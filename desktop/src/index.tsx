@@ -86,7 +86,7 @@ import { cardStep, stepLabel, workerLine, type RunNow, type TrailStep } from './
 import { zoomStep, type CanvasZoom } from './zoom'
 import { decide, markKey, nextDelaySeconds } from './notify'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe } from './orchestrator'
-import { SIDE_BOUNDS, clampSides, matchesProject, readSides, type StudioSides } from './studio'
+import { SIDE_BOUNDS, clampSides, matchesProject, readSides, sameSetting, toggleAgent, type SettingValue, type StudioSides } from './studio'
 import { exportFileName, readExport, type ExportPreview } from './transfer'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
@@ -1704,8 +1704,11 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
   const [read, reload] = useResource(() => api.settings({ projectId: scope }), [scope])
   const mutation = useMutation()
   const [editing, setEditing] = useState<{ key: string; reset: boolean } | null>(null)
-  const [draft, setDraft] = useState<string | boolean>('')
+  const [draft, setDraft] = useState<SettingValue>('')
   const [ack, setAck] = useState(false)
+  // The bots Hermes has, for the allowed-agents choice (the same read as the Agents tab).
+  const [agentsRead] = useResource(() => api.agents(), [])
+  const agentNames = (agentsRead.data?.agents ?? []).map((a) => a.name)
 
   useEffect(() => {
     setEditing(null)
@@ -1717,8 +1720,10 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
   const scopeName = scope === null
     ? t('settings.scope.global')
     : t('settings.scope.project', { name: projectRows.find((p) => p.project_id === scope)?.name ?? scope })
-  const show = (row: SettingRow, v: string | boolean): string =>
-    row.kind === 'bool'
+  const show = (row: SettingRow, v: SettingValue): string =>
+    Array.isArray(v)
+      ? (v.length === 0 ? t('settings.agents.all') : v.join(', '))
+      : row.kind === 'bool'
       ? (v ? t('settings.on') : t('settings.off'))
       : row.kind === 'choice'
         ? t(`settings.choice.${String(v)}`)
@@ -1766,7 +1771,7 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
                 onClick={() => {
                   mutation.reset()
                   setAck(false)
-                  setDraft(row.value)
+                  setDraft(Array.isArray(row.value) ? [...row.value] : row.value)
                   setEditing({ key: row.key, reset: false })
                 }}
               >
@@ -1807,6 +1812,22 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
                         <option value="off">{t('settings.off')}</option>
                       </select>
                     )}
+                    {!editing.reset && row.kind === 'agents' && Array.isArray(draft) && (
+                      <div role="group" aria-label={label} style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', margin: '0.3rem 0' }}>
+                        <div style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.hint')}</div>
+                        {[...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => (
+                          <label key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <Checkbox checked={draft.includes(name)} disabled={busy} aria-label={t('settings.agents.one', { name })}
+                              onCheckedChange={(next) => { setDraft(toggleAgent(draft, name, next === true, agentNames)); setAck(false) }} />
+                            <span style={S.mono}>{name}</span>
+                            {!agentNames.includes(name) && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.unknown')}</span>}
+                          </label>
+                        ))}
+                        {agentNames.length === 0 && draft.length === 0 && (
+                          <div style={{ color: C.textMuted }}>{t('settings.agents.noneRead')}</div>
+                        )}
+                      </div>
+                    )}
                     {!editing.reset && row.kind === 'text' && (
                       <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v); setAck(false) }} multiline />
                     )}
@@ -1819,7 +1840,7 @@ function SettingsPane({ api }: { api: Api }): JSX.Element {
                           ? null
                           : tooLong
                             ? t('settings.tooLong', { max: row.max_len })
-                            : draft === row.value
+                            : sameSetting(draft, row.value)
                               ? t('settings.unchanged')
                               : null
                       }

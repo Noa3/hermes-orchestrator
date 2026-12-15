@@ -175,7 +175,7 @@ export function parseGraphText(text: string):
 export interface SettingInput {
   key: string
   /** Omitted when `reset` is true: a reset removes the stored value, it does not send one. */
-  value?: string | boolean
+  value?: string | boolean | string[]
   /** Absent for the global value; a project id for that project's override. */
   projectId?: string | null
   reset?: boolean

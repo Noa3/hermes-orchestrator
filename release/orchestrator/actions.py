@@ -52,6 +52,7 @@ from . import model
 from . import policy as policy_mod
 from . import reconcile as reconcile_mod
 from . import registry as registry_mod
+from . import settings as settings_mod
 from . import store as store_mod
 from . import validate as validate_mod
 from . import views as views_mod
@@ -929,9 +930,11 @@ def define_workflow(*, origin: Origin, key: str, graph: Mapping[str, Any],
                     f" warning here, not a check")
     boards, board_gaps = kanban_view.list_boards()
     gaps += board_gaps
+    with db_mod.db() as conn:
+        allowed = settings_mod.allowed_agents(conn, workflow_id=wid, project_id=project_id)
     report = validate_mod.validate_graph(parsed, registry=probe, boards=boards or None,
                                          workflow_board=effective_board, caller=origin.caller,
-                                         mode=pol["mode"], limits=limits)
+                                         mode=pol["mode"], limits=limits, allowed_assignees=allowed)
     if not report.ok:
         db_mod.with_write(audit_only)
         return _result(origin, action, ok=False,
@@ -1151,6 +1154,13 @@ def assign_agent(*, origin: Origin, workflow_id: str, node_id: str, assignee: st
                 "error": f"node {node_id} is already Kanban task {bound['kanban_task_id']}, and Hermes"
                          f" has no re-assign tool — {ASSIGN_LIMIT}. Change it where the work lives, on"
                          f" the board; this plugin never writes tasks.*"}
+
+    with db_mod.db() as conn:
+        allowed = settings_mod.allowed_agents(conn, workflow_id=wid)
+    if allowed and who not in allowed:
+        return {"ok": False, "action": action, "workflow_id": wid,
+                "error": f"{who!r} is not among the allowed agents ({', '.join(allowed)}; Settings ▸ allowed agents), so"
+                         f" nothing was chosen and nothing was recorded"}
 
     probe = registry_mod.assignee_probe(board=board)
     known = validate_mod.probe_assignees(probe) or set()
@@ -1409,6 +1419,9 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
     # about the revision we are applying. Silence here would be a lie, so the stale ones are said out loud.
     choices = ctx.get("choices") or {}
     head_rev = ctx["head_revision"]
+    with db_mod.db() as conn:
+        # Settings ▸ allowed agents, for this plan's project: checked against each card's resolved assignee below.
+        allowed = settings_mod.allowed_agents(conn, workflow_id=workflow_id)
     stale_choices = sorted(n for n, a in choices.items()
                            if int(a.get("revision") or 0) != head_rev)
     if stale_choices:
@@ -1483,6 +1496,11 @@ def create_tasks(workflow_id: str, *, origin: Origin, node_ids: list[str] | None
             skipped.append({"node_id": node.id,
                             "reason": "no assignee was chosen and the node has none; Kanban never "
                                       "dispatches an unassigned task"})
+            continue
+        if allowed and assignee not in allowed:
+            skipped.append({"node_id": node.id, "assignee": assignee,
+                            "reason": f"{assignee!r} is not among the allowed agents ({', '.join(allowed)}; "
+                                      f"Settings ▸ allowed agents); no card was made for this node"})
             continue
 
         node_decision = _decide(origin, policy_mod.ACTION_ASSIGN_AGENT, workflow_id=workflow_id,

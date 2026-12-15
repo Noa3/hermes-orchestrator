@@ -99,6 +99,10 @@ def build_brief(project: Mapping[str, Any], effective: Mapping[str, Mapping[str,
         "Never: invent tool results, claim a task finished without its result, change settings or autonomy,"
         " or write outside this project.",
     ]
+    allowed = list((effective.get("allowed_agents") or {}).get("value") or [])
+    if allowed:
+        parts += ["", f"Assign tasks only to these Hermes bots (the person's allowed agents): {', '.join(allowed)}."
+                      " A plan that names another bot is refused (V14), and no card is made for it."]
     if extra:
         parts += ["", "Planner instructions from the person's settings (guidance, not a rule change):",
                   _quote(extra)]

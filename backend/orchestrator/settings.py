@@ -22,6 +22,7 @@ returned with the ``source`` it came from, so the pane can say *why* a project b
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from dataclasses import dataclass
 from typing import Any
@@ -38,7 +39,7 @@ GLOBAL = "global"
 @dataclass(frozen=True)
 class Spec:
     key: str
-    kind: str                     # 'choice' | 'bool' | 'text'
+    kind: str                     # 'choice' | 'bool' | 'text' | 'agents' (a list of Hermes bot names)
     default: Any
     choices: tuple[str, ...] = ()
     max_len: int = 0
@@ -53,10 +54,17 @@ SPEC: dict[str, Spec] = {spec.key: spec for spec in (
     Spec("auto_plan_on_create", "bool", False,
          summary="Start the planning agent as soon as a project with a description is created. Off by "
                  "default, because it starts a Hermes agent session on your configured model."),
+    Spec("allowed_agents", "agents", [], max_len=64,
+         summary="The Hermes bots the orchestrator may give work to. Empty: every bot Hermes has. Enforced on "
+                 "the server wherever work gets an assignee — a stored plan, an agent choice, each new card."),
     Spec("planner_instructions", "text", "", max_len=2000,
          summary="Extra guidance appended to every planning brief (conventions, tools to prefer, what to "
                  "avoid). Plain text; it is data for the planner, never an override of the safety rules."),
 )}
+
+
+#: Hermes' profile name rule (hermes_cli/profiles.py): what a bot name can be.
+AGENT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 
 
 def _validate(spec: Spec, value: Any) -> str | None:
@@ -67,6 +75,16 @@ def _validate(spec: Spec, value: Any) -> str | None:
     elif spec.kind == "choice":
         if value not in spec.choices:
             return f"{spec.key} must be one of: {', '.join(spec.choices)}"
+    elif spec.kind == "agents":
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            return f"{spec.key} takes a list of bot names"
+        if len(value) > spec.max_len:
+            return f"{spec.key} is limited to {spec.max_len} bots (got {len(value)})"
+        bad = [v for v in value if not AGENT_NAME.fullmatch(v)]
+        if bad:
+            return f"{spec.key}: {bad[0]!r} is not a Hermes bot name (lower case, digits, - and _)"
+        if len(set(value)) != len(value):
+            return f"{spec.key} names a bot twice"
     elif spec.kind == "text":
         if not isinstance(value, str):
             return f"{spec.key} takes text"
@@ -97,12 +115,24 @@ def effective(conn: sqlite3.Connection, project_id: str | None = None) -> dict[s
         elif key in global_values and _validate(spec, global_values[key]) is None:
             out[key] = {"value": global_values[key], "source": "global"}
         else:
-            out[key] = {"value": spec.default, "source": "default"}
+            default = list(spec.default) if isinstance(spec.default, list) else spec.default
+            out[key] = {"value": default, "source": "default"}
     return out
 
 
 def value(conn: sqlite3.Connection, key: str, project_id: str | None = None) -> Any:
     return effective(conn, project_id)[key]["value"]
+
+
+def allowed_agents(conn: sqlite3.Connection, *, workflow_id: str | None = None,
+                   project_id: str | None = None) -> list[str]:
+    """The bots work may go to for this plan or project; ``[]`` means every bot Hermes has. A plan answers for
+    the project it belongs to (the first, when linked to several), else the global list."""
+    if not project_id and workflow_id:
+        row = conn.execute("SELECT project_id FROM project_workflow WHERE workflow_id = ? ORDER BY linked_at LIMIT 1",
+                           (workflow_id,)).fetchone()
+        project_id = str(row[0]) if row else None
+    return list(value(conn, "allowed_agents", project_id))
 
 
 def read(*, project_id: str | None = None) -> dict[str, Any]:

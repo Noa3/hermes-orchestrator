@@ -213,3 +213,26 @@ export function matchesProject(project: { name: string; goal?: string | null; de
   const text = [project.name, project.goal ?? '', project.description ?? '', project.project_id].join('\n').toLowerCase()
   return words.every((w) => text.includes(w))
 }
+
+/** A setting's value as the settings read returns it (settings.py SPEC kinds). */
+export type SettingValue = string | boolean | string[]
+
+/** Whether two setting values are the same by content — a list by its entries in order, everything else by value. */
+export function sameSetting(a: SettingValue, b: SettingValue): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i])
+  }
+  return a === b
+}
+
+/** The allowed-agents list after ticking (`on`) or unticking one bot: in the order the bots are shown, each once;
+ *  a listed bot that is no longer shown stays, after the shown ones, until it is unticked. */
+export function toggleAgent(list: string[], name: string, on: boolean, order: string[]): string[] {
+  const chosen = new Set(list)
+  if (on) chosen.add(name)
+  else chosen.delete(name)
+  const shown = order.filter((n) => chosen.has(n))
+  const rest = list.filter((n) => chosen.has(n) && !order.includes(n))
+  if (on && !order.includes(name) && !rest.includes(name)) rest.push(name)
+  return [...shown, ...rest]
+}

@@ -301,10 +301,11 @@ export type ProjectRow = {
 /** One setting from `settings.read()`: its effective value and where that value came from. */
 export type SettingRow = {
   key: string
-  kind: 'choice' | 'bool' | 'text'
-  value: string | boolean
+  /** `agents` (0.5.10+): a list of Hermes bot names; empty means every bot. */
+  kind: 'choice' | 'bool' | 'text' | 'agents'
+  value: string | boolean | string[]
   source: 'project' | 'global' | 'default'
-  default: string | boolean
+  default: string | boolean | string[]
   choices: string[]
   max_len: number
   summary: string

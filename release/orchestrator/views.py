@@ -347,9 +347,13 @@ def validate_head(workflow_id: str, *, caller: str = "agent") -> dict[str, Any]:
         return _fail(exc, gap="the revision could not be read")
     boards, board_gaps = kanban_view.list_boards()
     probe = registry_mod.assignee_probe()
+    from . import settings as settings_mod  # Settings ▸ allowed agents for this plan's project (V14)
+    with db_mod.db() as conn:
+        allowed = settings_mod.allowed_agents(conn, workflow_id=workflow_id)
     report = validate_mod.validate_graph(
         graph, limits=limits, mode=pol["mode"], registry=probe, projection=projection,
-        bindings=bindings, boards=boards or None, workflow_board=row.get("board"), caller=caller)
+        bindings=bindings, boards=boards or None, workflow_board=row.get("board"), caller=caller,
+        allowed_assignees=allowed)
     out = report.to_dict()
     out["ok"] = not report.errors
     out["workflow_id"] = workflow_id

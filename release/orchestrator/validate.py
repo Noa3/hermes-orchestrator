@@ -208,6 +208,7 @@ def validate_graph(
     boards: Sequence[str] | None = None,
     workflow_board: str | None = None,
     caller: str = "agent",
+    allowed_assignees: Sequence[str] | None = None,
 ) -> ValidationReport:
     findings: list[Finding] = []
     gaps: list[str] = []
@@ -284,6 +285,14 @@ def validate_graph(
             continue
         if node.type not in ("task", "review", "recovery"):
             continue
+
+    # V14 — when the person limited which bots get work (Settings ▸ allowed agents), a plan names only those.
+    if allowed_assignees:
+        allowed = set(allowed_assignees)
+        for node in graph.nodes:
+            if node.is_task and node.assignee and node.assignee != "unassigned" and node.assignee not in allowed:
+                add(Finding("V14", f"assignee {node.assignee!r} for node {node.id} is not among the allowed agents "
+                                   f"({', '.join(sorted(allowed))})", (node.id,)))
 
     # V6 — the assignee must exist in the CURRENT probe (P8: never assumed).
     known = probe_assignees(registry)

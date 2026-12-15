@@ -619,6 +619,35 @@ async function scenario(page, base, seeded) {
       + `saved as ${(await page.js('window.__downloads[0].name'))}`
   })
 
+  await attempt('Settings ▸ Erlaubte Agenten: one ticked bot is the only one a plan may name', async () => {
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
+    await page.waitFor(hasText('Erlaubte Agenten'))
+    await page.click(`(() => { let n = [...document.querySelectorAll('strong')].find((e) => e.textContent === 'Erlaubte Agenten');
+      while (n && ![...n.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Ändern')) n = n.parentElement;
+      return [...n.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ändern') })()`)
+    await page.waitFor(`document.querySelector('[role="group"][aria-label="Erlaubte Agenten"]')`)
+    const offered = await page.js(`[...document.querySelectorAll('[role="group"][aria-label="Erlaubte Agenten"] [role="checkbox"]')].map((c) => c.getAttribute('aria-label'))`)
+    if (offered.length < 2) throw new Error(`bots offered: ${JSON.stringify(offered)}`)
+    await page.click(`document.querySelector('[role="group"][aria-label="Erlaubte Agenten"] [role="checkbox"][aria-label="runa erlauben"]')`)
+    await page.shot('settings-allowed-agents-de.png')
+    await page.click(tickFor('/settings_set/'))
+    await page.click(sendButton('/settings_set/'))
+    await page.waitFor(hasText('jetzt: runa'), 10000)
+    const graph = (who) => ({ nodes: [{ id: 'a', type: 'task', title: 'Write', assignee: who }, { id: 'end', type: 'terminal', title: 'Done' }],
+      edges: [{ source: 'a', target: 'end' }] })
+    const refused = await rpc('define_workflow', { key: 'allow-vela', graph: graph('vela'), confirmed: true })
+    if (refused?.ok !== false || !String(refused.reason).includes('V14')) throw new Error(`vela: ${JSON.stringify(refused).slice(0, 240)}`)
+    const stored = await rpc('define_workflow', { key: 'allow-runa', graph: graph('runa'), confirmed: true })
+    if (!stored?.ok) throw new Error(`runa: ${JSON.stringify(stored).slice(0, 240)}`)
+    const back = await rpc('settings_set', { key: 'allowed_agents', reset: true, confirmed: true })
+    if (!back?.ok) throw new Error(`reset: ${JSON.stringify(back).slice(0, 200)}`)
+    return `offered ${offered.length} bots; ticked runa in the pane -> a plan for vela refused (V14), for runa stored; reset`
+  })
+
   // --- performance (REQUIREMENTS 38.25): measured in the browser, against budgets ------------------------------
   await attempt('a plan at the size limit (57 nodes) is drawn within 1.5 s and stays readable', async () => {
     // The largest plan the Validator admits (V5: 60 nodes, depth 24, fan-out 4), stored through the RPC door.
