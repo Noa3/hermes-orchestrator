@@ -23,6 +23,13 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   writes. It now reads the board (`reconcile.board_projection`, read-only) (`tests/test_dry_run.py`, red first). No
   other function shadows a module-level import (checked over the whole backend).
 
+* **Two sweeps at once could overrun a plan's recovery cap.** `retry_step` read the budget outside any write
+  transaction and booked the attempt only after Hermes' unblock, so the schedule and *Check now* (or two gateway
+  processes) working on different steps both retried with one recovery left — reproduced with two real processes,
+  two unblocks at a cap of one. The attempt is now reserved where the budget counts it, in a write transaction that
+  reads the budget again; a refused or failed call frees it, and a crash after Hermes' unblock leaves it counted
+  instead of uncounted (`tests/test_recovery_concurrency.py`, red first).
+
 ### Added
 
 * **Traceability record** (REQUIREMENTS.md § 0): every requirement — 157 rows — with one of seven statuses, its

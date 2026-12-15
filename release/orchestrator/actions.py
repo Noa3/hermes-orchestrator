@@ -2368,6 +2368,33 @@ def retry_step(workflow_id: str, *, origin: Origin, node_id: str) -> dict[str, A
         return _result(origin, action, ok=True, workflow_id=workflow_id, decision=decision, gaps=gaps,
                        reason="this retry was already performed; nothing was written twice",
                        effect={"replay": claim["replay"], "kanban_writes": "none this call"})
+
+    # Reserve the recovery where the budget counts it, in one write transaction that reads the budget again: two
+    # sweeps on different steps used to see the plan's last recovery free at the same time and both retry
+    # (tests/test_recovery_concurrency.py). A failed call frees the reservation; a crash after Hermes' unblock leaves
+    # it counted — the card may have been retried, so the budget says so.
+    def reserve(conn):
+        now = advisor_mod.recovery_budget(conn, workflow_id, limits=limits)
+        if not person:
+            allowed_now, why_now = advisor_mod.recovery_allowance(node, now, RETRY_CAUSE, limits)
+            if not allowed_now:
+                return {"ok": False, "why": why_now, "budget": now}
+        cur = conn.execute(
+            "INSERT INTO attempt (workflow_id, node_id, kanban_task_id, run_id, outcome, reason, recovery, evidence,"
+            " observed_at) VALUES (?, ?, ?, NULL, 'retrying', ?, 1, ?, ?)",
+            (workflow_id, str(node_id), task_id, f"step {node_id}: {KANBAN_UNBLOCK} in flight",
+             model.canonical_json({"cause_class": RETRY_CAUSE, "op_id": op, "by": "person" if person else origin.caller}),
+             model.utc_now()))
+        return {"ok": True, "attempt_id": int(cur.lastrowid or 0)}
+
+    reserved = db_mod.with_write(reserve)
+    if not reserved["ok"]:
+        _settle(op, ok=False, error=f"recovery budget spent meanwhile: {reserved['why']}")
+        return _result(origin, action, ok=False, workflow_id=workflow_id, decision=decision, gaps=gaps,
+                       reason=f"{reserved['why']}; another recovery took the plan's budget while this one was "
+                              f"prepared, so nothing was retried and it stays for a person to decide",
+                       effect={"budget": reserved["budget"], "kanban_writes": "none"})
+    attempt_id = reserved["attempt_id"]
     outcome = _call(KANBAN_UNBLOCK, args)
     event = {"source": origin.event_source, "source_ref": origin.source_ref, "workflow_id": workflow_id,
              "node_id": str(node_id), "kanban_task_id": task_id, "board": board, "actor": origin.actor,
@@ -2379,6 +2406,8 @@ def retry_step(workflow_id: str, *, origin: Origin, node_id: str) -> dict[str, A
         event["type"] = "orchestrator.recovery.retry_failed"
         event["reason"] = error[:500]
         _settle(op, ok=False, error=error, event=event)
+        db_mod.with_write(lambda conn: conn.execute("DELETE FROM attempt WHERE id = ? AND outcome = 'retrying'",
+                                                    (attempt_id,)))
         return _result(origin, action, ok=False, workflow_id=workflow_id, decision=decision, gaps=gaps,
                        reason=f"{KANBAN_UNBLOCK} refused: {error[:300]}; the recovery budget is unchanged",
                        effect={"target_task": task_id, "kanban_writes": "none accepted"})
@@ -2387,13 +2416,9 @@ def retry_step(workflow_id: str, *, origin: Origin, node_id: str) -> dict[str, A
     _settle(op, ok=True, result={k: v for k, v in data.items() if isinstance(v, (str, int, float, bool))}, event=event)
 
     def book(conn):
-        # Counted where the budget reads it. A process that dies between Hermes' unblock and this write leaves
-        # the retry uncounted (the card WAS retried): the one window, named in the answer's gaps.
-        conn.execute("INSERT INTO attempt (workflow_id, node_id, kanban_task_id, run_id, outcome, reason, recovery,"
-                     " evidence, observed_at) VALUES (?, ?, ?, NULL, 'retried', ?, 1, ?, ?)",
-                     (workflow_id, str(node_id), task_id, event["reason"],
-                      model.canonical_json({"cause_class": RETRY_CAUSE, "op_id": op,
-                                            "by": "person" if person else origin.caller}), model.utc_now()))
+        # The reservation becomes the record: counted where the budget reads it since before the call.
+        conn.execute("UPDATE attempt SET outcome = 'retried', reason = ?, observed_at = ? WHERE id = ?",
+                     (event["reason"], model.utc_now(), attempt_id))
         return conn.execute("UPDATE attention SET state = 'resolved', resolved_at = ?, resolution = ?"
                             " WHERE workflow_id = ? AND node_id = ? AND state = 'open' AND cause_class IN (?, ?)",
                             (model.utc_now(), f"tried again (recovery {used_here + 1}): card {task_id} unblocked",
