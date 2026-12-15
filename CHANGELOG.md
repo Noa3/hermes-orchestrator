@@ -32,6 +32,10 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ### Added
 
+* **Proof that the plugin leaves Hermes alone and spends nothing on its own** (`tests/test_host_untouched.py`):
+  every RPC door and every read run once against a Hermes home seeded with SOUL.md, config.yaml, .env, memories,
+  skills, a profile and cron jobs — the home is byte-identical afterwards, and no door opened a network connection,
+  looked up a host name or started a process. Both checks were shown to catch a planted violation.
 * **Traceability record** (REQUIREMENTS.md § 0): every requirement — 157 rows — with one of seven statuses, its
   evidence and its milestone; every named file, test and harness check confirmed to exist. A re-check of the host
   found public interfaces that unblock provider health and token accounting (MASTER_ROADMAP.md M120-5, M130-6).
