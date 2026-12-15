@@ -3,6 +3,7 @@
 import { Button } from '@hermes/plugin-sdk'
 import { type JSX } from 'react/jsx-runtime'
 import { metrics, planRows, type Bucket, type PlanRow, type StudioGraph, type StudioProjection } from '../studio'
+import { PHASE_MARK, phaseGroups, type PhaseGraph } from '../phases'
 import { C } from '../theme'
 import { Badge, Card, LINE, S, type Tone } from '../components/kit'
 import { useT } from '../hooks/pane'
@@ -65,38 +66,72 @@ export function MetricCards({ graph, projection, narrow }: {
   )
 }
 
-/** The work of the plan in execution order, each with its state — the compact project plan. Selecting a row
- *  selects the node, so the inspector, the canvas and the activity follow. */
-export function PlanPanel({ graph, projection, nodeId, onSelectNode }: {
-  graph: StudioGraph | null
+const MARK_COLOR: Record<Bucket, string> = {
+  done: C.green, active: C.blue, waiting: C.textMuted, stuck: C.orange, not_started: C.textFaint,
+}
+
+/** The project plan as phases (1.0.0 R3, the mockup's right column): the revision, how many steps are done with a
+ *  bar, then each phase numbered with its mark and count, and its steps beneath (1.1, 1.2 …). A plan without phases
+ *  is one numbered list. Selecting a step selects the node, so the inspector, the canvas and the activity follow. */
+export function PlanPanel({ graph, projection, nodeId, onSelectNode, revision }: {
+  graph: PhaseGraph | null
   projection: readonly StudioProjection[]
   nodeId: string | null
   onSelectNode: (id: string) => void
+  /** The head revision the plan is read from, said above the list. */
+  revision?: number | null
 }): JSX.Element {
   const t = useT()
-  const rows = planRows(graph, projection)
+  const groups = phaseGroups(graph, projection)
   const m = metrics(graph, projection)
+  const share = m.planned ? (m.done * 100) / m.planned : 0
   return (
     <Card title={t('panel.plan.title')} right={<Badge tone="plain">{t('panel.plan.count', { done: m.done, planned: m.planned })}</Badge>}>
-      {rows.length === 0 ? (
+      {groups.length === 0 ? (
         <div style={S.empty}>{t('panel.plan.empty')}</div>
       ) : (
-        <div style={{ maxHeight: 340, overflowY: 'auto' }}>
-          {rows.map((row) => (
-            <button
-              key={row.id}
-              type="button"
-              onClick={() => onSelectNode(row.id)}
-              style={{ ...S.pick, ...(row.id === nodeId ? S.pickOn : undefined), display: 'flex',
-                justifyContent: 'space-between', gap: '0.5rem', alignItems: 'center' }}
-            >
-              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                <span style={{ ...S.mono, fontSize: 11, color: C.textMuted, marginRight: '0.4rem' }}>{row.wave}</span>
-                {row.title}
-                {row.assignee && <span style={{ color: C.textMuted }}> · {row.assignee}</span>}
-              </span>
-              <Badge tone={BUCKET_TONE[row.bucket]}>{t(`bucket.${row.bucket}`)}</Badge>
-            </button>
+        <div data-plan-phases style={{ maxHeight: 420, overflowY: 'auto', padding: '0.4rem 0.65rem 0.55rem' }}>
+          <div style={{ fontSize: 12, color: C.textMuted }}>
+            {t('panel.plan.revision', { rev: revision ?? '—', done: m.done, total: m.planned })}
+          </div>
+          <div style={{ height: 6, borderRadius: 3, background: C.subtle, margin: '0.35rem 0 0.5rem' }} aria-hidden>
+            <div style={{ width: `${share}%`, height: '100%', borderRadius: 3, background: C.green }} />
+          </div>
+          {groups.map((group) => (
+            <div key={group.name ?? '\u0000none'} data-phase={group.name ?? ''} style={{ marginBottom: '0.3rem' }}>
+              {group.name !== null && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', alignItems: 'baseline',
+                  color: MARK_COLOR[group.mark], fontWeight: 600, fontSize: 13, padding: '0.15rem 0' }}
+                  title={t(`bucket.${group.mark}`)}>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span aria-hidden style={{ marginRight: '0.35rem' }}>{PHASE_MARK[group.mark]}</span>
+                    {group.number}. {group.name}
+                  </span>
+                  <span style={{ ...S.mono, fontSize: 11, color: C.textMuted, flexShrink: 0 }}>{group.done}/{group.total}</span>
+                </div>
+              )}
+              {group.name === null && groups.length > 1 && (
+                <div style={{ color: C.textMuted, fontWeight: 600, fontSize: 13, padding: '0.15rem 0' }}>{t('panel.plan.unphased')}</div>
+              )}
+              {group.rows.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={() => onSelectNode(row.id)}
+                  title={t(`bucket.${row.bucket}`)}
+                  style={{ ...S.pick, ...(row.id === nodeId ? S.pickOn : undefined), display: 'flex', gap: '0.4rem',
+                    alignItems: 'baseline', paddingLeft: group.name !== null ? '1.1rem' : undefined }}
+                >
+                  <span aria-hidden style={{ color: MARK_COLOR[row.bucket], width: '0.9rem', flexShrink: 0 }}>{PHASE_MARK[row.bucket]}</span>
+                  <span style={{ ...S.mono, fontSize: 11, color: C.textMuted, flexShrink: 0 }}>{row.number}</span>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    color: row.bucket === 'not_started' ? C.textMuted : C.text }}>
+                    {row.title}
+                    {row.assignee && <span style={{ color: C.textMuted }}> · {row.assignee}</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
           ))}
         </div>
       )}

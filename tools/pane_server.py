@@ -235,12 +235,19 @@ def seed_studio() -> dict[str, Any]:
     project_id = (project.get("effect") or {}).get("project_id")
     graph = {"nodes": [
         {"id": "plan", "type": "task", "title": "Plan the notes", "assignee": "alpha",
-         "prompt": "Outline the release notes."},
+         "prompt": "Outline the release notes.", "phase": "Research",
+         "summary": "Decide which changes belong in the notes and in what order.",
+         "acceptance": ["every 0.5 entry of CHANGELOG.md is either listed or left out on purpose"],
+         "expected_result": "An outline in notes/outline.md"},
         {"id": "fan", "type": "parallel", "title": "fan out"},
-        {"id": "features", "type": "task", "title": "Write the feature section", "assignee": "runa"},
-        {"id": "fixes", "type": "task", "title": "Write the fixes section", "assignee": "mica"},
+        {"id": "features", "type": "task", "title": "Write the feature section", "assignee": "runa",
+         "phase": "Writing", "summary": "Describe the new features for people who use the plugin.",
+         "acceptance": ["one paragraph per feature", "no internal names"]},
+        {"id": "fixes", "type": "task", "title": "Write the fixes section", "assignee": "mica", "phase": "Writing",
+         "summary": "List the fixes a person would notice."},
         {"id": "join", "type": "merge", "title": "join"},
-        {"id": "review", "type": "review", "title": "Review the notes", "assignee": "vela"},
+        {"id": "review", "type": "review", "title": "Review the notes", "assignee": "vela", "phase": "Review",
+         "acceptance": ["the notes match CHANGELOG.md", "they read well in English"]},
         {"id": "end", "type": "terminal", "title": "Done"},
     ], "edges": [
         {"source": "plan", "target": "fan"}, {"source": "fan", "target": "features"},

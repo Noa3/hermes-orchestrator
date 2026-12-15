@@ -382,8 +382,8 @@ result was checked. Hermes Kanban stays the only scheduler (ARCHITECTURE.md § 9
 | # | Package | Acceptance | Status |
 | --- | --- | --- | --- |
 | R1 | Correctness leftovers | A15: a card Hermes force-tripped reads as failed with its reason; `retry_step` and the advisor treat it like a parked card | done |
-| R2 | Plan steps a person can read | a step carries `phase`, a plain `summary`, `acceptance` criteria and an `expected_result` (all optional, stored only when given, so old plans hash the same); the planning brief asks for them; the validator checks their shape | open |
-| R3 | Project plan as phases | the right column groups steps by phase, numbered (1, 1.1 …), with done/running/waiting marks and progress per phase and in total | open |
+| R2 | Plan steps a person can read | a step carries `phase`, a plain `summary`, `acceptance` criteria and an `expected_result` (all optional, stored only when given, so old plans hash the same); the planning brief asks for them; the validator checks their shape | done |
+| R3 | Project plan as phases | the right column groups steps by phase, numbered (1, 1.1 …), with done/running/waiting marks and progress per phase and in total | done |
 | R4 | Canvas like the mockup | the orchestrator bot as the plan's first node (real: the planning session's state); step cards show bot, state, what the worker does now (real tool calls only), why a blocked card waits; review and recovery edges drawn apart | open |
 | R5 | Inspector like the mockup | task, bot, **why this bot** (who chose it, its role, the allowed list), summary and acceptance, live activity with times, *Open live session*, **Send instruction** (a comment on the card) | open |
 | R6 | Timeline and next action | measured times per step from the board (nothing for steps that did not run, no forecast); *Next action* derived from open items, the lifecycle and the steps that can run next | open |

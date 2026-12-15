@@ -668,6 +668,8 @@ export const de: Messages = {
   'panel.plan.title': 'Projektplan',
   'panel.plan.empty': 'Der gewählte Plan hat noch keine Aufgabenknoten.',
   'panel.plan.count': '{done} von {planned} erledigt',
+  'panel.plan.revision': 'Revision {rev} · {done}/{total} Schritte erledigt',
+  'panel.plan.unphased': 'Weitere Schritte',
   'panel.order.title': 'Reihenfolge',
   'panel.order.note': 'Die Reihenfolge, die die Abhängigkeiten des Plans erlauben — keine Zeitachse: Hermes meldet keine Laufzeiten.',
   'panel.order.wave': 'Welle {n}',

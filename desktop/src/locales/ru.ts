@@ -688,6 +688,8 @@ export const ru: Messages = {
   'panel.plan.title': 'План проекта',
   'panel.plan.empty': 'В выбранном плане пока нет узлов-задач.',
   'panel.plan.count': 'Выполнено: {done} из {planned}',
+  'panel.plan.revision': 'Ревизия {rev} · выполнено шагов: {done}/{total}',
+  'panel.plan.unphased': 'Другие шаги',
   'panel.order.title': 'Порядок',
   'panel.order.note': 'Порядок, который допускают зависимости плана, — не ось времени: Hermes не сообщает время выполнения.',
   'panel.order.wave': 'Волна {n}',

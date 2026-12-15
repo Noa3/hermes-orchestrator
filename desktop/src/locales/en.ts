@@ -688,6 +688,8 @@ export const en: Messages = {
   'panel.plan.title': 'Project plan',
   'panel.plan.empty': 'The selected plan has no task nodes yet.',
   'panel.plan.count': '{done} of {planned} done',
+  'panel.plan.revision': 'Revision {rev} · {done}/{total} steps done',
+  'panel.plan.unphased': 'Other steps',
   'panel.order.title': 'Order',
   'panel.order.note': 'The order the plan\'s dependencies allow — not a time axis: Hermes reports no run times.',
   'panel.order.wave': 'Wave {n}',

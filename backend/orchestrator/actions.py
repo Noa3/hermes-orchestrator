@@ -688,7 +688,14 @@ def _settle(op: str, *, ok: bool, result: Mapping[str, Any] | None = None, error
 #: that looks like our bug, and silently keeping an invented field ("priority": "high") would show
 #: the user a node that looks configured and is ignored by every engine read.
 _NODE_FIELDS: tuple[str, ...] = ("id", "type", "title", "assignee", "board", "prompt",
-                                 "max_automatic_retries", "limits", "metadata")
+                                 "max_automatic_retries", "limits", "metadata",
+                                 "phase", "summary", "acceptance", "expected_result")
+#: How much of a step's readable text is kept (1.0.0 R2): enough for a person, never a document.
+PHASE_MAX = 80
+SUMMARY_MAX = 600
+RESULT_MAX = 600
+CRITERION_MAX = 300
+ACCEPTANCE_MAX = 12
 _EDGE_FIELDS: tuple[str, ...] = ("source", "target", "kind", "condition")
 
 #: The sentence every definition-write carries. It is the whole point of this door: nothing here
@@ -696,6 +703,39 @@ _EDGE_FIELDS: tuple[str, ...] = ("source", "target", "kind", "condition")
 _DEFINITION_EFFECT: dict[str, str] = {
     "kanban_writes": "none — a definition is our own row; no task is created, linked or commented on",
 }
+
+
+def _readable_fields(entry: Mapping[str, Any], node_id: str, gaps: list[str]) -> dict[str, Any]:
+    """The step's readable fields, checked: text where text belongs, a list of short criteria, cut to size — and
+    every loss named in ``gaps`` (a dropped or cut field is reported, never silently rewritten)."""
+    out: dict[str, Any] = {}
+    for key, limit in (("phase", PHASE_MAX), ("summary", SUMMARY_MAX), ("expected_result", RESULT_MAX)):
+        value = entry.get(key)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str):
+            gaps.append(f"node {node_id} had {key} {value!r}, which must be text; dropped")
+            continue
+        text = " ".join(value.split()) if key == "phase" else value.strip()
+        if len(text) > limit:
+            gaps.append(f"node {node_id}: {key} cut to {limit} characters")
+            text = text[:limit].rstrip()
+        if text:
+            out[key] = text
+    criteria = entry.get("acceptance")
+    if criteria is not None and criteria != []:
+        if not isinstance(criteria, list) or not all(isinstance(c, str) for c in criteria):
+            gaps.append(f"node {node_id} had acceptance {criteria!r}, which must be a list of short texts; dropped")
+        else:
+            kept = [c.strip()[:CRITERION_MAX] for c in criteria if c.strip()]
+            if any(len(c.strip()) > CRITERION_MAX for c in criteria):
+                gaps.append(f"node {node_id}: an acceptance criterion was cut to {CRITERION_MAX} characters")
+            if len(kept) > ACCEPTANCE_MAX:
+                gaps.append(f"node {node_id}: acceptance cut to its first {ACCEPTANCE_MAX} criteria")
+                kept = kept[:ACCEPTANCE_MAX]
+            if kept:
+                out["acceptance"] = tuple(kept)
+    return out
 
 
 def _graph_from_payload(raw: Mapping[str, Any]
@@ -737,6 +777,7 @@ def _graph_from_payload(raw: Mapping[str, Any]
         if retries_int < 0:
             gaps.append(f"node {node_id} had a negative max_automatic_retries; stored as 0")
             retries_int = 0
+        readable = _readable_fields(entry, node_id, gaps)
         containers: dict[str, dict[str, Any]] = {}
         for key in ("limits", "metadata"):
             value = entry.get(key)
@@ -754,7 +795,7 @@ def _graph_from_payload(raw: Mapping[str, Any]
             board=(str(entry["board"]).strip() or None) if entry.get("board") else None,
             prompt=(str(entry["prompt"]) or None) if entry.get("prompt") else None,
             max_automatic_retries=retries_int, limits=containers["limits"],
-            metadata=containers["metadata"]))
+            metadata=containers["metadata"], **readable))
     edges: list[model.Edge] = []
     raw_edges = raw.get("edges") or []
     if not isinstance(raw_edges, list):

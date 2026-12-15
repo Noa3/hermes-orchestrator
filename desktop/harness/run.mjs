@@ -748,6 +748,24 @@ async function scenario(page, base, seeded) {
     return `answered with the copy; the card now says: ${line}`
   })
 
+  await attempt('the project plan reads as phases: numbered, marked, counted, with the revision and a bar', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`!!document.querySelector('[data-plan-phases] [data-phase="Writing"]')`, 10000)
+    const phases = await page.js(`[...document.querySelectorAll('[data-plan-phases] [data-phase]')].map((g) => g.dataset.phase)`)
+    if (JSON.stringify(phases) !== JSON.stringify(['Research', 'Writing', 'Review'])) throw new Error(`phases: ${JSON.stringify(phases)}`)
+    const text = await page.js(`document.querySelector('[data-plan-phases]').innerText`)
+    for (const want of ['Revision', '1. Research', '1.1', 'Plan the notes', '2. Writing', '2.1', '2.2', '3. Review', '3.1']) {
+      if (!text.includes(want)) throw new Error(`missing ${want} in: ${text.replace(/\s+/g, ' ').slice(0, 300)}`)
+    }
+    if (!text.includes('✓')) throw new Error('the done step carries no mark')
+    await page.shot('plan-phases-de.png')
+    return `phases ${phases.join(' → ')}; numbered, the done step marked ✓`
+  })
+
   await attempt("a late answer for the workflow the person left does not overwrite the one now shown", async () => {
     const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
       body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result

@@ -688,6 +688,8 @@ export const ar: Messages = {
   'panel.plan.title': 'خطة المشروع',
   'panel.plan.empty': 'الخطة المحدَّدة ليس فيها عُقد مهام بعد.',
   'panel.plan.count': '{done} من {planned} منجزة',
+  'panel.plan.revision': 'المراجعة {rev} · {done}/{total} خطوات منجزة',
+  'panel.plan.unphased': 'خطوات أخرى',
   'panel.order.title': 'الترتيب',
   'panel.order.note': 'الترتيب الذي تسمح به اعتماديات الخطة — وليس محورًا زمنيًا: لا يُبلغ Hermes عن أي أوقات تشغيل.',
   'panel.order.wave': 'الموجة {n}',

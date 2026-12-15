@@ -161,8 +161,11 @@ DEFINE_SCHEMA = {
                 "type": "object",
                 "description": "{\"nodes\": [...], \"edges\": [...]}. Node ids match"
                                " ^[a-z0-9][a-z0-9._-]{0,63}$; the graph needs at least one terminal node"
-                               " and is refused when it cycles or leaves a node unreachable. Unknown node"
-                               " fields are dropped and reported, not stored.",
+                               " and is refused when it cycles or leaves a node unreachable. A task node may"
+                               " carry, for the person reading the plan: phase (text), summary (plain"
+                               " language), acceptance (list of checkable criteria), expected_result (text);"
+                               " the worker's instructions go into prompt. Unknown node fields are dropped and"
+                               " reported, not stored.",
             },
             "title": {"type": "string", "description": "Human title for a new workflow."},
             "board": {"type": "string",

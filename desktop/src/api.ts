@@ -153,6 +153,11 @@ export type GraphNode = {
   assignee?: string | null
   prompt?: string | null
   max_automatic_retries?: number | null
+  /** What a person reads about a step (1.0.0 R2); present only when the plan set it. */
+  phase?: string | null
+  summary?: string | null
+  acceptance?: string[] | null
+  expected_result?: string | null
 }
 
 export type GraphEdge = {

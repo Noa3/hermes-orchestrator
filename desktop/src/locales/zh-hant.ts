@@ -688,6 +688,8 @@ export const zhHant: Messages = {
   'panel.plan.title': '專案計畫',
   'panel.plan.empty': '所選計畫尚無任務節點。',
   'panel.plan.count': '{planned} 個中已完成 {done} 個',
+  'panel.plan.revision': '修訂 {rev} · 已完成 {done}/{total} 個步驟',
+  'panel.plan.unphased': '其他步驟',
   'panel.order.title': '順序',
   'panel.order.note': '計畫的相依關係所允許的順序——不是時間軸：Hermes 不回報執行時間。',
   'panel.order.wave': '第 {n} 波',

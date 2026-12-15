@@ -688,6 +688,8 @@ export const zh: Messages = {
   'panel.plan.title': '项目计划',
   'panel.plan.empty': '所选计划尚无任务节点。',
   'panel.plan.count': '{planned} 个中已完成 {done} 个',
+  'panel.plan.revision': '修订 {rev} · 已完成 {done}/{total} 个步骤',
+  'panel.plan.unphased': '其他步骤',
   'panel.order.title': '顺序',
   'panel.order.note': '计划依赖关系所允许的顺序 — 不是时间轴：Hermes 不报告运行时间。',
   'panel.order.wave': '第 {n} 波',

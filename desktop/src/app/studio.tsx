@@ -539,7 +539,8 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
             <ColumnSplitter side="right" label={t('studio.resizeRight')} width={() => rightEl.current?.getBoundingClientRect().width ?? 300}
               onWidth={(px) => resize({ right: px })} onDone={keepSides} onReset={resetSides} />
             <Slot grow={3}>
-              <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
+              <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode}
+                revision={selectedWorkflow?.head?.revision ?? null} />
             </Slot>
             <Slot grow={2}>
               <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
@@ -564,7 +565,8 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
             <ActivityCard log={log} nodeId={effectiveNode} />
           </div>
           <div style={{ gridArea: 'right', minWidth: 0 }}>
-            <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
+            <PlanPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode}
+                revision={selectedWorkflow?.head?.revision ?? null} />
             <OrderPanel graph={graph} projection={projection} nodeId={effectiveNode} onSelectNode={selectNode} />
           </div>
         </div>

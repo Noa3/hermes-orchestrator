@@ -688,6 +688,8 @@ export const ja: Messages = {
   'panel.plan.title': 'プロジェクトプラン',
   'panel.plan.empty': '選択したプランにはまだタスクノードがありません。',
   'panel.plan.count': '{planned} 件中 {done} 件完了',
+  'panel.plan.revision': 'リビジョン {rev} · {done}/{total} ステップ完了',
+  'panel.plan.unphased': 'その他のステップ',
   'panel.order.title': '順序',
   'panel.order.note': 'プランの依存関係が許す順序です — 時間軸ではありません：Hermes は実行時間を報告しません。',
   'panel.order.wave': 'ウェーブ {n}',

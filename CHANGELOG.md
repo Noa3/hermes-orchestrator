@@ -7,6 +7,18 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 
 ## Unreleased (1.0.0 in progress — PLAN.md *Release 1.0.0*)
 
+### Added
+
+* **Plan steps a person can read** (1.0.0 R2). A step may carry its `phase`, a plain-language `summary`, a list of
+  `acceptance` criteria and the `expected_result` it should leave behind — all optional, checked when given (wrong
+  shapes dropped and named, long text cut and said), and written only when set, so every plan stored before keeps
+  its content hash and the key Hermes sees for its cards. The planning brief asks for them; the worker's own
+  instructions stay in `prompt`. `tests/test_readable_steps.py` (5).
+* **The project plan reads as phases** (R3, the mockup's right column): the revision and how many steps are done
+  with a bar, then each phase numbered with its mark (✓ done, ● running, ! stuck, ○ not started) and its count, and
+  its steps beneath as 1.1, 1.2 … A plan without phases is one numbered list; steps without a phase in a phased
+  plan are kept under *Other steps*. `desktop/src/phases.ts` (4 tests); harness.
+
 ### Fixed
 
 * **A card Hermes gave up on reads as failed** (A15). Hermes force-trips a card on its own bounded policy (a

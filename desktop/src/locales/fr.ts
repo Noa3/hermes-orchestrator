@@ -688,6 +688,8 @@ export const fr: Messages = {
   'panel.plan.title': 'Plan du projet',
   'panel.plan.empty': 'Le plan sélectionné n’a pas encore de nœud de tâche.',
   'panel.plan.count': '{done} sur {planned} terminées',
+  'panel.plan.revision': 'Révision {rev} · {done}/{total} étapes terminées',
+  'panel.plan.unphased': 'Autres étapes',
   'panel.order.title': 'Ordre',
   'panel.order.note': 'L’ordre que permettent les dépendances du plan — pas un axe temporel : Hermes ne signale aucune durée d’exécution.',
   'panel.order.wave': 'Vague {n}',

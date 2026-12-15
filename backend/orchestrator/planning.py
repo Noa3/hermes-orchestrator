@@ -80,6 +80,11 @@ def build_brief(project: Mapping[str, Any], effective: Mapping[str, Mapping[str,
         "How to work:",
         "1. Size the plan to the request. A small request is one task node and a terminal node; add phases,"
         " parallel branches or review steps only where the work actually needs them.",
+        "   Give every task node what a person reads: a short \"summary\" in plain language, \"acceptance\" (a list"
+        " of checkable criteria the result is measured against) and, where it helps, \"expected_result\" (the file"
+        " or outcome it leaves behind). In a plan with more than a few steps, give each task node a \"phase\""
+        " (for example Research, Architecture, Implementation, Testing, Review) so the plan reads as phases. The"
+        " technical instructions for the worker go into \"prompt\".",
         f"2. Store the plan with {TOOL_DEFINE_WORKFLOW}, passing project_id=\"{project['project_id']}\" and a"
         f" stable key such as \"project:{project['project_id']}\". The same key updates the same plan instead"
         " of creating a second one.",
