@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from _support import model, policy, validate
+from _support import ActionCase, db, model, policy, validate, views
 
 
 def build(nodes, edges=()):
@@ -208,6 +208,47 @@ class RegistryProbe(unittest.TestCase):
                 self.assertNotIn("V6", errs, "an unusable probe must not read as a broken plan")
                 self.assertIn("V6", warns, "nor as a checked one")
                 self.assertTrue(any("was NOT checked" in g for g in report.gaps), report.gaps)
+
+
+class AStartedPlanIsStillAValidPlan(ActionCase):
+    """V8 said "nothing may depend on a node already done" and ran on the head revision — whose first step being
+    done is simply progress. With the stored states a sweep writes, GET /validate called every running plan invalid
+    (an error), and against the board it would have done so for every plan past its first step. What deserves a
+    word is a step waiting on one that FAILED: it starts only if that step is tried again. Read from the board."""
+
+    GRAPH = {"nodes": [{"id": "write", "type": "task", "title": "Write", "assignee": "coder"},
+                       {"id": "check", "type": "task", "title": "Check", "assignee": "coder"},
+                       {"id": "end", "type": "terminal", "title": "Done"}],
+             "edges": [{"source": "write", "target": "check"}, {"source": "check", "target": "end"}]}
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.board.tasks[:] = [{"id": "t-1", "title": "Write", "assignee": "coder", "status": "done",
+                                "session_id": None}]
+        self.wid = self.make_workflow(graph=model.Graph.from_dict(self.GRAPH), bindings={"write": "t-1"})
+
+    def record_as_a_sweep_would(self, node_id: str, state: str) -> None:
+        db.with_write(lambda conn: conn.execute(
+            "INSERT INTO projection (workflow_id, node_id, kanban_task_id, kanban_status, lease_state, derived_state,"
+            " basis, seen_at) VALUES (?, ?, 't-1', ?, 'none', ?, 'read', 'now')", (self.wid, node_id, state, state)))
+
+    def v8(self, report: dict) -> list[dict]:
+        return [f for f in report.get("errors", []) + report.get("warnings", []) if f.get("rule") == "V8"]
+
+    def test_a_finished_first_step_is_progress_not_an_invalid_plan(self) -> None:
+        self.record_as_a_sweep_would("write", "done")
+        report = views.validate_head(self.wid, caller="user")
+        self.assertTrue(report["ok"], report.get("errors"))
+        self.assertEqual(self.v8(report), [], "a step after a finished one is just the next step")
+
+    def test_a_step_waiting_on_a_failed_one_is_named_and_the_plan_stays_valid(self) -> None:
+        self.board.tasks[0].update(status="blocked", consecutive_failures=3)  # Hermes' breaker tripped
+        report = views.validate_head(self.wid, caller="user")
+        self.assertTrue(report["ok"], report.get("errors"))
+        (finding,) = self.v8(report)
+        self.assertEqual(finding["severity"], "warning")
+        self.assertEqual(finding["node_ids"], ["write", "check"])
+        self.assertIn("tried again", finding["message"])
 
 
 if __name__ == "__main__":

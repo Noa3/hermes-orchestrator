@@ -11,7 +11,7 @@ Input it is given, and what it refuses to assume:
 ``registry``      the current Registry probe (who exists, which tools their profile enables). When it
                   is unavailable we do **not** pass V6: we emit a warning plus an explicit gap, so the
                   UI shows "not checked" instead of a green tick. That is P8 in PLUGIN_MINING.md.
-``projection``    our last read of node states, for V8 only.
+``projection``    node states as the board shows them now (``reconcile.board_projection``), for V8 only.
 ``mode``          the autonomy mode, for V3 and V12 via :mod:`orchestrator.policy`.
 """
 
@@ -375,13 +375,16 @@ def validate_graph(
             if node_id not in seen_ids:
                 add(Finding("V7", f"binding references unknown node {node_id}", (node_id,)))
 
-    # V8 — nothing may depend on a node already in a terminal state.
+    # V8 — a step waiting on one that failed starts only if that step is tried again. A warning: the plan is
+    # still valid, and Needs Attention carries the decision. A finished predecessor is progress, not a finding
+    # (until 1.0.2 this rule called every plan past its first step invalid).
     if projection:
+        task_ids = {n.id for n in graph.nodes if n.is_task}
         for edge in graph.edges:
-            state = projection.get(edge.source)
-            if state in ("done", "failed") and projection.get(edge.target) not in ("done", "failed"):
-                add(Finding("V8", f"node {edge.target} depends on {edge.source}, which is already "
-                                  f"{state}", (edge.source, edge.target)))
+            if (edge.target in task_ids and projection.get(edge.source) == "failed"
+                    and projection.get(edge.target) not in ("done", "failed", "cancelled")):
+                add(Finding("V8", f"step {edge.target} waits on {edge.source}, which failed: it starts only if "
+                                  f"{edge.source} is tried again", (edge.source, edge.target), severity="warning"))
 
     # V10 — title length, board sanity.
     for node in graph.nodes:

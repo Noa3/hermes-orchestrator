@@ -53,12 +53,6 @@ def _task_nodes(graph_json: str | None) -> list[str]:
             if isinstance(n, dict) and n.get("type") in model.TASK_NODE_TYPES]
 
 
-def _projection(conn, workflow_id: str) -> list[dict[str, Any]]:
-    return [dict(r) for r in conn.execute(
-        "SELECT node_id, kanban_task_id, kanban_status, lease_state, derived_state, basis, seen_at"
-        " FROM projection WHERE workflow_id = ? ORDER BY node_id", (workflow_id,)).fetchall()]
-
-
 def _verification(board: Any, bindings: list[dict[str, Any]],
                   projection: list[dict[str, Any]]) -> dict[str, Any]:
     """Where a person goes to check what this workflow produced, using only columns we may read.
@@ -513,7 +507,8 @@ def validate_head(workflow_id: str, *, caller: str = "agent") -> dict[str, Any]:
             pol = store_mod.get_policy(conn, workflow_id)
             limits = policy_mod.Limits.from_json(pol["limits"])
             bindings = {b["node_id"]: b["kanban_task_id"] for b in _bindings(conn, workflow_id)}
-            projection = {p["node_id"]: p["derived_state"] for p in _projection(conn, workflow_id)}
+            rows, _live = reconcile_mod.board_projection(conn, workflow_id)  # the board now, read-only
+            projection = {p["node_id"]: p["derived_state"] for p in rows}
     except Exception as exc:
         return _fail(exc, gap="the revision could not be read")
     boards, board_gaps = kanban_view.list_boards()

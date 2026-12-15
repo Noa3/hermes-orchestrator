@@ -23,6 +23,10 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   writes. It now reads the board (`reconcile.board_projection`, read-only) (`tests/test_dry_run.py`, red first). No
   other function shadows a module-level import (checked over the whole backend).
 
+* **Validating a started plan called it invalid.** Rule V8 ("nothing may depend on a node already done") ran on
+  the current revision, where a finished first step is simply progress, so *Validate* reported an error for every
+  plan a sweep had seen past its first step. V8 now reads the board and only warns where a step waits on one that
+  failed — it starts only if that step is tried again; the plan stays valid (`tests/test_validate.py`, red first).
 * **Two sweeps at once could overrun a plan's recovery cap.** `retry_step` read the budget outside any write
   transaction and booked the attempt only after Hermes' unblock, so the schedule and *Check now* (or two gateway
   processes) working on different steps both retried with one recovery left — reproduced with two real processes,

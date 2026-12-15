@@ -50,8 +50,9 @@ test('real-model: a real agent plans the project and a real worker closes its ta
   })
 
   await test.step('create a project with a small, checkable goal', async () => {
-    await page().getByRole('tab', { name: 'Projects' }).click()
-    await page().getByRole('button', { name: 'New project' }).click()
+    // Choosing the orchestrator leads on to Projects with the "New project" form open (as in orchestrator.e2e.ts);
+    // there is no "New project" button to press while the form is showing.
+    await expect(page().getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
     await page().getByLabel('Name').first().fill('Real-model note')
     await page().getByLabel(/What should be built/).fill(
       'Write a file named NOTE.md in your working directory that contains exactly one line: hello from the '

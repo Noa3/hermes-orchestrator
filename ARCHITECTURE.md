@@ -186,7 +186,7 @@ the plan's content hash, and a stale hash is a conflict, not a warning.
 | V5 | fan-out width, depth, total node count ≤ policy limits | error |
 | V6 | assignee candidate exists in the **current** Registry probe, and its profile enables the tools the contract needs | error (P8: never assumed) |
 | V7 | each node maps to at most one bound Kanban task; unbound nodes carry a create-intent with an idempotency key | error |
-| V8 | no node depends on a node already in a terminal state | error |
+| V8 | a step waiting on a step that failed starts only if that step is tried again (states read from the board) | warning |
 | V9 | nodes unreachable from any root | warning |
 | V10 | titles ≤ Kanban limit; board exists and is the workflow's board | error |
 | V11 | policy limits that the plan would exceed (parallelism, tokens, cost, retries, hosts, directories, network, git) | error |

@@ -121,7 +121,7 @@
     },
     {
       "path": "orchestrator/validate.py",
-      "sha256": "a9324a7b796763b1da8e4a266c3d663b7e759b4437d5e13f3bb22422ce32c516"
+      "sha256": "589432a6dba5e8ae42ffd93aa045007ad4b8289e391ed503b1077b7970ab914c"
     },
     {
       "path": "orchestrator/version.py",
@@ -129,7 +129,7 @@
     },
     {
       "path": "orchestrator/views.py",
-      "sha256": "99395f6281777cbfe8ed2871a15c63fb4dd036e65879a9a3a9d4a9bcada86352"
+      "sha256": "cc0dae7f9fb0c6841921353417607b98a718addb8348a3fe6859555947f2f619"
     },
     {
       "path": "orchestrator/worker_trail.py",
