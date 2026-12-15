@@ -172,6 +172,9 @@ class Board:
                                  "ended_at": None, "outcome": None,
                                  "session_id": f"local-harness-{task_id}-{attempt}"}
                     t.setdefault("_runs", []).append(t["_run"])
+                    # A card created during the run gets a worker session store too, as a real claim would.
+                    if t.get("assignee"):
+                        seed_worker_sessions(str(t["assignee"]), [t["_run"]["session_id"]])
                 elif run and run["status"] == "running":
                     outcome = {"done": "completed", "blocked": "blocked"}.get(status, "reclaimed")
                     # Never before it began: the replay orders by these times (a run starts after its card).
@@ -207,8 +210,11 @@ def seed_worker_sessions(profile: str, session_ids: list[str]) -> None:
             ("tool", "SECRET FILE BODY", "c1", None, "read_file"),
             ("assistant", None, None, json.dumps([call("c2", "terminal", '{"command": "make secret-target"}')]), None),
         ]
+        # A worker that read a file two minutes ago and has been in the terminal since one minute ago.
+        start = time.time() - 120
         conn.executemany("INSERT INTO messages (session_id, role, content, tool_call_id, tool_calls, tool_name,"
-                         " timestamp) VALUES (?, ?, ?, ?, ?, ?, 1.0)", [(session, *row) for row in rows])
+                         " timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         [(session, *row, start + 60 * i) for i, row in enumerate(rows)])
     conn.commit()
     conn.close()
 

@@ -145,7 +145,7 @@ class Page {
         const d = msg.params.exceptionDetails
         this.issues.push(`exception: ${d.exception?.description ?? d.text}`)
       } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
-        this.issues.push(`console.error: ${msg.params.args.map((a) => a.value ?? a.description).join(' ')}`)
+        this.issues.push(`console.error: ${msg.params.args.slice(1).map((a) => a.value ?? a.description).join(' / ')} :: ${String(msg.params.args[0]?.value ?? '').slice(0, 80)}`)
       } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
         this.issues.push(`log: ${msg.params.entry.text} ${msg.params.entry.url ?? ''}`)
       }
@@ -768,6 +768,57 @@ async function scenario(page, base, seeded) {
     if (pending < 1) throw new Error('no dashed edge into work that has not started')
     await page.shot('canvas-mockup-de.png')
     return `root "${rootLabel}", ${pills} control pills, ${boxes} activity boxes, ${pending} dashed edges`
+  })
+
+  await attempt('the inspector says what a step is, why this bot, what it does now — and sends it an instruction', async () => {
+    // Its own plan, so the shared seed's history (which later checks replay) stays untouched.
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const plan = { nodes: [{ id: 'draft', type: 'task', title: 'Draft the guide', assignee: 'runa',
+      summary: 'Write a first version of the user guide.', acceptance: ['covers install', 'covers the first project'] },
+      { id: 'end', type: 'terminal', title: 'Done' }], edges: [{ source: 'draft', target: 'end' }] }
+    const defined = await rpc('define_workflow', { key: 'inspector-guide', title: 'Guide plan', graph: plan, confirmed: true })
+    if (!defined?.ok) throw new Error(`define: ${JSON.stringify(defined).slice(0, 200)}`)
+    const wid = defined.workflow_id
+    const created = await rpc('create_tasks', { workflow_id: wid, node_ids: ['draft'], assignees: { draft: 'runa' }, confirmed: true })
+    const card = created?.effect?.created?.[0]?.task_id ?? created?.created?.[0]?.task_id
+    if (!card) throw new Error(`create: ${JSON.stringify(created).slice(0, 200)}`)
+    await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: card, status: 'running' }) })
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(wid)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`!!document.querySelector('[data-plan-phases]')`, 10000)
+    await page.click(`[...document.querySelectorAll('[data-plan-phases] button')].find((b) => b.textContent.includes('Draft the guide'))`)
+    await page.waitFor(`!!document.querySelector('[data-step-summary]')`, 10000)
+    const why = await page.js(`document.querySelector('[data-why-agent]').textContent`)
+    if (!why.includes('runa') || !why.includes('Warum dieser Bot?') || !why.includes('Der Plan nennt diesen Bot')) throw new Error(`why: ${why}`)
+    const criteria = await page.js(`[...document.querySelectorAll('[data-acceptance] li')].map((l) => l.textContent)`)
+    if (!criteria.includes('covers install')) throw new Error(`criteria: ${JSON.stringify(criteria)}`)
+    await page.waitFor(`/[0-9][0-9]:[0-9][0-9]/.test(document.querySelector('[data-live-activity]')?.innerText ?? '')`, 10000)
+    await page.shot('inspector-mockup-de.png')
+    await page.click(byText('button', 'Anweisung senden'))
+    await page.waitFor(`!!document.querySelector('[data-instruct] textarea')`, 5000)
+    await page.js(`(() => { const el = document.querySelector('[data-instruct] textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Keep it under 200 words.');
+      el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await page.click(tickFor('/handoff/'))
+    await page.click(sendButton('/handoff/'))
+    let state = null
+    for (let i = 0; i < 40; i += 1) {
+      state = await (await fetch(`${base}/__state`)).json()
+      if (state.board_calls.some((c) => c.tool === 'kanban_comment' && c.args.body === 'Keep it under 200 words.')) break
+      await new Promise((r) => setTimeout(r, 250))
+    }
+    const comment = state.board_calls.filter((c) => c.tool === 'kanban_comment' && c.args.body === 'Keep it under 200 words.')
+    if (comment.length !== 1 || comment[0].args.task_id !== card) throw new Error(`kanban_comment calls with the text: ${JSON.stringify(comment)}`)
+    // Back to the shared plan, as the next checks expect.
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    return `why: ${why.replace(/\s+/g, ' ').slice(0, 80)} · ${criteria.length} criteria · times in the activity · one kanban_comment on ${card}`
   })
 
   await attempt('the project plan reads as phases: numbered, marked, counted, with the revision and a bar', async () => {

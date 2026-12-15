@@ -120,7 +120,8 @@ export function PlanPanel({ graph, projection, nodeId, onSelectNode, revision }:
                   onClick={() => onSelectNode(row.id)}
                   title={t(`bucket.${row.bucket}`)}
                   style={{ ...S.pick, ...(row.id === nodeId ? S.pickOn : undefined), display: 'flex', gap: '0.4rem',
-                    alignItems: 'baseline', paddingLeft: group.name !== null ? '1.1rem' : undefined }}
+                    alignItems: 'baseline', marginLeft: group.name !== null ? '0.75rem' : undefined,
+                    width: group.name !== null ? 'calc(100% - 0.75rem)' : undefined }}
                 >
                   <span aria-hidden style={{ color: MARK_COLOR[row.bucket], width: '0.9rem', flexShrink: 0 }}>{PHASE_MARK[row.bucket]}</span>
                   <span style={{ ...S.mono, fontSize: 11, color: C.textMuted, flexShrink: 0 }}>{row.number}</span>

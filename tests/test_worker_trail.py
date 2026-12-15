@@ -62,9 +62,14 @@ class SessionTrailTest(unittest.TestCase):
 
     def test_names_in_order_the_unanswered_call_is_running_and_no_content_comes_back(self) -> None:
         trail = worker_trail.session_trail(self.db, "s-1")
-        self.assertEqual(trail["steps"], [{"name": "read_file", "running": False},
-                                          {"name": "search_files", "running": False},
-                                          {"name": "terminal", "running": True}])
+        self.assertEqual([{k: s[k] for k in ("name", "running")} for s in trail["steps"]],
+                         [{"name": "read_file", "running": False},
+                          {"name": "search_files", "running": False},
+                          {"name": "terminal", "running": True}])
+        # When each happened (1.0.0 R5, the inspector's live activity): a finished call at its result, the running
+        # one at its request — the session store's own epoch seconds, written as ISO time.
+        self.assertEqual([s["at"] for s in trail["steps"]],
+                         ["1970-01-01T00:00:11+00:00", "1970-01-01T00:00:13+00:00", "1970-01-01T00:00:12+00:00"])
         self.assertEqual(trail["gaps"], [])
         text = json.dumps(trail)
         for secret in ("secret", "SECRET", "plan.md", "make", "Let me"):

@@ -417,6 +417,8 @@ export type EventsPayload = {
   cursor_semantics: string
 }
 
+import type { WhyAgent } from './stepview'
+
 export type DetailPayload = {
   ok: boolean
   plugin_version: string
@@ -436,6 +438,8 @@ export type DetailPayload = {
    *  until 0.5.4, which let `d.events.filter(...)` type-check and crash the inspector on a real payload. */
   events: EventCounts
   verification?: { items: VerificationItem[]; read_at: string | null; gaps: string[] }
+  /** Per work node: who does it and on what evidence (views._why_agent, 1.0.0 R5). */
+  why_agent?: Record<string, WhyAgent>
 }
 
 export type Finding = {
@@ -696,7 +700,7 @@ export type WorkerTrailPayload = {
   ok: boolean
   task_id: string | null
   running: boolean
-  steps: Array<{ name: string; running: boolean }>
+  steps: Array<{ name: string; running: boolean; at?: string | null }>
   basis?: string
   gaps: string[]
 }

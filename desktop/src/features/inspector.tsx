@@ -8,6 +8,7 @@ import { PLUGIN_ID, type AgentsPayload, type Api, type BindingRow, type DetailPa
 import { Badge, Card, ConfirmControl, Field, LINE, MutationOutcomeView, ReadState, Row, S } from '../components/kit'
 import { HANDOFF_KINDS, type HandoffKind, POLICY_MODES, TASK_NODE_TYPES, VERB } from '../constants'
 import { WorkerRunRow } from '../features/agents'
+import { StepSummary } from './step'
 import { type Load, useMutation, useResource, useT } from '../hooks/pane'
 
 export function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events, detail, reloadDetail }: {
@@ -73,14 +74,28 @@ export function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus,
           </select>
         </label>
       </div>
+      {node && workflowId !== null && TASK_NODE_TYPES.includes(node.type as never) && (
+        <StepSummary api={api} workflowId={workflowId} node={node}
+          item={d.verification?.items.find((v) => v.node_id === node.id) ?? null}
+          why={d.why_agent?.[node.id] ?? null}
+          stateWord={projection?.derived_state ? t(`node.state.${projection.derived_state}`) : t('node.state.not_started')}
+          reload={reload} />
+      )}
+      {/* The worker's run as the board records it — attempt, outcome, heartbeat, its session — stays in view: it is
+          what a person looks at most, not a technical detail. */}
+      {node && binding && (
+        <div style={S.rows}>
+          <WorkerRunRow api={api} run={d.verification?.items.find((v) => v.node_id === node.id)?.run ?? null}
+            taskId={String(binding.kanban_task_id)} board={binding.board ? String(binding.board) : null} />
+        </div>
+      )}
       {node && (
+        <details style={{ borderBottom: LINE }}>
+          <summary style={{ ...S.cardBody, cursor: 'pointer', fontSize: 12, color: 'inherit', opacity: 0.75 }}>{t('step.details')}</summary>
         <div style={S.rows}>
           <Row label={t('row.id')} value={node.id} alt />
           <Row label={t('row.type')} value={node.type} alt />
           <Row label={t('row.assignee')} value={node.assignee ?? '—'} alt />
-          {/* What the worker is doing now sits right under who it is, above the static plan rows. */}
-          {binding && <WorkerRunRow api={api} run={d.verification?.items.find((v) => v.node_id === node.id)?.run ?? null}
-            taskId={String(binding.kanban_task_id)} board={binding.board ? String(binding.board) : null} />}
           <Row label={t('row.retries')} value={node.max_automatic_retries === undefined ? t('value.policyDefault') : String(node.max_automatic_retries)} alt />
           <Row label={t('row.prompt')} value={node.prompt ? `${node.prompt.slice(0, 240)}${node.prompt.length > 240 ? '…' : ''}` : '—'} alt />
           <Row label={t('row.boundTask')} value={binding ? `${String(binding.kanban_task_id)}${binding.board ? ` @ ${String(binding.board)}` : ''}` : t('value.noBinding')} alt />
@@ -90,6 +105,7 @@ export function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus,
           <Row label={t('row.basis')} value={projection?.basis ?? '—'} alt />
           <Row label={t('row.seenAt')} value={projection?.seen_at ?? '—'} alt />
         </div>
+        </details>
       )}
       {node && workflowId !== null && (
         <NodeControls

@@ -29,6 +29,15 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   names come from the worker's session store, the block kind from the board (`verification[].block_kind`).
   *Fit* now fits the whole plan into the studio column (width and height), never below the readable floor; past
   it the minimap takes over. 31 keys in nine languages; harness check; one zoom test.
+* **The inspector says what a step is and why this bot** (R5, the mockup's left column). On top: the step, its
+  state with how long the attempt has run (the board's own times), the bot, and **Why this bot?** — whether the
+  plan names it or who chose it for which revision, its role as *Settings ▸ What each bot is for* states it, and
+  whether the allowed list admits it (`detail.why_agent`, only stored facts; 6 tests). Then what the step is for
+  and its acceptance criteria, the **live activity** — the worker's last tool calls with their times, from its
+  session store (`worker_trail` now carries `at`) — and two actions: **Open live session** and **Send
+  instruction**, a comment on the step's card through the confirmed `handoff` door (*it does not stop or restart
+  the step*). The technical rows (ids, lease, basis …) moved into *Technical details*. 29 keys in nine languages;
+  harness check (why, criteria, times, one `kanban_comment` with the text).
 
 ### Fixed
 

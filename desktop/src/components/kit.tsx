@@ -44,7 +44,10 @@ export const S = {
   label: { color: C.textMuted } as const,
   mono: { fontFamily: FONT.mono, wordBreak: 'break-word' } as const,
   pick: {
-    display: 'block', width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer', color: C.text,
+    // Longhands, not the `font` shorthand: pickOn changes the weight, and React warns when a longhand is added to or
+    // removed from beside a shorthand on rerender (seen when the plan's selection moved).
+    display: 'block', width: '100%', textAlign: 'left', fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit',
+    lineHeight: 'inherit', cursor: 'pointer', color: C.text,
     padding: '0.35rem 0.65rem', border: 'none', background: 'transparent',
   } as const,
   pickOn: { fontWeight: 600, background: C.subtle, boxShadow: `inset 2px 0 0 ${C.primary}` } as const,

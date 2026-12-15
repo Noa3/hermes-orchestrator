@@ -356,9 +356,45 @@ def workflow_detail(workflow_id: str) -> dict[str, Any]:
                 },
                 "recent_decisions": store_mod.recent_decisions(conn, workflow_id),
                 "events": events_mod.counts(conn, workflow_id=workflow_id),
+                "why_agent": _why_agent(conn, workflow_id, row.get("head_graph"), int(head or 0)),
             }
     except Exception as exc:
         return _fail(exc, gap="the workflow could not be read")
+
+
+def _why_agent(conn, workflow_id: str, head_graph: Any, head: int) -> dict[str, dict[str, Any]]:
+    """Per work node: who does it, and on what evidence (1.0.0 R5) — only stored facts, never a guess about a bot.
+
+    ``source`` is ``choice`` (a recorded choice for the head revision, with who made it and when), ``plan`` (the
+    plan names the bot), or ``none``. ``role`` is the bot's line in *Settings ▸ What each bot is for*;
+    ``allowed`` says whether the allowed list admits it (an empty list admits every bot)."""
+    from . import settings as settings_mod
+
+    graph = model.Graph.from_dict(head_graph) if head_graph else model.Graph((), ())
+    choices = {str(a["node_id"]): a for a in store_mod.list_assignments(conn, workflow_id, state=store_mod.CHOICE_ACTIVE)
+               if int(a.get("revision") or 0) == head}
+    project = conn.execute("SELECT project_id FROM project_workflow WHERE workflow_id = ? ORDER BY linked_at LIMIT 1",
+                           (workflow_id,)).fetchone()
+    roles = dict(settings_mod.roles(settings_mod.value(conn, "agent_roles", str(project[0]) if project else None)))
+    allowed = settings_mod.allowed_agents(conn, workflow_id=workflow_id)
+    out: dict[str, dict[str, Any]] = {}
+    for node in graph.nodes:
+        if not node.is_task:
+            continue
+        choice = choices.get(node.id)
+        who = str(choice["assignee"]) if choice else node.assignee
+        out[node.id] = {
+            "assignee": who,
+            "source": "choice" if choice else "plan" if node.assignee else "none",
+            "chosen_by": choice.get("chosen_by") if choice else None,
+            "chosen_at": choice.get("chosen_at") or choice.get("created_at") if choice else None,
+            "revision": int(choice["revision"]) if choice else None,
+            "door": choice.get("door") if choice else None,
+            "role": roles.get(who) if who else None,
+            "allowed": (not allowed) or (who in allowed) if who else None,
+            "allowed_list": list(allowed),
+        }
+    return out
 
 
 def validate_head(workflow_id: str, *, caller: str = "agent") -> dict[str, Any]:
