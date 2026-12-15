@@ -823,6 +823,18 @@ var en = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": "Workflows, live state and Needs Attention over the Hermes board.",
   "pane.reload": "Reload",
+  "view.group": "Show the plan as",
+  "view.graph": "Graph",
+  "view.list": "List",
+  "view.count": "{n} {state}",
+  "view.noWork": "No work steps in this plan.",
+  "view.notStarted": "not started",
+  "view.unassigned": "not assigned",
+  "view.col.step": "Step",
+  "view.col.kind": "Kind",
+  "view.col.bot": "Bot",
+  "view.col.state": "State",
+  "view.col.card": "Card",
   "action.template": "Save as template",
   "template.saveHint": "Keep this plan’s graph as a template for new workflows",
   "template.saveWhat": "Keeps the current revision’s graph — no cards, no autonomy, no project — as a file in the plugin’s data folder.",
@@ -1541,6 +1553,18 @@ var de = {
   "pane.title": "Hermes Visual Orchestrator",
   "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
   "pane.reload": "Neu laden",
+  "view.group": "Den Plan zeigen als",
+  "view.graph": "Graph",
+  "view.list": "Liste",
+  "view.count": "{n} {state}",
+  "view.noWork": "Dieser Plan hat keine Arbeitsschritte.",
+  "view.notStarted": "nicht gestartet",
+  "view.unassigned": "nicht zugewiesen",
+  "view.col.step": "Schritt",
+  "view.col.kind": "Art",
+  "view.col.bot": "Bot",
+  "view.col.state": "Zustand",
+  "view.col.card": "Karte",
   "action.template": "Als Vorlage",
   "template.saveHint": "Den Graphen dieses Plans als Vorlage für neue Workflows behalten",
   "template.saveWhat": "Behält den Graphen der aktuellen Revision — keine Karten, keine Autonomie, kein Projekt — als Datei im Datenordner des Plugins.",
@@ -2837,6 +2861,61 @@ function firstSteps(f) {
     if (next) nextGiven = true;
     return { key: key2, kind, state, done: state === "done", next };
   });
+}
+
+// src/listview.ts
+var WORK = /* @__PURE__ */ new Set(["task", "review", "recovery"]);
+function flowOrder(nodes, edges) {
+  const position = new Map(nodes.map((n, i) => [n.id, i]));
+  const indegree = new Map(nodes.map((n) => [n.id, 0]));
+  const next = /* @__PURE__ */ new Map();
+  for (const e of edges) {
+    if (!position.has(e.source) || !position.has(e.target)) continue;
+    indegree.set(e.target, (indegree.get(e.target) ?? 0) + 1);
+    next.set(e.source, [...next.get(e.source) ?? [], e.target]);
+  }
+  const ready = nodes.filter((n) => indegree.get(n.id) === 0).map((n) => n.id);
+  const out = [];
+  while (ready.length > 0) {
+    ready.sort((a, b) => position.get(a) - position.get(b));
+    const id = ready.shift();
+    out.push(id);
+    for (const target of next.get(id) ?? []) {
+      const left = indegree.get(target) - 1;
+      indegree.set(target, left);
+      if (left === 0) ready.push(target);
+    }
+  }
+  const placed = new Set(out);
+  return [...out, ...nodes.filter((n) => !placed.has(n.id)).map((n) => n.id)];
+}
+function planRows2(graph, projection, bindings) {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const state = new Map(projection.map((p) => [p.node_id, p.derived_state]));
+  const card = new Map(bindings.map((b) => [b.node_id, b.kanban_task_id]));
+  return flowOrder(graph.nodes, graph.edges).map((id) => {
+    const node = byId.get(id);
+    const control = !WORK.has(node.type);
+    const assignee = !control && node.assignee && node.assignee !== "unassigned" ? node.assignee : null;
+    return {
+      id,
+      title: node.title || id,
+      type: node.type,
+      control,
+      assignee,
+      state: state.get(id) ?? null,
+      card: card.get(id) ?? null
+    };
+  });
+}
+function stateCounts(rows) {
+  const out = {};
+  for (const row of rows) {
+    if (row.control) continue;
+    const key2 = row.state ?? "not started";
+    out[key2] = (out[key2] ?? 0) + 1;
+  }
+  return out;
 }
 
 // src/host-sessions.ts
@@ -4856,6 +4935,56 @@ function FirstStepsCard({ api, status, onGo }) {
     ))
   ] }) });
 }
+function PlanList({ rows, selectedId, onSelectNode, fill }) {
+  const t = useT();
+  const counts = stateCounts(rows);
+  const cell = { padding: "0.35rem 0.5rem", borderTop: LINE, textAlign: "left", verticalAlign: "top" };
+  return /* @__PURE__ */ jsxs2("div", { "data-plan-list": true, style: fill ? { flex: "1 1 auto", minHeight: 0, overflow: "auto" } : { overflowX: "auto" }, children: [
+    /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginBottom: "0.4rem" }, children: Object.entries(counts).map(([state, n]) => t("view.count", { n, state: state === "not started" ? t("view.notStarted") : state })).join(" · ") || t("view.noWork") }),
+    /* @__PURE__ */ jsxs2("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 13 }, children: [
+      /* @__PURE__ */ jsx2("thead", { children: /* @__PURE__ */ jsxs2("tr", { style: { color: C.textMuted, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.04em" }, children: [
+        /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.step") }),
+        /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.kind") }),
+        /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.bot") }),
+        /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.state") }),
+        /* @__PURE__ */ jsx2("th", { style: { ...cell, borderTop: "none" }, children: t("view.col.card") })
+      ] }) }),
+      /* @__PURE__ */ jsx2("tbody", { children: rows.map((row) => /* @__PURE__ */ jsxs2(
+        "tr",
+        {
+          "data-row": row.id,
+          "aria-selected": row.id === selectedId,
+          tabIndex: 0,
+          onClick: () => onSelectNode(row.id),
+          onKeyDown: (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onSelectNode(row.id);
+            }
+          },
+          style: { cursor: "pointer", background: row.id === selectedId ? C.subtle : void 0, color: row.control ? C.textMuted : void 0 },
+          children: [
+            /* @__PURE__ */ jsxs2("td", { style: cell, children: [
+              /* @__PURE__ */ jsx2("span", { style: { fontWeight: row.control ? 400 : 600 }, children: row.title }),
+              /* @__PURE__ */ jsxs2("span", { style: { ...S.mono, fontSize: 11, color: C.textMuted }, children: [
+                " · ",
+                row.id
+              ] })
+            ] }),
+            /* @__PURE__ */ jsx2("td", { style: { ...cell, ...S.mono, fontSize: 12 }, children: row.type }),
+            /* @__PURE__ */ jsx2("td", { style: cell, children: row.control ? "—" : row.assignee ?? t("view.unassigned") }),
+            /* @__PURE__ */ jsx2("td", { style: cell, children: row.control ? "—" : /* @__PURE__ */ jsxs2("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.35rem" }, children: [
+              /* @__PURE__ */ jsx2("span", { "aria-hidden": true, style: { width: 8, height: 8, borderRadius: 4, background: stateColor(row.state), display: "inline-block" } }),
+              row.state ?? t("view.notStarted")
+            ] }) }),
+            /* @__PURE__ */ jsx2("td", { style: { ...cell, ...S.mono, fontSize: 12 }, children: row.card ?? "—" })
+          ]
+        },
+        row.id
+      )) })
+    ] })
+  ] });
+}
 var REPLAY_MAX = 5e3;
 async function readPlanLog(api, workflowId) {
   const out = [];
@@ -4941,6 +5070,7 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   const fillMode = inSlot || full;
   const [showRevisions, setShowRevisions] = useState2(false);
   const headRevision = current?.head?.revision ?? 0;
+  const [view, setView] = useState2("graph");
   const [replaying, setReplaying] = useState2(false);
   const [replayLog, setReplayLog] = useState2(null);
   const [step, setStep] = useState2(0);
@@ -4985,7 +5115,31 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
       flexBody: fillMode,
       title: t("graph.graph"),
       right: /* @__PURE__ */ jsxs2("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3rem", flexWrap: "wrap" }, children: [
-        hasGraph && /* @__PURE__ */ jsxs2("span", { role: "group", "aria-label": t("zoom.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
+        hasGraph && /* @__PURE__ */ jsxs2("span", { role: "group", "aria-label": t("view.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
+          /* @__PURE__ */ jsx2(
+            Button,
+            {
+              variant: view === "graph" ? "outline" : "ghost",
+              size: "xs",
+              type: "button",
+              "aria-pressed": view === "graph",
+              onClick: () => setView("graph"),
+              children: t("view.graph")
+            }
+          ),
+          /* @__PURE__ */ jsx2(
+            Button,
+            {
+              variant: view === "list" ? "outline" : "ghost",
+              size: "xs",
+              type: "button",
+              "aria-pressed": view === "list",
+              onClick: () => setView("list"),
+              children: t("view.list")
+            }
+          )
+        ] }),
+        hasGraph && view === "graph" && /* @__PURE__ */ jsxs2("span", { role: "group", "aria-label": t("zoom.group"), style: { display: "inline-flex", alignItems: "center", gap: "0.15rem" }, children: [
           /* @__PURE__ */ jsx2(
             Button,
             {
@@ -5153,7 +5307,11 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
           /* @__PURE__ */ jsx2("div", { style: { color: C.textMuted, fontSize: 12, marginTop: "0.15rem" }, children: t("replay.note") })
         ] }) }),
         showRevisions && workflowId !== null && /* @__PURE__ */ jsx2(RevisionsPanel, { api, workflowId, head: headRevision, onClose: () => setShowRevisions(false) }),
-        /* @__PURE__ */ jsx2("div", { style: fillMode ? { ...S.cardBody, padding: "1rem", flex: "1 1 auto", minHeight: 240, display: "flex", flexDirection: "column" } : { ...S.cardBody, overflowX: "auto", padding: "1rem" }, children: /* @__PURE__ */ jsx2(
+        /* @__PURE__ */ jsx2("div", { style: fillMode ? { ...S.cardBody, padding: "1rem", flex: "1 1 auto", minHeight: 240, display: "flex", flexDirection: "column" } : { ...S.cardBody, overflowX: "auto", padding: "1rem" }, children: view === "list" && hasGraph ? /* @__PURE__ */ jsx2(PlanList, { rows: planRows2(
+          detail.data.head_graph,
+          replayProjection ?? (detail.data?.projection ?? []),
+          detail.data?.bindings ?? []
+        ), selectedId: nodeId, onSelectNode, fill: fillMode }) : /* @__PURE__ */ jsx2(
           GraphCanvas,
           {
             fill: fillMode,

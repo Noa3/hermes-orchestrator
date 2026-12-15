@@ -176,7 +176,7 @@ function clip(text: string, max: number): string {
   return text.length <= max ? text : text.slice(0, max - 1) + '…'
 }
 
-function stateColor(state: string | null | undefined): string {
+export function stateColor(state: string | null | undefined): string {
   if (!state) return NEUTRAL
   const key = state.trim().toLowerCase().replace(/[\s-]+/g, '_')
   return STATE_COLORS[key] ?? NEUTRAL

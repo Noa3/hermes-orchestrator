@@ -5,6 +5,22 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## Unreleased
+
+### Added
+
+* **The plan as a list.** *Graph | Liste* in the canvas header shows the same plan as a table: one row per node in
+  the order the work flows (from where the plan starts; ties as the plan lists them; a cycle loses no node), with
+  its kind, bot, state (the canvas's colour) and card, and a summary per state above it. Control nodes are muted.
+  A click or Enter selects the step in the inspector, as on the canvas; during a replay the list shows the
+  replayed states. Reads well with a screen reader. `listview.ts` (4 tests, red first); harness: rows from *plan*
+  on, each state as its canvas node names it, a click selects *features*, back to the graph.
+
+### Tests
+
+* The size-limit check read the zoom value from the first pressed button on the page; with the Graph/List
+  toggle before it, that was the wrong one. It now reads the zoom group's own button.
+
 ## 0.5.14 — roles, an independent review, the features tour
 
 Backend and pane: `hermes plugins update hermes-orchestrator` reloads it in the running gateway (tools from the

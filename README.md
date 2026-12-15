@@ -22,7 +22,7 @@ Hermes' dispatcher hands each card to a worker. The tab shows the plan, the work
 
 | Tab | What you do there |
 | --- | --- |
-| **Workflow** | The plan as a graph you pan, zoom and fit, with a minimap for large plans and fullscreen; each node's state and its worker's latest tool call. *Rev. N* lists why the plan changed and what that touched; *Verlauf* replays its history. A new workflow can start from a template; *Als Vorlage* keeps a plan as one. The inspector shows a node's card, dependencies, recent tool calls and a button to open the worker's session. Start, pause, resume, dry-run, change the autonomy, complete. |
+| **Workflow** | The plan as a graph you pan, zoom and fit, with a minimap for large plans and fullscreen, or as a list; each node's state and its worker's latest tool call. *Rev. N* lists why the plan changed and what that touched; *Verlauf* replays its history. A new workflow can start from a template; *Als Vorlage* keeps a plan as one. The inspector shows a node's card, dependencies, recent tool calls and a button to open the worker's session. Start, pause, resume, dry-run, change the autonomy, complete. |
 | **Projects** | Create a project with a description and press *Plan & build*; search; export, import, duplicate, rename, link a plan, archive, delete. |
 | **Board & import** | The Kanban board as it is, and turning it into a plan. |
 | **Agents** | The bots this Hermes has and who works on what. |

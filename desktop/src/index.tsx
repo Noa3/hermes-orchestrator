@@ -74,9 +74,9 @@ import {
   type PluginContext,
   type ReadableAtom,
 } from '@hermes/plugin-sdk'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { JSX } from 'react/jsx-runtime'
-import { GraphCanvas, type GraphDoc as CanvasGraph, type NodeActivity, type ProjectionRow as CanvasProjection } from './graph'
+import { GraphCanvas, type GraphDoc as CanvasGraph, type NodeActivity, type ProjectionRow as CanvasProjection, stateColor } from './graph'
 import { interpolate, pluginLocaleBundles, translate, type Translate } from './i18n'
 import { VERSION } from './version'
 import { parseGraphText } from './payloads'
@@ -90,6 +90,7 @@ import { SIDE_BOUNDS, clampSides, matchesProject, readSides, sameSetting, toggle
 import { exportFileName, readExport, type ExportPreview } from './transfer'
 import { replayFrames, replayStates, type ReplayEvent } from './replay'
 import { firstSteps, type FirstStep } from './onboarding'
+import { planRows as listRows, stateCounts } from './listview'
 import { boardCounts, metrics, planRows, studioColumns, type BoardCounts, type Bucket, type PlanRow, type StudioColumns, type StudioGraph, type StudioProjection } from './studio'
 import { C, FONT, RADIUS } from './theme'
 import {
@@ -2314,6 +2315,58 @@ function FirstStepsCard({ api, status, onGo }: {
   )
 }
 
+/** The plan as a table: one row per node in the order the work flows; a click selects the node like on the canvas. */
+function PlanList({ rows, selectedId, onSelectNode, fill }: {
+  rows: ReturnType<typeof listRows>
+  selectedId: string | null
+  onSelectNode: (id: string) => void
+  fill: boolean
+}): JSX.Element {
+  const t = useT()
+  const counts = stateCounts(rows)
+  const cell: CSSProperties = { padding: '0.35rem 0.5rem', borderTop: LINE, textAlign: 'left', verticalAlign: 'top' }
+  return (
+    <div data-plan-list style={fill ? { flex: '1 1 auto', minHeight: 0, overflow: 'auto' } : { overflowX: 'auto' }}>
+      <div style={{ color: C.textMuted, fontSize: 12, marginBottom: '0.4rem' }}>
+        {Object.entries(counts).map(([state, n]) => t('view.count', { n, state: state === 'not started' ? t('view.notStarted') : state })).join(' · ') || t('view.noWork')}
+      </div>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <thead>
+          <tr style={{ color: C.textMuted, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.step')}</th>
+            <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.kind')}</th>
+            <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.bot')}</th>
+            <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.state')}</th>
+            <th style={{ ...cell, borderTop: 'none' }}>{t('view.col.card')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} data-row={row.id} aria-selected={row.id === selectedId} tabIndex={0}
+              onClick={() => onSelectNode(row.id)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectNode(row.id) } }}
+              style={{ cursor: 'pointer', background: row.id === selectedId ? C.subtle : undefined, color: row.control ? C.textMuted : undefined }}>
+              <td style={cell}><span style={{ fontWeight: row.control ? 400 : 600 }}>{row.title}</span>
+                <span style={{ ...S.mono, fontSize: 11, color: C.textMuted }}> · {row.id}</span></td>
+              <td style={{ ...cell, ...S.mono, fontSize: 12 }}>{row.type}</td>
+              <td style={cell}>{row.control ? '—' : row.assignee ?? t('view.unassigned')}</td>
+              <td style={cell}>
+                {row.control ? '—' : (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <span aria-hidden style={{ width: 8, height: 8, borderRadius: 4, background: stateColor(row.state), display: 'inline-block' }} />
+                    {row.state ?? t('view.notStarted')}
+                  </span>
+                )}
+              </td>
+              <td style={{ ...cell, ...S.mono, fontSize: 12 }}>{row.card ?? '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 /** The whole event log of one plan, paged by cursor (at most `REPLAY_MAX` events): what a replay folds. */
 const REPLAY_MAX = 5000
 async function readPlanLog(api: Api, workflowId: string): Promise<ReplayEvent[]> {
@@ -2417,6 +2470,8 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
   const fillMode = inSlot || full
   const [showRevisions, setShowRevisions] = useState(false)
   const headRevision = current?.head?.revision ?? 0
+  // The plan as a graph or as a list: the same nodes, states and cards; the list reads well with a screen reader.
+  const [view, setView] = useState<'graph' | 'list'>('graph')
   // Replay: the node states as the event log saw them, stepped through with a scrubber. A read, never a re-run.
   const [replaying, setReplaying] = useState(false)
   const [replayLog, setReplayLog] = useState<{ events: ReplayEvent[]; error: string | null } | null>(null)
@@ -2458,6 +2513,14 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
       right={
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
           {hasGraph && (
+            <span role="group" aria-label={t('view.group')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
+              <Button variant={view === 'graph' ? 'outline' : 'ghost'} size="xs" type="button" aria-pressed={view === 'graph'}
+                onClick={() => setView('graph')}>{t('view.graph')}</Button>
+              <Button variant={view === 'list' ? 'outline' : 'ghost'} size="xs" type="button" aria-pressed={view === 'list'}
+                onClick={() => setView('list')}>{t('view.list')}</Button>
+            </span>
+          )}
+          {hasGraph && view === 'graph' && (
             <span role="group" aria-label={t('zoom.group')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
               <Button variant="ghost" size="xs" type="button" aria-label={t('zoom.out')} title={t('zoom.out')}
                 onClick={() => setZoom(zoomStep(drawnScale, -1))}>−</Button>
@@ -2528,6 +2591,10 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
       <div style={fillMode
         ? { ...S.cardBody, padding: '1rem', flex: '1 1 auto', minHeight: 240, display: 'flex', flexDirection: 'column' }
         : { ...S.cardBody, overflowX: 'auto', padding: '1rem' }}>
+        {view === 'list' && hasGraph ? (
+          <PlanList rows={listRows(detail.data!.head_graph!, replayProjection ?? (detail.data?.projection ?? []),
+            detail.data?.bindings ?? [])} selectedId={nodeId} onSelectNode={onSelectNode} fill={fillMode} />
+        ) : (
         <GraphCanvas
           fill={fillMode}
           graph={toCanvasGraph(detail.data?.head_graph ?? null)}
@@ -2546,6 +2613,7 @@ function CanvasCard({ api, status, workflowId, detail, reloadDetail, report, rel
                 : t('graph.noNodes')
           }
         />
+        )}
       </div>
       {detail.data && (
         <div style={{ ...S.cardBody, borderTop: LINE, color: C.textMuted, fontSize: 12 }}>

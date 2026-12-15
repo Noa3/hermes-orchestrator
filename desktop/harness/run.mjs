@@ -691,6 +691,40 @@ async function scenario(page, base, seeded) {
     return 'a line without "bot: role" refused with the reason; two roles stored from the pane; the planning brief names both and the review rule; reset'
   })
 
+  await attempt('the plan as a list: rows in flow order with bot, state and card; a click selects the step', async () => {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(seeded.workflow_id)});
+      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 5`, 10000)
+    await page.click(`document.querySelector('[role="group"][aria-label="Den Plan zeigen als"] button:nth-child(2)')`)
+    await page.waitFor(`document.querySelector('[data-plan-list] tbody tr')`, 5000)
+    const rows = await page.js(`[...document.querySelectorAll('[data-plan-list] tbody tr')].map((tr) => [tr.dataset.row, ...[...tr.cells].slice(2).map((c) => c.textContent.trim())])`)
+    const ids = rows.map((r) => r[0])
+    if (ids[0] !== 'plan') throw new Error(`the list does not start where the plan starts: ${ids.join(', ')}`)
+    const plan = rows.find((r) => r[0] === 'plan'), features = rows.find((r) => r[0] === 'features')
+    if (plan[2] !== 'done' || !/^t_/.test(plan[3])) throw new Error(`plan row: ${JSON.stringify(plan)}`)
+    if (features[1] !== 'runa' || !/^t_/.test(features[3])) throw new Error(`features row: ${JSON.stringify(features)}`)
+    // The list and the canvas read the same projection: every work row's state is the one its graph node names.
+    await page.click(`document.querySelector('[role="group"][aria-label="Den Plan zeigen als"] button:nth-child(1)')`)
+    await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 5`, 5000)
+    const onCanvas = await page.js(`Object.fromEntries([...document.querySelectorAll('svg g[role="button"]')].map((g) => [g.getAttribute('aria-label') || '', 1]))`)
+    for (const [id, , state] of rows.filter((r) => r[2] !== '—' && r[2] !== 'nicht gestartet')) {
+      if (!Object.keys(onCanvas).some((label) => label.includes(state))) throw new Error(`${id}: the list says ${state}, no canvas node does`)
+    }
+    await page.click(`document.querySelector('[role="group"][aria-label="Den Plan zeigen als"] button:nth-child(2)')`)
+    await page.waitFor(`document.querySelector('[data-plan-list] tbody tr')`, 5000)
+    const summary = await page.js(`document.querySelector('[data-plan-list]').firstElementChild.textContent`)
+    await page.click(`document.querySelector('[data-plan-list] tr[data-row="features"]')`)
+    await page.waitFor(`document.querySelector('[data-plan-list] tr[data-row="features"]').getAttribute('aria-selected') === 'true'`, 5000)
+    await page.waitFor(hasText('Write the feature section'), 5000)
+    await page.shot('plan-list-de.png')
+    await page.click(`document.querySelector('[role="group"][aria-label="Den Plan zeigen als"] button:nth-child(1)')`)
+    await page.waitFor(`!document.querySelector('[data-plan-list]') && !!document.querySelector('[data-canvas-scale] svg')`, 5000)
+    return `${rows.length} rows from "plan" on (plan ${plan[2]} on ${plan[3]}, features ${features[2]} for ${features[1]} on ${features[3]}; each state as on the canvas); "${summary}"; a click selected features; back to the graph`
+  })
+
   await attempt('the canvas: a minimap only when the plan is larger than its panel, a click there moves the view, and fullscreen', async () => {
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
@@ -890,7 +924,8 @@ async function scenario(page, base, seeded) {
       sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 57`, 10000)
     const drawnMs = Date.now() - started
-    const scale = await page.js(`(document.querySelector('[aria-pressed]') || {}).textContent || ''`)
+    // The zoom group's pressed button (Einpassen · N %); the Graph/Liste toggle before it has aria-pressed too.
+    const scale = await page.js(`(document.querySelector('[role="group"][aria-label="Größe der Zeichenfläche"] [aria-pressed]') || {}).textContent || ''`)
     await page.shot('studio-limit-plan-de.png')
     await page.call('Performance.enable')
     const metrics = (await page.call('Performance.getMetrics')).metrics
