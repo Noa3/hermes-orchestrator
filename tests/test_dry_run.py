@@ -16,7 +16,7 @@ import shutil
 import tempfile
 import unittest
 
-from _support import api, db, dryrun, rpc, tools
+from _support import ActionCase, api, db, dryrun, rpc, tools
 
 PLAN = {
     "nodes": [
@@ -203,6 +203,20 @@ class WritesNothing(DryRunCase):
         code, body = route["handler"]({}, {"workflow_id": "wf_nope"})
         self.assertEqual(code, 404)
         self.assertTrue(body["unknown_workflow"])
+
+
+class ObservedStatesComeFromTheBoard(ActionCase):
+    """The dry run's "observed state" read our projection table, which only an applying sweep writes: on a real
+    install, where the worker runs in another process, a card the board shows running or done read as never seen.
+    The same trap the closing report fell into (1.0.0); the board is read, nothing is written."""
+
+    def test_a_card_the_board_shows_running_reads_running_although_no_sweep_recorded_it(self) -> None:
+        wid = self.make_workflow(bindings={"n1": "t-1"})  # the fake board has t-1 running
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM projection").fetchone()[0], 0)
+        before = self.conn.execute("SELECT COUNT(*) FROM event").fetchone()[0]
+        rows = {r["node_id"]: r for r in dryrun.simulate(wid)["tasks"]}
+        self.assertEqual(rows["n1"]["observed_state"], "running")
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM event").fetchone()[0], before, "a dry run writes nothing")
 
 
 if __name__ == "__main__":

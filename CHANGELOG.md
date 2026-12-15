@@ -17,6 +17,18 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
   the job that built the pane and fails when `release/` differs from the source, installs the locked toolchain
   (`npm ci`), and runs the name gate over `tools/` as locally.
 
+* **The dry run never showed a step's observed state.** A local `import … db as db_mod` further down `simulate` made
+  the module-level name local to the whole function, so the read raised `UnboundLocalError`, which the surrounding
+  `except` reported as "observed task states could not be read"; and the read itself used the table only a sweep
+  writes. It now reads the board (`reconcile.board_projection`, read-only) (`tests/test_dry_run.py`, red first). No
+  other function shadows a module-level import (checked over the whole backend).
+
+### Added
+
+* **Traceability record** (REQUIREMENTS.md § 0): every requirement — 157 rows — with one of seven statuses, its
+  evidence and its milestone; every named file, test and harness check confirmed to exist. A re-check of the host
+  found public interfaces that unblock provider health and token accounting (MASTER_ROADMAP.md M120-5, M130-6).
+
 ### Security
 
 * **A Kanban worker or an agent another agent started could act in any plan.** Planning agents were bound to their

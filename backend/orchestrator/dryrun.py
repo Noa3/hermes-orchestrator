@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import actions as actions_mod
+from . import reconcile as reconcile_mod
 from . import db as db_mod
 from . import kanban_view
 from . import model
@@ -135,9 +136,12 @@ def simulate(workflow_id: str) -> dict[str, Any]:
     wave, chain = _task_chains(graph, order)
     with_state: dict[str, str] = {}
     try:
+        # What the board says now, read-only (reconcile.board_projection); our projection table alone is written only
+        # by an applying sweep and read "never seen" for cards a worker in another process had moved.
         with db_mod.db() as conn:
-            with_state = {str(r["node_id"]): str(r["derived_state"] or "") for r in conn.execute(
-                "SELECT node_id, derived_state FROM projection WHERE workflow_id = ?", (workflow_id,))}
+            rows, live = reconcile_mod.board_projection(conn, workflow_id)
+        with_state = {str(r["node_id"]): str(r.get("derived_state") or "") for r in rows}
+        gaps.extend(live.get("gaps") or [])
     except Exception as exc:
         gaps.append(f"observed task states could not be read ({type(exc).__name__})")
 
@@ -212,7 +216,7 @@ def simulate(workflow_id: str) -> dict[str, Any]:
     }
 
     # The validator, exactly as the start door calls it.
-    from . import db as db_mod, settings as settings_mod  # Settings ▸ allowed agents (V14), as a start sees it
+    from . import settings as settings_mod  # Settings ▸ allowed agents (V14), as a start sees it
     with db_mod.db() as conn:
         allowed = settings_mod.allowed_agents(conn, workflow_id=workflow_id)
     report = validate_mod.validate_graph(
