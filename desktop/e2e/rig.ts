@@ -320,6 +320,39 @@ export async function confirmAndSend(page: any, label: RegExp): Promise<void> {
   await expect(dialog).toBeHidden()
 }
 
+/** Choose in one of the host's dropdowns (Radix Select) the way a person does: open it by its name, click the
+ *  option. A string matches exactly, a RegExp as written. */
+export async function pick(page: any, label: string | RegExp, option: string | RegExp): Promise<void> {
+  await page.getByRole('combobox', { name: label, exact: typeof label === 'string' }).first().click()
+  await page.getByRole('listbox').getByRole('option', { name: option, exact: typeof option === 'string' }).first().click()
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+}
+
+/** What a dropdown offers right now: it opens the list, reads it and closes it with Esc. No dropdown yet: []. */
+export async function pickOptions(page: any, label: string | RegExp): Promise<string[]> {
+  const box = page.getByRole('combobox', { name: label, exact: typeof label === 'string' }).first()
+  if ((await box.count()) === 0) return []
+  await box.click()
+  const list = page.getByRole('listbox')
+  await expect(list).toBeVisible()
+  const texts: string[] = await list.getByRole('option').allInnerTexts()
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+  return texts.map((s) => s.trim())
+}
+
+/** One setting's row in the Settings tab, by the setting's key. */
+export function settingRow(page: any, key: string): any {
+  return page.locator(`[data-setting-row="${key}"]`)
+}
+
+/** A choice setting as a person changes it: pick the value in its dropdown; the window asks; Save stores it. */
+export async function setChoice(page: any, label: string, option: string): Promise<void> {
+  await pick(page, label, option)
+  await confirmAndSend(page, /^Save$/)
+  await expect(page.getByRole('combobox', { name: label, exact: true })).toHaveText(option)
+}
+
 /** The expert view (versions, the event log, the JSON editor, the dry run): the specs that drive those turn it on
  *  once; the choice is the app's and survives a restart. */
 export async function expertView(page: any): Promise<void> {

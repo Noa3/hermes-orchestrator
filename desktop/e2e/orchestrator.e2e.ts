@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, expertView, openOrchestrator, sendButton, shot, test, waitForPaneEntry, waitForPluginDiscovery } from './rig.ts'
+import { confirmAndSend, createRig, expect, expertView, openOrchestrator, pick, pickOptions, sendButton, shot, test, waitForPaneEntry, waitForPluginDiscovery } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 const PLUGIN = 'hermes-orchestrator'
@@ -173,7 +173,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     // The agent's turn runs on after the click; the plan exists once its tool call went through.
     await expect.poll(async () => {
       await page().locator('[data-head-reload]').click()
-      return page().locator('select option', { hasText: 'E2E flow' }).count()
+      return (await pickOptions(page(), 'Workflow')).filter((o) => o.includes('E2E flow')).length
     }, { timeout: 180_000, intervals: [2_000], message: 'the planning agent never stored a plan' }).toBeGreaterThan(0)
     const asked = await rig.modelRequests()
     const planner = asked.find((r: any) => r.answered.tool_calls.includes('orchestrator_define_workflow'))
@@ -184,8 +184,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
       ? 'offered directly' : 'not in the direct list (deferred catalog)'}; ${planner.tools.length} tools offered, `
       + `tool_call ${planner.tools.includes('tool_call') ? 'present' : 'absent'}`)
     await page().getByRole('tab', { name: 'Workflow' }).click()
-    await page().locator('select', { has: page().locator('option', { hasText: 'E2E flow' }) }).first()
-      .selectOption({ label: (await page().locator('select option', { hasText: 'E2E flow' }).first().textContent())!.trim() })
+    await pick(page(), 'Workflow', /^E2E flow/)
     await expect(page().getByRole('button', { name: /Do the thing/ }).first()).toBeVisible()
     await shot(page(), '02-planned-by-agent')
   })
@@ -199,18 +198,16 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await confirmAndSend(page(), /^Save the plan$/)
     await expect(page().getByText(/stored revision 1/).filter({ visible: true }).first()).toBeVisible()
     await page().getByRole('button', { name: 'Close' }).first().click()
-    await expect(page().locator('select option', { hasText: 'Form flow' })).toHaveCount(1)
+    expect((await pickOptions(page(), 'Workflow')).filter((o) => o.includes('Form flow'))).toHaveLength(1)
     // Back to the agent's plan for the rest of the path.
-    await page().locator('select', { has: page().locator('option', { hasText: 'E2E flow' }) }).first()
-      .selectOption({ label: (await page().locator('select option', { hasText: 'E2E flow' }).first().textContent())!.trim() })
+    await pick(page(), 'Workflow', /^E2E flow/)
     await expect(page().getByRole('button', { name: /Do the thing/ }).first()).toBeVisible()
   })
 
   await test.step('start the task: one confirmed click creates one card', async () => {
     await page().getByRole('button', { name: /Do the thing/ }).first().click()
-    const assignee = page().getByLabel('Assignee (from the agent list)')
-    await expect(assignee.locator('option', { hasText: 'default' })).toHaveCount(1)
-    await assignee.selectOption('default')
+    expect(await pickOptions(page(), 'Assignee (from the agent list)')).toEqual(['default'])
+    await pick(page(), 'Assignee (from the agent list)', 'default')
     await confirmAndSend(page(), /^Create card$/)
     await expect(page().getByText(/created 1 Kanban task/).filter({ visible: true }).first()).toBeVisible()
     const cards = rig.boardCards()

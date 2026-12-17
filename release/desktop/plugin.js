@@ -870,6 +870,7 @@ var ar = {
   "worker.open": "فتح الجلسة",
   "worker.openHint": "افتح جلسة العامل في الملف الشخصي «{profile}» (للقراءة فقط حتى تكتب فيها)",
   "inspector.nodes": "{count} عقدة",
+  "inspector.node": "الخطوة",
   "scope.orchestrator": "المنسّق: {profile}",
   "scope.orchestratorHint": "كل قراءة وكتابة وجلسة تخطيط في هذا التبويب تذهب إلى هذا البوت، أيًا كان البوت الذي محادثته في التركيز. غيّره ضمن الإعدادات ▸ الإضافات ▸ Orchestrator.",
   "scope.follows": "يتبع المحادثة في التركيز: {profile}",
@@ -917,13 +918,16 @@ var ar = {
   "settings.source.default": "الافتراضي المُضمَّن",
   "settings.source.global": "القيمة العامة",
   "settings.source.project": "هذا المشروع فقط",
-  "settings.current": "الآن: {value} · {source}",
   "settings.on": "مفعّل",
   "settings.off": "متوقف",
   "settings.empty": "(فارغ)",
   "settings.change": "تغيير",
   "settings.reset": "إعادة الضبط إلى {fallback}",
   "settings.send": "حفظ",
+  "settings.saved": "تم الحفظ.",
+  "settings.now": "الآن: {value}",
+  "settings.ask.title": "تغيير «{label}»؟",
+  "settings.ask.resetTitle": "إعادة تعيين «{label}»؟",
   "settings.unchanged": "هذه هي القيمة السارية بالفعل",
   "settings.tooLong": "محدود بـ {max} حرفًا",
   "settings.ack.set": "يغيّر هذا «{label}» لـ {scope} من «{from}» إلى «{to}». يغيّر ما يجوز للمنسّق فعله دون أن يسألك مجددًا، في مشاريع المنسّق فقط.",
@@ -950,7 +954,7 @@ var ar = {
 // src/locales/de.ts
 var de = {
   "pane.title": "Hermes Visual Orchestrator",
-  "pane.subtitle": 'Workflows, Live-Zustand und „Needs Attention" über dem Hermes-Board.',
+  "pane.subtitle": "Workflows, Live-Zustand und „Needs Attention“ über dem Hermes-Board.",
   "pane.reload": "Neu laden",
   "advisor.title": "Advisor",
   "advisor.what": "Der Advisor liest das Board erneut, öffnet für jedes Problem, das er sieht, einen Eintrag in Needs Attention und versucht — nur wo der Plan automatische Wiederholungen erlaubt — einen Schritt erneut, den Hermes nach wiederholten Fehlschlägen angehalten hat. Er legt nie eine Aufgabe an, ändert oder verteilt keine um und braucht kein Modell.",
@@ -1199,11 +1203,11 @@ var de = {
   "policy.noWorkflow": "kein Workflow gewählt — Autonomie gilt pro Workflow",
   "policy.noChange": "zuerst den Modus oder eine Grenze ändern; das bereits Geltende zu senden schriebe nur eine Audit-Zeile",
   "policy.send": "Übernehmen",
-  "policy.ack": 'Damit ändert sich, was {plugin} ohne erneute Nachfrage tun darf: von „{from}" zu „{to}". Es erweitert keine Rechte, die Hermes selbst verweigert, und niemals darf ein Agent seine eigene Autonomie erhöhen.',
-  "policy.mode.manual": "Manual — vor jedem Schritt fragen",
-  "policy.mode.assisted": "Assisted — handeln und melden, damit ich vetoen kann",
-  "policy.mode.autonomous": "Autonomous — innerhalb der obigen Grenzen handeln",
-  "policy.mode.unattended": "Unattended — nur der geplante Advisor, keine Änderungen",
+  "policy.ack": "Damit ändert sich, was {plugin} ohne erneute Nachfrage tun darf: von „{from}“ zu „{to}“. Es erweitert keine Rechte, die Hermes selbst verweigert, und niemals darf ein Agent seine eigene Autonomie erhöhen.",
+  "policy.mode.manual": "Manuell — vor jedem Schritt fragen",
+  "policy.mode.assisted": "Assistiert — handeln und melden, damit ich widersprechen kann",
+  "policy.mode.autonomous": "Autonom — innerhalb der obigen Grenzen handeln",
+  "policy.mode.unattended": "Unbeaufsichtigt — nur der geplante Advisor, keine Änderungen",
   "policy.mode.short.manual": "Manuell",
   "policy.mode.short.assisted": "Assistiert",
   "policy.mode.short.autonomous": "Autonom",
@@ -1244,7 +1248,7 @@ var de = {
   "import.blocked": "die Vorschau hat Validierungsfehler; ein Import würde einen Plan speichern, der nicht starten kann: Board korrigieren oder ein anderes wählen",
   "assign.title": "Bot zuweisen",
   "assign.send": "Zuweisen",
-  "assign.ack": 'Das hält „{agent}" als Agenten für Knoten „{node}" fest. Es schreibt nur eine eigene Zeile — keine Kanban-Aufgabe entsteht, nichts startet und keine Berechtigung wird erteilt.',
+  "assign.ack": "Das hält „{agent}“ als Agenten für Knoten „{node}“ fest. Es schreibt nur eine eigene Zeile — keine Kanban-Aufgabe entsteht, nichts startet und keine Berechtigung wird erteilt.",
   "assign.pick": "wähle oben ein Profil: der Backend zählt diese Auswahl als Nutzerentscheidung, ohne sie gibt es keinen Beleg für eine Wahl",
   "assign.bound": "dieser Knoten ist bereits an eine Kanban-Aufgabe gebunden; Hermes hat kein Re-Assign, die Zuweisung wurde beim Anlegen festgelegt",
   "assign.same": "das ist bereits der Assignee dieses Knotens",
@@ -1274,7 +1278,7 @@ var de = {
   "project.searchNone": "Kein Projekt passt zu „{query}“.",
   "project.name": "Name",
   "project.goal": "Was soll gebaut werden? (ein, zwei Sätze genügen; der Planer liest das)",
-  "project.ack.createAndPlan": 'Das legt ein Projekt in der Datenbank dieses Plugins an und startet — weil „Automatisch planen" in den Einstellungen an ist — sofort eine Hermes-Agentensitzung, die es mit deinem Modell plant, was Tokens kosten kann.',
+  "project.ack.createAndPlan": "Das legt ein Projekt in der Datenbank dieses Plugins an und startet — weil „Automatisch planen“ in den Einstellungen an ist — sofort eine Hermes-Agentensitzung, die es mit deinem Modell plant, was Tokens kosten kann.",
   "skew.backendBehind": "Aktualisiert, aber noch nicht aktiv: dieses Pane ist v{pane}, das Gateway führt noch Backend v{backend} aus. Gateway neu starten (`hermes gateway restart`) und diesen Tab neu laden; bis dahin ist alles, was neuer als v{backend} ist — Einstellungen, Planung, Projektfortschritt — nicht verfügbar oder wird als unbekannt angezeigt.",
   "skew.paneBehind": "Dieses Pane (v{pane}) ist älter als das Backend im Gateway (v{backend}). Diesen Tab neu laden, damit die App das installierte Pane übernimmt.",
   "scope.profile": "Profil: {profile}",
@@ -1618,7 +1622,7 @@ var de = {
   "project.showPlan": "Plan zeigen: {title} ({done}/{planned})",
   "plan.button": "Planen & bauen",
   "plan.running": "Briefing geht an eine neue Agentensitzung…",
-  "plan.ack": 'Das öffnet eine neue Hermes-Agentensitzung in diesem Profil und schickt ihr das Briefing für „{name}". Sie läuft mit deinem Modell und kann Tokens kosten. Der Agent plant mit den Orchestrator-Werkzeugen; ob er auch Aufgaben starten oder Probleme selbst lösen darf, entscheidet die Autonomie des Projekts (Einstellungen), und die Policy setzt das durch.',
+  "plan.ack": "Das öffnet eine neue Hermes-Agentensitzung in diesem Profil und schickt ihr das Briefing für „{name}“. Sie läuft mit deinem Modell und kann Tokens kosten. Der Agent plant mit den Orchestrator-Werkzeugen; ob er auch Aufgaben starten oder Probleme selbst lösen darf, entscheidet die Autonomie des Projekts (Einstellungen), und die Policy setzt das durch.",
   "plan.ok": "Das Briefing ging an Sitzung {session}. Der Agent plant jetzt: sein Plan erscheint unter diesem Projekt und im Graph-Tab, seine Rückfragen erscheinen in dieser Sitzung.",
   "plan.failed": "Die Planung ist nicht gestartet (Schritt: {stage}): {error}",
   "plan.needsGoal": "erst eine Beschreibung ergänzen: der Planer muss wissen, was gebaut werden soll",
@@ -1630,20 +1634,20 @@ var de = {
   "project.close": "Schließen",
   "project.nameRequired": "ein Projekt braucht einen Namen",
   "project.ack.create": "Das legt ein Projekt in der Datenbank dieses Plugins an. Es hält Pläne; es entsteht keine Kanban-Aufgabe und kein Repository wird berührt.",
-  "project.ack.archive": 'Das nimmt „{name}" nur aus der Liste. Nichts wird gelöscht — die {count} Pläne bleiben, wo sie sind.',
-  "project.ack.restore": 'Das holt „{name}" zurück in die Liste.',
-  "project.ack.delete": 'Das Projekt „{name}" wird aus der Datenbank dieses Plugins entfernt, zusammen mit seinen projektbezogenen Einstellungen und Planungsprotokollen. Seine Pläne werden NICHT gelöscht — sie bleiben und werden nur entkoppelt. Keine Kanban-Aufgabe, keine Datei, keine Hermes-Sitzung und kein Agentenprofil wird berührt.',
-  "project.ack.rename": 'Das benennt das Projekt „{name}" in „{to}" um. Es ändert sich nur der Name; seine Pläne, deren Revisionen und jede Kanban-Aufgabe bleiben, wie sie sind.',
+  "project.ack.archive": "Das nimmt „{name}“ nur aus der Liste. Nichts wird gelöscht — die {count} Pläne bleiben, wo sie sind.",
+  "project.ack.restore": "Das holt „{name}“ zurück in die Liste.",
+  "project.ack.delete": "Das Projekt „{name}“ wird aus der Datenbank dieses Plugins entfernt, zusammen mit seinen projektbezogenen Einstellungen und Planungsprotokollen. Seine Pläne werden NICHT gelöscht — sie bleiben und werden nur entkoppelt. Keine Kanban-Aufgabe, keine Datei, keine Hermes-Sitzung und kein Agentenprofil wird berührt.",
+  "project.ack.rename": "Das benennt das Projekt „{name}“ in „{to}“ um. Es ändert sich nur der Name; seine Pläne, deren Revisionen und jede Kanban-Aufgabe bleiben, wie sie sind.",
   "project.renameSame": "das ist bereits der Name des Projekts",
   "project.link": "Plan zuordnen",
   "project.unlink": "Zuordnung lösen",
   "project.pickWorkflow": "zuzuordnender Plan",
   "project.noWorkflows": "es existiert noch kein Plan — lege zuerst einen im Graph-Tab an und ordne ihn dann hier zu",
-  "project.ack.link": 'Das legt „{plan}" unter „{project}" ab. Es ändert eine Verknüpfungszeile; der Plan und jede Kanban-Aufgabe bleiben, wie sie sind.',
-  "project.ack.unlink": 'Das nimmt „{plan}" aus „{project}" heraus. Der Plan selbst bleibt unberührt — nur die Verknüpfung geht.',
+  "project.ack.link": "Das legt „{plan}“ unter „{project}“ ab. Es ändert eine Verknüpfungszeile; der Plan und jede Kanban-Aufgabe bleiben, wie sie sind.",
+  "project.ack.unlink": "Das nimmt „{plan}“ aus „{project}“ heraus. Der Plan selbst bleibt unberührt — nur die Verknüpfung geht.",
   "complete.noWorkflow": "kein Workflow gewählt — Abschließen gilt pro Workflow",
   "complete.status": "Status (neu gelesen): {status}",
-  "complete.alreadyDone": 'dieser Workflow liest bereits „completed"',
+  "complete.alreadyDone": "dieser Workflow liest bereits „completed“",
   "complete.send": "Plan abschließen",
   "verdict.title": "Ist das Ergebnis richtig?",
   "verdict.none": "Noch kein Urteil. Hier gilt der Plan erst als geprüft, wenn eine Person das sagt.",
@@ -1671,7 +1675,7 @@ var de = {
   "report.card": "Karte",
   "report.note": "Notiz zum Urteil: {note}",
   "report.basis": "Aus den Aufzeichnungen dieses Plugins und einem Board-Lesevorgang erstellt; die Ergebnisse der Worker stehen auf ihren Karten.",
-  "complete.ack": 'Das markiert „{name}" in der Statusspalte dieses Plugins als abgeschlossen. Kanban bleibt die Wahrheit über die Arbeit: jede gebundene Karte, die der letzte Board-Lesestand als unfertig zeigt, wird als Lücke gemeldet und nicht versteckt.',
+  "complete.ack": "Das markiert „{name}“ in der Statusspalte dieses Plugins als abgeschlossen. Kanban bleibt die Wahrheit über die Arbeit: jede gebundene Karte, die der letzte Board-Lesestand als unfertig zeigt, wird als Lücke gemeldet und nicht versteckt.",
   "read.reading": "{label}: wird gelesen…",
   "read.failed": "{label}: Lesen fehlgeschlagen — {error}",
   "readState.workflowDetail": "Workflow-Details",
@@ -1796,6 +1800,7 @@ var de = {
   "worker.open": "Sitzung öffnen",
   "worker.openHint": "Die Sitzung des Workers im Profil „{profile}“ öffnen (nur lesen, bis du darin schreibst)",
   "inspector.nodes": "{count} Knoten",
+  "inspector.node": "Schritt",
   "scope.orchestrator": "Orchestrator: {profile}",
   "scope.orchestratorHint": "Alles, was dieser Tab liest, schreibt und an Planung startet, geht an diesen Bot — egal, wessen Chat im Fokus ist. Ändern unter Einstellungen ▸ Plugins ▸ Orchestrator.",
   "scope.follows": "folgt dem Chat im Fokus: {profile}",
@@ -1843,19 +1848,22 @@ var de = {
   "settings.source.default": "eingebauter Standard",
   "settings.source.global": "globaler Wert",
   "settings.source.project": "nur dieses Projekt",
-  "settings.current": "jetzt: {value} · {source}",
   "settings.on": "an",
   "settings.off": "aus",
   "settings.empty": "(leer)",
   "settings.change": "Ändern",
   "settings.reset": "Zurücksetzen auf {fallback}",
   "settings.send": "Speichern",
+  "settings.saved": "Gespeichert.",
+  "settings.now": "Aktuell: {value}",
+  "settings.ask.title": "„{label}“ ändern?",
+  "settings.ask.resetTitle": "„{label}“ zurücksetzen?",
   "settings.unchanged": "das ist bereits der geltende Wert",
   "settings.tooLong": "höchstens {max} Zeichen",
-  "settings.ack.set": 'Das ändert „{label}" für {scope} von „{from}" auf „{to}". Es ändert, was der Orchestrator ohne erneute Nachfrage tun darf — nur in Orchestrator-Projekten.',
-  "settings.ack.reset": 'Das entfernt den gespeicherten Wert „{label}" für {scope}; danach gilt {fallback}.',
+  "settings.ack.set": "Das ändert „{label}“ für {scope} von „{from}“ auf „{to}“. Es ändert, was der Orchestrator ohne erneute Nachfrage tun darf — nur in Orchestrator-Projekten.",
+  "settings.ack.reset": "Das entfernt den gespeicherten Wert „{label}“ für {scope}; danach gilt {fallback}.",
   "settings.key.default_autonomy.label": "Autonomie für neue Pläne",
-  "settings.key.default_autonomy.summary": "Manual: der Agent zeichnet den Plan, Aufgaben starten braucht deinen Klick. Assisted: er darf Aufgaben starten und meldet es, damit du widersprechen kannst. Autonomous: er handelt innerhalb der Policy-Grenzen.",
+  "settings.key.default_autonomy.summary": "Manuell: der Agent zeichnet den Plan, Aufgaben starten braucht deinen Klick. Assistiert: er darf Aufgaben starten und meldet es, damit du widersprechen kannst. Autonom: er handelt innerhalb der Policy-Grenzen.",
   "settings.key.auto_plan_on_create.label": "Automatisch planen, wenn ein Projekt angelegt wird",
   "settings.key.auto_plan_on_create.summary": "Startet den Planungs-Agenten, sobald ein Projekt mit Beschreibung existiert. Standardmäßig aus, weil dabei eine Hermes-Agentensitzung mit deinem Modell startet, was Tokens kosten kann.",
   "settings.key.agent_roles.label": "Wofür jeder Bot da ist",
@@ -1865,9 +1873,9 @@ var de = {
   "settings.key.quiet_hours.summary": "Ein tägliches Zeitfenster wie 22:00-07:00 (Uhrzeit deines Rechners) ohne Desktop-Benachrichtigungen des Orchestrators. Was in der Zeit anfällt, wird einmal gemeldet, wenn sie endet. Leer: keine. Needs Attention bleibt unberührt.",
   "settings.key.planner_instructions.label": "Zusätzliche Anweisungen für den Planer",
   "settings.key.planner_instructions.summary": "Wird an jedes Planungs-Briefing angehängt: Konventionen, bevorzugte Werkzeuge, was zu vermeiden ist. Es ist eine Anleitung für den Planer, nie eine Übersteuerung der Sicherheitsregeln.",
-  "settings.choice.manual": "Manual",
-  "settings.choice.assisted": "Assisted",
-  "settings.choice.autonomous": "Autonomous",
+  "settings.choice.manual": "Manuell",
+  "settings.choice.assisted": "Assistiert",
+  "settings.choice.autonomous": "Autonom",
   "error.noSession": "Der Host hat noch keine Sitzung geöffnet, daher kann dieses Lesen nicht laufen.",
   "error.rpcMissing": "Diese Host-Version bietet den Aufruf für diese Aktion nicht an."
 };
@@ -2741,6 +2749,7 @@ var en = {
   "worker.open": "Open session",
   "worker.openHint": "Open the worker's session in profile “{profile}” (read-only until you write in it)",
   "inspector.nodes": "{count} nodes",
+  "inspector.node": "Step",
   "scope.orchestrator": "orchestrator: {profile}",
   "scope.orchestratorHint": "Every read, write and planning session of this tab goes to this bot, whichever bot's chat is in focus. Change it under Settings ▸ Plugins ▸ Orchestrator.",
   "scope.follows": "follows the focused chat: {profile}",
@@ -2788,13 +2797,16 @@ var en = {
   "settings.source.default": "built-in default",
   "settings.source.global": "global value",
   "settings.source.project": "this project only",
-  "settings.current": "now: {value} · {source}",
   "settings.on": "on",
   "settings.off": "off",
   "settings.empty": "(empty)",
   "settings.change": "Change",
   "settings.reset": "Reset to {fallback}",
   "settings.send": "Save",
+  "settings.saved": "Saved.",
+  "settings.now": "Now: {value}",
+  "settings.ask.title": "Change “{label}”?",
+  "settings.ask.resetTitle": "Reset “{label}”?",
   "settings.unchanged": "that is already the value in force",
   "settings.tooLong": "limited to {max} characters",
   "settings.ack.set": "This changes “{label}” for {scope} from “{from}” to “{to}”. It changes what the orchestrator may do without asking you again, in orchestrator projects only.",
@@ -3687,6 +3699,7 @@ var es = {
   "worker.open": "Abrir sesión",
   "worker.openHint": "Abrir la sesión del trabajador en el perfil “{profile}” (solo lectura hasta que escribas en ella)",
   "inspector.nodes": "{count} nodos",
+  "inspector.node": "Paso",
   "scope.orchestrator": "orquestador: {profile}",
   "scope.orchestratorHint": "Cada lectura, escritura y sesión de planificación de esta pestaña va a este bot, sea cual sea el bot cuyo chat tenga el foco. Cámbialo en Configuración ▸ Plugins ▸ Orchestrator.",
   "scope.follows": "sigue al chat con el foco: {profile}",
@@ -3734,13 +3747,16 @@ var es = {
   "settings.source.default": "valor integrado por defecto",
   "settings.source.global": "valor global",
   "settings.source.project": "solo este proyecto",
-  "settings.current": "ahora: {value} · {source}",
   "settings.on": "activado",
   "settings.off": "desactivado",
   "settings.empty": "(vacío)",
   "settings.change": "Cambiar",
   "settings.reset": "Restablecer a {fallback}",
   "settings.send": "Guardar",
+  "settings.saved": "Guardado.",
+  "settings.now": "Ahora: {value}",
+  "settings.ask.title": "¿Cambiar «{label}»?",
+  "settings.ask.resetTitle": "¿Restablecer «{label}»?",
   "settings.unchanged": "ese ya es el valor vigente",
   "settings.tooLong": "limitado a {max} caracteres",
   "settings.ack.set": "Esto cambia “{label}” para {scope} de “{from}” a “{to}”. Cambia lo que el orquestador puede hacer sin volver a preguntarte, solo en los proyectos del orquestador.",
@@ -4633,6 +4649,7 @@ var fr = {
   "worker.open": "Ouvrir la session",
   "worker.openHint": "Ouvrir la session du worker dans le profil « {profile} » (en lecture seule jusqu’à ce que vous y écriviez)",
   "inspector.nodes": "{count} nœuds",
+  "inspector.node": "Étape",
   "scope.orchestrator": "orchestrateur : {profile}",
   "scope.orchestratorHint": "Chaque lecture, écriture et session de planification de cet onglet va à ce bot, quel que soit le bot dont le chat a le focus. Modifiez-le dans Paramètres ▸ Plugins ▸ Orchestrator.",
   "scope.follows": "suit le chat au premier plan : {profile}",
@@ -4680,13 +4697,16 @@ var fr = {
   "settings.source.default": "valeur intégrée par défaut",
   "settings.source.global": "valeur globale",
   "settings.source.project": "ce projet uniquement",
-  "settings.current": "actuellement : {value} · {source}",
   "settings.on": "activé",
   "settings.off": "désactivé",
   "settings.empty": "(vide)",
   "settings.change": "Modifier",
   "settings.reset": "Réinitialiser à {fallback}",
   "settings.send": "Enregistrer",
+  "settings.saved": "Enregistré.",
+  "settings.now": "Actuellement : {value}",
+  "settings.ask.title": "Modifier « {label} » ?",
+  "settings.ask.resetTitle": "Réinitialiser « {label} » ?",
   "settings.unchanged": "c’est déjà la valeur en vigueur",
   "settings.tooLong": "limité à {max} caractères",
   "settings.ack.set": "Cela modifie « {label} » pour {scope} de « {from} » à « {to} ». Cela modifie ce que l’orchestrateur peut faire sans vous redemander, uniquement dans les projets de l’orchestrateur.",
@@ -5579,6 +5599,7 @@ var ja = {
   "worker.open": "セッションを開く",
   "worker.openHint": "プロファイル「{profile}」でワーカーのセッションを開きます（書き込むまでは読み取りのみ）",
   "inspector.nodes": "{count} ノード",
+  "inspector.node": "ステップ",
   "scope.orchestrator": "オーケストレーター：{profile}",
   "scope.orchestratorHint": "このタブのすべての読み取り、書き込み、計画セッションは、どのボットのチャットにフォーカスしていてもこのボットに送られます。設定 ▸ プラグイン ▸ Orchestrator で変更できます。",
   "scope.follows": "フォーカス中のチャットに従う：{profile}",
@@ -5626,13 +5647,16 @@ var ja = {
   "settings.source.default": "組み込みの既定値",
   "settings.source.global": "グローバル値",
   "settings.source.project": "このプロジェクトのみ",
-  "settings.current": "現在：{value} · {source}",
   "settings.on": "オン",
   "settings.off": "オフ",
   "settings.empty": "（空）",
   "settings.change": "変更",
   "settings.reset": "{fallback} にリセット",
   "settings.send": "保存",
+  "settings.saved": "保存しました。",
+  "settings.now": "現在: {value}",
+  "settings.ask.title": "「{label}」を変更しますか？",
+  "settings.ask.resetTitle": "「{label}」をリセットしますか？",
   "settings.unchanged": "それは既に有効な値です",
   "settings.tooLong": "{max} 文字まで",
   "settings.ack.set": "{scope} の「{label}」を「{from}」から「{to}」に変更します。これはオーケストレーターのプロジェクトにおいてのみ、オーケストレーターが再確認なしに行えることを変更します。",
@@ -6525,6 +6549,7 @@ var ru = {
   "worker.open": "Открыть сеанс",
   "worker.openHint": "Открыть сеанс исполнителя в профиле «{profile}» (только чтение, пока вы в нём не напишете)",
   "inspector.nodes": "Узлов: {count}",
+  "inspector.node": "Шаг",
   "scope.orchestrator": "оркестратор: {profile}",
   "scope.orchestratorHint": "Все чтения, записи и сеансы планирования этой вкладки идут к этому боту, чей бы чат ни был в фокусе. Изменить это можно в Настройки ▸ Плагины ▸ Orchestrator.",
   "scope.follows": "следует за чатом в фокусе: {profile}",
@@ -6572,13 +6597,16 @@ var ru = {
   "settings.source.default": "встроенное значение по умолчанию",
   "settings.source.global": "глобальное значение",
   "settings.source.project": "только этот проект",
-  "settings.current": "сейчас: {value} · {source}",
   "settings.on": "вкл.",
   "settings.off": "выкл.",
   "settings.empty": "(пусто)",
   "settings.change": "Изменить",
   "settings.reset": "Сбросить на {fallback}",
   "settings.send": "Сохранить",
+  "settings.saved": "Сохранено.",
+  "settings.now": "Сейчас: {value}",
+  "settings.ask.title": "Изменить «{label}»?",
+  "settings.ask.resetTitle": "Сбросить «{label}»?",
   "settings.unchanged": "это уже действующее значение",
   "settings.tooLong": "не более {max} символов",
   "settings.ack.set": "Это меняет «{label}» для {scope} с «{from}» на «{to}». Это меняет то, что оркестратор может делать, не спрашивая вас снова, только в проектах оркестратора.",
@@ -7471,6 +7499,7 @@ var zh = {
   "worker.open": "打开会话",
   "worker.openHint": "在配置档案“{profile}”中打开 worker 的会话（在你写入之前为只读）",
   "inspector.nodes": "{count} 个节点",
+  "inspector.node": "步骤",
   "scope.orchestrator": "编排器：{profile}",
   "scope.orchestratorHint": "无论聚焦的是哪个机器人的对话，此标签页的每次读取、写入和规划会话都发往此机器人。可在“设置 ▸ 插件 ▸ Orchestrator”中更改。",
   "scope.follows": "跟随聚焦的对话：{profile}",
@@ -7518,13 +7547,16 @@ var zh = {
   "settings.source.default": "内置默认值",
   "settings.source.global": "全局值",
   "settings.source.project": "仅此项目",
-  "settings.current": "当前：{value} · {source}",
   "settings.on": "开",
   "settings.off": "关",
   "settings.empty": "（空）",
   "settings.change": "更改",
   "settings.reset": "重置为 {fallback}",
   "settings.send": "保存",
+  "settings.saved": "已保存。",
+  "settings.now": "当前：{value}",
+  "settings.ask.title": "更改“{label}”？",
+  "settings.ask.resetTitle": "重置“{label}”？",
   "settings.unchanged": "这已经是当前生效的值",
   "settings.tooLong": "最多 {max} 个字符",
   "settings.ack.set": "这会将 {scope} 的“{label}”从“{from}”更改为“{to}”。它只更改编排器在编排器项目中无需再次询问你即可执行的操作。",
@@ -8417,6 +8449,7 @@ var zhHant = {
   "worker.open": "開啟工作階段",
   "worker.openHint": "在設定檔「{profile}」中開啟工作者的工作階段（在你於其中寫入前皆為唯讀）",
   "inspector.nodes": "{count} 個節點",
+  "inspector.node": "步驟",
   "scope.orchestrator": "協調器：{profile}",
   "scope.orchestratorHint": "此分頁的每次讀取、寫入與規劃工作階段都送往此機器人，無論焦點在哪個機器人的對話上。請在「設定 ▸ 外掛程式 ▸ Orchestrator」中變更。",
   "scope.follows": "跟隨焦點對話：{profile}",
@@ -8464,13 +8497,16 @@ var zhHant = {
   "settings.source.default": "內建預設值",
   "settings.source.global": "全域值",
   "settings.source.project": "僅限此專案",
-  "settings.current": "目前：{value} · {source}",
   "settings.on": "開",
   "settings.off": "關",
   "settings.empty": "（空白）",
   "settings.change": "變更",
   "settings.reset": "重設為 {fallback}",
   "settings.send": "儲存",
+  "settings.saved": "已儲存。",
+  "settings.now": "目前：{value}",
+  "settings.ask.title": "變更「{label}」？",
+  "settings.ask.resetTitle": "重設「{label}」？",
   "settings.unchanged": "這已經是目前生效的值",
   "settings.tooLong": "上限為 {max} 個字元",
   "settings.ack.set": "這會將 {scope} 的「{label}」從「{from}」改為「{to}」。它會變更協調器在協調器專案中無需再次詢問你即可執行的範圍。",
@@ -10339,7 +10375,18 @@ function toggleAgent(list, name, on, order) {
 }
 
 // src/components/kit.tsx
-import { Badge as HostBadge, Button, ConfirmDialog, Input, Textarea } from "@hermes/plugin-sdk";
+import {
+  Badge as HostBadge,
+  Button,
+  ConfirmDialog,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea
+} from "@hermes/plugin-sdk";
 import { createContext, useContext, useRef as useRef3, useState as useState3 } from "react";
 import "react/jsx-runtime";
 
@@ -10347,7 +10394,7 @@ import "react/jsx-runtime";
 import "@hermes/plugin-sdk";
 
 // src/version.ts
-var VERSION = "1.0.3";
+var VERSION = "1.0.4";
 
 // src/constants.ts
 var bare = (method) => method.replace(`plugin.${PLUGIN_ID}.`, "");
@@ -10797,18 +10844,6 @@ var S = {
   head: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.6rem" },
   title: { fontSize: 17, fontWeight: 600, color: C.text },
   version: { fontFamily: FONT.mono, fontSize: 12, color: C.textMuted },
-  // Background and border colour come from the host's own `desktop-input-chrome` class (the class its Input and
-  // Select use), which follows the theme; `--ui-bg-input` alone stays light in dark mode.
-  select: {
-    font: "inherit",
-    fontSize: 12,
-    padding: "0.25rem 0.5rem",
-    borderRadius: RADIUS.sm,
-    maxWidth: "100%",
-    borderWidth: 1,
-    borderStyle: "solid",
-    color: C.text
-  },
   note: { margin: "0.6rem 0 1rem", color: C.textSecondary, maxWidth: "78ch" },
   cols: { display: "grid", gridTemplateColumns: "minmax(280px, 1fr) minmax(260px, 340px)", gap: "1rem", alignItems: "start" },
   colsNarrow: { gridTemplateColumns: "1fr" },
@@ -11098,9 +11133,7 @@ function ConfirmControl({
 }) {
   const t = useT();
   const [open, setOpen] = useState3(openNow && disabled === null);
-  const confirmedRef = useRef3(false);
   const blocked = disabled !== null;
-  const sentence = typeof children === "string";
   return /* @__PURE__ */ jsxs2("div", { "data-confirm-control": true, style: { ...S.cardBody, borderTop: LINE }, children: [
     blocked && /* @__PURE__ */ jsx2("div", { style: { ...S.empty, padding: "0 0 0.4rem" }, children: disabled }),
     /* @__PURE__ */ jsx2(
@@ -11111,35 +11144,98 @@ function ConfirmControl({
         size: "sm",
         "aria-haspopup": "dialog",
         disabled: blocked || busy,
-        onClick: () => {
-          confirmedRef.current = false;
-          setOpen(true);
-        },
+        onClick: () => setOpen(true),
         children: busy ? t("confirm.sending") : buttonLabel
       }
     ),
     /* @__PURE__ */ jsx2(
-      ConfirmDialog,
+      ConfirmWindow,
       {
         open,
-        onClose: () => {
-          setOpen(false);
-          if (!confirmedRef.current) onCancel?.();
-        },
-        onConfirm: () => {
-          confirmedRef.current = true;
-          onClick();
-        },
-        dismissOnConfirm: true,
+        onClose: () => setOpen(false),
+        onCancel,
+        onConfirm: onClick,
         destructive,
-        title: title ?? t("confirm.title", { action: buttonLabel }),
-        description: sentence ? children : void 0,
+        title,
         confirmLabel: buttonLabel,
-        cancelLabel: t("confirm.cancel"),
-        children: sentence ? null : children
+        children
       }
     )
   ] });
+}
+function ConfirmWindow({
+  open,
+  onClose,
+  onConfirm,
+  onCancel,
+  confirmLabel,
+  title,
+  destructive = false,
+  children
+}) {
+  const t = useT();
+  const confirmedRef = useRef3(false);
+  const sentence = typeof children === "string";
+  return /* @__PURE__ */ jsx2(
+    ConfirmDialog,
+    {
+      open,
+      onClose: () => {
+        onClose();
+        if (!confirmedRef.current) onCancel?.();
+        confirmedRef.current = false;
+      },
+      onConfirm: () => {
+        confirmedRef.current = true;
+        onConfirm();
+      },
+      dismissOnConfirm: true,
+      destructive,
+      title: title ?? t("confirm.title", { action: confirmLabel }),
+      description: sentence ? children : void 0,
+      confirmLabel,
+      cancelLabel: t("confirm.cancel"),
+      children: sentence ? null : children
+    }
+  );
+}
+var NONE = "⁣none";
+function Pick({
+  label,
+  value,
+  options,
+  onChange,
+  disabled = false,
+  placeholder,
+  width,
+  style
+}) {
+  const wire = (v2) => v2 === "" ? NONE : v2;
+  const chosen = options.find((o) => o.value === value);
+  return /* @__PURE__ */ jsxs2(
+    Select,
+    {
+      value: chosen ? wire(value) : void 0,
+      disabled,
+      onValueChange: (next) => {
+        const v2 = next === NONE ? "" : next;
+        if (v2 !== value) onChange(v2);
+      },
+      children: [
+        /* @__PURE__ */ jsx2(
+          SelectTrigger,
+          {
+            size: "sm",
+            "aria-label": label,
+            title: chosen?.label,
+            style: { width: width ?? "100%", maxWidth: "100%", ...style },
+            children: /* @__PURE__ */ jsx2(SelectValue, { placeholder, children: chosen?.label })
+          }
+        ),
+        /* @__PURE__ */ jsx2(SelectContent, { children: options.map((o) => /* @__PURE__ */ jsx2(SelectItem, { value: wire(o.value), disabled: o.disabled, hint: o.hint, children: o.label }, o.value)) })
+      ]
+    }
+  );
 }
 function Field({
   label,
@@ -11264,20 +11360,16 @@ function BoardPane({ api, reloadStatus }) {
         data === null && /* @__PURE__ */ jsx3(ReadState, { read, label: t("readState.board") }),
         data !== null && /* @__PURE__ */ jsxs3(Fragment3, { children: [
           /* @__PURE__ */ jsxs3("div", { style: S.cardBody, children: [
-            data.boards.length > 0 && /* @__PURE__ */ jsxs3("label", { style: { marginRight: "0.75rem" }, children: [
+            data.boards.length > 0 && /* @__PURE__ */ jsxs3("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem", marginRight: "0.75rem" }, children: [
               t("row.board"),
-              " ",
-              /* @__PURE__ */ jsxs3(
-                "select",
+              /* @__PURE__ */ jsx3(
+                Pick,
                 {
-                  className: "desktop-input-chrome",
+                  label: t("row.board"),
                   value: board ?? "",
-                  onChange: (e) => setBoard(e.target.value === "" ? null : e.target.value),
-                  style: S.select,
-                  children: [
-                    /* @__PURE__ */ jsx3("option", { value: "", children: t("option.current") }),
-                    data.boards.map((b) => /* @__PURE__ */ jsx3("option", { value: b, children: b }, b))
-                  ]
+                  width: "14rem",
+                  options: [{ value: "", label: t("option.current") }, ...data.boards.map((b) => ({ value: b, label: b }))],
+                  onChange: (v2) => setBoard(v2 === "" ? null : v2)
                 }
               )
             ] }),
@@ -12128,20 +12220,16 @@ function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus, events
       title: t("inspector.title"),
       right: /* @__PURE__ */ jsx7(Badge, { tone: "plain", children: t("inspector.nodes", { count: nodes.length }) }),
       children: [
-        /* @__PURE__ */ jsx7("div", { style: S.cardBody, children: /* @__PURE__ */ jsxs7("label", { children: [
-          "node",
-          " ",
-          /* @__PURE__ */ jsxs7(
-            "select",
+        /* @__PURE__ */ jsx7("div", { style: S.cardBody, children: /* @__PURE__ */ jsxs7("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem" }, children: [
+          t("inspector.node"),
+          /* @__PURE__ */ jsx7(
+            Pick,
             {
-              className: "desktop-input-chrome",
+              label: t("inspector.node"),
               value: nodeId ?? "",
-              onChange: (e) => select(e.target.value === "" ? null : e.target.value),
-              style: S.select,
-              children: [
-                /* @__PURE__ */ jsx7("option", { value: "", children: t("option.select") }),
-                nodes.map((n) => /* @__PURE__ */ jsx7("option", { value: n.id, children: n.title ?? n.id }, n.id))
-              ]
+              width: "16rem",
+              options: [{ value: "", label: t("option.select") }, ...nodes.map((n) => ({ value: n.id, label: n.title ?? n.id }))],
+              onChange: (v2) => select(v2 === "" ? null : v2)
             }
           )
         ] }) }),
@@ -12244,18 +12332,17 @@ function PolicyControl({ api, workflow, reloadStatus }) {
   return /* @__PURE__ */ jsxs7("span", { style: { display: "inline-flex", flexDirection: "column", gap: "0.3rem" }, children: [
     /* @__PURE__ */ jsx7(Badge, { tone: "plain", children: t("policy.current", { mode: current ?? "unknown" }) }),
     /* @__PURE__ */ jsx7("span", { style: { display: "inline-flex", gap: "0.3rem", alignItems: "center" }, children: /* @__PURE__ */ jsx7(
-      "select",
+      Pick,
       {
-        className: "desktop-input-chrome",
-        "aria-label": t("policy.title"),
-        style: S.select,
+        label: t("policy.title"),
         value: mode,
         disabled: busy,
-        onChange: (e) => {
-          setMode(e.target.value);
+        width: "12rem",
+        options: POLICY_MODES.map((m) => ({ value: m, label: t(`policy.mode.${m}`) })),
+        onChange: (v2) => {
+          setMode(v2);
           mutation.reset();
-        },
-        children: POLICY_MODES.map((m) => /* @__PURE__ */ jsx7("option", { value: m, children: t(`policy.mode.${m}`) }, m))
+        }
       }
     ) }),
     settable.length > 0 && /* @__PURE__ */ jsx7("div", { "data-limits": true, style: {
@@ -12441,19 +12528,14 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
       /* @__PURE__ */ jsxs7("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
         /* @__PURE__ */ jsx7("span", { style: S.label, children: agents ? t("task.assigneeFromList") : t("task.assigneeLoading") }),
         /* @__PURE__ */ jsx7(
-          "select",
+          Pick,
           {
-            className: "desktop-input-chrome",
+            label: agents ? t("task.assigneeFromList") : t("task.assigneeLoading"),
             value: assignee,
             disabled: options.length === 0,
-            onChange: (e) => {
-              setAssignee(e.target.value);
-            },
-            style: S.select,
-            children: options.length === 0 ? /* @__PURE__ */ jsx7("option", { value: "", children: t("option.noAssignee") }) : /* @__PURE__ */ jsxs7(Fragment7, { children: [
-              /* @__PURE__ */ jsx7("option", { value: "", children: t("option.selectAssignee") }),
-              options.map((name) => /* @__PURE__ */ jsx7("option", { value: name, children: name }, name))
-            ] })
+            placeholder: options.length === 0 ? t("option.noAssignee") : t("option.selectAssignee"),
+            options: options.map((name) => ({ value: name, label: name })),
+            onChange: setAssignee
           }
         )
       ] })
@@ -12522,17 +12604,14 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
         /* @__PURE__ */ jsxs7("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
           /* @__PURE__ */ jsx7("span", { style: S.label, children: t("handoff.reviewerLabel") }),
           /* @__PURE__ */ jsx7(
-            "select",
+            Pick,
             {
-              className: "desktop-input-chrome",
+              label: t("handoff.reviewerLabel"),
               value: reviewer,
               disabled: options.length === 0,
-              onChange: (e) => setReviewer(e.target.value),
-              style: S.select,
-              children: options.length === 0 ? /* @__PURE__ */ jsx7("option", { value: "", children: t("option.noReviewer") }) : /* @__PURE__ */ jsxs7(Fragment7, { children: [
-                /* @__PURE__ */ jsx7("option", { value: "", children: t("option.leaveOwner") }),
-                options.map((name) => /* @__PURE__ */ jsx7("option", { value: name, children: name }, name))
-              ] })
+              placeholder: t("option.noReviewer"),
+              options: options.length === 0 ? [] : [{ value: "", label: t("option.leaveOwner") }, ...options.map((name) => ({ value: name, label: name }))],
+              onChange: setReviewer
             }
           )
         ] })
@@ -12540,17 +12619,17 @@ function NodeControls({ api, workflowId, revision, node, binding, agents, edges,
       kind === "link" && /* @__PURE__ */ jsxs7("label", { style: { display: "grid", gap: "0.15rem", marginTop: "0.4rem" }, children: [
         /* @__PURE__ */ jsx7("span", { style: S.label, children: t("handoff.parentLabel", { revision }) }),
         /* @__PURE__ */ jsx7(
-          "select",
+          Pick,
           {
-            className: "desktop-input-chrome",
+            label: t("handoff.parentLabel", { revision }),
             value: parentId,
             disabled: linkableParents.length === 0,
-            onChange: (e) => setParentId(e.target.value),
-            style: S.select,
-            children: linkableParents.length === 0 ? /* @__PURE__ */ jsx7("option", { value: "", children: t("option.noBoundParent") }) : /* @__PURE__ */ jsxs7(Fragment7, { children: [
-              /* @__PURE__ */ jsx7("option", { value: "", children: t("option.selectParent") }),
-              linkableParents.map((o) => /* @__PURE__ */ jsx7("option", { value: o.taskId ?? "", children: `${o.taskId} ← ${o.nodeId}` }, o.nodeId))
-            ] })
+            placeholder: t("option.noBoundParent"),
+            options: linkableParents.length === 0 ? [] : [
+              { value: "", label: t("option.selectParent") },
+              ...linkableParents.map((o) => ({ value: o.taskId ?? "", label: `${o.taskId} ← ${o.nodeId}` }))
+            ],
+            onChange: setParentId
           }
         ),
         parentOptions.length > 0 && linkableParents.length === 0 && /* @__PURE__ */ jsx7("span", { style: { ...S.empty, padding: 0 }, children: t("handoff.unboundParents", { nodes: parentOptions.map((o) => o.nodeId).join(", ") }) })
@@ -13535,21 +13614,17 @@ function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createAsk = 0 
             mutation.reset();
             afterWrite();
           } }) : /* @__PURE__ */ jsxs11(Fragment9, { children: [
-            pending.kind === "link" && (workflows.length === 0 ? /* @__PURE__ */ jsx11("div", { style: S.empty, children: t("project.noWorkflows") }) : /* @__PURE__ */ jsxs11("label", { style: { ...S.version, display: "block", marginBottom: "0.3rem" }, children: [
-              t("project.pickWorkflow"),
-              " ",
+            pending.kind === "link" && (workflows.length === 0 ? /* @__PURE__ */ jsx11("div", { style: S.empty, children: t("project.noWorkflows") }) : /* @__PURE__ */ jsxs11("div", { style: { display: "grid", gap: "0.25rem", marginBottom: "0.4rem" }, children: [
+              /* @__PURE__ */ jsx11("span", { style: S.label, children: t("project.pickWorkflow") }),
               /* @__PURE__ */ jsx11(
-                "select",
+                Pick,
                 {
-                  className: "desktop-input-chrome",
-                  "aria-label": t("project.pickWorkflow"),
-                  style: S.select,
+                  label: t("project.pickWorkflow"),
                   value: linkWorkflow,
                   disabled: busy,
-                  onChange: (e) => {
-                    setLinkWorkflow(e.target.value);
-                  },
-                  children: workflows.map((w) => /* @__PURE__ */ jsx11("option", { value: w.workflow_id, children: w.title ?? w.key ?? w.workflow_id }, w.workflow_id))
+                  width: "min(100%, 24rem)",
+                  options: workflows.map((w) => ({ value: w.workflow_id, label: w.title ?? w.key ?? w.workflow_id })),
+                  onChange: setLinkWorkflow
                 }
               )
             ] })),
@@ -13756,7 +13831,7 @@ function FirstStepsCard({ api, status, onGo }) {
 }
 
 // src/features/settings.tsx
-import { Button as Button11, Checkbox, host as host7 } from "@hermes/plugin-sdk";
+import { Button as Button11, Checkbox, host as host7, ListRow, Switch } from "@hermes/plugin-sdk";
 import { useEffect as useEffect7, useState as useState11, useSyncExternalStore as useSyncExternalStore3 } from "react";
 import "react/jsx-runtime";
 import { Fragment as Fragment10, jsx as jsx12, jsxs as jsxs12 } from "react/jsx-runtime";
@@ -13864,190 +13939,232 @@ function DiagnosticsCard({ api }) {
 }
 function SettingsPane({ api }) {
   const t = useT();
+  const expert = useExpert();
   const [scope, setScope] = useState11(null);
   const [projects] = useResource(() => api.projects(), []);
   const [read, reload] = useResource(() => api.settings({ projectId: scope }), [scope], [scope]);
   const mutation = useMutation();
+  const [target, setTarget] = useState11(null);
+  const [asking, setAsking] = useState11(null);
   const [editing, setEditing] = useState11(null);
   const [draft, setDraft] = useState11("");
   const [agentsRead] = useResource(() => api.agents(), []);
   const agentNames = (agentsRead.data?.agents ?? []).map((a) => a.name);
   useEffect7(() => {
     setEditing(null);
+    setAsking(null);
+    setTarget(null);
     mutation.reset();
   }, [scope]);
+  const outcome = mutation.outcome;
+  const stored = outcome.phase === "settled" && outcome.transportError === null && outcome.result?.ok === true;
+  useEffect7(() => {
+    if (stored && target !== null && editing === target) setEditing(null);
+  }, [stored, target]);
   const projectRows = projects.data?.projects ?? [];
   const scopeName = scope === null ? t("settings.scope.global") : t("settings.scope.project", { name: projectRows.find((p) => p.project_id === scope)?.name ?? scope });
   const show = (row, v2) => Array.isArray(v2) ? v2.length === 0 ? t("settings.agents.all") : v2.join(", ") : row.kind === "bool" ? v2 ? t("settings.on") : t("settings.off") : row.kind === "choice" ? t(`settings.choice.${String(v2)}`) : String(v2) === "" ? t("settings.empty") : String(v2);
   const sourceLabel = (s) => t(`settings.source.${s}`);
   const ownSource = scope === null ? "global" : "project";
-  const busy = mutation.outcome.phase === "running";
-  return /* @__PURE__ */ jsxs12(Card, { title: t("settings.title"), right: /* @__PURE__ */ jsx12(Badge, { tone: "plain", children: scopeName }), children: [
-    /* @__PURE__ */ jsx12("div", { style: S.cardBody, children: t("settings.intro") }),
-    /* @__PURE__ */ jsx12("div", { style: S.cardBody, children: /* @__PURE__ */ jsxs12("label", { style: S.version, children: [
-      t("settings.scope.label"),
-      " ",
-      /* @__PURE__ */ jsxs12(
-        "select",
-        {
-          className: "desktop-input-chrome",
-          "aria-label": t("settings.scope.label"),
-          style: S.select,
-          value: scope ?? "",
-          disabled: busy,
-          onChange: (e) => setScope(e.target.value === "" ? null : e.target.value),
-          children: [
-            /* @__PURE__ */ jsx12("option", { value: "", children: t("settings.scope.global") }),
-            projectRows.map((p) => /* @__PURE__ */ jsx12("option", { value: p.project_id, children: t("settings.scope.project", { name: p.name }) }, p.project_id))
-          ]
-        }
-      )
-    ] }) }),
+  const busy = outcome.phase === "running";
+  const rows = read.data?.settings ?? [];
+  const fallbackOf = (row) => scope === null ? show(row, row.default) : t("settings.source.global");
+  const save = (row, change) => {
+    setTarget(row.key);
+    void mutation.run(
+      () => api.mutate.setSetting("reset" in change ? { key: row.key, projectId: scope, reset: true } : { key: row.key, projectId: scope, value: change.value }),
+      `${VERB.settingsSet} ${row.key}`
+    ).then(() => {
+      reload();
+    });
+  };
+  const ask = (next) => {
+    mutation.reset();
+    setTarget(null);
+    setAsking(next);
+  };
+  const askedRow = asking === null ? void 0 : rows.find((r) => r.key === asking.key);
+  const askedLabel = askedRow ? t(`settings.key.${askedRow.key}.label`) : "";
+  return /* @__PURE__ */ jsxs12(Card, { title: t("settings.title"), right: expert ? /* @__PURE__ */ jsx12(Badge, { tone: "plain", children: scopeName }) : void 0, children: [
+    /* @__PURE__ */ jsx12("div", { "data-settings": true, style: S.cardBody, children: t("settings.intro") }),
+    /* @__PURE__ */ jsx12("div", { style: { padding: "0 0.65rem", borderTop: LINE }, children: /* @__PURE__ */ jsx12(
+      ListRow,
+      {
+        title: t("settings.scope.label"),
+        action: /* @__PURE__ */ jsx12(
+          Pick,
+          {
+            label: t("settings.scope.label"),
+            value: scope ?? "",
+            disabled: busy,
+            options: [
+              { value: "", label: t("settings.scope.global") },
+              ...projectRows.map((p) => ({ value: p.project_id, label: t("settings.scope.project", { name: p.name }) }))
+            ],
+            onChange: (v2) => setScope(v2 === "" ? null : v2)
+          }
+        )
+      }
+    ) }),
     read.data === null && /* @__PURE__ */ jsx12(ReadState, { read, label: t("settings.title") }),
-    read.data?.settings.map((row) => {
+    rows.map((row) => {
       const label = t(`settings.key.${row.key}.label`);
-      const armed = editing?.key === row.key;
-      const fallback = scope === null ? row.default : void 0;
+      const typed = row.kind !== "choice" && row.kind !== "bool";
+      const open = editing === row.key;
       const tooLong = (row.kind === "text" || row.kind === "roles") && typeof draft === "string" && draft.length > row.max_len;
-      return /* @__PURE__ */ jsxs12("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-        /* @__PURE__ */ jsxs12("div", { style: { display: "flex", gap: "0.5rem", alignItems: "baseline", flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsx12("strong", { children: label }),
-          /* @__PURE__ */ jsx12(Badge, { tone: row.source === "default" ? "plain" : "accent", children: t("settings.current", { value: show(row, row.value), source: sourceLabel(row.source) }) }),
-          /* @__PURE__ */ jsx12(
-            Button11,
-            {
-              variant: "outline",
-              size: "sm",
-              type: "button",
-              disabled: busy,
-              onClick: () => {
-                mutation.reset();
-                setDraft(Array.isArray(row.value) ? [...row.value] : row.value);
-                setEditing({ key: row.key, reset: false });
-              },
-              children: t("settings.change")
-            }
-          ),
-          row.source === ownSource && /* @__PURE__ */ jsx12(
-            Button11,
-            {
-              variant: "outline",
-              size: "sm",
-              type: "button",
-              disabled: busy,
-              onClick: () => {
-                mutation.reset();
-                setEditing({ key: row.key, reset: true });
-              },
-              children: t("settings.reset", { fallback: fallback === void 0 ? t("settings.source.global") : show(row, fallback) })
-            }
-          )
-        ] }),
-        /* @__PURE__ */ jsx12("div", { style: { opacity: 0.8, marginTop: "0.25rem" }, children: t(`settings.key.${row.key}.summary`) }),
-        armed && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.4rem" }, children: mutation.outcome.phase === "settled" ? /* @__PURE__ */ jsx12(MutationOutcomeView, { outcome: mutation.outcome, onDismiss: () => {
-          mutation.reset();
-          setEditing(null);
-        } }) : /* @__PURE__ */ jsxs12(Fragment10, { children: [
-          !editing.reset && row.kind === "choice" && /* @__PURE__ */ jsx12(
-            "select",
-            {
-              className: "desktop-input-chrome",
-              "aria-label": label,
-              style: S.select,
-              value: String(draft),
-              disabled: busy,
-              onChange: (e) => {
-                setDraft(e.target.value);
-              },
-              children: row.choices.map((c) => /* @__PURE__ */ jsx12("option", { value: c, children: t(`settings.choice.${c}`) }, c))
-            }
-          ),
-          !editing.reset && row.kind === "bool" && /* @__PURE__ */ jsxs12(
-            "select",
-            {
-              className: "desktop-input-chrome",
-              "aria-label": label,
-              style: S.select,
-              value: draft ? "on" : "off",
-              disabled: busy,
-              onChange: (e) => {
-                setDraft(e.target.value === "on");
-              },
-              children: [
-                /* @__PURE__ */ jsx12("option", { value: "on", children: t("settings.on") }),
-                /* @__PURE__ */ jsx12("option", { value: "off", children: t("settings.off") })
-              ]
-            }
-          ),
-          !editing.reset && row.kind === "agents" && Array.isArray(draft) && /* @__PURE__ */ jsxs12("div", { role: "group", "aria-label": label, style: { display: "flex", flexDirection: "column", gap: "0.3rem", margin: "0.3rem 0" }, children: [
-            /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.hint") }),
-            [...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => /* @__PURE__ */ jsxs12("label", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem" }, children: [
-              /* @__PURE__ */ jsx12(
-                Checkbox,
+      const blocked = !open ? null : tooLong ? t("settings.tooLong", { max: row.max_len }) : sameSetting(draft, row.value) ? t("settings.unchanged") : null;
+      const mine = target === row.key && outcome.phase !== "idle";
+      const control = row.kind === "choice" ? /* @__PURE__ */ jsx12(
+        Pick,
+        {
+          label,
+          value: String(row.value),
+          disabled: busy,
+          options: row.choices.map((c) => ({ value: c, label: t(`settings.choice.${c}`) })),
+          onChange: (v2) => ask({ key: row.key, value: v2 })
+        }
+      ) : row.kind === "bool" ? /* @__PURE__ */ jsx12(
+        Switch,
+        {
+          "aria-label": label,
+          checked: row.value === true,
+          disabled: busy,
+          onCheckedChange: (on) => ask({ key: row.key, value: on })
+        }
+      ) : open ? void 0 : /* @__PURE__ */ jsx12(
+        Button11,
+        {
+          variant: "outline",
+          size: "sm",
+          type: "button",
+          disabled: busy,
+          onClick: () => {
+            mutation.reset();
+            setTarget(null);
+            setDraft(Array.isArray(row.value) ? [...row.value] : row.value);
+            setEditing(row.key);
+          },
+          children: t("settings.change")
+        }
+      );
+      return /* @__PURE__ */ jsx12("div", { "data-setting-row": row.key, style: { padding: "0 0.65rem", borderTop: LINE }, children: /* @__PURE__ */ jsx12(
+        ListRow,
+        {
+          title: /* @__PURE__ */ jsxs12("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }, children: [
+            label,
+            (expert || row.source !== "default") && /* @__PURE__ */ jsx12(Badge, { tone: row.source === "default" ? "plain" : "accent", children: sourceLabel(row.source) })
+          ] }),
+          description: t(`settings.key.${row.key}.summary`),
+          action: control,
+          below: /* @__PURE__ */ jsxs12(Fragment10, { children: [
+            typed && !open && /* @__PURE__ */ jsx12("div", { style: {
+              marginTop: "0.35rem",
+              fontSize: 12,
+              color: C.textSecondary,
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
+              display: "-webkit-box",
+              WebkitLineClamp: 3,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden"
+            }, children: t("settings.now", { value: show(row, row.value) }) }),
+            open && /* @__PURE__ */ jsxs12("div", { style: { marginTop: "0.45rem", display: "grid", gap: "0.35rem" }, children: [
+              row.kind === "agents" && Array.isArray(draft) && /* @__PURE__ */ jsxs12("div", { role: "group", "aria-label": label, style: { display: "flex", flexDirection: "column", gap: "0.3rem" }, children: [
+                /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.hint") }),
+                [...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => /* @__PURE__ */ jsxs12("label", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem" }, children: [
+                  /* @__PURE__ */ jsx12(
+                    Checkbox,
+                    {
+                      checked: draft.includes(name),
+                      disabled: busy,
+                      "aria-label": t("settings.agents.one", { name }),
+                      onCheckedChange: (next) => {
+                        setDraft(toggleAgent(draft, name, next === true, agentNames));
+                      }
+                    }
+                  ),
+                  /* @__PURE__ */ jsx12("span", { children: name }),
+                  !agentNames.includes(name) && /* @__PURE__ */ jsx12("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.unknown") })
+                ] }, name)),
+                agentNames.length === 0 && draft.length === 0 && /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted }, children: t("settings.agents.noneRead") })
+              ] }),
+              row.kind === "hours" && /* @__PURE__ */ jsx12(Field, { label, value: String(draft), onChange: (v2) => {
+                setDraft(v2.trim());
+              }, placeholder: "22:00-07:00" }),
+              (row.kind === "text" || row.kind === "roles") && /* @__PURE__ */ jsx12(
+                Field,
                 {
-                  checked: draft.includes(name),
-                  disabled: busy,
-                  "aria-label": t("settings.agents.one", { name }),
-                  onCheckedChange: (next) => {
-                    setDraft(toggleAgent(draft, name, next === true, agentNames));
-                  }
+                  label,
+                  value: String(draft),
+                  onChange: (v2) => {
+                    setDraft(v2);
+                  },
+                  multiline: true,
+                  placeholder: row.kind === "roles" ? t("settings.rolesPlaceholder") : void 0
                 }
               ),
-              /* @__PURE__ */ jsx12("span", { style: S.mono, children: name }),
-              !agentNames.includes(name) && /* @__PURE__ */ jsx12("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.unknown") })
-            ] }, name)),
-            agentNames.length === 0 && draft.length === 0 && /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted }, children: t("settings.agents.noneRead") })
-          ] }),
-          !editing.reset && row.kind === "hours" && /* @__PURE__ */ jsx12(
-            Field,
-            {
-              label,
-              value: String(draft),
-              onChange: (v2) => {
-                setDraft(v2.trim());
-              },
-              placeholder: "22:00-07:00"
-            }
-          ),
-          !editing.reset && (row.kind === "text" || row.kind === "roles") && /* @__PURE__ */ jsx12(
-            Field,
-            {
-              label,
-              value: String(draft),
-              onChange: (v2) => {
-                setDraft(v2);
-              },
-              multiline: true,
-              placeholder: row.kind === "roles" ? t("settings.rolesPlaceholder") : void 0
-            }
-          ),
-          /* @__PURE__ */ jsx12(
-            ConfirmControl,
-            {
-              busy,
-              disabled: editing.reset ? null : tooLong ? t("settings.tooLong", { max: row.max_len }) : sameSetting(draft, row.value) ? t("settings.unchanged") : null,
-              openNow: editing.reset,
-              onCancel: editing.reset ? () => setEditing(null) : void 0,
-              buttonLabel: editing.reset ? t("settings.resetDo") : t("settings.send"),
-              onClick: () => {
-                const target = editing;
-                void mutation.run(
-                  () => api.mutate.setSetting(target.reset ? { key: row.key, projectId: scope, reset: true } : { key: row.key, projectId: scope, value: draft }),
-                  `${VERB.settingsSet} ${row.key}`
-                ).then(() => {
-                  reload();
-                });
-              },
-              children: editing.reset ? t("settings.ack.reset", {
-                label,
-                scope: scopeName,
-                fallback: fallback === void 0 ? t("settings.source.global") : show(row, fallback)
-              }) : t("settings.ack.set", { label, scope: scopeName, from: show(row, row.value), to: show(row, draft) })
-            }
-          )
-        ] }) })
-      ] }, row.key);
+              /* @__PURE__ */ jsxs12("div", { "data-confirm-control": true, style: { display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }, children: [
+                /* @__PURE__ */ jsx12(
+                  Button11,
+                  {
+                    variant: "default",
+                    size: "sm",
+                    type: "button",
+                    "aria-haspopup": "dialog",
+                    disabled: busy || blocked !== null,
+                    onClick: () => ask({ key: row.key, value: draft }),
+                    children: busy && mine ? t("confirm.sending") : t("settings.send")
+                  }
+                ),
+                /* @__PURE__ */ jsx12(
+                  Button11,
+                  {
+                    variant: "ghost",
+                    size: "sm",
+                    type: "button",
+                    disabled: busy,
+                    onClick: () => {
+                      setEditing(null);
+                      if (mine) mutation.reset();
+                    },
+                    children: t("confirm.cancel")
+                  }
+                ),
+                blocked !== null && /* @__PURE__ */ jsx12("span", { style: { color: C.textMuted, fontSize: 12 }, children: blocked })
+              ] })
+            ] }),
+            row.source === ownSource && !open && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.35rem" }, children: /* @__PURE__ */ jsx12(
+              Button11,
+              {
+                variant: "text",
+                size: "inline",
+                type: "button",
+                disabled: busy,
+                onClick: () => ask({ key: row.key, reset: true }),
+                children: t("settings.reset", { fallback: fallbackOf(row) })
+              }
+            ) }),
+            mine && (stored && !expert ? /* @__PURE__ */ jsx12("div", { role: "status", style: { marginTop: "0.35rem", fontSize: 12, color: C.textMuted }, children: t("settings.saved") }) : outcome.phase === "settled" && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx12(MutationOutcomeView, { outcome, onDismiss: () => {
+              mutation.reset();
+              setTarget(null);
+            } }) }))
+          ] })
+        }
+      ) }, row.key);
     }),
+    /* @__PURE__ */ jsx12(
+      ConfirmWindow,
+      {
+        open: asking !== null && askedRow !== void 0,
+        onClose: () => setAsking(null),
+        onConfirm: () => {
+          if (asking !== null && askedRow !== void 0) save(askedRow, asking);
+        },
+        confirmLabel: asking !== null && "reset" in asking ? t("settings.resetDo") : t("settings.send"),
+        title: asking !== null && "reset" in asking ? t("settings.ask.resetTitle", { label: askedLabel }) : t("settings.ask.title", { label: askedLabel }),
+        children: asking === null || askedRow === void 0 ? "" : "reset" in asking ? t("settings.ack.reset", { label: askedLabel, scope: scopeName, fallback: fallbackOf(askedRow) }) : t("settings.ack.set", { label: askedLabel, scope: scopeName, from: show(askedRow, askedRow.value), to: show(askedRow, asking.value) })
+      }
+    ),
     read.data && /* @__PURE__ */ jsx12(Gaps, { gaps: read.data.honesty.gaps })
   ] });
 }
@@ -14359,16 +14476,19 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
   return /* @__PURE__ */ jsxs13("div", { style: S.cardBody, children: [
     /* @__PURE__ */ jsxs13("label", { style: { display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.4rem" }, children: [
       /* @__PURE__ */ jsx13("span", { children: t("template.pick") }),
-      /* @__PURE__ */ jsxs13(
-        "select",
+      /* @__PURE__ */ jsx13(
+        Pick,
         {
-          className: "desktop-input-chrome",
-          "aria-label": t("template.pick"),
-          style: S.select,
+          label: t("template.pick"),
           value: picked,
-          onChange: (e) => {
-            const tpl = (templates.data?.templates ?? []).find((x) => x.id === e.target.value) ?? null;
-            setPicked(e.target.value);
+          width: "min(100%, 22rem)",
+          options: [
+            { value: "", label: t("template.none") },
+            ...(templates.data?.templates ?? []).map((tpl) => ({ value: tpl.id, label: tpl.builtin ? t("template.builtin", { name: tpl.name }) : tpl.name }))
+          ],
+          onChange: (v2) => {
+            const tpl = (templates.data?.templates ?? []).find((x) => x.id === v2) ?? null;
+            setPicked(v2);
             setDeleting(false);
             removal.reset();
             if (tpl) {
@@ -14376,11 +14496,7 @@ function CreateWorkflowForm({ api, onReload, onClose }) {
               if (!ownTitle) setTitle(tpl.name);
               if (!ownKey) setKey(tpl.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
             }
-          },
-          children: [
-            /* @__PURE__ */ jsx13("option", { value: "", children: t("template.none") }),
-            (templates.data?.templates ?? []).map((tpl) => /* @__PURE__ */ jsx13("option", { value: tpl.id, children: tpl.builtin ? t("template.builtin", { name: tpl.name }) : tpl.name }, tpl.id))
-          ]
+          }
         }
       ),
       chosen && !chosen.builtin && /* @__PURE__ */ jsx13(Button12, { variant: "ghost", size: "xs", type: "button", onClick: () => {
@@ -15382,22 +15498,18 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         " ",
         /* @__PURE__ */ jsx14("span", { "aria-hidden": true, children: "›" }),
         workflows.length === 0 ? /* @__PURE__ */ jsx14("span", { children: t("studio.noWorkflows") }) : /* @__PURE__ */ jsx14(
-          "select",
+          Pick,
           {
-            className: "desktop-input-chrome",
-            "aria-label": t("studio.pickWorkflow"),
+            label: t("studio.pickWorkflow"),
             value: effectiveId ?? "",
-            onChange: (e) => {
-              setWorkflowId(e.target.value);
+            placeholder: t("option.select"),
+            width: "clamp(12rem, 30vw, 22rem)",
+            options: workflows.map((w) => ({ value: w.workflow_id, label: `${w.title ?? w.key ?? w.workflow_id} · ${w.status ?? "—"}` })),
+            onChange: (v2) => {
+              setWorkflowId(v2);
               setNode(null);
               setOpenAction(null);
-            },
-            style: { ...S.select, maxWidth: 360 },
-            children: workflows.map((w) => /* @__PURE__ */ jsxs14("option", { value: w.workflow_id, children: [
-              w.title ?? w.key ?? w.workflow_id,
-              " · ",
-              w.status ?? "—"
-            ] }, w.workflow_id))
+            }
           }
         )
       ] }),

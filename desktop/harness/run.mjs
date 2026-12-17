@@ -245,13 +245,36 @@ async function confirmVia(pattern) {
   await page.waitFor(`!document.querySelector('[role=dialog]')`, 10000)
 }
 
-// Pick a workflow in the header's chooser, after waiting until that option exists: right after a navigation the list
-// is still loading, and setting the value of a select that is not there yet throws "Illegal invocation".
+// The host's dropdowns (Radix Select; harness/sdk.tsx stands in): a `combobox` named by its label opens a `listbox`
+// of `option`s; a person opens it and clicks an option. The stand-in keeps the closed list in the DOM, hidden, so a
+// check can wait for an option to exist first — right after a navigation the list is still loading.
+const combobox = (label) => `document.querySelector('[role=combobox][aria-label=${JSON.stringify(label)}]')`
+const openList = `document.querySelector('[role=listbox]:not([hidden])')`
+async function openPick(label) {
+  await page.waitFor(`!!${combobox(label)} && !${combobox(label)}.disabled`, 10000)
+  if (!(await page.js(`!!${openList}`))) await page.click(combobox(label))
+  await page.waitFor(`!!${openList}`, 5000)
+}
+/** Pick by the option's value (the pane's own id). */
+async function pickOption(label, value) {
+  await openPick(label)
+  const option = `${openList}.querySelector('[role=option][data-value=${JSON.stringify(value)}]')`
+  await page.waitFor(`!!${option}`, 10000)
+  await page.click(option)
+  await page.waitFor(`!${openList}`, 5000)
+}
+/** Pick by the text a person reads. */
+async function pickText(label, text) {
+  await openPick(label)
+  const option = `[...${openList}.querySelectorAll('[role=option]')].find((o) => o.textContent.trim() === ${JSON.stringify(text)})`
+  await page.waitFor(`!!(${option})`, 10000)
+  await page.click(option)
+  await page.waitFor(`!${openList}`, 5000)
+}
+const hasOption = (value) => `!!document.querySelector('[role=option][data-value=${JSON.stringify(value)}]')`
 async function chooseWorkflow(id) {
-  await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(id)}]')`, 10000)
-  await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(id)});
-    sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await page.waitFor(hasOption(id), 10000)
+  await pickOption('Workflow', id)
 }
 
 // --- scenario -----------------------------------------------------------------------------------------------
@@ -313,8 +336,8 @@ async function scenario(page, base, seeded) {
 
   await attempt('a plan row selects the node in the inspector', async () => {
     await page.click(`[...document.querySelectorAll('[data-plan-phases] button')].find((b) => b.textContent.includes('Write the feature section'))`)
-    await page.waitFor(`[...document.querySelectorAll('select')].some((s) => s.value === 'features')`)
-    return 'inspector select = features'
+    await page.waitFor(`(${combobox('Schritt')}?.textContent ?? '').includes('Write the feature section')`)
+    return 'the inspector dropdown shows the step'
   })
 
   await attempt('Pause: a window asks first; Cancel sends nothing', async () => {
@@ -689,6 +712,66 @@ async function scenario(page, base, seeded) {
       + `saved as ${(await page.js('window.__downloads[0].name'))}`
   })
 
+  await attempt('Settings: a dropdown pick asks in the window — Abbrechen keeps Manuell, Speichern stores Assistiert; the switch asks too', async () => {
+    const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const label = 'Autonomie für neue Pläne'
+    const writes = (from) => page.js(`window.__harness.calls.slice(${from}).filter((c) => c.method.endsWith('.settings_set')).map((c) => c.params)`)
+    // As a new user sees it: the simple view (the rest of the harness runs in Experte).
+    await page.js(`localStorage.setItem('hermes.plugin.hermes-orchestrator.view', JSON.stringify('simple'))`)
+    try {
+    await page.goto(studio)
+    await page.waitFor(hasText('Verifizierter Fortschritt'))
+    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
+    await page.waitFor(`!!${combobox(label)}`, 10000)
+    // The value in force sits in the dropdown itself, in the row of the setting; there is no Ändern step before it.
+    const shown = await page.js(`${combobox(label)}.textContent.trim()`)
+    if (shown !== 'Manuell') throw new Error(`the dropdown shows ${JSON.stringify(shown)}`)
+    if (await page.js(`[...document.querySelectorAll('[data-setting-row="default_autonomy"] button')].some((b) => b.textContent.trim() === 'Ändern')`)) {
+      throw new Error('the choice row still has a Change button')
+    }
+    const before = await page.js('window.__harness.calls.length')
+    await openPick(label)
+    const offered = await page.js(`[...${openList}.querySelectorAll('[role=option]')].map((o) => o.textContent.trim())`)
+    if (offered.join('|') !== 'Manuell|Assistiert|Autonom') throw new Error(`offered: ${offered.join('|')}`)
+    await page.shot('settings-dropdown-open-de.png')
+    await pickOption(label, 'assisted')
+    await page.waitFor(dialogButton('/^Abbrechen$/'), 5000)
+    const said = await page.js(`document.querySelector('[role=dialog]').textContent`)
+    if (!said.includes('„Autonomie für neue Pläne“ ändern?') || !said.includes('„Manuell“') || !said.includes('„Assistiert“')) {
+      throw new Error(`the window says: ${said.slice(0, 240)}`)
+    }
+    await page.shot('settings-dropdown-confirm-de.png')
+    await page.click(dialogButton('/^Abbrechen$/'))
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 5000)
+    if ((await writes(before)).length) throw new Error('a write left without the confirm')
+    if ((await page.js(`${combobox(label)}.textContent.trim()`)) !== 'Manuell') throw new Error('Abbrechen did not keep Manuell')
+    await pickOption(label, 'assisted')
+    await page.waitFor(dialogButton('/^Speichern$/'), 5000)
+    await page.click(dialogButton('/^Speichern$/'))
+    await page.waitFor(`(${combobox(label)}?.textContent ?? '').trim() === 'Assistiert'`, 10000)
+    const sent = await writes(before)
+    if (sent.length !== 1 || sent[0].key !== 'default_autonomy' || sent[0].value !== 'assisted' || sent[0].confirmed !== true) {
+      throw new Error(`sent: ${JSON.stringify(sent)}`)
+    }
+    await page.waitFor(hasText('Gespeichert.'), 5000)
+    // On/off is the host's switch, and it asks the same way.
+    const toggle = `document.querySelector('[role=switch][aria-label="Automatisch planen, wenn ein Projekt angelegt wird"]')`
+    await page.click(toggle)
+    await page.waitFor(dialogButton('/^Abbrechen$/'), 5000)
+    await page.click(dialogButton('/^Abbrechen$/'))
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 5000)
+    if ((await page.js(`${toggle}.getAttribute('aria-checked')`)) !== 'false') throw new Error('Abbrechen flipped the switch')
+    if ((await writes(before)).length !== 1) throw new Error('the switch wrote without the confirm')
+    await page.shot('settings-rows-de.png')
+    } finally {
+      await page.js(`localStorage.setItem('hermes.plugin.hermes-orchestrator.view', JSON.stringify('expert'))`)
+      const back = await rpc('settings_set', { key: 'default_autonomy', reset: true, confirmed: true })
+      if (!back?.ok) throw new Error(`reset: ${JSON.stringify(back).slice(0, 200)}`)
+    }
+    return 'value in the dropdown; pick -> window with both ends; Abbrechen: no call, still Manuell; Speichern: one confirmed write, shows Assistiert; switch: Abbrechen keeps it off'
+  })
+
   await attempt('Settings ▸ Erlaubte Agenten: one ticked bot is the only one a plan may name', async () => {
     const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
       body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
@@ -696,16 +779,14 @@ async function scenario(page, base, seeded) {
     await page.waitFor(hasText('Verifizierter Fortschritt'))
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
     await page.waitFor(hasText('Erlaubte Agenten'))
-    await page.click(`(() => { let n = [...document.querySelectorAll('strong')].find((e) => e.textContent === 'Erlaubte Agenten');
-      while (n && ![...n.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Ändern')) n = n.parentElement;
-      return [...n.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ändern') })()`)
+    await page.click(`[...document.querySelectorAll('[data-setting-row="allowed_agents"] button')].find((b) => b.textContent.trim() === 'Ändern')`)
     await page.waitFor(`document.querySelector('[role="group"][aria-label="Erlaubte Agenten"]')`)
     const offered = await page.js(`[...document.querySelectorAll('[role="group"][aria-label="Erlaubte Agenten"] [role="checkbox"]')].map((c) => c.getAttribute('aria-label'))`)
     if (offered.length < 2) throw new Error(`bots offered: ${JSON.stringify(offered)}`)
     await page.click(`document.querySelector('[role="group"][aria-label="Erlaubte Agenten"] [role="checkbox"][aria-label="runa erlauben"]')`)
     await page.shot('settings-allowed-agents-de.png')
-    await confirmVia('/^(Speichern|Zurücksetzen)$/')
-    await page.waitFor(hasText('jetzt: runa'), 10000)
+    await confirmVia('/^Speichern$/')
+    await page.waitFor(hasText('Aktuell: runa'), 10000)
     const graph = (who) => ({ nodes: [{ id: 'a', type: 'task', title: 'Write', assignee: who }, { id: 'end', type: 'terminal', title: 'Done' }],
       edges: [{ source: 'a', target: 'end' }] })
     const refused = await rpc('define_workflow', { key: 'allow-vela', graph: graph('vela'), confirmed: true })
@@ -722,15 +803,13 @@ async function scenario(page, base, seeded) {
     await page.waitFor(hasText('Verifizierter Fortschritt'))
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
     await page.waitFor(hasText('Wofür jeder Bot da ist'))
-    const openRoles = `(() => { let n = [...document.querySelectorAll('strong')].find((e) => e.textContent === 'Wofür jeder Bot da ist');
-      while (n && ![...n.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Ändern')) n = n.parentElement;
-      return [...n.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ändern') })()`
+    const openRoles = `[...document.querySelectorAll('[data-setting-row="agent_roles"] button')].find((b) => b.textContent.trim() === 'Ändern')`
     const typeRoles = (text) => page.js(`(() => { const el = [...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith('Wofür jeder Bot da ist'))?.querySelector('textarea');
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(text)});
       el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
     await page.click(openRoles)
     await typeRoles('Runa ist für Regeln da')
-    await confirmVia('/^(Speichern|Zurücksetzen)$/')
+    await confirmVia('/^Speichern$/')
     await page.waitFor(hasText("write 'bot: role'"), 10000)
     await page.shot('settings-roles-refused-de.png')
     await page.click(`[...document.querySelectorAll('button')].find((b) => /^(Schließen|Ausblenden|OK)$/.test(b.textContent.trim()))`).catch(() => undefined)
@@ -740,8 +819,8 @@ async function scenario(page, base, seeded) {
     await page.waitFor(hasText('Wofür jeder Bot da ist'))
     await page.click(openRoles)
     await typeRoles('runa: Regeln und Spielzustand\nvela: Review')
-    await confirmVia('/^(Speichern|Zurücksetzen)$/')
-    await page.waitFor(hasText('jetzt: runa: Regeln'), 10000)
+    await confirmVia('/^Speichern$/')
+    await page.waitFor(hasText('Aktuell: runa: Regeln'), 10000)
     // The brief the planner would get now names both roles and the review rule.
     const created = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
       method: 'plugin.hermes-orchestrator.project_create', params: { name: 'Rollenprobe', goal: 'Etwas bauen', confirmed: true } }) })).json()).result
@@ -843,7 +922,7 @@ async function scenario(page, base, seeded) {
     await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: card, status: 'running' }) })
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
+    await page.waitFor(hasOption(wid), 10000)
     await chooseWorkflow(wid)
     await page.waitFor(`!!document.querySelector('[data-plan-phases]')`, 10000)
     await page.click(`[...document.querySelectorAll('[data-plan-phases] button')].find((b) => b.textContent.includes('Draft the guide'))`)
@@ -888,7 +967,7 @@ async function scenario(page, base, seeded) {
     if (!limited?.ok) throw new Error(`policy: ${JSON.stringify(limited).slice(0, 200)}`)
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
+    await page.waitFor(hasOption(wid), 10000)
     await chooseWorkflow(wid)
     await page.click(byText('button', 'Probelauf'))
     await page.click(byText('button', 'Probelauf anzeigen'))
@@ -1042,13 +1121,11 @@ async function scenario(page, base, seeded) {
         edges: [{ source: 'solo', target: 'fin' }] } })
     if (!other?.ok) throw new Error(`define: ${JSON.stringify(other).slice(0, 200)}`)
     const otherId = other.workflow_id
-    const choose = (id) => page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify('__ID__')}.replace('__ID__', ${JSON.stringify(id)}));
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    const choose = (id) => pickOption('Workflow', id)
     const nodeTitles = `[...document.querySelectorAll('svg g[role="button"]')].map((g) => g.getAttribute('aria-label') || '').join(' | ')`
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(otherId)}]')`, 10000)
+    await page.waitFor(hasOption(otherId), 10000)
     await choose(otherId)
     await page.waitFor(`${nodeTitles}.includes('Only step of the other plan')`, 10000)
     // The seeded plan's detail now answers 2.5 s late: switch to it, then straight back before it answers.
@@ -1061,7 +1138,7 @@ async function scenario(page, base, seeded) {
       await new Promise((r) => setTimeout(r, 3500)) // the late answer has arrived by now
       const shown = await page.js(nodeTitles)
       if (!shown.includes('Only step of the other plan') || shown.includes('Plan the')) throw new Error(`after the late answer the canvas shows: ${shown}`)
-      const selected = await page.js(`document.querySelector('select[aria-label="Workflow"]').value`)
+      const selected = await page.js(`${combobox('Workflow')}.dataset.value`)
       if (selected !== otherId) throw new Error(`selection moved to ${selected}`)
       await page.shot('late-answer-dropped-de.png')
     } finally {
@@ -1112,7 +1189,7 @@ async function scenario(page, base, seeded) {
       params: { key: 'kartenplan', title: 'Kartenplan', graph: { nodes, edges }, confirmed: true } }) })).json()).result
     if (!stored?.ok) throw new Error(`not stored: ${JSON.stringify(stored).slice(0, 200)}`)
     await page.goto(studio)
-    await page.waitFor(`document.querySelector('select[aria-label="Workflow"] option[value="${stored.workflow_id}"]')`, 10000)
+    await page.waitFor(hasOption(stored.workflow_id), 10000)
     await chooseWorkflow(stored.workflow_id)
     await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 20`, 10000)
     await page.waitFor(`document.querySelector('[data-minimap]')`, 5000)
@@ -1219,10 +1296,7 @@ async function scenario(page, base, seeded) {
     const field = (label) => `[...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith(${JSON.stringify(label)}))?.querySelector('input, textarea')`
     const type = (label, text) => page.js(`(() => { const el = ${field(label)}; const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(text)}); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-    const pick = (value) => page.js(`(() => { const sel = document.querySelector('select[aria-label="Mit einer Vorlage beginnen"]');
-      const option = [...sel.options].find((o) => o.textContent === ${JSON.stringify(value)});
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, option.value);
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    const pick = (text) => pickText('Mit einer Vorlage beginnen', text)
     const templates = async () => (await (await fetch(`${base}/api/plugins/hermes-orchestrator/templates`)).json()).templates
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
@@ -1237,8 +1311,8 @@ async function scenario(page, base, seeded) {
     if (own.length !== 1 || own[0].name !== 'Notizen-Ablauf') throw new Error(`own templates: ${JSON.stringify(own.map((x) => x.name))}`)
     // A new workflow from it: the form is filled, nothing is stored until it is sent.
     await page.click(byText('button', 'Neuer Workflow'))
-    await page.waitFor(`!!document.querySelector('select[aria-label="Mit einer Vorlage beginnen"]')`)
-    await page.waitFor(`[...document.querySelector('select[aria-label="Mit einer Vorlage beginnen"]').options].some((o) => o.textContent === 'Bug fix (eingebaut)')`, 5000)
+    await page.waitFor(`!!${combobox('Mit einer Vorlage beginnen')}`)
+    await page.waitFor(`[...document.querySelectorAll('[role=option]')].some((o) => o.textContent.trim() === 'Bug fix (eingebaut)')`, 5000)
     await pick('Bug fix (eingebaut)')
     if (!(await page.js(`${field('Plan als JSON')}.value.includes('Reproduce the bug')`))) throw new Error('the built-in template did not fill the graph')
     await pick('Notizen-Ablauf')
@@ -1279,7 +1353,7 @@ async function scenario(page, base, seeded) {
     if (!stored.result?.ok) throw new Error(`not stored: ${JSON.stringify(stored.result).slice(0, 300)}`)
     const id = stored.result.workflow_id
     await page.goto(studio)
-    await page.waitFor(`document.querySelector('select[aria-label="Workflow"] option[value="${id}"]')`, 10000)
+    await page.waitFor(hasOption(id), 10000)
     const started = Date.now()
     await chooseWorkflow(id)
     await page.waitFor(`document.querySelectorAll('svg g[role="button"]').length >= 57`, 10000)
@@ -1312,10 +1386,7 @@ async function scenario(page, base, seeded) {
     if (!restarted.ok) throw new Error('the card could not be started again')
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim() === 'Workflow')`)
     // The seeded plan with its running card (the limit plan above is the newest, so it is the default now).
-    await page.js(`(() => { const sel = document.querySelector('select[aria-label="Workflow"]');
-      const option = [...sel.options].find((o) => o.value === ${JSON.stringify(seeded.workflow_id)});
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, option.value);
-      sel.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await chooseWorkflow(seeded.workflow_id)
     await page.waitFor(`[...document.querySelectorAll('svg g[role="button"]')].some((g) => (g.getAttribute('aria-label') || '').startsWith('Write the feature section'))`, 10000)
     await page.click(`[...document.querySelectorAll('svg g[role="button"]')].find((g) => (g.getAttribute('aria-label') || '').startsWith('Write the feature section'))`)
     await page.waitFor(`document.querySelector('[data-worker-trail]') !== null`, 15000)
@@ -1422,7 +1493,7 @@ async function scenario(page, base, seeded) {
       block_kind: 'needs_input', reason: 'Welche Farbe?' }) })
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
+    await page.waitFor(hasOption(wid), 10000)
     await chooseWorkflow(wid)
     await page.waitFor(`!!document.querySelector('[data-head-attention]')`, 10000)
     const pill = await page.js(`document.querySelector('[data-head-attention]').textContent`)
@@ -1495,7 +1566,7 @@ async function scenario(page, base, seeded) {
     await fetch(`${base}/__board`, { method: 'POST', body: JSON.stringify({ task_id: card, status: 'blocked' }) })
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.waitFor(`!!document.querySelector('select[aria-label="Workflow"] option[value=${JSON.stringify(wid)}]')`, 10000)
+    await page.waitFor(hasOption(wid), 10000)
     await chooseWorkflow(wid)
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Needs Attention'))`)
     await page.waitFor(`!!document.querySelector('[data-advisor]')`, 10000)

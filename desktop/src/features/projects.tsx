@@ -10,7 +10,7 @@ import { firstSteps, type FirstStep } from '../onboarding'
 import { C } from '../theme'
 import { fetchActiveSessions, sessionPulse } from '../host-sessions'
 import { acting, inScopedSequence, orchestratorChoice, scopedHost, type Api, type MutationResult, type ProjectRow, type StatusPayload, type WorkflowSummary } from '../api'
-import { Badge, Card, ConfirmControl, Field, LINE, MutationOutcomeView, S } from '../components/kit'
+import { Badge, Card, ConfirmControl, Field, LINE, MutationOutcomeView, Pick, S } from '../components/kit'
 import { VERB } from '../constants'
 import { type Load, useMutation, useResource, useT } from '../hooks/pane'
 
@@ -304,24 +304,12 @@ export function ProjectBar({ api, workflows, refreshKey, onOpenWorkflow, createA
                     workflows.length === 0 ? (
                       <div style={S.empty}>{t('project.noWorkflows')}</div>
                     ) : (
-                      <label style={{ ...S.version, display: 'block', marginBottom: '0.3rem' }}>
-                        {t('project.pickWorkflow')}{' '}
-                        <select className="desktop-input-chrome"
-                          aria-label={t('project.pickWorkflow')}
-                          style={S.select}
-                          value={linkWorkflow}
-                          disabled={busy}
-                          onChange={(e) => {
-                            setLinkWorkflow(e.target.value)
-                          }}
-                        >
-                          {workflows.map((w) => (
-                            <option key={w.workflow_id} value={w.workflow_id}>
-                              {w.title ?? w.key ?? w.workflow_id}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <div style={{ display: 'grid', gap: '0.25rem', marginBottom: '0.4rem' }}>
+                        <span style={S.label}>{t('project.pickWorkflow')}</span>
+                        <Pick label={t('project.pickWorkflow')} value={linkWorkflow} disabled={busy} width="min(100%, 24rem)"
+                          options={workflows.map((w) => ({ value: w.workflow_id, label: w.title ?? w.key ?? w.workflow_id }))}
+                          onChange={setLinkWorkflow} />
+                      </div>
                     )
                   )}
                   {(pending.kind === 'rename' || pending.kind === 'duplicate') && (

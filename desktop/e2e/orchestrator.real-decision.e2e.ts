@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, openOrchestrator, shot, test, workerWrites } from './rig.ts'
+import { confirmAndSend, createRig, expect, openOrchestrator, setChoice, shot, test, workerWrites } from './rig.ts'
 
 const URL = process.env.ORCH_E2E_REAL_MODEL_URL ?? ''
 const MODEL = process.env.ORCH_E2E_REAL_MODEL ?? ''
@@ -54,11 +54,7 @@ test('real-decision: a real worker stops to ask, the person answers in the pane,
     await r.launch()
     await openOrchestrator(page())
     await page().getByRole('tab', { name: 'Settings' }).click()
-    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Autonomy for new plans$/ }) }).last()
-    await row.getByRole('button', { name: 'Change' }).click()
-    await page().getByLabel('Autonomy for new plans', { exact: true }).selectOption('autonomous')
-    await confirmAndSend(page(), /^(Save|Reset)$/)
-    await expect(page().getByText(/now: Autonomous/).filter({ visible: true }).first()).toBeVisible()
+    await setChoice(page(), 'Autonomy for new plans', 'Autonomous')
   })
 
   await test.step('a project whose content only the person knows, then one "Plan & build" click', async () => {

@@ -5,7 +5,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { type JSX } from 'react/jsx-runtime'
 import { type Translate } from '../i18n'
 import { PLUGIN_ID, type AgentsPayload, type Api, type BindingRow, type DetailPayload, type EventRow, type GraphEdge, type GraphNode, type WorkflowSummary } from '../api'
-import { Badge, Card, ConfirmControl, Field, LINE, MutationOutcomeView, ReadState, Row, S, useExpert } from '../components/kit'
+import {
+  Badge, Card, ConfirmControl, Field, LINE, MutationOutcomeView, Pick, ReadState, Row, S, useExpert,
+} from '../components/kit'
 import { HANDOFF_KINDS, type HandoffKind, POLICY_MODES, TASK_NODE_TYPES, VERB } from '../constants'
 import { WorkerRunRow } from '../features/agents'
 import { StepSummary } from './step'
@@ -60,19 +62,12 @@ export function Inspector({ api, workflowId, nodeId, onSelectNode, reloadStatus,
       right={<Badge tone="plain">{t('inspector.nodes', { count: nodes.length })}</Badge>}
     >
       <div style={S.cardBody}>
-        <label>
-          node{' '}
-          <select className="desktop-input-chrome"
-            value={nodeId ?? ''}
-            onChange={(e) => select(e.target.value === '' ? null : e.target.value)}
-            style={S.select}
-          >
-            <option value="">{t('option.select')}</option>
-            {nodes.map((n) => (
-              <option key={n.id} value={n.id}>{n.title ?? n.id}</option>
-            ))}
-          </select>
-        </label>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+          {t('inspector.node')}
+          <Pick label={t('inspector.node')} value={nodeId ?? ''} width="16rem"
+            options={[{ value: '', label: t('option.select') }, ...nodes.map((n) => ({ value: n.id, label: n.title ?? n.id }))]}
+            onChange={(v) => select(v === '' ? null : v)} />
+        </span>
       </div>
       {node && workflowId !== null && TASK_NODE_TYPES.includes(node.type as never) && (
         <StepSummary api={api} workflowId={workflowId} node={node}
@@ -211,20 +206,12 @@ export function PolicyControl({ api, workflow, reloadStatus }: {
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
       <Badge tone="plain">{t('policy.current', { mode: current ?? 'unknown' })}</Badge>
       <span style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
-        <select className="desktop-input-chrome"
-          aria-label={t('policy.title')}
-          style={S.select}
-          value={mode}
-          disabled={busy}
-          onChange={(e) => {
-            setMode(e.target.value)
+        <Pick label={t('policy.title')} value={mode} disabled={busy} width="12rem"
+          options={POLICY_MODES.map((m) => ({ value: m, label: t(`policy.mode.${m}`) }))}
+          onChange={(v) => {
+            setMode(v)
             mutation.reset()
-          }}
-        >
-          {POLICY_MODES.map((m) => (
-            <option key={m} value={m}>{t(`policy.mode.${m}`)}</option>
-          ))}
-        </select>
+          }} />
       </span>
       {settable.length > 0 && (
         <div data-limits style={{ display: 'grid', gridTemplateColumns: 'minmax(12rem, auto) 6rem', gap: '0.3rem 0.6rem',
@@ -561,27 +548,13 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
         </div>
         <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
           <span style={S.label}>{agents ? t('task.assigneeFromList') : t('task.assigneeLoading')}</span>
-          <select className="desktop-input-chrome"
-            value={assignee}
+          <Pick label={agents ? t('task.assigneeFromList') : t('task.assigneeLoading')} value={assignee}
             disabled={options.length === 0}
-            onChange={(e) => {
-              setAssignee(e.target.value)
-            }}
-            style={S.select}
-          >
-            {options.length === 0 ? (
-              <option value="">{t('option.noAssignee')}</option>
-            ) : (
-              <>
-                {/* No "keep the definition's assignee" option: `user_choice` is satisfied by the pick itself
-                    (policy.py:351-353), so leaving it empty would send a create the Manual policy refuses. */}
-                <option value="">{t('option.selectAssignee')}</option>
-                {options.map((name) => (
-                  <option key={name} value={name}>{name}</option>
-                ))}
-              </>
-            )}
-          </select>
+            placeholder={options.length === 0 ? t('option.noAssignee') : t('option.selectAssignee')}
+            // No "keep the definition's assignee" option: `user_choice` is satisfied by the pick itself
+            // (policy.py:351-353), so leaving it empty would send a create the Manual policy refuses.
+            options={options.map((name) => ({ value: name, label: name }))}
+            onChange={setAssignee} />
         </label>
       </div>
       {create.outcome.phase === 'settled' && (
@@ -684,48 +657,21 @@ export function NodeControls({ api, workflowId, revision, node, binding, agents,
             <Field label={t('handoff.summaryLabel')} value={summary} onChange={setSummary} multiline />
             <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
               <span style={S.label}>{t('handoff.reviewerLabel')}</span>
-              <select className="desktop-input-chrome"
-                value={reviewer}
-                disabled={options.length === 0}
-                onChange={(e) => setReviewer(e.target.value)}
-                style={S.select}
-              >
-                {options.length === 0 ? (
-                  <option value="">{t('option.noReviewer')}</option>
-                ) : (
-                  <>
-                    <option value="">{t('option.leaveOwner')}</option>
-                    {options.map((name) => (
-                      <option key={name} value={name}>{name}</option>
-                    ))}
-                  </>
-                )}
-              </select>
+              <Pick label={t('handoff.reviewerLabel')} value={reviewer} disabled={options.length === 0}
+                placeholder={t('option.noReviewer')}
+                options={options.length === 0 ? [] : [{ value: '', label: t('option.leaveOwner') }, ...options.map((name) => ({ value: name, label: name }))]}
+                onChange={setReviewer} />
             </label>
           </>
         )}
         {kind === 'link' && (
           <label style={{ display: 'grid', gap: '0.15rem', marginTop: '0.4rem' }}>
             <span style={S.label}>{t('handoff.parentLabel', { revision })}</span>
-            <select className="desktop-input-chrome"
-              value={parentId}
-              disabled={linkableParents.length === 0}
-              onChange={(e) => setParentId(e.target.value)}
-              style={S.select}
-            >
-              {linkableParents.length === 0 ? (
-                <option value="">{t('option.noBoundParent')}</option>
-              ) : (
-                <>
-                <option value="">{t('option.selectParent')}</option>
-                  {linkableParents.map((o) => (
-                    <option key={o.nodeId} value={o.taskId ?? ''}>
-                      {`${o.taskId} ← ${o.nodeId}`}
-                    </option>
-                  ))}
-                </>
-              )}
-            </select>
+            <Pick label={t('handoff.parentLabel', { revision })} value={parentId} disabled={linkableParents.length === 0}
+              placeholder={t('option.noBoundParent')}
+              options={linkableParents.length === 0 ? [] : [{ value: '', label: t('option.selectParent') },
+                ...linkableParents.map((o) => ({ value: o.taskId ?? '', label: `${o.taskId} ← ${o.nodeId}` }))]}
+              onChange={setParentId} />
             {parentOptions.length > 0 && linkableParents.length === 0 && (
               <span style={{ ...S.empty, padding: 0 }}>
                 {t('handoff.unboundParents', { nodes: parentOptions.map((o) => o.nodeId).join(', ') })}

@@ -448,4 +448,51 @@ declare module '@hermes/plugin-sdk' {
   }): JSX.Element
   export function TabsList(props: { children: ReactNode; style?: CSSProperties; 'aria-label'?: string }): JSX.Element
   export function TabsTrigger(props: { value: string; children: ReactNode; style?: CSSProperties; disabled?: boolean }): JSX.Element
+
+  /** The host's dropdown (Radix Select): the trigger is a `combobox` in the app's input chrome, the list opens in
+   *  the app's menu surface with a check on the chosen item. An item's `value` must not be the empty string.
+   *  verified: sdk/index.ts:1676-1684; components/ui/select.tsx:17 (Root), :21-44 (Trigger, `size` from
+   *  control.ts:14-19), :46 (Value), :50-95 (Content, portalled), :105-137 (Item, `hint`) */
+  export function Select(props: {
+    value?: string
+    onValueChange?: (value: string) => void
+    disabled?: boolean
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
+    children?: ReactNode
+  }): JSX.Element
+  export function SelectTrigger(props: {
+    children?: ReactNode
+    size?: HostControlSize
+    style?: CSSProperties
+    id?: string
+    title?: string
+    'aria-label'?: string
+  }): JSX.Element
+  export function SelectValue(props: { children?: ReactNode; placeholder?: ReactNode }): JSX.Element
+  export function SelectContent(props: { children?: ReactNode; align?: 'start' | 'center' | 'end' }): JSX.Element
+  export function SelectItem(props: { value: string; children?: ReactNode; disabled?: boolean; hint?: ReactNode }): JSX.Element
+
+  /** Radix switch, the app's one on/off control. verified: sdk/index.ts:1687; components/ui/switch.tsx:37-49 */
+  export function Switch(props: {
+    checked?: boolean
+    onCheckedChange?: (checked: boolean) => void
+    disabled?: boolean
+    size?: 'default' | 'xs'
+    id?: string
+    'aria-label'?: string
+  }): JSX.Element
+
+  /** THE settings row of core Settings: title and description, the control beside them on a wide pane and under
+   *  them on a narrow one (a container query on the row itself), `below` under the description.
+   *  verified: sdk/index.ts:1554-1558 ("Use them for preference rows in plugin panes"); app/settings/primitives.tsx:153-212 */
+  export function ListRow(props: {
+    title: ReactNode
+    description?: ReactNode
+    hint?: ReactNode
+    action?: ReactNode
+    below?: ReactNode
+    id?: string
+    wide?: boolean
+  }): JSX.Element
 }

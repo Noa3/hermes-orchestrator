@@ -9,7 +9,7 @@ import { takeStartFlow } from '../orchestrator'
 import { SIDE_BOUNDS, clampSides, readSides, type StudioSides, studioColumns, type StudioColumns, type StudioGraph, type StudioProjection } from '../studio'
 import { C } from '../theme'
 import { makeApi, PLUGIN_ID, acting, isNotInstalledHere, orchestratorChoice, type Api, type ValidateReport } from '../api'
-import { Badge, Card, ConfirmControl, ExpertView, MutationOutcomeView, S, Slot } from '../components/kit'
+import { Badge, Card, ConfirmControl, ExpertView, MutationOutcomeView, Pick, S, Slot } from '../components/kit'
 import { BOARD_POLL_MS, DIRECTION_KEY, LOCAL_PLUGIN_ID, LOCAL_PLUGIN_VERSION, PAUSE_SCOPE_FALLBACK, SIDES_KEY, VERB, VIEW_KEY } from '../constants'
 import { AgentsPane, BoardPane, HostSessionsCards, HostStateCard, SessionPane } from '../features/agents'
 import { AttentionView } from '../features/attention'
@@ -381,23 +381,18 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
           {workflows.length === 0 ? (
             <span>{t('studio.noWorkflows')}</span>
           ) : (
-            <select
-              className="desktop-input-chrome"
-              aria-label={t('studio.pickWorkflow')}
+            <Pick
+              label={t('studio.pickWorkflow')}
               value={effectiveId ?? ''}
-              onChange={(e) => {
-                setWorkflowId(e.target.value)
+              placeholder={t('option.select')}
+              width="clamp(12rem, 30vw, 22rem)"
+              options={workflows.map((w) => ({ value: w.workflow_id, label: `${w.title ?? w.key ?? w.workflow_id} · ${w.status ?? '—'}` }))}
+              onChange={(v) => {
+                setWorkflowId(v)
                 setNode(null)
                 setOpenAction(null)
               }}
-              style={{ ...S.select, maxWidth: 360 }}
-            >
-              {workflows.map((w) => (
-                <option key={w.workflow_id} value={w.workflow_id}>
-                  {w.title ?? w.key ?? w.workflow_id} · {w.status ?? '—'}
-                </option>
-              ))}
-            </select>
+            />
           )}
         </span>
         <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>

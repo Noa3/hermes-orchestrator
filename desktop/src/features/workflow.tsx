@@ -11,7 +11,9 @@ import { boardTimes, formatDuration, planRows as listRows, stateCounts, type Ste
 import { boardCounts } from '../studio'
 import { C } from '../theme'
 import { acting, type Api, type DetailPayload, type DryRunPayload, type StatusPayload, type ValidateReport } from '../api'
-import { Badge, Card, ConfirmControl, Field, FillSlot, Findings, Gaps, LINE, MutationOutcomeView, ReadState, S, boardBadge, localTime, useExpert } from '../components/kit'
+import {
+  Badge, boardBadge, Card, ConfirmControl, Field, FillSlot, Findings, Gaps, LINE, localTime, MutationOutcomeView, Pick, ReadState, S, useExpert,
+} from '../components/kit'
 import { LOG_WINDOW, REPLAY_MAX, VERB } from '../constants'
 import { type Load, nodeActivity, toCanvasGraph, toCanvasProjection, useEventLog, useMutation, useResource, useRunningSteps, useT } from '../hooks/pane'
 
@@ -108,10 +110,12 @@ export function CreateWorkflowForm({ api, onReload, onClose }: {
     <div style={S.cardBody}>
       <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
         <span>{t('template.pick')}</span>
-        <select className="desktop-input-chrome" aria-label={t('template.pick')} style={S.select} value={picked}
-          onChange={(e) => {
-            const tpl = (templates.data?.templates ?? []).find((x) => x.id === e.target.value) ?? null
-            setPicked(e.target.value)
+        <Pick label={t('template.pick')} value={picked} width="min(100%, 22rem)"
+          options={[{ value: '', label: t('template.none') },
+            ...(templates.data?.templates ?? []).map((tpl) => ({ value: tpl.id, label: tpl.builtin ? t('template.builtin', { name: tpl.name }) : tpl.name }))]}
+          onChange={(v) => {
+            const tpl = (templates.data?.templates ?? []).find((x) => x.id === v) ?? null
+            setPicked(v)
             setDeleting(false)
             removal.reset()
             if (tpl) {
@@ -119,12 +123,7 @@ export function CreateWorkflowForm({ api, onReload, onClose }: {
               if (!ownTitle) setTitle(tpl.name)
               if (!ownKey) setKey(tpl.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''))
             }
-          }}>
-          <option value="">{t('template.none')}</option>
-          {(templates.data?.templates ?? []).map((tpl) => (
-            <option key={tpl.id} value={tpl.id}>{tpl.builtin ? t('template.builtin', { name: tpl.name }) : tpl.name}</option>
-          ))}
-        </select>
+          }} />
         {chosen && !chosen.builtin && (
           <Button variant="ghost" size="xs" type="button" onClick={() => { setDeleting(!deleting); removal.reset() }}>
             {t('template.delete')}

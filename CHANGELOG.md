@@ -5,6 +5,34 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 1.0.4 — Settings in Hermes' own rows: pick a value, the window asks
+
+Asked for after 1.0.3: changing a setting took a *Change* button, a browser dropdown in a monospace font and a
+*Save* before the window. Now a setting looks and works like Hermes' own Settings. Pane only — no backend or
+schema change; the version moves so the pane and backend report the same release.
+
+### Changed
+
+- **Pick the value where it is shown.** Each setting is one row of Hermes' own settings layout (`ListRow` from
+  `@hermes/plugin-sdk`): its name and what it does on the left, the control on the right — the host's dropdown for
+  a choice (*Autonomy for new plans*), the host's switch for on/off (*Plan automatically …*). Picking a value opens
+  the confirmation window at once ("Change “Autonomy for new plans”?", both ends of the change, *Cancel* /
+  *Save*); *Cancel* leaves the control on the value in force. Settings that are typed (allowed bots, roles, quiet
+  hours, planner instructions) keep *Change*, show their value as "Now: …", and get a *Cancel* beside *Save*.
+  Where a value comes from shows beside its name only when it is not the built-in default; *Reset to …* is a quiet
+  link under the row. After a write the row says *Saved.* (the full report stays in the expert view).
+- **Every dropdown is Hermes' own.** All twelve browser `<select>`s — the scope and the two choices in Settings,
+  the plan chooser in the header, the inspector's step, assignee, reviewer and parent, the policy mode, the board,
+  the template and the plan a project links — are the host's `Select` now: the app's font and input frame, the list in the app's menu surface with a
+  check on the chosen entry. The old ones inherited a monospace font in places and drew the system's list.
+
+### Fixed
+
+- German showed the autonomy modes in English ("Manual", "Assisted", "Autonomous", "Unattended"); they read
+  *Manuell*, *Assistiert*, *Autonom*, *Unbeaufsichtigt* now. 22 German strings closed „…" with a straight quote;
+  they close with “ now.
+- The inspector's step chooser was labelled with the untranslated word "node"; it says *Step* in every language.
+
 ## 1.0.3 — Delete asks in a small window, and the page opens simple
 
 Two things a person notices at once, asked for after 1.0.2: every write now asks in Hermes' own confirmation window,

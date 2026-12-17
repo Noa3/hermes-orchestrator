@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
-import { allowErrorBanners, confirmAndSend, createRig, expect, expertView, openOrchestrator, sendButton, shot, test } from './rig.ts'
+import { allowErrorBanners, confirmAndSend, createRig, expect, expertView, openOrchestrator, pick, sendButton, shot, test } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 const FAULT = 'HERMES_ORCHESTRATOR_FAULT'
@@ -55,10 +55,9 @@ test('a real crash after Hermes made the card and before we bound it: after the 
   })
 
   const startTask = async (): Promise<void> => {
-    await page().locator('select', { has: page().locator('option', { hasText: 'Crash flow' }) }).first()
-      .selectOption({ label: (await page().locator('select option', { hasText: 'Crash flow' }).first().textContent())!.trim() })
+    await pick(page(), 'Workflow', /^Crash flow/)
     await page().getByRole('button', { name: /Do the thing/ }).first().click()
-    await page().getByLabel('Assignee (from the agent list)').selectOption('default')
+    await pick(page(), 'Assignee (from the agent list)', 'default')
     await confirmAndSend(page(), /^Create card$/)
   }
 

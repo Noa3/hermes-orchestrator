@@ -1,24 +1,18 @@
 /** Settings: the settings pane, diagnostics, and the orchestrator choice.
  *  Split out of index.tsx unchanged (see the module map in index.tsx). */
-import { Button, Checkbox, host } from '@hermes/plugin-sdk'
+import { Button, Checkbox, host, ListRow, Switch } from '@hermes/plugin-sdk'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { type JSX } from 'react/jsx-runtime'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe, requestStartFlow } from '../orchestrator'
 import { sameSetting, toggleAgent, type SettingValue } from '../studio'
 import { C } from '../theme'
 import { RPC, orchestratorChoice, type Api, type SettingRow, pluginStorage } from '../api'
-import { Badge, Card, ConfirmControl, Field, Gaps, LINE, MutationOutcomeView, ReadState, S } from '../components/kit'
+import {
+  Badge, Card, ConfirmControl, ConfirmWindow, Field, Gaps, LINE, MutationOutcomeView, Pick, ReadState, S, useExpert,
+} from '../components/kit'
 import { LOCAL_PLUGIN_ID, PAGE_PATH, VERB } from '../constants'
 import { useMutation, useResource, useT } from '../hooks/pane'
 
-/** The orchestrator's settings, scoped globally or to one project.
- *
- *  Every row shows the value in force *and where it came from* (built-in default, global value, or this
- *  project only), because "why does this project start tasks on its own?" must be answerable from the
- *  screen. Editing is the same discipline as every other write: one armed row at a time, a sentence that
- *  names both ends of the change, a literal `true`, and the stored value re-read afterwards rather than
- *  painted from the selection — the server validates against its declared spec and may refuse.
- */
 /** Settings ▸ Diagnostics: a redacted support bundle as a file, and the last problems in plain sight. A read. */
 export function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
   const t = useT()
@@ -97,13 +91,28 @@ export function DiagnosticsCard({ api }: { api: Api }): JSX.Element {
   )
 }
 
+/** The orchestrator's settings, scoped globally or to one project, in the rows of Hermes' own Settings.
+ *
+ *  Each setting is one host `ListRow`: its name and what it does, and the control beside them — the host's
+ *  dropdown for a choice, its switch for on/off, *Change* for a value that is typed. Picking a value IS the
+ *  request: the confirmation window opens at once ("Change “Autonomy for new plans”?", both ends of the change),
+ *  and only its confirm sends the literal `true`; Cancel leaves the control on the value in force, because the
+ *  control always shows the stored value and is re-read after a write rather than painted from the pick — the
+ *  server validates against its declared spec and may refuse. Where a value comes from (built-in default, all
+ *  projects, this project) is said beside the name whenever it is not the default. */
 export function SettingsPane({ api }: { api: Api }): JSX.Element {
   const t = useT()
+  const expert = useExpert()
   const [scope, setScope] = useState<string | null>(null)
   const [projects] = useResource(() => api.projects(), [])
   const [read, reload] = useResource(() => api.settings({ projectId: scope }), [scope], [scope])
   const mutation = useMutation()
-  const [editing, setEditing] = useState<{ key: string; reset: boolean } | null>(null)
+  // The row the last write was for: its outcome shows under that row.
+  const [target, setTarget] = useState<string | null>(null)
+  // A change waiting in the confirmation window: a picked or typed value, or a reset.
+  const [asking, setAsking] = useState<{ key: string; value: SettingValue } | { key: string; reset: true } | null>(null)
+  // The one typed row open for editing, and what is typed into it.
+  const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState<SettingValue>('')
   // The bots Hermes has, for the allowed-agents choice (the same read as the Agents tab).
   const [agentsRead] = useResource(() => api.agents(), [])
@@ -111,8 +120,17 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
 
   useEffect(() => {
     setEditing(null)
+    setAsking(null)
+    setTarget(null)
     mutation.reset()
   }, [scope])
+
+  const outcome = mutation.outcome
+  const stored = outcome.phase === 'settled' && outcome.transportError === null && outcome.result?.ok === true
+  // A stored value closes its editor; a refusal keeps what was typed where it was typed.
+  useEffect(() => {
+    if (stored && target !== null && editing === target) setEditing(null)
+  }, [stored, target])
 
   const projectRows = projects.data?.projects ?? []
   const scopeName = scope === null
@@ -128,154 +146,171 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
         : String(v) === '' ? t('settings.empty') : String(v)
   const sourceLabel = (s: SettingRow['source']): string => t(`settings.source.${s}`)
   const ownSource: SettingRow['source'] = scope === null ? 'global' : 'project'
-  const busy = mutation.outcome.phase === 'running'
+  const busy = outcome.phase === 'running'
+  const rows = read.data?.settings ?? []
+  const fallbackOf = (row: SettingRow): string => (scope === null ? show(row, row.default) : t('settings.source.global'))
+
+  const save = (row: SettingRow, change: { value: SettingValue } | { reset: true }): void => {
+    setTarget(row.key)
+    void mutation
+      .run(
+        () => api.mutate.setSetting('reset' in change
+          ? { key: row.key, projectId: scope, reset: true }
+          : { key: row.key, projectId: scope, value: change.value }),
+        `${VERB.settingsSet} ${row.key}`,
+      )
+      .then(() => { reload() })
+  }
+  const ask = (next: typeof asking): void => {
+    mutation.reset()
+    setTarget(null)
+    setAsking(next)
+  }
+
+  const askedRow = asking === null ? undefined : rows.find((r) => r.key === asking.key)
+  const askedLabel = askedRow ? t(`settings.key.${askedRow.key}.label`) : ''
 
   return (
-    <Card title={t('settings.title')} right={<Badge tone="plain">{scopeName}</Badge>}>
-      <div style={S.cardBody}>{t('settings.intro')}</div>
-      <div style={S.cardBody}>
-        <label style={S.version}>
-          {t('settings.scope.label')}{' '}
-          <select className="desktop-input-chrome"
-            aria-label={t('settings.scope.label')}
-            style={S.select}
-            value={scope ?? ''}
-            disabled={busy}
-            onChange={(e) => setScope(e.target.value === '' ? null : e.target.value)}
-          >
-            <option value="">{t('settings.scope.global')}</option>
-            {projectRows.map((p) => (
-              <option key={p.project_id} value={p.project_id}>{t('settings.scope.project', { name: p.name })}</option>
-            ))}
-          </select>
-        </label>
+    <Card title={t('settings.title')} right={expert ? <Badge tone="plain">{scopeName}</Badge> : undefined}>
+      <div data-settings style={S.cardBody}>{t('settings.intro')}</div>
+      <div style={{ padding: '0 0.65rem', borderTop: LINE }}>
+        <ListRow
+          title={t('settings.scope.label')}
+          action={
+            <Pick label={t('settings.scope.label')} value={scope ?? ''} disabled={busy}
+              options={[{ value: '', label: t('settings.scope.global') },
+                ...projectRows.map((p) => ({ value: p.project_id, label: t('settings.scope.project', { name: p.name }) }))]}
+              onChange={(v) => setScope(v === '' ? null : v)} />
+          }
+        />
       </div>
       {read.data === null && <ReadState read={read} label={t('settings.title')} />}
-      {read.data?.settings.map((row) => {
+      {rows.map((row) => {
         const label = t(`settings.key.${row.key}.label`)
-        const armed = editing?.key === row.key
-        const fallback = scope === null ? row.default : undefined
+        const typed = row.kind !== 'choice' && row.kind !== 'bool'
+        const open = editing === row.key
         const tooLong = (row.kind === 'text' || row.kind === 'roles') && typeof draft === 'string' && draft.length > row.max_len
-        return (
-          <div key={row.key} style={{ ...S.cardBody, borderTop: LINE }}>
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
-              <strong>{label}</strong>
-              <Badge tone={row.source === 'default' ? 'plain' : 'accent'}>
-                {t('settings.current', { value: show(row, row.value), source: sourceLabel(row.source) })}
-              </Badge>
-              <Button variant="outline" size="sm"
-                type="button"
-                disabled={busy}
+        const blocked = !open ? null : tooLong ? t('settings.tooLong', { max: row.max_len })
+          : sameSetting(draft, row.value) ? t('settings.unchanged') : null
+        const mine = target === row.key && outcome.phase !== 'idle'
+        const control = row.kind === 'choice'
+          ? (
+            <Pick label={label} value={String(row.value)} disabled={busy}
+              options={row.choices.map((c) => ({ value: c, label: t(`settings.choice.${c}`) }))}
+              onChange={(v) => ask({ key: row.key, value: v })} />
+          )
+          : row.kind === 'bool'
+            ? (
+              <Switch aria-label={label} checked={row.value === true} disabled={busy}
+                onCheckedChange={(on) => ask({ key: row.key, value: on })} />
+            )
+            : open ? undefined : (
+              <Button variant="outline" size="sm" type="button" disabled={busy}
                 onClick={() => {
                   mutation.reset()
+                  setTarget(null)
                   setDraft(Array.isArray(row.value) ? [...row.value] : row.value)
-                  setEditing({ key: row.key, reset: false })
-                }}
-              >
+                  setEditing(row.key)
+                }}>
                 {t('settings.change')}
               </Button>
-              {row.source === ownSource && (
-                <Button variant="outline" size="sm"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    mutation.reset()
-                    setEditing({ key: row.key, reset: true })
-                  }}
-                >
-                  {t('settings.reset', { fallback: fallback === undefined ? t('settings.source.global') : show(row, fallback) })}
-                </Button>
-              )}
-            </div>
-            <div style={{ opacity: 0.8, marginTop: '0.25rem' }}>{t(`settings.key.${row.key}.summary`)}</div>
-
-            {armed && (
-              <div style={{ marginTop: '0.4rem' }}>
-                {mutation.outcome.phase === 'settled' ? (
-                  <MutationOutcomeView outcome={mutation.outcome} onDismiss={() => { mutation.reset(); setEditing(null) }} />
-                ) : (
-                  <>
-                    {!editing.reset && row.kind === 'choice' && (
-                      <select className="desktop-input-chrome" aria-label={label} style={S.select} value={String(draft)} disabled={busy}
-                        onChange={(e) => { setDraft(e.target.value) }}>
-                        {row.choices.map((c) => <option key={c} value={c}>{t(`settings.choice.${c}`)}</option>)}
-                      </select>
-                    )}
-                    {!editing.reset && row.kind === 'bool' && (
-                      <select className="desktop-input-chrome" aria-label={label} style={S.select} value={draft ? 'on' : 'off'} disabled={busy}
-                        onChange={(e) => { setDraft(e.target.value === 'on') }}>
-                        <option value="on">{t('settings.on')}</option>
-                        <option value="off">{t('settings.off')}</option>
-                      </select>
-                    )}
-                    {!editing.reset && row.kind === 'agents' && Array.isArray(draft) && (
-                      <div role="group" aria-label={label} style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', margin: '0.3rem 0' }}>
-                        <div style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.hint')}</div>
-                        {[...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => (
-                          <label key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <Checkbox checked={draft.includes(name)} disabled={busy} aria-label={t('settings.agents.one', { name })}
-                              onCheckedChange={(next) => { setDraft(toggleAgent(draft, name, next === true, agentNames)) }} />
-                            <span style={S.mono}>{name}</span>
-                            {!agentNames.includes(name) && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.unknown')}</span>}
-                          </label>
-                        ))}
-                        {agentNames.length === 0 && draft.length === 0 && (
-                          <div style={{ color: C.textMuted }}>{t('settings.agents.noneRead')}</div>
-                        )}
+            )
+        return (
+          <div key={row.key} data-setting-row={row.key} style={{ padding: '0 0.65rem', borderTop: LINE }}>
+            <ListRow
+              title={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  {label}
+                  {(expert || row.source !== 'default') && (
+                    <Badge tone={row.source === 'default' ? 'plain' : 'accent'}>{sourceLabel(row.source)}</Badge>
+                  )}
+                </span>
+              }
+              description={t(`settings.key.${row.key}.summary`)}
+              action={control}
+              below={
+                <>
+                  {typed && !open && (
+                    <div style={{ marginTop: '0.35rem', fontSize: 12, color: C.textSecondary, whiteSpace: 'pre-wrap',
+                      overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden' }}>
+                      {t('settings.now', { value: show(row, row.value) })}
+                    </div>
+                  )}
+                  {open && (
+                    <div style={{ marginTop: '0.45rem', display: 'grid', gap: '0.35rem' }}>
+                      {row.kind === 'agents' && Array.isArray(draft) && (
+                        <div role="group" aria-label={label} style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                          <div style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.hint')}</div>
+                          {[...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => (
+                            <label key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                              <Checkbox checked={draft.includes(name)} disabled={busy} aria-label={t('settings.agents.one', { name })}
+                                onCheckedChange={(next) => { setDraft(toggleAgent(draft, name, next === true, agentNames)) }} />
+                              <span>{name}</span>
+                              {!agentNames.includes(name) && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.unknown')}</span>}
+                            </label>
+                          ))}
+                          {agentNames.length === 0 && draft.length === 0 && (
+                            <div style={{ color: C.textMuted }}>{t('settings.agents.noneRead')}</div>
+                          )}
+                        </div>
+                      )}
+                      {row.kind === 'hours' && (
+                        <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v.trim()) }} placeholder="22:00-07:00" />
+                      )}
+                      {(row.kind === 'text' || row.kind === 'roles') && (
+                        <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v) }} multiline
+                          placeholder={row.kind === 'roles' ? t('settings.rolesPlaceholder') : undefined} />
+                      )}
+                      <div data-confirm-control style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <Button variant="default" size="sm" type="button" aria-haspopup="dialog" disabled={busy || blocked !== null}
+                          onClick={() => ask({ key: row.key, value: draft })}>
+                          {busy && mine ? t('confirm.sending') : t('settings.send')}
+                        </Button>
+                        <Button variant="ghost" size="sm" type="button" disabled={busy}
+                          onClick={() => { setEditing(null); if (mine) mutation.reset() }}>
+                          {t('confirm.cancel')}
+                        </Button>
+                        {blocked !== null && <span style={{ color: C.textMuted, fontSize: 12 }}>{blocked}</span>}
                       </div>
-                    )}
-                    {!editing.reset && row.kind === 'hours' && (
-                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v.trim()) }}
-                        placeholder="22:00-07:00" />
-                    )}
-                    {!editing.reset && (row.kind === 'text' || row.kind === 'roles') && (
-                      <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v) }} multiline
-                        placeholder={row.kind === 'roles' ? t('settings.rolesPlaceholder') : undefined} />
-                    )}
-                    <ConfirmControl
-                      busy={busy}
-                      disabled={
-                        editing.reset
-                          ? null
-                          : tooLong
-                            ? t('settings.tooLong', { max: row.max_len })
-                            : sameSetting(draft, row.value)
-                              ? t('settings.unchanged')
-                              : null
-                      }
-                      // A reset needs nothing typed: the window asks at once. A new value is typed first, then saved.
-                      openNow={editing.reset}
-                      onCancel={editing.reset ? () => setEditing(null) : undefined}
-                      buttonLabel={editing.reset ? t('settings.resetDo') : t('settings.send')}
-                      onClick={() => {
-                        const target = editing
-                        void mutation
-                          .run(
-                            () => api.mutate.setSetting(target.reset
-                              ? { key: row.key, projectId: scope, reset: true }
-                              : { key: row.key, projectId: scope, value: draft }),
-                            `${VERB.settingsSet} ${row.key}`,
-                          )
-                          .then(() => {
-                            reload()
-                          })
-                      }}
-                    >
-                      {editing.reset
-                        ? t('settings.ack.reset', {
-                          label,
-                          scope: scopeName,
-                          fallback: fallback === undefined ? t('settings.source.global') : show(row, fallback),
-                        })
-                        : t('settings.ack.set', { label, scope: scopeName, from: show(row, row.value), to: show(row, draft) })}
-                    </ConfirmControl>
-                  </>
-                )}
-              </div>
-            )}
+                    </div>
+                  )}
+                  {row.source === ownSource && !open && (
+                    <div style={{ marginTop: '0.35rem' }}>
+                      <Button variant="text" size="inline" type="button" disabled={busy}
+                        onClick={() => ask({ key: row.key, reset: true })}>
+                        {t('settings.reset', { fallback: fallbackOf(row) })}
+                      </Button>
+                    </div>
+                  )}
+                  {mine && (stored && !expert
+                    ? <div role="status" style={{ marginTop: '0.35rem', fontSize: 12, color: C.textMuted }}>{t('settings.saved')}</div>
+                    : outcome.phase === 'settled' && (
+                      <div style={{ marginTop: '0.4rem' }}>
+                        <MutationOutcomeView outcome={outcome} onDismiss={() => { mutation.reset(); setTarget(null) }} />
+                      </div>
+                    ))}
+                </>
+              }
+            />
           </div>
         )
       })}
+      <ConfirmWindow
+        open={asking !== null && askedRow !== undefined}
+        onClose={() => setAsking(null)}
+        onConfirm={() => { if (asking !== null && askedRow !== undefined) save(askedRow, asking) }}
+        confirmLabel={asking !== null && 'reset' in asking ? t('settings.resetDo') : t('settings.send')}
+        title={asking !== null && 'reset' in asking
+          ? t('settings.ask.resetTitle', { label: askedLabel })
+          : t('settings.ask.title', { label: askedLabel })}
+      >
+        {asking === null || askedRow === undefined
+          ? ''
+          : 'reset' in asking
+            ? t('settings.ack.reset', { label: askedLabel, scope: scopeName, fallback: fallbackOf(askedRow) })
+            : t('settings.ack.set', { label: askedLabel, scope: scopeName, from: show(askedRow, askedRow.value), to: show(askedRow, asking.value) })}
+      </ConfirmWindow>
       {read.data && <Gaps gaps={read.data.honesty.gaps} />}
     </Card>
   )

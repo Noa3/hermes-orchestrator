@@ -11,7 +11,7 @@
  * enough for a real model to store a VALID plan through this plugin, and that a real worker closes the card the
  * plan produced. What it does not prove: that the plan is a good plan.
  */
-import { createRig, confirmAndSend, expect, openOrchestrator, shot, test, workerWrites } from './rig.ts'
+import { confirmAndSend, createRig, expect, openOrchestrator, pick, pickOptions, shot, test, workerWrites } from './rig.ts'
 
 const URL = process.env.ORCH_E2E_REAL_MODEL_URL ?? ''
 const MODEL = process.env.ORCH_E2E_REAL_MODEL ?? ''
@@ -69,9 +69,10 @@ test('real-model: a real agent plans the project and a real worker closes its ta
       .toBeVisible({ timeout: 180_000 })
     await expect.poll(async () => {
       await page().locator('[data-head-reload]').click()
-      return page().locator('select option').count()
+      // The header's plan dropdown appears with the first stored plan (before that it says there is none).
+      return page().getByRole('combobox', { name: 'Workflow', exact: true }).count()
     }, { timeout: 15 * 60_000, intervals: [5_000], message: 'the real planner never stored a plan' }).toBeGreaterThan(0)
-    planTitle = (await page().locator('select option').first().textContent())?.trim() ?? ''
+    planTitle = (await pickOptions(page(), 'Workflow'))[0] ?? ''
     console.log(`real planner stored: ${planTitle}`)
     await page().getByRole('tab', { name: 'Workflow' }).click()
     await shot(page(), 'real-01-planned')
@@ -80,8 +81,7 @@ test('real-model: a real agent plans the project and a real worker closes its ta
   await test.step('start the first task of the plan with one confirmed click', async () => {
     // The first task node the real planner drew, whatever it called it (the graph labels nodes "<title>, type task").
     await page().getByRole('button', { name: /, type task$/ }).first().click()
-    const assignee = page().getByLabel('Assignee (from the agent list)')
-    await assignee.selectOption('default')
+    await pick(page(), 'Assignee (from the agent list)', 'default')
     await confirmAndSend(page(), /^Create card$/)
     await expect(page().getByText(/created 1 Kanban task/).filter({ visible: true }).first()).toBeVisible()
     expect(r.boardCards().length).toBeGreaterThanOrEqual(1)

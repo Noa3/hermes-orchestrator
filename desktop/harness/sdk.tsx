@@ -15,6 +15,7 @@ import {
   cloneElement,
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -176,11 +177,14 @@ const BUTTON: Record<string, CSSProperties> = {
   secondary: { background: v('--ui-bg-tertiary', '#2a2b30'), color: v('--ui-text-primary', '#ddd'), border: '1px solid transparent' },
   ghost: { background: 'transparent', color: v('--ui-text-secondary', '#bbb'), border: '1px solid transparent' },
   destructive: { background: v('--dt-destructive', '#cf2d56'), color: '#fff', border: '1px solid transparent' },
+  // The quiet follow-up under a settings row's description (app/settings/primitives.tsx RowFootnoteAction).
+  text: { background: 'transparent', color: v('--ui-text-secondary', '#bbb'), border: '1px solid transparent', textDecoration: 'underline' },
 }
 const SIZE: Record<string, CSSProperties> = {
   default: { padding: '5px 12px', fontSize: 13 },
   sm: { padding: '3px 10px', fontSize: 12 },
   xs: { padding: '1px 7px', fontSize: 11 },
+  inline: { padding: 0, fontSize: 12 },
 }
 
 /** Stand-ins for the host's dropdown menu: the trigger toggles, the content renders in place while open
@@ -393,5 +397,153 @@ export function TabsTrigger({ value, children, style, disabled }: {
         color: on ? v('--ui-text-primary', '#eee') : v('--ui-text-secondary', '#aaa'), ...style }}>
       {children}
     </button>
+  )
+}
+
+// --- the host's dropdown (Radix Select), its switch and the settings row --------------------------------------
+type SelectState = {
+  value: string | undefined
+  pick: (value: string) => void
+  disabled: boolean
+  open: boolean
+  setOpen: (open: boolean) => void
+  trigger: { current: HTMLButtonElement | null }
+}
+const SelectContext = createContext<SelectState | null>(null)
+
+/** Stand-in for the host's Select (components/ui/select.tsx, Radix underneath): the trigger is a `combobox`, the
+ *  list a `listbox` of `option`s portalled to the body, a click on an option picks it and closes the list, Esc and
+ *  a click elsewhere close it, and `onValueChange` fires only for a different value. Unlike Radix the closed list
+ *  stays in the DOM, `hidden`, so a check can wait for an option to exist before it opens the list. */
+export function Select({ value, onValueChange, disabled = false, children }: {
+  value?: string; onValueChange?: (value: string) => void; disabled?: boolean; open?: boolean
+  onOpenChange?: (open: boolean) => void; children?: ReactNode
+}): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const away = (e: MouseEvent): void => {
+      const el = e.target as Element | null
+      if (trigger.current?.contains(el) || el?.closest?.('[role=listbox]')) return
+      setOpen(false)
+    }
+    const esc = (e: KeyboardEvent): void => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
+  }, [open])
+  const pick = (next: string): void => {
+    setOpen(false)
+    if (next !== value) onValueChange?.(next)
+  }
+  return <SelectContext.Provider value={{ value, pick, disabled, open, setOpen, trigger }}>{children}</SelectContext.Provider>
+}
+
+export function SelectTrigger({ children, size: _size, style, id, title, 'aria-label': ariaLabel }: {
+  children?: ReactNode; size?: string; style?: CSSProperties; id?: string; title?: string; 'aria-label'?: string
+}): JSX.Element {
+  const s = useContext(SelectContext)!
+  return (
+    <button ref={(el) => { s.trigger.current = el }} type="button" role="combobox" aria-expanded={s.open}
+      aria-label={ariaLabel} id={id} title={title} data-value={s.value} disabled={s.disabled}
+      className="desktop-input-chrome" onClick={() => s.setOpen(!s.open)}
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 8px',
+        borderRadius: 3, borderWidth: 1, borderStyle: 'solid', font: 'inherit', fontSize: 12, lineHeight: '16px',
+        color: v('--ui-text-primary', '#ddd'), textAlign: 'left', boxSizing: 'border-box', minWidth: 0,
+        cursor: s.disabled ? 'not-allowed' : 'pointer', opacity: s.disabled ? 0.5 : 1, ...style }}>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</span>
+      {/* An icon, as the host's Codicon: no text of its own, so the trigger reads as the value alone. */}
+      <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" style={{ opacity: 0.6, flex: '0 0 auto' }}>
+        <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      </svg>
+    </button>
+  )
+}
+
+export function SelectValue({ children, placeholder }: { children?: ReactNode; placeholder?: ReactNode }): JSX.Element {
+  const s = useContext(SelectContext)!
+  return s.value === undefined
+    ? <span style={{ color: v('--ui-text-tertiary', '#999') }}>{placeholder}</span>
+    : <>{children}</>
+}
+
+export function SelectContent({ children }: { children?: ReactNode; align?: string }): JSX.Element {
+  const s = useContext(SelectContext)!
+  const box = s.open ? s.trigger.current?.getBoundingClientRect() : undefined
+  return createPortal(
+    <div role="listbox" hidden={!s.open}
+      style={{ position: 'fixed', left: box?.left ?? 0, top: (box?.bottom ?? 0) + 4, minWidth: box?.width ?? 144,
+        maxHeight: 288, overflowY: 'auto', zIndex: 1500, padding: 4, borderRadius: 6,
+        background: v('--ui-bg-elevated', '#1f2024'), border: `1px solid ${v('--ui-stroke-secondary', '#444')}`,
+        boxShadow: '0 8px 24px rgba(0,0,0,0.35)' }}>
+      {children}
+    </div>,
+    document.body,
+  )
+}
+
+export function SelectItem({ value, children, disabled = false, hint }: {
+  value: string; children?: ReactNode; disabled?: boolean; hint?: ReactNode
+}): JSX.Element {
+  const s = useContext(SelectContext)!
+  if (value === '') throw new Error('A <Select.Item /> must have a value prop that is not an empty string.')
+  const on = s.value === value
+  return (
+    <div role="option" aria-selected={on} aria-disabled={disabled || undefined} data-value={value} tabIndex={-1}
+      onClick={() => { if (!disabled) s.pick(value) }}
+      style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 28px 4px 8px',
+        borderRadius: 4, fontSize: 12, color: v('--ui-text-primary', '#ddd'), cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0.5 : 1, whiteSpace: 'nowrap' }}>
+      <span>{children}</span>
+      {hint ? <span style={{ color: v('--ui-text-tertiary', '#999') }}>{hint}</span> : null}
+      {on && (
+        <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" style={{ position: 'absolute', right: 8 }}>
+          <path d="M2 5.2 4.2 7.4 8 3" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
+      )}
+    </div>
+  )
+}
+
+/** Stand-in for the host's Switch (Radix): a `switch` button that flips `aria-checked` through its owner. */
+export function Switch({ checked = false, onCheckedChange, disabled = false, size: _size, id, 'aria-label': ariaLabel }: {
+  checked?: boolean; onCheckedChange?: (checked: boolean) => void; disabled?: boolean; size?: string; id?: string
+  'aria-label'?: string
+}): JSX.Element {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={ariaLabel} id={id} disabled={disabled}
+      data-state={checked ? 'checked' : 'unchecked'} onClick={() => onCheckedChange?.(!checked)}
+      style={{ width: 32, height: 18, borderRadius: 9, padding: 1, border: 0, display: 'inline-flex', alignItems: 'center',
+        justifyContent: checked ? 'flex-end' : 'flex-start', cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.5 : 1, background: checked ? v('--dt-primary', '#2f6bff') : v('--ui-bg-tertiary', '#444') }}>
+      <span style={{ width: 16, height: 16, borderRadius: 8, background: '#fff' }} />
+    </button>
+  )
+}
+
+/** Stand-in for core Settings' row (app/settings/primitives.tsx ListRow): title and description, the control beside
+ *  them (it wraps under them when the row is narrow), `below` under the description. */
+export function ListRow({ title, description, hint, action, below, id, wide = false }: {
+  title: ReactNode; description?: ReactNode; hint?: ReactNode; action?: ReactNode; below?: ReactNode; id?: string
+  wide?: boolean
+}): JSX.Element {
+  return (
+    <div data-slot="settings-row" id={id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '12px 0' }}>
+      <div style={{ flex: '1 1 18rem', minWidth: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, fontWeight: 500,
+          color: v('--ui-text-primary', '#ddd') }}>
+          <span style={{ minWidth: 0 }}>{title}</span>
+          {wide && action ? <div style={{ display: 'flex', gap: 8 }}>{action}</div> : null}
+        </div>
+        {description ? <div style={{ marginTop: 4, fontSize: 12, lineHeight: 1.45, color: v('--ui-text-tertiary', '#999') }}>{description}</div> : null}
+        {hint ? <div style={{ marginTop: 4, fontSize: 11, fontFamily: v('--dt-font-mono', 'monospace') }}>{hint}</div> : null}
+        {below}
+      </div>
+      {!wide && action ? (
+        <div style={{ flex: '0 1 22rem', minWidth: '15rem', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end',
+          alignItems: 'center', gap: 8 }}>{action}</div>
+      ) : null}
+    </div>
   )
 }

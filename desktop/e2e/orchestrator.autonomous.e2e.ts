@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, openOrchestrator, shot, test, sendButton } from './rig.ts'
+import { confirmAndSend, createRig, expect, openOrchestrator, sendButton, setChoice, shot, test } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 
@@ -41,20 +41,15 @@ test('autonomous: a project created with a description plans, starts, runs and f
 
   await test.step('Settings: autonomy for new plans → Autonomous (one confirmed change)', async () => {
     await page().getByRole('tab', { name: 'Settings' }).click()
-    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Autonomy for new plans$/ }) }).last()
-    await row.getByRole('button', { name: 'Change' }).click()
-    await page().getByLabel('Autonomy for new plans', { exact: true }).selectOption('autonomous')
-    await confirmAndSend(page(), /^(Save|Reset)$/)
-    await expect(page().getByText(/now: Autonomous/).filter({ visible: true }).first()).toBeVisible()
+    await setChoice(page(), 'Autonomy for new plans', 'Autonomous')
   })
 
   await test.step('Settings: plan automatically when a project is created → on (one confirmed change)', async () => {
     const label = 'Plan automatically when a project is created'
-    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: new RegExp(`^${label}$`) }) }).last()
-    await row.getByRole('button', { name: 'Change' }).click()
-    await page().getByLabel(label, { exact: true }).selectOption('on')
-    await confirmAndSend(page(), /^(Save|Reset)$/)
-    await expect(row.getByText(/now: on/i).first()).toBeVisible()
+    // On/off is the host's switch; flipping it asks in the window like every other write.
+    await page().getByRole('switch', { name: label, exact: true }).click()
+    await confirmAndSend(page(), /^Save$/)
+    await expect(page().getByRole('switch', { name: label, exact: true })).toHaveAttribute('aria-checked', 'true')
     await shot(page(), 'auto-01-settings')
   })
 

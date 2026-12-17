@@ -7,7 +7,9 @@ import { workerLine, type RunNow } from '../worker'
 import { C } from '../theme'
 import { fetchActiveSessions, fetchStoredSessions, sessionPulse, type LiveSession, type StoredSession } from '../host-sessions'
 import { scopedHost, type Api, type EventRow } from '../api'
-import { Badge, Card, ConfirmControl, Findings, Gaps, LINE, MutationOutcomeView, ReadState, Row, S } from '../components/kit'
+import {
+  Badge, Card, ConfirmControl, Findings, Gaps, LINE, MutationOutcomeView, Pick, ReadState, Row, S,
+} from '../components/kit'
 import { VERB } from '../constants'
 import { useMutation, useResource, useT, useWorkerTrail } from '../hooks/pane'
 
@@ -154,19 +156,12 @@ export function BoardPane({ api, reloadStatus }: { api: Api; reloadStatus: () =>
         <>
           <div style={S.cardBody}>
             {data.boards.length > 0 && (
-              <label style={{ marginRight: '0.75rem' }}>
-                {t('row.board')}{' '}
-                <select className="desktop-input-chrome"
-                  value={board ?? ''}
-                  onChange={(e) => setBoard(e.target.value === '' ? null : e.target.value)}
-                  style={S.select}
-                >
-                  <option value="">{t('option.current')}</option>
-                  {data.boards.map((b) => (
-                    <option key={b} value={b}>{b}</option>
-                  ))}
-                </select>
-              </label>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginRight: '0.75rem' }}>
+                {t('row.board')}
+                <Pick label={t('row.board')} value={board ?? ''} width="14rem"
+                  options={[{ value: '', label: t('option.current') }, ...data.boards.map((b) => ({ value: b, label: b }))]}
+                  onChange={(v) => setBoard(v === '' ? null : v)} />
+              </span>
             )}
             <Button variant="outline" size="sm" type="button" onClick={() => { reload(); setScoped() }}>
               {t('board.reread')}

@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, expertView, openOrchestrator, shot, test } from './rig.ts'
+import { confirmAndSend, createRig, expect, expertView, openOrchestrator, pick, settingRow, shot, test } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 
@@ -42,7 +42,7 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
 
   await test.step('a new workflow from a built-in template', async () => {
     await page().getByRole('button', { name: 'New workflow' }).click()
-    await page().getByLabel('Start from a template').selectOption({ label: 'Build with review (built in)' })
+    await pick(page(), 'Start from a template', 'Build with review (built in)')
     await expect(page().getByLabel(/^Key/)).toHaveValue('build-with-review')
     await confirmAndSend(page(), /^Save the plan$/)
     await expect(visible(/stored revision 1/)).toBeVisible()
@@ -51,7 +51,7 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
 
   await test.step('a second revision, and its panel names what changed', async () => {
     await page().getByRole('button', { name: 'New workflow' }).click()
-    await page().getByLabel('Start from a template').selectOption({ label: 'Bug fix (built in)' })
+    await pick(page(), 'Start from a template', 'Bug fix (built in)')
     await page().getByLabel(/^Key/).fill('build-with-review')
     await confirmAndSend(page(), /^Save the plan$/)
     await expect(visible(/stored revision 2/)).toBeVisible()
@@ -111,24 +111,22 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
 
   await test.step('Settings: allowed agents, and the diagnostics card', async () => {
     await page().getByRole('tab', { name: 'Settings' }).click()
-    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Allowed agents$/ }) }).last()
-    await row.getByRole('button', { name: 'Change' }).click()
+    await settingRow(page(), 'allowed_agents').getByRole('button', { name: 'Change' }).click()
     await page().getByRole('checkbox', { name: 'Allow default' }).click()
-    await confirmAndSend(page(), /^(Save|Reset)$/)
-    await expect(visible(/now: default/)).toBeVisible()
+    await confirmAndSend(page(), /^Save$/)
+    await expect(visible(/Now: default/)).toBeVisible()
     await expect(page().locator('[data-diagnostics]')).toContainText(/hermes-orchestrator \d+\.\d+\.\d+ · schema \d+ · Hermes/)
     await shot(page(), 'tour-04-settings')
   })
 
   await test.step('Settings: what each bot is for, and quiet hours — a bad value refused, a good one stored', async () => {
-    const setting = (label: RegExp) => page().locator('div').filter({ has: page().locator('strong', { hasText: label }) }).last()
-    await setting(/^What each bot is for$/).getByRole('button', { name: 'Change' }).click()
+    await settingRow(page(), 'agent_roles').getByRole('button', { name: 'Change' }).click()
     await page().getByRole('textbox', { name: /^What each bot is for/ }).fill('default: builds and reviews everything')
-    await confirmAndSend(page(), /^(Save|Reset)$/)
-    await expect(visible(/now: default: builds and reviews everything/)).toBeVisible()
-    await setting(/^Quiet hours for desktop notifications$/).getByRole('button', { name: 'Change' }).click()
+    await confirmAndSend(page(), /^Save$/)
+    await expect(visible(/Now: default: builds and reviews everything/)).toBeVisible()
+    await settingRow(page(), 'quiet_hours').getByRole('button', { name: 'Change' }).click()
     await page().getByRole('textbox', { name: /^Quiet hours for desktop notifications/ }).fill('late')
-    await confirmAndSend(page(), /^(Save|Reset)$/)
+    await confirmAndSend(page(), /^Save$/)
     await expect(visible(/write HH:MM-HH:MM/)).toBeVisible()
     await shot(page(), 'tour-04a-quiet-refused')
   })

@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, openOrchestrator, shot, test, workerWrites } from './rig.ts'
+import { confirmAndSend, createRig, expect, openOrchestrator, setChoice, settingRow, shot, test, workerWrites } from './rig.ts'
 
 const URL = process.env.ORCH_E2E_REAL_MODEL_URL ?? ''
 const MODEL = process.env.ORCH_E2E_REAL_MODEL ?? ''
@@ -80,17 +80,12 @@ test('real-multi: two writing steps in parallel and a check by another bot, plan
     await r.launch()
     await openOrchestrator(page())
     await page().getByRole('tab', { name: 'Settings' }).click()
-    const autonomy = page().locator('div').filter({ has: page().locator('strong', { hasText: /^Autonomy for new plans$/ }) }).last()
-    await autonomy.getByRole('button', { name: 'Change' }).click()
-    await page().getByLabel('Autonomy for new plans', { exact: true }).selectOption('autonomous')
-    await confirmAndSend(page(), /^(Save|Reset)$/)
-    await expect(page().getByText(/now: Autonomous/).filter({ visible: true }).first()).toBeVisible()
-    const roles = page().locator('div').filter({ has: page().locator('strong', { hasText: /^What each bot is for$/ }) }).last()
-    await roles.getByRole('button', { name: 'Change' }).click()
+    await setChoice(page(), 'Autonomy for new plans', 'Autonomous')
+    await settingRow(page(), 'agent_roles').getByRole('button', { name: 'Change' }).click()
     await page().getByLabel('What each bot is for', { exact: true }).fill(
       'writer: writes files; does every writing step\nchecker: checks what writer reported; never writes files\n'
       + 'default: plans only, takes no step')
-    await confirmAndSend(page(), /^(Save|Reset)$/)
+    await confirmAndSend(page(), /^Save$/)
     await expect(page().getByText(/checker: checks what writer reported/).filter({ visible: true }).first()).toBeVisible()
     await shot(page(), 'real-multi-01-roles')
   })

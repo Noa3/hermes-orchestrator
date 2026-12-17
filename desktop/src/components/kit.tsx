@@ -1,7 +1,9 @@
 /** The pane's building blocks: the styles, cards, badges, rows, confirmations and the outcome views every feature uses.
  *  Split out of index.tsx unchanged (see the module map in index.tsx). */
-import { Badge as HostBadge, Button, ConfirmDialog, Input, Textarea } from '@hermes/plugin-sdk'
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import {
+  Badge as HostBadge, Button, ConfirmDialog, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea,
+} from '@hermes/plugin-sdk'
+import { createContext, useContext, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { type JSX } from 'react/jsx-runtime'
 import { type BoardCounts } from '../studio'
 import { C, FONT, RADIUS } from '../theme'
@@ -19,12 +21,6 @@ export const S = {
   head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem' } as const,
   title: { fontSize: 17, fontWeight: 600, color: C.text } as const,
   version: { fontFamily: FONT.mono, fontSize: 12, color: C.textMuted } as const,
-  // Background and border colour come from the host's own `desktop-input-chrome` class (the class its Input and
-  // Select use), which follows the theme; `--ui-bg-input` alone stays light in dark mode.
-  select: {
-    font: 'inherit', fontSize: 12, padding: '0.25rem 0.5rem', borderRadius: RADIUS.sm, maxWidth: '100%',
-    borderWidth: 1, borderStyle: 'solid', color: C.text,
-  } as const,
   note: { margin: '0.6rem 0 1rem', color: C.textSecondary, maxWidth: '78ch' } as const,
   cols: { display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) minmax(260px, 340px)', gap: '1rem', alignItems: 'start' } as const,
   colsNarrow: { gridTemplateColumns: '1fr' } as const,
@@ -447,37 +443,118 @@ export function ConfirmControl({
 }): JSX.Element {
   const t = useT()
   const [open, setOpen] = useState(openNow && disabled === null)
-  // The host closes the window after a confirm as well; only a close without one is a decline.
-  const confirmedRef = useRef(false)
   const blocked = disabled !== null
-  const sentence = typeof children === 'string'
   return (
     <div data-confirm-control style={{ ...S.cardBody, borderTop: LINE }}>
       {blocked && <div style={{ ...S.empty, padding: '0 0 0.4rem' }}>{disabled}</div>}
       <Button type="button" variant={destructive ? 'outline' : 'default'} size="sm" aria-haspopup="dialog"
-        disabled={blocked || busy} onClick={() => { confirmedRef.current = false; setOpen(true) }}>
+        disabled={blocked || busy} onClick={() => setOpen(true)}>
         {busy ? t('confirm.sending') : buttonLabel}
       </Button>
-      <ConfirmDialog
-        open={open}
-        onClose={() => {
-          setOpen(false)
-          if (!confirmedRef.current) onCancel?.()
-        }}
-        onConfirm={() => {
-          confirmedRef.current = true
-          onClick()
-        }}
-        dismissOnConfirm
-        destructive={destructive}
-        title={title ?? t('confirm.title', { action: buttonLabel })}
-        description={sentence ? children : undefined}
-        confirmLabel={buttonLabel}
-        cancelLabel={t('confirm.cancel')}
-      >
-        {sentence ? null : children}
-      </ConfirmDialog>
+      <ConfirmWindow open={open} onClose={() => setOpen(false)} onCancel={onCancel} onConfirm={onClick}
+        destructive={destructive} title={title} confirmLabel={buttonLabel}>
+        {children}
+      </ConfirmWindow>
     </div>
+  )
+}
+
+/** The window alone, for a choice the person already made somewhere else — a dropdown, a switch — where the
+ *  window is the next step and no button of ours precedes it. Same contract as ConfirmControl: only the confirm
+ *  calls `onConfirm` (that call is what sends `confirmed: true`); Cancel, Esc and the backdrop call `onCancel`. */
+export function ConfirmWindow({
+  open,
+  onClose,
+  onConfirm,
+  onCancel,
+  confirmLabel,
+  title,
+  destructive = false,
+  children,
+}: {
+  open: boolean
+  /** The window closed, either way; the caller drops its open state here. */
+  onClose: () => void
+  onConfirm: () => void
+  onCancel?: () => void
+  confirmLabel: string
+  /** The question; "{action}?" when omitted. */
+  title?: string
+  destructive?: boolean
+  /** The effect, as a statement. One string becomes the window's description. */
+  children: ReactNode
+}): JSX.Element {
+  const t = useT()
+  // The host closes the window after a confirm as well; only a close without one is a decline.
+  const confirmedRef = useRef(false)
+  const sentence = typeof children === 'string'
+  return (
+    <ConfirmDialog
+      open={open}
+      onClose={() => {
+        onClose()
+        if (!confirmedRef.current) onCancel?.()
+        confirmedRef.current = false
+      }}
+      onConfirm={() => {
+        confirmedRef.current = true
+        onConfirm()
+      }}
+      dismissOnConfirm
+      destructive={destructive}
+      title={title ?? t('confirm.title', { action: confirmLabel })}
+      description={sentence ? children : undefined}
+      confirmLabel={confirmLabel}
+      cancelLabel={t('confirm.cancel')}
+    >
+      {sentence ? null : children}
+    </ConfirmDialog>
+  )
+}
+
+/** Radix rejects an item whose value is the empty string; the pane uses "" for "none / all / current". */
+const NONE = '\u2063none'
+
+export type PickOption = { value: string; label: string; disabled?: boolean; hint?: string }
+
+/** The host's dropdown (the one core Settings uses), in place of a browser `<select>`: the app's font and input
+ *  chrome on the trigger, the app's menu surface for the list. `label` names it for screen readers and tests
+ *  (`getByRole('combobox', { name })`); an empty-string value is allowed and mapped inside. */
+export function Pick({
+  label,
+  value,
+  options,
+  onChange,
+  disabled = false,
+  placeholder,
+  width,
+  style,
+}: {
+  label: string
+  value: string
+  options: ReadonlyArray<PickOption>
+  onChange: (value: string) => void
+  disabled?: boolean
+  placeholder?: string
+  /** The trigger's width; it fills its container when omitted. */
+  width?: CSSProperties['width']
+  style?: CSSProperties
+}): JSX.Element {
+  const wire = (v: string): string => (v === '' ? NONE : v)
+  const chosen = options.find((o) => o.value === value)
+  return (
+    <Select value={chosen ? wire(value) : undefined} disabled={disabled}
+      onValueChange={(next) => { const v = next === NONE ? '' : next; if (v !== value) onChange(v) }}>
+      <SelectTrigger size="sm" aria-label={label} title={chosen?.label}
+        style={{ width: width ?? '100%', maxWidth: '100%', ...style }}>
+        <SelectValue placeholder={placeholder}>{chosen?.label}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={wire(o.value)} disabled={o.disabled} hint={o.hint}>{o.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 

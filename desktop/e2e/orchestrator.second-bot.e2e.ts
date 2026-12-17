@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, shot, test } from './rig.ts'
+import { confirmAndSend, createRig, expect, pick, pickOptions, shot, test } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 const PROFILE = 'alpha'
@@ -122,12 +122,11 @@ test('second bot: the backend lives in alpha, the app serves default — every r
     await page().getByRole('tab', { name: 'Workflow' }).click()
     await expect.poll(async () => {
       await page().locator('[data-head-reload]').click()
-      return page().locator('select option', { hasText: 'Second-bot flow' }).count()
+      return (await pickOptions(page(), 'Workflow')).filter((o) => o.includes('Second-bot flow')).length
     }, { timeout: 60_000, intervals: [2_000] }).toBeGreaterThan(0)
-    await page().locator('select', { has: page().locator('option', { hasText: 'Second-bot flow' }) }).first()
-      .selectOption({ label: (await page().locator('select option', { hasText: 'Second-bot flow' }).first().textContent())!.trim() })
+    await pick(page(), 'Workflow', /^Second-bot flow/)
     await page().getByRole('button', { name: /Write the note/ }).first().click()
-    await page().getByLabel('Assignee (from the agent list)').selectOption(PROFILE)
+    await pick(page(), 'Assignee (from the agent list)', PROFILE)
     await confirmAndSend(page(), /^Create card$/)
     await expect(page().getByText(/created 1 Kanban task/).filter({ visible: true }).first()).toBeVisible()
     const cards = rig.boardCards()
