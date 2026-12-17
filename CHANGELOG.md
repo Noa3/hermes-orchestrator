@@ -5,6 +5,24 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 1.0.6 — The orchestrator bot is one dropdown
+
+Asked for after 1.0.5: the *Orchestrator bot* card listed every bot Hermes has, each with a badge, a button and
+two install lines — a long page for a choice of one. Pane only — no backend or schema change.
+
+### Changed
+
+- **One dropdown with the bots that can be the orchestrator.** It offers only the bots where the orchestrator's
+  backend answers (with its version beside each), shows the one in use, and says so in a line under it. Choosing a
+  bot the first time leads on to *Projects* with *New project* open, as before.
+- **Moving the orchestrator asks first.** Picking another bot while one is in use opens the confirmation window:
+  "Use “code” as the orchestrator?" — the projects and plans in the old one stay there, the tab shows the new
+  one's from then on. *Cancel* keeps the choice.
+- **Setting it up elsewhere is one link away.** *Set it up in another bot* opens a small dropdown of the bots
+  without the backend (or where it fails, with the reason) and the two lines for the one picked. When no bot has
+  the backend yet, that part is open from the start and the dropdown is off.
+- *Follow the focused chat instead* is an entry of the dropdown in the expert view, once a bot is chosen.
+
 ## 1.0.5 — Every bot in its own row: a switch and what it is for
 
 Asked for after 1.0.4: "What each bot is for" was one text box in which a person had to know the bot names and

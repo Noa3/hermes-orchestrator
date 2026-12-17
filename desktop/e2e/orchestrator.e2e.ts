@@ -113,11 +113,12 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await page().getByRole('button', { name: 'Choose the orchestrator bot' }).first().click()
     // Hermes' own settings page, rendered by the host from ctx.registerSettingsPage.
     await expect(page().getByText(/orchestrator bot/i).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
-    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^default$/ }) }).last()
-    await expect(row.getByText(/ready · v\d/).first()).toBeVisible({ timeout: 30_000 })
-    await page().waitForTimeout(500)  // let the button's enable transition finish before the picture
+    // One dropdown with the bots where the backend answers; default answers once its gateway is up.
+    await expect.poll(async () => (await pickOptions(page(), 'Orchestrator bot')).some((o) => /^default.*ready · v\d/s.test(o)),
+      { timeout: 30_000, intervals: [1_000] }).toBe(true)
+    await page().getByRole('combobox', { name: 'Orchestrator bot', exact: true }).click()
     await shot(page(), '01b-settings-choice')
-    await row.getByRole('button', { name: 'Use as orchestrator' }).click()
+    await page().getByRole('listbox').getByRole('option', { name: 'default' }).first().click()
     // The choice leads on: Hermes' router opens the tab, on Projects, with "New project" open in that bot.
     await expect(page().getByText('orchestrator: default').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
     await expect(page().getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true')

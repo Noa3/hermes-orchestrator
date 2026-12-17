@@ -331,7 +331,7 @@ export async function pick(page: any, label: string | RegExp, option: string | R
 /** What a dropdown offers right now: it opens the list, reads it and closes it with Esc. No dropdown yet: []. */
 export async function pickOptions(page: any, label: string | RegExp): Promise<string[]> {
   const box = page.getByRole('combobox', { name: label, exact: typeof label === 'string' }).first()
-  if ((await box.count()) === 0) return []
+  if ((await box.count()) === 0 || (await box.isDisabled())) return []
   await box.click()
   const list = page.getByRole('listbox')
   await expect(list).toBeVisible()

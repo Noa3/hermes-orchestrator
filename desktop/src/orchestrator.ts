@@ -63,6 +63,26 @@ export type ProfileProbe =
   | { state: 'missing'; detail: string }
   | { state: 'error'; detail: string }
 
+/** One bot as the choice card sees it: its name and what its `/health` answered (`null`: still checking). */
+export type ChoiceRow = { profile: string; probe: ProfileProbe | null }
+
+/** What the orchestrator choice offers. `ready`: the bots where our backend answers — the dropdown's entries —
+ *  with the chosen bot always among them (first), even while it does not answer, so the current choice stays
+ *  visible. `setup`: the bots it is not set up in or that fail, for the "set it up elsewhere" lines. `checking`:
+ *  how many still have no answer. */
+export function choiceLists(rows: readonly ChoiceRow[], chosen: string | null): {
+  ready: ChoiceRow[]
+  setup: ChoiceRow[]
+  checking: number
+} {
+  const key = (name: string): string => name.trim().toLowerCase()
+  const mine = chosen === null ? null : key(chosen)
+  const own = mine === null ? [] : [rows.find((r) => key(r.profile) === mine) ?? { profile: chosen!, probe: null }]
+  const ready = [...own, ...rows.filter((r) => r.probe?.state === 'ready' && key(r.profile) !== mine)]
+  const setup = rows.filter((r) => r.probe !== null && r.probe.state !== 'ready')
+  return { ready, setup, checking: rows.filter((r) => r.probe === null).length }
+}
+
 /** The host's answer for a method no plugin registered in that profile (tui_gateway/contracts/registry.py:74,
  *  JSON-RPC -32601). It is what a profile without this plugin — or with one older than the shared read —
  *  answers to `plugin.hermes-orchestrator.read`. */

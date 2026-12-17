@@ -79,11 +79,15 @@ test('second bot: the backend lives in alpha, the app serves default — every r
 
   await test.step(`Settings ▸ Plugins ▸ Orchestrator: ${PROFILE} answers, and becomes the orchestrator`, async () => {
     await page().getByRole('button', { name: 'Choose the orchestrator bot' }).first().click()
-    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: new RegExp(`^${PROFILE}$`) }) }).last()
-    await expect(row.getByText(/ready · v\d/).first()).toBeVisible({ timeout: 120_000 })
-    await page().waitForTimeout(500)
+    // The dropdown offers only the bots where the backend answers: here that is alpha, not the app's default.
+    await expect.poll(async () => (await pickOptions(page(), 'Orchestrator bot')).some((o) => new RegExp(`^${PROFILE}.*ready · v\\d`, 's').test(o)),
+      { timeout: 120_000, intervals: [2_000] }).toBe(true)
+    const offered = await pickOptions(page(), 'Orchestrator bot')
+    expect(offered, JSON.stringify(offered)).toHaveLength(1)
+    expect(offered[0]).toMatch(new RegExp(`^${PROFILE}`))
+    await page().getByRole('combobox', { name: 'Orchestrator bot', exact: true }).click()
     await shot(page(), 'second-02-choice')
-    await row.getByRole('button', { name: 'Use as orchestrator' }).click()
+    await page().getByRole('listbox').getByRole('option', { name: PROFILE }).first().click()
     // The choice leads on to the tab, on Projects, with "New project" open — in alpha, not in the app's default.
     await expect(page().getByText(`orchestrator: ${PROFILE}`).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 })
     await expect(page().getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true')

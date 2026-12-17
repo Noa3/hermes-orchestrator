@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   CHOICE_KEY,
+  choiceLists,
   choosableProfiles,
   isUnknownMethod,
   makeChoiceStore,
@@ -141,4 +142,32 @@ test('a request nobody took for ten minutes is dropped, not acted on later by su
   assert.equal(takeStartFlow(storage, 'alpha', 10 * 60_000 + 1), false)
   assert.equal(takeStartFlow(storage, 'alpha', 10 * 60_000 + 2), false)
   assert.equal(takeStartFlow(memoryStorage({ startFlow: 'garbage' }), 'alpha', 0), false)
+})
+
+test('the orchestrator dropdown offers the bots where the backend answers; the rest are for setting up', () => {
+  const rows = [
+    { profile: 'default', probe: { state: 'missing' as const, detail: 'unknown method' } },
+    { profile: 'alpha', probe: { state: 'ready' as const, version: '1.0.5' } },
+    { profile: 'code', probe: null },
+    { profile: 'vela', probe: { state: 'error' as const, detail: 'timed out' } },
+    { profile: 'runa', probe: { state: 'ready' as const, version: '1.0.4' } },
+  ]
+  const lists = choiceLists(rows, null)
+  assert.deepEqual(lists.ready.map((r) => r.profile), ['alpha', 'runa'])
+  assert.deepEqual(lists.setup.map((r) => r.profile), ['default', 'vela'])
+  assert.equal(lists.checking, 1)
+})
+
+test('the chosen bot stays in the dropdown even when it does not answer right now, so the choice stays visible', () => {
+  const rows = [
+    { profile: 'alpha', probe: { state: 'error' as const, detail: 'gateway down' } },
+    { profile: 'runa', probe: { state: 'ready' as const, version: '1.0.5' } },
+  ]
+  const lists = choiceLists(rows, 'Alpha')
+  assert.deepEqual(lists.ready.map((r) => r.profile), ['alpha', 'runa'])
+  assert.equal(lists.ready[0]!.probe?.state, 'error')
+  // It is also offered for setting up, because something is wrong with it.
+  assert.deepEqual(lists.setup.map((r) => r.profile), ['alpha'])
+  // A chosen bot Hermes no longer lists at all is still shown as the choice.
+  assert.deepEqual(choiceLists(rows, 'gone').ready.map((r) => r.profile), ['gone', 'runa'])
 })

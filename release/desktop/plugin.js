@@ -878,14 +878,19 @@ var ar = {
   "choice.currentIs": "المنسّق هو «{profile}».",
   "choice.none": "لم يُختر منسّق بعد: يتبع التبويب البوت الذي تكون محادثته في التركيز.",
   "choice.checking": "جارٍ التحقق…",
-  "choice.current": "المنسّق",
   "choice.ready": "جاهز · v{version}",
   "choice.missing": "غير مُعدّ",
   "choice.error": "غير قابل للوصول",
   "choice.use": "استخدامه كمنسّق",
-  "choice.needsBackend": "أعِدّ المنسّق في هذا البوت أولًا (انظر أدناه)، ثم تحقّق مجددًا",
   "choice.installIn": "لإعداده في «{profile}»، شغّل هذه في مجلد الإضافة، ثم أعد تشغيل البوابة مرة واحدة:",
   "choice.recheck": "التحقق مجددًا",
+  "choice.row": "المنسّق",
+  "choice.placeholder": "اختر بوتًا…",
+  "choice.noneReady": "لم يُعدّ المنسّق في أي بوت بعد؛ أعدّه في أحدها أدناه.",
+  "choice.setupOther": "إعداده في بوت آخر",
+  "choice.setupPick": "البوت المراد إعداده",
+  "choice.ask.title": "استخدام «{profile}» منسّقًا؟",
+  "choice.ask.body": "تبقى المشاريع والخطط في «{from}» هناك. من الآن يعرض تبويب المنسّق تلك الموجودة في «{to}» ويغيّرها.",
   "choice.clear": "اتباع المحادثة في التركيز بدلًا من ذلك",
   "choice.open": "اختيار بوت المنسّق",
   "choice.noRoutes": "لا يستطيع Hermes Desktop هذا سرد بوتاته لإضافة، لذا يتبع التبويب المحادثة التي في التركيز.",
@@ -1821,14 +1826,19 @@ var de = {
   "choice.currentIs": "Der Orchestrator ist „{profile}“.",
   "choice.none": "Noch kein Orchestrator gewählt: Der Tab folgt dem Bot, dessen Chat im Fokus ist.",
   "choice.checking": "wird geprüft…",
-  "choice.current": "Orchestrator",
   "choice.ready": "bereit · v{version}",
   "choice.missing": "nicht eingerichtet",
   "choice.error": "nicht erreichbar",
   "choice.use": "Als Orchestrator verwenden",
-  "choice.needsBackend": "Erst den Orchestrator in diesem Bot einrichten (siehe unten), dann erneut prüfen",
   "choice.installIn": "Zum Einrichten in „{profile}“ im Ordner des Plugins ausführen, dann das Gateway einmal neu starten:",
   "choice.recheck": "Erneut prüfen",
+  "choice.row": "Orchestrator",
+  "choice.placeholder": "Bot wählen…",
+  "choice.noneReady": "Noch in keinem Bot eingerichtet; richte ihn unten in einem ein.",
+  "choice.setupOther": "In einem anderen Bot einrichten",
+  "choice.setupPick": "Bot zum Einrichten",
+  "choice.ask.title": "„{profile}“ als Orchestrator verwenden?",
+  "choice.ask.body": "Die Projekte und Pläne in „{from}“ bleiben dort. Der Orchestrator-Tab zeigt und ändert ab jetzt die in „{to}“.",
   "choice.clear": "Stattdessen dem Chat im Fokus folgen",
   "choice.open": "Orchestrator-Bot wählen",
   "choice.noRoutes": "Diese Hermes-Desktop-Version kann ihre Bots einem Plugin nicht auflisten, daher folgt der Tab dem Chat im Fokus.",
@@ -2783,14 +2793,19 @@ var en = {
   "choice.currentIs": "The orchestrator is “{profile}”.",
   "choice.none": "No orchestrator chosen yet: the tab follows whichever bot's chat is in focus.",
   "choice.checking": "checking…",
-  "choice.current": "orchestrator",
   "choice.ready": "ready · v{version}",
   "choice.missing": "not set up",
   "choice.error": "not reachable",
   "choice.use": "Use as orchestrator",
-  "choice.needsBackend": "Set the orchestrator up in this bot first (see below), then check again",
   "choice.installIn": "To set it up in “{profile}”, run these in the plugin's folder, then restart the gateway once:",
   "choice.recheck": "Check again",
+  "choice.row": "Orchestrator",
+  "choice.placeholder": "Choose a bot…",
+  "choice.noneReady": "No bot has the orchestrator set up yet; set it up in one below.",
+  "choice.setupOther": "Set it up in another bot",
+  "choice.setupPick": "Bot to set up",
+  "choice.ask.title": "Use “{profile}” as the orchestrator?",
+  "choice.ask.body": "The projects and plans in “{from}” stay there. From now on the Orchestrator tab shows and changes the ones in “{to}”.",
   "choice.clear": "Follow the focused chat instead",
   "choice.open": "Choose the orchestrator bot",
   "choice.noRoutes": "This Hermes Desktop cannot list its bots for a plugin, so the tab follows the chat in focus.",
@@ -3746,14 +3761,19 @@ var es = {
   "choice.currentIs": "El orquestador es “{profile}”.",
   "choice.none": "Aún no se ha elegido orquestador: la pestaña sigue al bot cuyo chat tenga el foco.",
   "choice.checking": "comprobando…",
-  "choice.current": "orquestador",
   "choice.ready": "listo · v{version}",
   "choice.missing": "no configurado",
   "choice.error": "inaccesible",
   "choice.use": "Usar como orquestador",
-  "choice.needsBackend": "Configura primero el orquestador en este bot (ver abajo) y vuelve a comprobar",
   "choice.installIn": "Para configurarlo en “{profile}”, ejecuta esto en la carpeta del plugin y luego reinicia el gateway una vez:",
   "choice.recheck": "Comprobar de nuevo",
+  "choice.row": "Orquestador",
+  "choice.placeholder": "Elige un bot…",
+  "choice.noneReady": "Ningún bot tiene aún el orquestador; instálalo en uno abajo.",
+  "choice.setupOther": "Instalarlo en otro bot",
+  "choice.setupPick": "Bot que configurar",
+  "choice.ask.title": "¿Usar “{profile}” como orquestador?",
+  "choice.ask.body": "Los proyectos y planes de “{from}” se quedan allí. A partir de ahora la pestaña Orquestador muestra y cambia los de “{to}”.",
   "choice.clear": "Seguir en su lugar al chat con el foco",
   "choice.open": "Elegir el bot orquestador",
   "choice.noRoutes": "Este Hermes Desktop no puede listar sus bots para un plugin, así que la pestaña sigue al chat con el foco.",
@@ -4709,14 +4729,19 @@ var fr = {
   "choice.currentIs": "L’orchestrateur est « {profile} ».",
   "choice.none": "Aucun orchestrateur choisi pour l’instant : l’onglet suit le bot dont le chat a le focus.",
   "choice.checking": "vérification…",
-  "choice.current": "orchestrateur",
   "choice.ready": "prêt · v{version}",
   "choice.missing": "non configuré",
   "choice.error": "inaccessible",
   "choice.use": "Utiliser comme orchestrateur",
-  "choice.needsBackend": "Configurez d’abord l’orchestrateur dans ce bot (voir ci-dessous), puis vérifiez à nouveau",
   "choice.installIn": "Pour le configurer dans « {profile} », exécutez ceci dans le dossier du plugin, puis redémarrez le gateway une fois :",
   "choice.recheck": "Vérifier à nouveau",
+  "choice.row": "Orchestrateur",
+  "choice.placeholder": "Choisir un bot…",
+  "choice.noneReady": "Aucun bot n’a encore l’orchestrateur ; installez-le dans l’un d’eux ci-dessous.",
+  "choice.setupOther": "L’installer dans un autre bot",
+  "choice.setupPick": "Bot à configurer",
+  "choice.ask.title": "Utiliser « {profile} » comme orchestrateur ?",
+  "choice.ask.body": "Les projets et plans de « {from} » y restent. À partir de maintenant, l’onglet Orchestrateur affiche et modifie ceux de « {to} ».",
   "choice.clear": "Suivre plutôt le chat au premier plan",
   "choice.open": "Choisir le bot orchestrateur",
   "choice.noRoutes": "Ce Hermes Desktop ne peut pas lister ses bots pour un plugin : l’onglet suit donc le chat qui a le focus.",
@@ -5672,14 +5697,19 @@ var ja = {
   "choice.currentIs": "オーケストレーターは「{profile}」です。",
   "choice.none": "オーケストレーターはまだ選択されていません：タブはフォーカス中のチャットのボットに従います。",
   "choice.checking": "確認中…",
-  "choice.current": "オーケストレーター",
   "choice.ready": "準備完了 · v{version}",
   "choice.missing": "未設定",
   "choice.error": "到達不可",
   "choice.use": "オーケストレーターとして使用",
-  "choice.needsBackend": "先にこのボットでオーケストレーターを設定し（下記参照）、再確認してください",
   "choice.installIn": "「{profile}」で設定するには、プラグインのフォルダーで次を実行し、ゲートウェイを一度再起動してください：",
   "choice.recheck": "再確認",
+  "choice.row": "オーケストレーター",
+  "choice.placeholder": "ボットを選択…",
+  "choice.noneReady": "まだどのボットにもオーケストレーターが設定されていません。下でいずれかに設定してください。",
+  "choice.setupOther": "別のボットに設定する",
+  "choice.setupPick": "設定するボット",
+  "choice.ask.title": "「{profile}」をオーケストレーターにしますか？",
+  "choice.ask.body": "「{from}」のプロジェクトとプランはそのまま残ります。今後、オーケストレータータブは「{to}」のものを表示・変更します。",
   "choice.clear": "代わりにフォーカス中のチャットに従う",
   "choice.open": "オーケストレーターボットを選択",
   "choice.noRoutes": "この Hermes Desktop はプラグインにボットの一覧を提供できないため、タブはフォーカス中のチャットに従います。",
@@ -6635,14 +6665,19 @@ var ru = {
   "choice.currentIs": "Оркестратор — «{profile}».",
   "choice.none": "Оркестратор пока не выбран: вкладка следует за ботом, чей чат в фокусе.",
   "choice.checking": "проверка…",
-  "choice.current": "оркестратор",
   "choice.ready": "готов · v{version}",
   "choice.missing": "не настроен",
   "choice.error": "недоступен",
   "choice.use": "Сделать оркестратором",
-  "choice.needsBackend": "Сначала настройте оркестратор в этом боте (см. ниже), затем проверьте снова",
   "choice.installIn": "Чтобы настроить его в «{profile}», выполните это в папке плагина, затем один раз перезапустите шлюз:",
   "choice.recheck": "Проверить снова",
+  "choice.row": "Оркестратор",
+  "choice.placeholder": "Выберите бота…",
+  "choice.noneReady": "Оркестратор ещё не установлен ни в одном боте; установите его в одном из них ниже.",
+  "choice.setupOther": "Установить в другом боте",
+  "choice.setupPick": "Бот для установки",
+  "choice.ask.title": "Сделать «{profile}» оркестратором?",
+  "choice.ask.body": "Проекты и планы в «{from}» остаются там. Теперь вкладка «Оркестратор» показывает и меняет проекты и планы в «{to}».",
   "choice.clear": "Вместо этого следовать за чатом в фокусе",
   "choice.open": "Выбрать бота-оркестратора",
   "choice.noRoutes": "Этот Hermes Desktop не может перечислить своих ботов для плагина, поэтому вкладка следует за чатом в фокусе.",
@@ -7598,14 +7633,19 @@ var zh = {
   "choice.currentIs": "编排器是“{profile}”。",
   "choice.none": "尚未选择编排器：此标签页跟随当前聚焦的对话所属的机器人。",
   "choice.checking": "检查中…",
-  "choice.current": "编排器",
   "choice.ready": "就绪 · v{version}",
   "choice.missing": "未设置",
   "choice.error": "无法访问",
   "choice.use": "用作编排器",
-  "choice.needsBackend": "请先在此机器人中设置编排器（见下文），然后再检查",
   "choice.installIn": "要在“{profile}”中设置它，请在插件文件夹中运行以下命令，然后重启网关一次：",
   "choice.recheck": "再次检查",
+  "choice.row": "编排器",
+  "choice.placeholder": "选择机器人…",
+  "choice.noneReady": "还没有任何机器人设置了编排器；请在下面为其中一个设置。",
+  "choice.setupOther": "在另一个机器人中设置",
+  "choice.setupPick": "要设置的机器人",
+  "choice.ask.title": "将“{profile}”用作编排器？",
+  "choice.ask.body": "“{from}”中的项目和计划保留在那里。从现在起，编排器标签页显示并更改“{to}”中的项目和计划。",
   "choice.clear": "改为跟随聚焦的对话",
   "choice.open": "选择编排器机器人",
   "choice.noRoutes": "此 Hermes Desktop 无法为插件列出其机器人，因此此标签页跟随当前聚焦的对话。",
@@ -8561,14 +8601,19 @@ var zhHant = {
   "choice.currentIs": "協調器為「{profile}」。",
   "choice.none": "尚未選擇協調器：此分頁跟隨目前焦點所在的機器人對話。",
   "choice.checking": "檢查中…",
-  "choice.current": "協調器",
   "choice.ready": "就緒 · v{version}",
   "choice.missing": "尚未設定",
   "choice.error": "無法連線",
   "choice.use": "設為協調器",
-  "choice.needsBackend": "請先在此機器人中設定協調器（見下方），然後再檢查一次",
   "choice.installIn": "若要在「{profile}」中設定，請在外掛的資料夾中執行以下指令，然後重新啟動閘道一次：",
   "choice.recheck": "再檢查一次",
+  "choice.row": "協調器",
+  "choice.placeholder": "選擇機器人…",
+  "choice.noneReady": "還沒有任何機器人設定協調器；請在下方為其中一個設定。",
+  "choice.setupOther": "在另一個機器人中設定",
+  "choice.setupPick": "要設定的機器人",
+  "choice.ask.title": "將「{profile}」用作協調器？",
+  "choice.ask.body": "「{from}」中的專案與計畫會留在那裡。從現在起，協調器分頁會顯示並變更「{to}」中的專案與計畫。",
   "choice.clear": "改為跟隨焦點對話",
   "choice.open": "選擇協調器機器人",
   "choice.noRoutes": "此 Hermes Desktop 無法為外掛列出其機器人，因此此分頁跟隨目前焦點所在的對話。",
@@ -8915,6 +8960,14 @@ function makeChoiceStore(storage) {
       return () => listeners.delete(listener);
     }
   };
+}
+function choiceLists(rows, chosen) {
+  const key2 = (name) => name.trim().toLowerCase();
+  const mine = chosen === null ? null : key2(chosen);
+  const own = mine === null ? [] : [rows.find((r) => key2(r.profile) === mine) ?? { profile: chosen, probe: null }];
+  const ready = [...own, ...rows.filter((r) => r.probe?.state === "ready" && key2(r.profile) !== mine)];
+  const setup = rows.filter((r) => r.probe !== null && r.probe.state !== "ready");
+  return { ready, setup, checking: rows.filter((r) => r.probe === null).length };
 }
 function isUnknownMethod(message2) {
   return /unknown method/i.test(message2) || /-32601/.test(message2) || /method not found/i.test(message2);
@@ -10502,7 +10555,7 @@ import "react/jsx-runtime";
 import "@hermes/plugin-sdk";
 
 // src/version.ts
-var VERSION = "1.0.5";
+var VERSION = "1.0.6";
 
 // src/constants.ts
 var bare = (method) => method.replace(`plugin.${PLUGIN_ID}.`, "");
@@ -14498,52 +14551,107 @@ function OrchestratorChoiceCard() {
       live = false;
     };
   }, [round]);
-  const isChosen = (profile) => (chosen ?? "").toLowerCase() === profile.toLowerCase();
+  const lists = choiceLists(rows ?? [], chosen);
+  const expert = useExpert() || pluginStorage()?.get(VIEW_KEY, "simple") === "expert";
+  const [asking, setAsking] = useState11(null);
+  const [settingUp, setSettingUp] = useState11(null);
+  const noneReady = rows !== null && lists.checking === 0 && lists.ready.length === 0;
+  const setupOpen = settingUp !== null || noneReady;
+  const setupFor = lists.setup.find((r) => r.profile === settingUp) ?? (noneReady ? lists.setup[0] : void 0);
+  const use = (profile) => {
+    orchestratorChoice.set(profile);
+    requestStartFlow(pluginStorage(), profile);
+    host7.navigate?.(PAGE_PATH);
+  };
+  const options = [
+    ...lists.ready.map((r) => ({
+      value: r.profile,
+      label: r.profile,
+      hint: r.probe === null ? t("choice.checking") : r.probe.state === "ready" ? t("choice.ready", { version: r.probe.version }) : r.probe.state === "missing" ? t("choice.missing") : t("choice.error")
+    })),
+    // Back to following the chat in focus is the expert's way out: the orchestrator is meant to be one bot.
+    ...expert && chosen !== null ? [{ value: "", label: t("choice.clear") }] : []
+  ];
   return /* @__PURE__ */ jsxs12(
     Card,
     {
       title: t("choice.title"),
       right: /* @__PURE__ */ jsx12(Button11, { variant: "ghost", size: "xs", type: "button", onClick: () => setRound((r) => r + 1), children: t("choice.recheck") }),
       children: [
-        /* @__PURE__ */ jsxs12("div", { style: S.cardBody, children: [
-          /* @__PURE__ */ jsx12("p", { style: { margin: "0 0 0.5rem" }, children: t("choice.intro") }),
-          /* @__PURE__ */ jsx12("p", { style: { margin: 0, color: C.textMuted }, children: chosen ? t("choice.currentIs", { profile: chosen }) : t("choice.none") })
-        ] }),
+        /* @__PURE__ */ jsx12("div", { style: S.cardBody, children: /* @__PURE__ */ jsx12("p", { style: { margin: 0 }, children: t("choice.intro") }) }),
         failure !== null && /* @__PURE__ */ jsx12("div", { style: S.empty, children: failure }),
-        rows === null && failure === null && /* @__PURE__ */ jsx12("div", { style: S.empty, children: t("choice.checking") }),
-        rows?.map(({ profile, probe }) => {
-          const ready = probe?.state === "ready";
-          return /* @__PURE__ */ jsxs12("div", { style: { ...S.cardBody, borderTop: LINE }, children: [
-            /* @__PURE__ */ jsxs12("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }, children: [
-              /* @__PURE__ */ jsx12("strong", { children: profile }),
-              isChosen(profile) && /* @__PURE__ */ jsx12(Badge, { tone: "accent", children: t("choice.current") }),
-              /* @__PURE__ */ jsx12(Badge, { tone: probe === null ? "plain" : ready ? "live" : probe.state === "missing" ? "stale" : "error", children: probe === null ? t("choice.checking") : probe.state === "ready" ? t("choice.ready", { version: probe.version }) : probe.state === "missing" ? t("choice.missing") : t("choice.error") }),
-              /* @__PURE__ */ jsx12("span", { style: { flex: 1 } }),
-              !isChosen(profile) && /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsx12("div", { "data-orchestrator-choice": true, style: { padding: "0 0.65rem", borderTop: LINE }, children: /* @__PURE__ */ jsx12(
+          ListRow,
+          {
+            title: t("choice.row"),
+            description: chosen ? t("choice.currentIs", { profile: chosen }) : t("choice.none"),
+            action: /* @__PURE__ */ jsx12(
+              Pick,
+              {
+                label: t("choice.title"),
+                value: chosen ?? "",
+                placeholder: t("choice.placeholder"),
+                disabled: failure !== null || options.length === 0,
+                options,
+                onChange: (v2) => {
+                  if (v2 === "") {
+                    orchestratorChoice.set(null);
+                    return;
+                  }
+                  if (chosen === null) use(v2);
+                  else setAsking(v2);
+                }
+              }
+            ),
+            below: /* @__PURE__ */ jsxs12(Fragment10, { children: [
+              lists.checking > 0 && failure === null && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.35rem", fontSize: 12, color: C.textMuted }, children: t("choice.checking") }),
+              noneReady && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.35rem", fontSize: 12, color: C.textMuted }, children: t("choice.noneReady") }),
+              lists.setup.length > 0 && !noneReady && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.35rem" }, children: /* @__PURE__ */ jsx12(
                 Button11,
                 {
-                  variant: ready ? "default" : "outline",
-                  size: "sm",
+                  variant: "text",
+                  size: "inline",
                   type: "button",
-                  disabled: !ready,
-                  title: ready ? void 0 : t("choice.needsBackend"),
-                  onClick: () => {
-                    orchestratorChoice.set(profile);
-                    requestStartFlow(pluginStorage(), profile);
-                    host7.navigate?.(PAGE_PATH);
-                  },
-                  children: t("choice.use")
+                  "aria-expanded": setupOpen,
+                  onClick: () => setSettingUp(setupOpen ? null : lists.setup[0].profile),
+                  children: t("choice.setupOther")
                 }
-              )
-            ] }),
-            probe?.state === "missing" && /* @__PURE__ */ jsxs12("div", { style: { marginTop: "0.4rem" }, children: [
-              /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("choice.installIn", { profile }) }),
-              /* @__PURE__ */ jsx12("pre", { style: { ...S.mono, margin: "0.25rem 0 0", whiteSpace: "pre-wrap" }, children: setupLines(profile) })
-            ] }),
-            probe?.state === "error" && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.3rem", color: C.textMuted, fontSize: 12 }, children: probe.detail })
-          ] }, profile);
-        }),
-        chosen !== null && /* @__PURE__ */ jsx12("div", { style: { ...S.cardBody, borderTop: LINE }, children: /* @__PURE__ */ jsx12(Button11, { variant: "outline", size: "sm", type: "button", onClick: () => orchestratorChoice.set(null), children: t("choice.clear") }) })
+              ) }),
+              setupOpen && setupFor && /* @__PURE__ */ jsxs12("div", { "data-choice-setup": true, style: { marginTop: "0.5rem", display: "grid", gap: "0.35rem" }, children: [
+                /* @__PURE__ */ jsx12(
+                  Pick,
+                  {
+                    label: t("choice.setupPick"),
+                    value: setupFor.profile,
+                    width: "min(100%, 18rem)",
+                    options: lists.setup.map((r) => ({
+                      value: r.profile,
+                      label: r.profile,
+                      hint: r.probe?.state === "missing" ? t("choice.missing") : t("choice.error")
+                    })),
+                    onChange: setSettingUp
+                  }
+                ),
+                setupFor.probe?.state === "error" && /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: setupFor.probe.detail }),
+                /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("choice.installIn", { profile: setupFor.profile }) }),
+                /* @__PURE__ */ jsx12("pre", { style: { ...S.mono, margin: 0, whiteSpace: "pre-wrap", fontSize: 12 }, children: setupLines(setupFor.profile) })
+              ] })
+            ] })
+          }
+        ) }),
+        /* @__PURE__ */ jsx12(
+          ConfirmWindow,
+          {
+            open: asking !== null,
+            onClose: () => setAsking(null),
+            onConfirm: () => {
+              if (asking !== null) use(asking);
+            },
+            confirmLabel: t("choice.use"),
+            title: t("choice.ask.title", { profile: asking ?? "" }),
+            children: t("choice.ask.body", { from: chosen ?? "", to: asking ?? "" })
+          }
+        )
       ]
     }
   );

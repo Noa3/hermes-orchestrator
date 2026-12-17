@@ -1626,10 +1626,15 @@ async function scenario(page, base, seeded) {
   await attempt('choosing the orchestrator continues to a new project in it, and moves every call to it', async () => {
     await page.click(byText('button', 'Einstellungen'))
     await page.waitFor(hasText('Orchestrator-Bot'))
-    await page.waitFor(`[...document.querySelectorAll('strong')].some((e) => e.textContent.trim() === 'default')
-      && document.body.innerText.split('bereit · v').length >= 3`, 15000)
+    // One dropdown, with the bots where the backend answers (default and alpha here), each with its version.
+    await page.waitFor(`[...document.querySelectorAll('[role=option]')]
+      .filter((o) => o.textContent.includes('bereit · v')).length >= 2`, 15000)
+    await openPick('Orchestrator-Bot')
+    // Nothing chosen yet, so no "follow the chat" entry either: only bots.
+    const offered = await page.js(`[...${openList}.querySelectorAll('[role=option]')].map((o) => o.dataset.value)`)
+    if (offered.join(',') !== 'default,alpha') throw new Error(`offered: ${offered.join(',')}`)
     await page.shot('choice-de.png')
-    await page.click(`[...document.querySelectorAll('strong')].find((e) => e.textContent.trim() === 'default').parentElement.querySelector('button')`)
+    await pickOption('Orchestrator-Bot', 'default')
     await page.waitFor(hasText('Orchestrator: default'))
     // The choice leads on: the app is sent to the tab, which opens on Projects with "New project" open.
     const went = await page.js(`window.__harness.calls.filter((c) => c.method === 'navigate').map((c) => c.params.path)`)
@@ -1653,12 +1658,29 @@ async function scenario(page, base, seeded) {
   await attempt('the Settings ▸ Plugins page renders the same choice', async () => {
     await page.goto(`${base}/?locale=en&theme=dark&view=settings`)
     await page.waitFor(`document.body.innerText.toLowerCase().includes('orchestrator bot')` + ' && ' + hasText('The orchestrator is “default”.'))
+    await page.waitFor(`(${combobox('Orchestrator bot')}?.textContent ?? '').trim() === 'default'`, 10000)
     await page.shot('settings-page-en.png')
     const issues = page.takeIssues()
     if (issues.length) throw new Error(issues.join(' | '))
   })
+  await attempt('moving the orchestrator to another bot asks first: the projects stay where they are; Cancel keeps it', async () => {
+    await page.waitFor(hasOption('alpha'), 10000)
+    await pickOption('Orchestrator bot', 'alpha')
+    await page.waitFor(dialogButton('/^Cancel$/'), 5000)
+    const said = await page.js(`document.querySelector('[role=dialog]').textContent`)
+    if (!said.includes('Use “alpha” as the orchestrator?') || !said.includes('The projects and plans in “default” stay there')) {
+      throw new Error(`the window says: ${said.slice(0, 240)}`)
+    }
+    await page.shot('choice-move-confirm-en.png')
+    await page.click(dialogButton('/^Cancel$/'))
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 5000)
+    const kept = await page.js(`localStorage.getItem('hermes.plugin.hermes-orchestrator.orchestratorProfile')`)
+    if (kept !== JSON.stringify('default')) throw new Error(`stored: ${kept}`)
+    if ((await page.js(`${combobox('Orchestrator bot')}.textContent.trim()`)) !== 'default') throw new Error('Cancel moved the choice')
+    return 'window: "Use “alpha” as the orchestrator?" + the projects stay in default; Cancel: still default'
+  })
   await attempt('clearing the choice returns to following the focused chat', async () => {
-    await page.click(byText('button', 'Follow the focused chat instead'))
+    await pickText('Orchestrator bot', 'Follow the focused chat instead')
     await page.waitFor(hasText('No orchestrator chosen yet'))
     const kept = await page.js(`localStorage.getItem('hermes.plugin.hermes-orchestrator.orchestratorProfile')`)
     if (kept !== null) throw new Error(`still stored: ${kept}`)
@@ -1720,6 +1742,18 @@ async function scenario(page, base, seeded) {
     if (issues.length) throw new Error(issues.join(' | '))
   })
 
+  await attempt('no bot has the backend: the choice says so and shows the setup lines for one of them', async () => {
+    await page.goto(`${base}/?locale=de&theme=dark&view=settings&notInstalled=1`)
+    await page.waitFor(hasText('Noch in keinem Bot eingerichtet'), 15000)
+    if (!(await page.js(`${combobox('Orchestrator-Bot')}.disabled`))) throw new Error('the dropdown offers a bot without the backend')
+    await page.waitFor(`!!document.querySelector('[data-choice-setup]')`, 5000)
+    const lines = await page.js(`document.querySelector('[data-choice-setup] pre').textContent`)
+    if (!lines.includes('./install.sh --profile default')) throw new Error(`setup lines: ${lines}`)
+    await pickOption('Bot zum Einrichten', 'alpha')
+    await page.waitFor(`document.querySelector('[data-choice-setup] pre').textContent.includes('./install.sh --profile alpha')`, 5000)
+    await page.shot('choice-none-ready-de.png')
+    return 'dropdown off; "Noch in keinem Bot eingerichtet"; the setup lines follow the bot picked for setting up'
+  })
   await attempt('a profile without the backend: one notice, no controls', async () => {
     await page.goto(`${base}/?locale=de&notInstalled=1&profile=code`)
     await page.waitFor(hasText('nicht eingerichtet'))

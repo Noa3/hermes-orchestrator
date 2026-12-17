@@ -43,9 +43,9 @@ test('real-model: a real agent plans the project and a real worker closes its ta
     await r.launch()
     await openOrchestrator(page())
     await page().getByRole('button', { name: 'Choose the orchestrator bot' }).first().click()
-    const row = page().locator('div').filter({ has: page().locator('strong', { hasText: /^default$/ }) }).last()
-    await expect(row.getByText(/ready · v\d/).first()).toBeVisible({ timeout: 60_000 })
-    await row.getByRole('button', { name: 'Use as orchestrator' }).click()
+    await expect.poll(async () => (await pickOptions(page(), 'Orchestrator bot')).some((o) => /^default.*ready · v\d/s.test(o)),
+      { timeout: 60_000, intervals: [1_000] }).toBe(true)
+    await pick(page(), 'Orchestrator bot', 'default')
     await openOrchestrator(page())
   })
 
