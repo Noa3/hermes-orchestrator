@@ -150,6 +150,9 @@ key. Runs for 1.0.2 (2026-12-15, Strata `nvfp4-nvfp4`, Qwen3.8-Flash-Next NVFP4,
 | `real-multi` | two more bots (`writer`, `checker`) with roles: two independent writing steps and a check waiting on both | passed, 2.1 min — both writing cards ran at once, the check after them; the checker read both files and accepted |
 | `real-decision` | the worker must ask a person (`needs_input`), the person answers in Needs Attention | passed, 2.3 min — the question was counted and pointed at with no advisor run; one answer; the card went on |
 
+Re-run for 1.0.6, where `real-model` chooses the orchestrator in the new dropdown: all four green on the same model —
+`real-model` 1.1 min, `real-autonomous` 1.5 min, `real-decision` 2.1 min, `real-multi` 3.0 min.
+
 Re-run for 1.0.5, where `real-multi` types the three roles beside `writer`, `checker` and `default` in the new bots
 table (`rig.setRoles`): all four green on the same model — `real-model` 1.7 min, `real-autonomous` 1.7 min,
 `real-decision` 2.2 min, `real-multi` 2.5 min.
