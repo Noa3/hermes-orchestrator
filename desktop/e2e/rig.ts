@@ -25,6 +25,10 @@ export const OUT_DIR = OUT
 const { _electron }: any = await import(path.join(DESKTOP, 'node_modules', '@playwright', 'test', 'index.mjs'))
 export const { test, expect, installErrorBannerGuard, allowErrorBanners }: any = await import(path.join(DESKTOP, 'e2e', 'test.ts'))
 const { resolveElectronBinary }: any = await import(path.join(DESKTOP, 'e2e', 'electron-binary.ts'))
+// Hermes' own E2E harness marks its first-run splashes as seen (core/harness.ts:131): in a fresh sandbox the
+// "Welcome to Hermes" splash otherwise opens once the app decides this is a new install — sometimes after a spec
+// already opened the Orchestrator tab, which then sits hidden under it. Older hosts without the module: no seed.
+const uiSeed: any = await import(path.join(DESKTOP, 'e2e', 'ui-preferences-seed.ts')).catch(() => null)
 const reaper: any = await import(path.join(DESKTOP, 'e2e', 'run-tmp-reaper.ts'))
 
 // --- sandbox and environment, as apps/desktop/e2e/fixtures.ts builds them ---------------------------------------
@@ -63,6 +67,9 @@ function createSandbox(): Sandbox {
   fs.writeFileSync(path.join(userDataDir, 'window-state.json'),
     JSON.stringify({ x: 0, y: 0, width: WIDTH, height: HEIGHT, isMaximized: false }))
   fs.writeFileSync(path.join(userDataDir, 'zoom-state.json'), JSON.stringify({ zoomLevel: 0 }))
+  if (uiSeed?.seedUiPreferences && uiSeed?.DISCOVERY_SPLASHES_SEEN) {
+    uiSeed.seedUiPreferences(hermesHome, uiSeed.DISCOVERY_SPLASHES_SEEN, { overwrite: false })
+  }
   return { root, hermesHome, userDataDir }
 }
 

@@ -23,6 +23,17 @@ two install lines — a long page for a choice of one. Pane only — no backend 
   the backend yet, that part is open from the start and the dropdown is off.
 - *Follow the focused chat instead* is an entry of the dropdown in the expert view, once a bot is chosen.
 
+### Tests
+
+`orchestrator.choiceLists` (2 tests, red before it existed) splits the probes into the dropdown's entries — the chosen
+bot always first, even while it does not answer — the bots to set up, and how many are still being checked.
+Harness 70/70; three checks are new or rewritten and were red against 1.0.5: the dropdown offers only the bots
+that answer and leads on; moving to another bot asks and *Cancel* keeps the choice; with no backend anywhere the
+dropdown is off and the setup lines follow the bot picked. E2E: the three specs that choose the orchestrator pick
+it in the dropdown, *second-bot* checks that only *alpha* is offered. The E2E sandbox now marks Hermes' first-run
+splash as seen, as Hermes' own E2E harness does: in two specs the "Welcome to Hermes" splash had opened over
+the Orchestrator tab.
+
 ## 1.0.5 — Every bot in its own row: a switch and what it is for
 
 Asked for after 1.0.4: "What each bot is for" was one text box in which a person had to know the bot names and
