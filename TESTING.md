@@ -32,7 +32,7 @@ Current verified state (1.0.4): **680 tests, OK** (including real multi-process 
 import gate **105 files, no forbidden or unlisted imports**; manifest check silent (matching); desktop
 `tsc --noEmit`, `build`, `check` and **159 pane tests** green; browser harness **68/68**; the five scripted desktop
 E2E specs **green** in the real app (the features tour deletes a project through Hermes' confirmation window; the
-settings are changed through the host's dropdown and switch); the four real-model specs: last run green on 1.0.3 (below). GitHub CI
+settings are changed through the host's dropdown and switch); the four real-model specs **green** against a local model (below). GitHub CI
 (three jobs) green on the release commit.
 
 ### The desktop E2E — the real Hermes Desktop, clicked
@@ -149,6 +149,10 @@ key. Runs for 1.0.2 (2026-12-15, Strata `nvfp4-nvfp4`, Qwen3.8-Flash-Next NVFP4,
 | `real-autonomous` | the same in Autonomous: plan **and** start with no click after *Plan & build* | passed, 1.8 min |
 | `real-multi` | two more bots (`writer`, `checker`) with roles: two independent writing steps and a check waiting on both | passed, 2.1 min — both writing cards ran at once, the check after them; the checker read both files and accepted |
 | `real-decision` | the worker must ask a person (`needs_input`), the person answers in Needs Attention | passed, 2.3 min — the question was counted and pointed at with no advisor run; one answer; the card went on |
+
+Re-run for 1.0.4, where settings are picked in the host's dropdown and switch (`rig.setChoice`) and the assignee in the
+host's dropdown (`rig.pick`): all four green on the same model — `real-model` 1.2 min, `real-autonomous` 2.1 min,
+`real-decision` 2.2 min, `real-multi` 3.6 min.
 
 Re-run for 1.0.3, where every write began to confirm through Hermes' window (`rig.confirmAndSend`): all four green again on the same model — `real-model` 2.5 min, `real-autonomous` 2.6 min, `real-decision` 4.8 min, `real-multi` 5.0 min.
 

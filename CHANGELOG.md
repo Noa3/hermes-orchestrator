@@ -43,6 +43,8 @@ combobox. E2E: `rig.pick` / `pickOptions` / `setChoice` / `settingRow` drive the
 Hermes Desktop; the features tour photographs the open list. The crash spec re-picked the plan it was already on
 to clear an old refusal — a browser `<select>` fired a change for that under Playwright, a real dropdown does
 not — so it now presses *Dismiss answer*, as a person would.
+All nine specs passed in the real app — the five scripted ones and the four real-model ones against the local
+Strata model.
 
 ## 1.0.3 — Delete asks in a small window, and the page opens simple
 
