@@ -6,7 +6,10 @@ import { type JSX } from 'react/jsx-runtime'
 import { type GraphDirection } from '../graph'
 import { versionSkew } from '../versionSkew'
 import { takeStartFlow } from '../orchestrator'
-import { SIDE_BOUNDS, clampSides, readSides, type StudioSides, studioColumns, type StudioColumns, type StudioGraph, type StudioProjection } from '../studio'
+import {
+  SIDE_BOUNDS, clampSides, readSides, shownWorkflows, type StudioSides, studioColumns, type StudioColumns, type StudioGraph,
+  type StudioProjection,
+} from '../studio'
 import { C } from '../theme'
 import { makeApi, PLUGIN_ID, acting, isNotInstalledHere, orchestratorChoice, type Api, type ValidateReport } from '../api'
 import { Badge, Card, ConfirmControl, ExpertView, MutationOutcomeView, Pick, S, Slot } from '../components/kit'
@@ -17,7 +20,7 @@ import { CompleteControl, Inspector, PauseControl, PolicyControl } from '../feat
 import { MetricCards, OrderPanel, PlanPanel } from '../features/plan'
 import { ProgressCard } from '../features/progress'
 import { AcceptanceControl, ClosingReportView } from '../features/acceptance'
-import { FirstStepsCard, ProjectBar } from '../features/projects'
+import { FirstStepsCard, NoPlanCard, ProjectBar } from '../features/projects'
 import { DiagnosticsCard, NotSetUpHere, OrchestratorChoiceCard, SettingsPane } from '../features/settings'
 import { ActivityCard, CanvasCard, CreateWorkflowForm, DryRunCard, SaveTemplateControl } from '../features/workflow'
 import { useElementWidth, useEventLog, useMutation, useResource, useRoomBelow, useT } from '../hooks/pane'
@@ -240,8 +243,12 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
     if (takeStartFlow(ctx.storage, profile)) goNewProject()
   }, [profile, chosen])
 
-  const workflows = status.data?.workflows ?? []
-  const effectiveId = workflowId ?? workflows[0]?.workflow_id ?? null
+  // The plans this view offers: in the simple view only those that belong to a project (a deleted project's plan is
+  // kept but decoupled), so a page without projects is empty and says so (studio.ts shownWorkflows).
+  const allWorkflows = status.data?.workflows ?? []
+  const { shown: workflows, withoutProject } = shownWorkflows(allWorkflows, expert)
+  const effectiveId = (workflowId !== null && workflows.some((w) => w.workflow_id === workflowId) ? workflowId : null)
+    ?? workflows[0]?.workflow_id ?? null
   // A node id is only meaningful inside the workflow it was read from, so the selection carries the
   // workflow it belongs to and is ignored the moment a different one is displayed — rather than
   // quietly showing the previous workflow's node row next to this graph.
@@ -386,7 +393,15 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
               value={effectiveId ?? ''}
               placeholder={t('option.select')}
               width="clamp(12rem, 30vw, 22rem)"
-              options={workflows.map((w) => ({ value: w.workflow_id, label: `${w.title ?? w.key ?? w.workflow_id} · ${w.status ?? '—'}` }))}
+              options={workflows.map((w) => {
+                const plan = w.title ?? w.key ?? w.workflow_id
+                return {
+                  value: w.workflow_id,
+                  // The project first, as the head reads ("Project · plan"); the state in the open list only.
+                  label: w.project && w.project.name.trim() !== plan.trim() ? `${w.project.name} · ${plan}` : plan,
+                  hint: t(`lifecycle.${w.lifecycle?.state ?? w.status ?? 'draft'}`),
+                }
+              })}
               onChange={(v) => {
                 setWorkflowId(v)
                 setNode(null)
@@ -478,12 +493,13 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
                 )}
               </>
             )}
-            {!selectedWorkflow && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('studio.none')}</span>}
+            {/* Without a plan the Workflow tab itself says why and what to do; the expert gets the short form here. */}
+            {!selectedWorkflow && expert && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('studio.none')}</span>}
           </div>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
+        {(expert || !noWorkflow) && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
           {/* The dry run, a plan typed as JSON and saving a template are the expert's tools; a person planning
-              work starts from a project and its Plan & build. */}
+              work starts from a project and its Plan & build. Without a plan the simple view offers none of them. */}
           {expert && (
             <>
               <Button type="button" size="sm" variant={openAction === 'dry' ? 'secondary' : 'outline'}
@@ -513,7 +529,7 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
             onClick={() => toggle(pauseAction)}>
             {paused ? t('action.resume') : t('action.pause')}
           </Button>
-        </div>
+        </div>}
       </div>
 
       {readyToComplete && openAction !== 'complete' && (
@@ -565,7 +581,8 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
         </div>
       )}
 
-      <MetricCards graph={graph} projection={projection} narrow={columns !== 'three'} />
+      {/* Progress of a plan; with no plan there is nothing to measure, and zeros would read as a plan at 0 %. */}
+      {!noWorkflow && <MetricCards graph={graph} projection={projection} narrow={columns !== 'three'} />}
 
       <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} style={{ margin: '0 0 0.75rem' }}>
         <TabsList aria-label={t('pane.title')} style={{ flexWrap: 'wrap', height: 'auto', justifyContent: 'flex-start' }}>
@@ -596,7 +613,16 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
         </div>
       )}
 
-      {tab === 'graph' && columns === 'three' && (
+      {tab === 'graph' && noWorkflow && (
+        // Nothing to draw: one column that says why and leads to the step that fills it, then the first steps.
+        <div data-no-workflow style={{ maxWidth: 900, display: 'grid', gap: '0.9rem' }}>
+          <NoPlanCard api={api} withoutProject={expert ? 0 : withoutProject} refreshKey={log.cursor}
+            onGo={(next) => (next === 'new-project' ? goNewProject() : setTab('projects'))} />
+          <FirstStepsCard api={api} status={status} onGo={(next) => (next === 'new-project' ? goNewProject() : setTab(next))} />
+        </div>
+      )}
+
+      {tab === 'graph' && !noWorkflow && columns === 'three' && (
         // The Workflow Studio on a wide page: three columns that fill the window, each panel scrolling on its own.
         // Every panel is fed by the same selection, so picking a node anywhere moves all of them to it.
         <div ref={(el) => { roomRef(el); gridEl.current = el }} style={{ display: 'grid', gap: '0.9rem',
@@ -613,11 +639,9 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
           </div>
           <div style={{ gridArea: 'canvas', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <Slot grow={1}>
-              {effectiveId === null
-                ? <FirstStepsCard api={api} status={status} onGo={(next) => (next === 'new-project' ? goNewProject() : setTab(next))} />
-                : <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
-                  direction={direction} onDirection={turn}
-                  report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />}
+              <CanvasCard api={api} status={status} workflowId={effectiveId!} detail={detail} reloadDetail={reloadDetail}
+                direction={direction} onDirection={turn}
+                report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />
             </Slot>
           </div>
           <div ref={rightEl} style={{ gridArea: 'right', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.9rem', position: 'relative' }}>
@@ -640,15 +664,13 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
         </div>
       )}
 
-      {tab === 'graph' && columns !== 'three' && (
+      {tab === 'graph' && !noWorkflow && columns !== 'three' && (
         // Narrower: the canvas first, the side panels under it, every panel at its natural height.
         <div style={{ display: 'grid', gap: '0.9rem', alignItems: 'start', ...STUDIO_GRID[columns] }}>
           <div style={{ gridArea: 'canvas', minWidth: 0 }}>
-            {effectiveId === null
-              ? <FirstStepsCard api={api} status={status} onGo={(next) => (next === 'new-project' ? goNewProject() : setTab(next))} />
-              : <CanvasCard api={api} status={status} workflowId={effectiveId} detail={detail} reloadDetail={reloadDetail}
-                  direction={direction} onDirection={turn}
-                report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />}
+            <CanvasCard api={api} status={status} workflowId={effectiveId!} detail={detail} reloadDetail={reloadDetail}
+              direction={direction} onDirection={turn}
+              report={report} reloadReport={reloadReport} nodeId={effectiveNode} onSelectNode={selectNode} />
           </div>
           <div style={{ gridArea: 'left', minWidth: 0 }}>
             <Inspector api={api} workflowId={effectiveId} nodeId={effectiveNode} onSelectNode={selectNode}
@@ -675,7 +697,7 @@ export function OrchestratorForProfile({ ctx, profile, chosen }: { ctx: PluginCo
                 {/* The filing system: a project is what the person manages; "Show plan" opens it in the studio. */}
                 <ProjectBar
                   api={api}
-                  workflows={workflows}
+                  workflows={allWorkflows}
                   refreshKey={log.cursor}
                   createAsk={createAsk}
                   onOpenWorkflow={(id) => {

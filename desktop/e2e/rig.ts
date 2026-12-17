@@ -328,7 +328,8 @@ export async function confirmAndSend(page: any, label: RegExp): Promise<void> {
 }
 
 /** Choose in one of the host's dropdowns (Radix Select) the way a person does: open it by its name, click the
- *  option. A string matches exactly, a RegExp as written. */
+ *  option. A string matches exactly, a RegExp as written (the plan chooser reads "Project · plan" for a plan that
+ *  belongs to a project, so match a plan's title without ^). */
 export async function pick(page: any, label: string | RegExp, option: string | RegExp): Promise<void> {
   await page.getByRole('combobox', { name: label, exact: typeof label === 'string' }).first().click()
   await page.getByRole('listbox').getByRole('option', { name: option, exact: typeof option === 'string' }).first().click()

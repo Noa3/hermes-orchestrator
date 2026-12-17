@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { SIDE_BOUNDS, boardCounts, clampSides, matchesProject, metrics, planRows, readSides, sameSetting, studioColumns, waves, type StudioGraph } from '../src/studio'
+import { SIDE_BOUNDS, boardCounts, clampSides, matchesProject, metrics, planRows, readSides, sameSetting, shownWorkflows, studioColumns, waves, type StudioGraph } from '../src/studio'
 
 // A split into two parallel branches that merge, then a review: the shape every view below has to agree on.
 const graph: StudioGraph = {
@@ -129,4 +129,21 @@ test('a setting is unchanged when its content is, lists included', () => {
   assert.equal(sameSetting(true, true), true)
   assert.equal(sameSetting('a', 'b'), false)
   assert.equal(sameSetting([], ''), false)
+})
+
+test('the simple view shows the plans of projects only; a plan whose project is gone waits in the expert view', () => {
+  const all = [
+    { workflow_id: 'a', project: { id: 'p1', name: 'Docs' } },
+    { workflow_id: 'orphan', project: null },
+    { workflow_id: 'b', project: { id: 'p2', name: 'Game' } },
+    { workflow_id: 'old' },
+  ]
+  const simple = shownWorkflows(all, false)
+  assert.deepEqual(simple.shown.map((w) => w.workflow_id), ['a', 'b'])
+  assert.equal(simple.withoutProject, 2)
+  const expert = shownWorkflows(all, true)
+  assert.deepEqual(expert.shown.map((w) => w.workflow_id), ['a', 'orphan', 'b', 'old'])
+  assert.equal(expert.withoutProject, 2)
+  // No project left at all: nothing to show in the simple view, which then says so instead of an old plan.
+  assert.deepEqual(shownWorkflows([{ workflow_id: 'orphan', project: null }], false).shown, [])
 })

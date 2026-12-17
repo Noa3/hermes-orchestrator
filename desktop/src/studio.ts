@@ -214,6 +214,18 @@ export function matchesProject(project: { name: string; goal?: string | null; de
   return words.every((w) => text.includes(w))
 }
 
+/** The plans the Workflow tab offers. The simple view follows projects: a plan that belongs to no project — its
+ *  project was deleted (the plan is kept, only decoupled) or it was typed in as JSON — is left out there, so a page
+ *  without projects is empty and says so instead of showing an old plan. The expert view offers every plan.
+ *  `withoutProject` counts the plans without a project either way, for the sentence that says where they are. */
+export function shownWorkflows<W extends { project?: { id: string; name: string } | null }>(
+  all: readonly W[],
+  expert: boolean,
+): { shown: W[]; withoutProject: number } {
+  const withProject = all.filter((w) => w.project != null)
+  return { shown: expert ? [...all] : withProject, withoutProject: all.length - withProject.length }
+}
+
 /** A setting's value as the settings read returns it (settings.py SPEC kinds). */
 export type SettingValue = string | boolean | string[]
 

@@ -5,6 +5,30 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 1.0.7 — No project, no plan on the Workflow tab
+
+Asked for after 1.0.6: with every project deleted, the Workflow tab still showed an old plan — deleting a project
+keeps its plans and only decouples them, and the tab showed whatever plan came first. Pane only — no backend or
+schema change.
+
+### Changed
+
+- **The Workflow tab follows projects.** In the simple view it shows only plans that belong to a project. With no
+  project it says **"No project yet"** with a *New project* button; with projects but none planned yet, **"No
+  project with a plan yet"** and a way to the projects. No canvas, no progress cards and no plan actions are shown
+  for nothing; the first steps follow below.
+- **Kept plans are not hidden silently.** A plan whose project was deleted (or one typed in as JSON) is kept: the
+  empty Workflow tab says how many there are, the expert view shows them, and under *Projects* a plan can be linked
+  to a project again. The first steps count only a plan that belongs to a project.
+- The plan chooser in the header reads *Project · plan*, with the plan's state (translated) in the open list.
+
+### Tests
+
+`studio.shownWorkflows` (1 test, red before it existed). Harness 71/71: a new check deletes a project with a plan
+on a fresh server — the simple view says "No project yet" and counts the kept plan, shows no canvas, progress cards,
+actions or plan chooser, *New project* opens *Projects*, and the expert view shows the kept plan; it was red against
+1.0.6.
+
 ## 1.0.6 — The orchestrator bot is one dropdown
 
 Asked for after 1.0.5: the *Orchestrator bot* card listed every bot Hermes has, each with a badge, a button and

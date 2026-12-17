@@ -128,7 +128,7 @@ test('second bot: the backend lives in alpha, the app serves default — every r
       await page().locator('[data-head-reload]').click()
       return (await pickOptions(page(), 'Workflow')).filter((o) => o.includes('Second-bot flow')).length
     }, { timeout: 60_000, intervals: [2_000] }).toBeGreaterThan(0)
-    await pick(page(), 'Workflow', /^Second-bot flow/)
+    await pick(page(), 'Workflow', /Second-bot flow/)
     await page().getByRole('button', { name: /Write the note/ }).first().click()
     await pick(page(), 'Assignee (from the agent list)', PROFILE)
     await confirmAndSend(page(), /^Create card$/)

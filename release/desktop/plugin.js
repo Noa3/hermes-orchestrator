@@ -809,6 +809,11 @@ var ar = {
   "tab.projects": "المشاريع",
   "studio.root": "Orchestrator",
   "studio.none": "لم يُحدَّد سير عمل — اختر واحدًا في لوحة سير العمل، أو أنشئ مشروعًا ودعه يُخطَّط.",
+  "noPlan.noProject.title": "لا يوجد مشروع بعد",
+  "noPlan.noProject.body": "أنشئ مشروعًا وصِف ما يجب بناؤه؛ ستظهر خطته هنا بعد ذلك.",
+  "noPlan.noPlan.title": "لا يوجد بعد مشروع له خطة",
+  "noPlan.noPlan.body": "افتح مشروعًا في «المشاريع» واضغط «خطّط وابنِ»؛ ستظهر خطته هنا بعد ذلك.",
+  "noPlan.withoutProject": "خطط بلا مشروع: {count}. تبقى محفوظة لكنها لا تظهر هنا؛ يعرضها عرض الخبير، ويمكن في «المشاريع» ربط خطة بمشروع.",
   "studio.rev": "المراجعة {rev}",
   "studio.board": "اللوحة {board}",
   "studio.noBoard": "لا لوحة مثبّتة",
@@ -1757,6 +1762,11 @@ var de = {
   "tab.projects": "Projekte",
   "studio.root": "Orchestrator",
   "studio.none": "Kein Workflow ausgewählt — im Workflow-Bereich einen wählen oder ein Projekt anlegen und planen lassen.",
+  "noPlan.noProject.title": "Noch kein Projekt",
+  "noPlan.noProject.body": "Lege ein Projekt an und beschreibe, was gebaut werden soll; sein Plan erscheint dann hier.",
+  "noPlan.noPlan.title": "Noch kein Projekt mit Plan",
+  "noPlan.noPlan.body": "Öffne unter Projekte ein Projekt und drücke „Planen & bauen“; sein Plan erscheint dann hier.",
+  "noPlan.withoutProject": "Pläne ohne Projekt: {count}. Sie bleiben erhalten, werden hier aber nicht gezeigt; die Experten-Ansicht zeigt sie, und unter Projekte lässt sich ein Plan mit einem Projekt verknüpfen.",
   "studio.rev": "Revision {rev}",
   "studio.board": "Board {board}",
   "studio.noBoard": "kein Board festgelegt",
@@ -2724,6 +2734,11 @@ var en = {
   "tab.projects": "Projects",
   "studio.root": "Orchestrator",
   "studio.none": "No workflow selected — pick one in the Workflow panel, or create a project and let it be planned.",
+  "noPlan.noProject.title": "No project yet",
+  "noPlan.noProject.body": "Create a project and describe what should be built; its plan then shows here.",
+  "noPlan.noPlan.title": "No project with a plan yet",
+  "noPlan.noPlan.body": "Open a project under Projects and press “Plan & build”; its plan then shows here.",
+  "noPlan.withoutProject": "Plans without a project: {count}. They are kept but not shown here; the expert view shows them, and under Projects a plan can be linked to a project.",
   "studio.rev": "revision {rev}",
   "studio.board": "board {board}",
   "studio.noBoard": "no board pinned",
@@ -3692,6 +3707,11 @@ var es = {
   "tab.projects": "Proyectos",
   "studio.root": "Orquestador",
   "studio.none": "Ningún flujo de trabajo seleccionado — elige uno en el panel Flujo de trabajo, o crea un proyecto y deja que se planifique.",
+  "noPlan.noProject.title": "Aún no hay proyectos",
+  "noPlan.noProject.body": "Crea un proyecto y describe qué hay que construir; su plan aparece luego aquí.",
+  "noPlan.noPlan.title": "Aún no hay ningún proyecto con plan",
+  "noPlan.noPlan.body": "Abre un proyecto en Proyectos y pulsa “Planificar y construir”; su plan aparece luego aquí.",
+  "noPlan.withoutProject": "Planes sin proyecto: {count}. Se conservan, pero aquí no se muestran; la vista Experto los muestra, y en Proyectos se puede vincular un plan a un proyecto.",
   "studio.rev": "revisión {rev}",
   "studio.board": "tablero {board}",
   "studio.noBoard": "ningún tablero fijado",
@@ -4660,6 +4680,11 @@ var fr = {
   "tab.projects": "Projets",
   "studio.root": "Orchestrateur",
   "studio.none": "Aucun workflow sélectionné — choisissez-en un dans le panneau Workflow, ou créez un projet et laissez-le être planifié.",
+  "noPlan.noProject.title": "Aucun projet pour l’instant",
+  "noPlan.noProject.body": "Créez un projet et décrivez ce qui doit être construit ; son plan s’affiche ensuite ici.",
+  "noPlan.noPlan.title": "Aucun projet avec un plan pour l’instant",
+  "noPlan.noPlan.body": "Ouvrez un projet sous Projets et appuyez sur « Planifier et construire » ; son plan s’affiche ensuite ici.",
+  "noPlan.withoutProject": "Plans sans projet : {count}. Ils sont conservés mais pas affichés ici ; la vue Expert les montre, et sous Projets un plan peut être lié à un projet.",
   "studio.rev": "révision {rev}",
   "studio.board": "tableau {board}",
   "studio.noBoard": "aucun tableau rattaché",
@@ -5628,6 +5653,11 @@ var ja = {
   "tab.projects": "プロジェクト",
   "studio.root": "Orchestrator",
   "studio.none": "ワークフローが選択されていません — ワークフローパネルで選ぶか、プロジェクトを作成して計画させてください。",
+  "noPlan.noProject.title": "まだプロジェクトがありません",
+  "noPlan.noProject.body": "プロジェクトを作成し、何を作るかを説明してください。そのプランがここに表示されます。",
+  "noPlan.noPlan.title": "プランのあるプロジェクトがまだありません",
+  "noPlan.noPlan.body": "「プロジェクト」でプロジェクトを開き、「計画して構築」を押してください。そのプランがここに表示されます。",
+  "noPlan.withoutProject": "プロジェクトのないプラン: {count}。保持されていますが、ここには表示されません。エキスパート表示で確認でき、「プロジェクト」でプランをプロジェクトに関連付けられます。",
   "studio.rev": "リビジョン {rev}",
   "studio.board": "ボード {board}",
   "studio.noBoard": "固定されたボードなし",
@@ -6596,6 +6626,11 @@ var ru = {
   "tab.projects": "Проекты",
   "studio.root": "Оркестратор",
   "studio.none": "Рабочий процесс не выбран — выберите его на панели «Рабочий процесс» или создайте проект и дайте его спланировать.",
+  "noPlan.noProject.title": "Проектов пока нет",
+  "noPlan.noProject.body": "Создайте проект и опишите, что нужно построить; его план появится здесь.",
+  "noPlan.noPlan.title": "Пока нет проекта с планом",
+  "noPlan.noPlan.body": "Откройте проект на вкладке «Проекты» и нажмите «Спланировать и построить»; его план появится здесь.",
+  "noPlan.withoutProject": "Планы без проекта: {count}. Они сохранены, но здесь не показываются; их показывает экспертный вид, а на вкладке «Проекты» план можно связать с проектом.",
   "studio.rev": "ревизия {rev}",
   "studio.board": "доска {board}",
   "studio.noBoard": "доска не закреплена",
@@ -7564,6 +7599,11 @@ var zh = {
   "tab.projects": "项目",
   "studio.root": "编排器",
   "studio.none": "未选择工作流 — 在“工作流”面板中选择一个，或创建项目并让它被规划。",
+  "noPlan.noProject.title": "还没有项目",
+  "noPlan.noProject.body": "创建一个项目并描述要构建的内容；它的计划随后会显示在这里。",
+  "noPlan.noPlan.title": "还没有带计划的项目",
+  "noPlan.noPlan.body": "在“项目”中打开一个项目并点击“规划并构建”；它的计划随后会显示在这里。",
+  "noPlan.withoutProject": "没有项目的计划：{count}。它们被保留，但不在这里显示；专家视图会显示它们，在“项目”中可以把计划关联到项目。",
   "studio.rev": "修订版 {rev}",
   "studio.board": "看板 {board}",
   "studio.noBoard": "未固定看板",
@@ -8532,6 +8572,11 @@ var zhHant = {
   "tab.projects": "專案",
   "studio.root": "協調器",
   "studio.none": "未選擇工作流程——請在「工作流程」面板中選擇一個，或建立專案並讓它被規劃。",
+  "noPlan.noProject.title": "還沒有專案",
+  "noPlan.noProject.body": "建立一個專案並描述要建置的內容；它的計畫隨後會顯示在這裡。",
+  "noPlan.noPlan.title": "還沒有附帶計畫的專案",
+  "noPlan.noPlan.body": "在「專案」中開啟一個專案並按下「規劃並建置」；它的計畫隨後會顯示在這裡。",
+  "noPlan.withoutProject": "沒有專案的計畫：{count}。它們會保留，但不在這裡顯示；專家檢視會顯示它們，在「專案」中可以把計畫連結到專案。",
   "studio.rev": "修訂版 {rev}",
   "studio.board": "看板 {board}",
   "studio.noBoard": "未固定看板",
@@ -10528,6 +10573,10 @@ function matchesProject(project, query) {
   const text = [project.name, project.goal ?? "", project.description ?? "", project.project_id].join("\n").toLowerCase();
   return words.every((w) => text.includes(w));
 }
+function shownWorkflows(all, expert) {
+  const withProject = all.filter((w) => w.project != null);
+  return { shown: expert ? [...all] : withProject, withoutProject: all.length - withProject.length };
+}
 function sameSetting(a, b) {
   if (Array.isArray(a) || Array.isArray(b)) {
     return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
@@ -10555,7 +10604,7 @@ import "react/jsx-runtime";
 import "@hermes/plugin-sdk";
 
 // src/version.ts
-var VERSION = "1.0.6";
+var VERSION = "1.0.7";
 
 // src/constants.ts
 var bare = (method) => method.replace(`plugin.${PLUGIN_ID}.`, "");
@@ -13930,6 +13979,17 @@ function PlanControl({ api, project, onChanged }) {
     ))
   ] });
 }
+function NoPlanCard({ api, withoutProject, refreshKey, onGo }) {
+  const t = useT();
+  const [projects] = useResource(() => api.projects({ includeArchived: true }), [refreshKey]);
+  const count = projects.data?.projects.length ?? null;
+  const none = count === 0;
+  return /* @__PURE__ */ jsx11(Card, { title: t(none ? "noPlan.noProject.title" : "noPlan.noPlan.title"), children: /* @__PURE__ */ jsxs11("div", { "data-no-plan": none ? "no-project" : count === null ? "reading" : "no-plan", style: S.cardBody, children: [
+    /* @__PURE__ */ jsx11("p", { style: { margin: "0 0 0.6rem" }, children: t(none ? "noPlan.noProject.body" : "noPlan.noPlan.body") }),
+    /* @__PURE__ */ jsx11(Button10, { variant: "default", size: "sm", type: "button", onClick: () => onGo(none ? "new-project" : "projects"), children: t(none ? "project.new" : "first.plan.go") }),
+    withoutProject > 0 && /* @__PURE__ */ jsx11("p", { style: { margin: "0.6rem 0 0", fontSize: 12, color: C.textMuted }, children: t("noPlan.withoutProject", { count: withoutProject }) })
+  ] }) });
+}
 function FirstStepsCard({ api, status, onGo }) {
   const t = useT();
   const chosen = useSyncExternalStore2(orchestratorChoice.subscribe, orchestratorChoice.get);
@@ -13943,7 +14003,8 @@ function FirstStepsCard({ api, status, onGo }) {
     agents: agents.data?.agents.length ?? 0,
     autonomySet: (settings.data?.settings.find((s) => s.key === "default_autonomy")?.source ?? "default") !== "default",
     projects: projects.data?.projects.length ?? 0,
-    workflows: status.data?.workflows.length ?? 0
+    // A plan for a project: one whose project was deleted does not count (it is not shown in the simple view either).
+    workflows: (status.data?.workflows ?? []).filter((w) => w.project != null).length
   });
   const done = steps.filter((s) => s.done).length;
   const action = (step) => {
@@ -15776,8 +15837,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
   useEffect9(() => {
     if (takeStartFlow(ctx.storage, profile)) goNewProject();
   }, [profile, chosen]);
-  const workflows = status.data?.workflows ?? [];
-  const effectiveId = workflowId ?? workflows[0]?.workflow_id ?? null;
+  const allWorkflows = status.data?.workflows ?? [];
+  const { shown: workflows, withoutProject } = shownWorkflows(allWorkflows, expert);
+  const effectiveId = (workflowId !== null && workflows.some((w) => w.workflow_id === workflowId) ? workflowId : null) ?? workflows[0]?.workflow_id ?? null;
   const effectiveNode = node !== null && node.workflowId === effectiveId ? node.id : null;
   const selectNode = (id) => {
     if (effectiveId !== null) setNode({ workflowId: effectiveId, id });
@@ -15886,7 +15948,15 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
             value: effectiveId ?? "",
             placeholder: t("option.select"),
             width: "clamp(12rem, 30vw, 22rem)",
-            options: workflows.map((w) => ({ value: w.workflow_id, label: `${w.title ?? w.key ?? w.workflow_id} · ${w.status ?? "—"}` })),
+            options: workflows.map((w) => {
+              const plan = w.title ?? w.key ?? w.workflow_id;
+              return {
+                value: w.workflow_id,
+                // The project first, as the head reads ("Project · plan"); the state in the open list only.
+                label: w.project && w.project.name.trim() !== plan.trim() ? `${w.project.name} · ${plan}` : plan,
+                hint: t(`lifecycle.${w.lifecycle?.state ?? w.status ?? "draft"}`)
+              };
+            }),
             onChange: (v2) => {
               setWorkflowId(v2);
               setNode(null);
@@ -15979,10 +16049,10 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
               ] })
             ] })
           ] }),
-          !selectedWorkflow && /* @__PURE__ */ jsx14("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("studio.none") })
+          !selectedWorkflow && expert && /* @__PURE__ */ jsx14("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("studio.none") })
         ] })
       ] }),
-      /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.4rem" }, children: [
+      (expert || !noWorkflow) && /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.4rem" }, children: [
         expert && /* @__PURE__ */ jsxs14(Fragment12, { children: [
           /* @__PURE__ */ jsx14(
             Button13,
@@ -16110,13 +16180,26 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
       }
     ) }),
     skew !== null && /* @__PURE__ */ jsx14("div", { role: "status", style: { ...S.card, marginTop: "0.6rem" }, children: /* @__PURE__ */ jsx14("div", { style: S.cardBody, children: skew.behind === "backend" ? t("skew.backendBehind", { pane: skew.pane, backend: skew.backend }) : t("skew.paneBehind", { pane: skew.pane, backend: skew.backend }) }) }),
-    /* @__PURE__ */ jsx14(MetricCards, { graph, projection, narrow: columns !== "three" }),
+    !noWorkflow && /* @__PURE__ */ jsx14(MetricCards, { graph, projection, narrow: columns !== "three" }),
     /* @__PURE__ */ jsx14(Tabs, { value: tab, onValueChange: (next) => setTab(next), style: { margin: "0 0 0.75rem" }, children: /* @__PURE__ */ jsx14(TabsList, { "aria-label": t("pane.title"), style: { flexWrap: "wrap", height: "auto", justifyContent: "flex-start" }, children: (expert ? TABS : SIMPLE_TABS).map((t2) => /* @__PURE__ */ jsx14(TabsTrigger, { value: t2, children: t2 === "graph" ? t("tab.graph") : t2 === "projects" ? t("tab.projects") : t2 === "board" ? t("tab.board") : t2 === "agents" ? t("tab.agents") : t2 === "attention" ? t("tab.attention", { count: (status.data?.attention_totals.open ?? 0) + (status.data?.attention_totals.questions ?? 0) }) : t2 === "settings" ? t("tab.settings") : t("tab.sessions") }, t2)) }) }),
     status.error !== null && /* @__PURE__ */ jsxs14("div", { style: S.empty, children: [
       t("status.readFailed", { error: status.error }),
       status.gaps.length > 0 && ` · ${status.gaps.join(" · ")}`
     ] }),
-    tab === "graph" && columns === "three" && // The Workflow Studio on a wide page: three columns that fill the window, each panel scrolling on its own.
+    tab === "graph" && noWorkflow && // Nothing to draw: one column that says why and leads to the step that fills it, then the first steps.
+    /* @__PURE__ */ jsxs14("div", { "data-no-workflow": true, style: { maxWidth: 900, display: "grid", gap: "0.9rem" }, children: [
+      /* @__PURE__ */ jsx14(
+        NoPlanCard,
+        {
+          api,
+          withoutProject: expert ? 0 : withoutProject,
+          refreshKey: log.cursor,
+          onGo: (next) => next === "new-project" ? goNewProject() : setTab("projects")
+        }
+      ),
+      /* @__PURE__ */ jsx14(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) })
+    ] }),
+    tab === "graph" && !noWorkflow && columns === "three" && // The Workflow Studio on a wide page: three columns that fill the window, each panel scrolling on its own.
     // Every panel is fed by the same selection, so picking a node anywhere moves all of them to it.
     /* @__PURE__ */ jsxs14("div", { ref: (el) => {
       roomRef(el);
@@ -16155,7 +16238,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         ) }),
         expert && /* @__PURE__ */ jsx14(Slot, { grow: 2, children: /* @__PURE__ */ jsx14(ActivityCard, { log, nodeId: effectiveNode }) })
       ] }),
-      /* @__PURE__ */ jsx14("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx14(Slot, { grow: 1, children: effectiveId === null ? /* @__PURE__ */ jsx14(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) }) : /* @__PURE__ */ jsx14(
+      /* @__PURE__ */ jsx14("div", { style: { gridArea: "canvas", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsx14(Slot, { grow: 1, children: /* @__PURE__ */ jsx14(
         CanvasCard,
         {
           api,
@@ -16207,9 +16290,9 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
         expert && /* @__PURE__ */ jsx14(Slot, { grow: 2, children: /* @__PURE__ */ jsx14(OrderPanel, { graph, projection, nodeId: effectiveNode, onSelectNode: selectNode }) })
       ] })
     ] }),
-    tab === "graph" && columns !== "three" && // Narrower: the canvas first, the side panels under it, every panel at its natural height.
+    tab === "graph" && !noWorkflow && columns !== "three" && // Narrower: the canvas first, the side panels under it, every panel at its natural height.
     /* @__PURE__ */ jsxs14("div", { style: { display: "grid", gap: "0.9rem", alignItems: "start", ...STUDIO_GRID[columns] }, children: [
-      /* @__PURE__ */ jsx14("div", { style: { gridArea: "canvas", minWidth: 0 }, children: effectiveId === null ? /* @__PURE__ */ jsx14(FirstStepsCard, { api, status, onGo: (next) => next === "new-project" ? goNewProject() : setTab(next) }) : /* @__PURE__ */ jsx14(
+      /* @__PURE__ */ jsx14("div", { style: { gridArea: "canvas", minWidth: 0 }, children: /* @__PURE__ */ jsx14(
         CanvasCard,
         {
           api,
@@ -16274,7 +16357,7 @@ function OrchestratorForProfile({ ctx, profile, chosen }) {
           ProjectBar,
           {
             api,
-            workflows,
+            workflows: allWorkflows,
             refreshKey: log.cursor,
             createAsk,
             onOpenWorkflow: (id) => {

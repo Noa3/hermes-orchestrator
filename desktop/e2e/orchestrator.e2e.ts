@@ -185,7 +185,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
       ? 'offered directly' : 'not in the direct list (deferred catalog)'}; ${planner.tools.length} tools offered, `
       + `tool_call ${planner.tools.includes('tool_call') ? 'present' : 'absent'}`)
     await page().getByRole('tab', { name: 'Workflow' }).click()
-    await pick(page(), 'Workflow', /^E2E flow/)
+    await pick(page(), 'Workflow', /E2E flow/)
     await expect(page().getByRole('button', { name: /Do the thing/ }).first()).toBeVisible()
     await shot(page(), '02-planned-by-agent')
   })
@@ -201,7 +201,7 @@ test('a user installs the plugin, has an agent plan a project, runs it, pauses, 
     await page().getByRole('button', { name: 'Close' }).first().click()
     expect((await pickOptions(page(), 'Workflow')).filter((o) => o.includes('Form flow'))).toHaveLength(1)
     // Back to the agent's plan for the rest of the path.
-    await pick(page(), 'Workflow', /^E2E flow/)
+    await pick(page(), 'Workflow', /E2E flow/)
     await expect(page().getByRole('button', { name: /Do the thing/ }).first()).toBeVisible()
   })
 

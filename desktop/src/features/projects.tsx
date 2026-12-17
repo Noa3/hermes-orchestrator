@@ -538,6 +538,35 @@ export function PlanControl({ api, project, onChanged }: {
 }
 
 /** The plan drawn: the head revision with each node's state as the board reports it, plus its validation. */
+/** The Workflow tab with nothing to show: no project, or no project with a plan yet. Says which, and leads to the
+ *  one step that fills it — instead of an old plan whose project is gone. Plans without a project are not
+ *  hidden silently: the sentence says how many there are and where they are. */
+export function NoPlanCard({ api, withoutProject, refreshKey, onGo }: {
+  api: Api
+  /** Plans the simple view leaves out because they belong to no project. */
+  withoutProject: number
+  refreshKey: unknown
+  onGo: (next: 'projects' | 'new-project') => void
+}): JSX.Element {
+  const t = useT()
+  const [projects] = useResource(() => api.projects({ includeArchived: true }), [refreshKey])
+  const count = projects.data?.projects.length ?? null
+  const none = count === 0
+  return (
+    <Card title={t(none ? 'noPlan.noProject.title' : 'noPlan.noPlan.title')}>
+      <div data-no-plan={none ? 'no-project' : count === null ? 'reading' : 'no-plan'} style={S.cardBody}>
+        <p style={{ margin: '0 0 0.6rem' }}>{t(none ? 'noPlan.noProject.body' : 'noPlan.noPlan.body')}</p>
+        <Button variant="default" size="sm" type="button" onClick={() => onGo(none ? 'new-project' : 'projects')}>
+          {t(none ? 'project.new' : 'first.plan.go')}
+        </Button>
+        {withoutProject > 0 && (
+          <p style={{ margin: '0.6rem 0 0', fontSize: 12, color: C.textMuted }}>{t('noPlan.withoutProject', { count: withoutProject })}</p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 /** First steps, in the canvas's place while no plan is selected: what is in place, what is next, and a button
  *  where a click helps. Every state is read (status, agents, settings, projects); nothing is asked twice. */
 export function FirstStepsCard({ api, status, onGo }: {
@@ -557,7 +586,8 @@ export function FirstStepsCard({ api, status, onGo }: {
     agents: agents.data?.agents.length ?? 0,
     autonomySet: (settings.data?.settings.find((s) => s.key === 'default_autonomy')?.source ?? 'default') !== 'default',
     projects: projects.data?.projects.length ?? 0,
-    workflows: status.data?.workflows.length ?? 0,
+    // A plan for a project: one whose project was deleted does not count (it is not shown in the simple view either).
+    workflows: (status.data?.workflows ?? []).filter((w) => w.project != null).length,
   })
   const done = steps.filter((s) => s.done).length
   const action = (step: FirstStep): JSX.Element | null => {

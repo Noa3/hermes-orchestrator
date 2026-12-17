@@ -1310,6 +1310,59 @@ async function scenario(page, base, seeded) {
     }
   })
 
+  await attempt('no project left: the Workflow tab is empty and says so; the deleted project\'s plan waits in the expert view', async () => {
+    // Noa3's case: every project deleted, its plan kept (project_delete only decouples it).
+    const freshPort = Number(new URL(base).port) + 2
+    const freshBase = `http://127.0.0.1:${freshPort}`
+    const { child: fresh } = await startServer(freshPort, 'empty')
+    const rpcF = async (method, params) => (await (await fetch(`${freshBase}/rpc`, { method: 'POST',
+      body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const viewKey = 'hermes.plugin.hermes-orchestrator.view'
+    try {
+      const project = await rpcF('project_create', { name: 'Wegwerf', goal: 'Etwas bauen', confirmed: true })
+      const pid = project?.effect?.project_id
+      if (!pid) throw new Error(`project: ${JSON.stringify(project).slice(0, 200)}`)
+      const graph = { nodes: [{ id: 'a', type: 'task', title: 'Live smoke task' }, { id: 'end', type: 'terminal', title: 'Done' }],
+        edges: [{ source: 'a', target: 'end' }] }
+      const plan = await rpcF('define_workflow', { key: 'live-smoke', title: 'Live smoke task', graph, project_id: pid, confirmed: true })
+      if (!plan?.ok) throw new Error(`plan: ${JSON.stringify(plan).slice(0, 200)}`)
+      const gone = await rpcF('project_delete', { project_id: pid, intent: 'delete', confirmed: true })
+      if (!gone?.ok) throw new Error(`delete: ${JSON.stringify(gone).slice(0, 200)}`)
+      // The view is kept per origin: the fresh server's page starts in the simple view a new user gets.
+      await page.goto(`${freshBase}/?locale=de&theme=dark`)
+      await page.js(`localStorage.setItem(${JSON.stringify(viewKey)}, JSON.stringify('simple'))`)
+      await page.goto(`${freshBase}/?locale=de&theme=dark`)
+      await page.waitFor(`document.querySelector('[data-no-plan="no-project"]')`, 15000)
+      const look = await page.js(`(() => ({
+        text: document.querySelector('[data-no-workflow]').textContent,
+        canvas: document.querySelectorAll('svg g[role="button"]').length,
+        metrics: document.body.innerText.includes('Verifizierter Fortschritt'),
+        actions: [...document.querySelectorAll('button')].some((b) => ['Pausieren', 'Abschließen', 'Autonomie'].includes(b.textContent.trim())),
+        chooser: !!document.querySelector('[role=combobox][aria-label="Workflow"]'),
+      }))()`)
+      for (const want of ['Noch kein Projekt', 'Pläne ohne Projekt: 1', 'Neues Projekt']) {
+        if (!look.text.includes(want)) throw new Error(`missing "${want}" in: ${look.text.slice(0, 300)}`)
+      }
+      if (look.canvas || look.metrics || look.actions || look.chooser) throw new Error(`an old plan still shows: ${JSON.stringify({ ...look, text: undefined })}`)
+      // The first steps agree: the kept plan is no plan for a project.
+      const planStep = await page.js(`document.querySelector('[data-first-steps] [data-step="plan"]')?.dataset.state`)
+      if (planStep !== 'open') throw new Error(`first steps say the plan step is ${planStep}`)
+      await page.shot('no-project-de.png')
+      // The button leads to the one step that fills the page.
+      await page.click(`[...document.querySelectorAll('[data-no-plan] button')].find((b) => b.textContent.trim() === 'Neues Projekt')`)
+      await page.waitFor(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.getAttribute('aria-selected') === 'true' || b.dataset.state === 'active')?.textContent.trim().startsWith('Projekte')`, 5000)
+      // The expert view still offers the kept plan.
+      await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim() === 'Workflow')`)
+      await page.click(`[...document.querySelectorAll('[data-view-toggle] button, [data-view-toggle] [role="radio"]')].find((b) => b.textContent.trim() === 'Experte')`)
+      await page.waitFor(`(document.querySelector('[data-head-title]')?.textContent ?? '').includes('Live smoke task')`, 10000)
+      return 'simple: "Noch kein Projekt", "Pläne ohne Projekt: 1", no canvas, metrics, actions or plan chooser; "Neues Projekt" opens Projects; Experte shows the kept plan'
+    } finally {
+      await page.goto(studio)
+      await page.waitFor(hasText('Verifizierter Fortschritt'), 10000).catch(() => undefined)
+      fresh.kill()
+    }
+  })
+
   await attempt('templates: a plan saved as a template starts a new workflow, a built-in one fills the form, your own can go', async () => {
     const field = (label) => `[...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith(${JSON.stringify(label)}))?.querySelector('input, textarea')`
     const type = (label, text) => page.js(`(() => { const el = ${field(label)}; const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
