@@ -28,6 +28,16 @@ and enforced exactly as before.
   state”", "vela → no role"); *Cancel* puts the lines back. A name the settings still mention but Hermes no longer
   reports keeps its row, marked, so it can be switched off or cleared.
 
+### Tests
+
+`desktop/test/bots.test.ts` (7) holds the table's rules: Hermes' order first, "all on" stored as every bot, the last
+bot stays on, roles written back as `bot: role` lines and read the way the backend reads them; red before the module
+existed. Harness: switching *vela* off asks (*Abbrechen* sends nothing; *Speichern* sends the other four) and a plan
+for *vela* is then refused; roles typed beside two bots are saved in one window and reach the planning brief — both
+red against 1.0.4. E2E (`rig.setRoles`): the features tour finds the single bot locked on and saves its role;
+*real-multi* types the roles beside *writer*, *checker* and *default*, and the real agents assign the work by them.
+All nine specs passed in the real app, the four real-model ones against the local Strata model.
+
 ## 1.0.4 — Settings in Hermes' own rows: pick a value, the window asks
 
 Asked for after 1.0.3: changing a setting took a *Change* button, a browser dropdown in a monospace font and a
