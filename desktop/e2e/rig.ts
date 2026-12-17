@@ -365,6 +365,19 @@ export async function setChoice(page: any, label: string, option: string): Promi
   await expect(page.getByRole('combobox', { name: label, exact: true })).toHaveText(option)
 }
 
+/** What each bot is for, typed beside each bot in Settings ▸ Bots and saved in one confirmation window. */
+export async function setRoles(page: any, roles: Record<string, string>): Promise<void> {
+  const bots = settingRow(page, 'bots')
+  for (const [name, role] of Object.entries(roles)) {
+    await bots.getByRole('textbox', { name: `What ${name} is for`, exact: true }).fill(role)
+  }
+  await confirmAndSend(page, /^Save$/)
+  for (const [name, role] of Object.entries(roles)) {
+    await expect(bots.getByRole('textbox', { name: `What ${name} is for`, exact: true })).toHaveValue(role)
+  }
+  await expect(bots.locator('[data-confirm-control]')).toHaveCount(0)
+}
+
 /** The expert view (versions, the event log, the JSON editor, the dry run): the specs that drive those turn it on
  *  once; the choice is the app's and survives a restart. */
 export async function expertView(page: any): Promise<void> {

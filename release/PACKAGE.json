@@ -1,11 +1,11 @@
 {
   "plugin_id": "hermes-orchestrator",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "built_by": "tools/build_package.py",
   "files": [
     {
       "path": "plugin.yaml",
-      "sha256": "b2035e457cea98cc4a3328d9a47fa094d1a7f296f75f8212e35a9006cd1eb257"
+      "sha256": "1d92d555a8efe01dd0b1d46983c2eeec3154cdd7418eee06b292ad365745dd9e"
     },
     {
       "path": "__init__.py",
@@ -125,7 +125,7 @@
     },
     {
       "path": "orchestrator/version.py",
-      "sha256": "7d5ef5d30eb47d1ba66cbb2769c009d5349f8d7c9688ff5b1f6817fbdc667e7f"
+      "sha256": "5e9a1e88b44f8981595ad122088a7297a53471f777cd8f0601eeb6f5f51517ac"
     },
     {
       "path": "orchestrator/views.py",
@@ -137,7 +137,7 @@
     },
     {
       "path": "dashboard/manifest.json",
-      "sha256": "dc38bd47329f0ba6d43672e0a3ab66863eeb321d44a0747e95b6ef7574f231a0"
+      "sha256": "d288ac0db5726968863fac3585a10fea9ec1ce950b4b2cafbc63eb11c36b9acd"
     },
     {
       "path": "dashboard/plugin_api.py",
@@ -149,7 +149,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "02aecdae364ee41b5ab9f366421d0b9013c39eda1a1cdc316d6ddde83d6775dc"
+      "sha256": "f24289d0ce0adf08d8b60ebb03fd3ba004b244ba165abbd33ef669cc2d2a09a2"
     }
   ]
 }

@@ -138,7 +138,6 @@ var ar = {
   "settings.key.allowed_agents.label": "الوكلاء المسموح بهم",
   "settings.key.allowed_agents.summary": "أي بوتات Hermes يجوز للمنسّق أن يُسند إليها عملًا. إن لم يُحدَّد أي منها: كل بوت لدى Hermes. يُتحقق من ذلك على الخادم أينما حصل العمل على مُسنَد إليه — خطة محفوظة، أو اختيار وكيل، أو كل بطاقة جديدة — ويُذكر في موجز المخطِّط.",
   "settings.agents.all": "كل بوت",
-  "settings.agents.hint": "حدّد البوتات التي يجوز أن تحصل على عمل. عدم تحديد أي منها يعني كل بوت لدى Hermes.",
   "settings.agents.one": "السماح لـ {name}",
   "settings.agents.unknown": "ليس ضمن البوتات التي يُبلغ عنها Hermes الآن",
   "settings.agents.noneRead": "تعذرت قراءة قائمة البوتات الآن؛ يُحتفظ بالاختيار الحالي.",
@@ -928,6 +927,21 @@ var ar = {
   "settings.now": "الآن: {value}",
   "settings.ask.title": "تغيير «{label}»؟",
   "settings.ask.resetTitle": "إعادة تعيين «{label}»؟",
+  "settings.bots.title": "البوتات ودور كل منها",
+  "settings.bots.summary": "كل بوتات Hermes، مكتشفة تلقائيًا. يحدّد المفتاح ما إذا كان يجوز للمنسّق أن يُسند عملًا إلى البوت؛ ويقول السطر ما الغرض منه، ويُسند المخطِّط العمل بحسبه. إذا بقي السطر فارغًا يُستخدم البوت مع ذلك، لكن دون دور.",
+  "settings.bots.roleLabel": "ما الغرض من {name}",
+  "settings.bots.rolePlaceholder": "ما الغرض من هذا البوت؟ مثلًا: يراجع الشيفرة",
+  "settings.bots.isDefault": "(الافتراضي)",
+  "settings.bots.lastOn": "يجب أن يبقى بوت واحد على الأقل قادرًا على تلقي العمل.",
+  "settings.bots.ask.on": "إسناد عمل إلى «{name}»؟",
+  "settings.bots.ask.off": "التوقف عن إسناد عمل إلى «{name}»؟",
+  "settings.bots.ack.on": "لـ {scope}، يجوز للمنسّق من الآن أن يُسند عملًا إلى «{name}».",
+  "settings.bots.ack.off": "لـ {scope}، لا يُسند المنسّق عملًا جديدًا إلى «{name}»: تُرفض الخطة التي تسمّيه، ولا تذهب إليه أي بطاقة جديدة. البطاقات التي لديه بالفعل تستمر.",
+  "settings.bots.ask.roles": "حفظ الأدوار؟",
+  "settings.bots.ack.roles": "لـ {scope}: {changes}. يُسند المخطِّط العمل بحسب هذه الأدوار بدءًا من الخطة التالية.",
+  "settings.bots.change.set": "{name} ← «{role}»",
+  "settings.bots.change.clear": "{name} ← بلا دور",
+  "settings.bots.source": "«{label}»: {source}",
   "settings.unchanged": "هذه هي القيمة السارية بالفعل",
   "settings.tooLong": "محدود بـ {max} حرفًا",
   "settings.ack.set": "يغيّر هذا «{label}» لـ {scope} من «{from}» إلى «{to}». يغيّر ما يجوز للمنسّق فعله دون أن يسألك مجددًا، في مشاريع المنسّق فقط.",
@@ -938,7 +952,6 @@ var ar = {
   "settings.key.auto_plan_on_create.summary": "يبدأ وكيل التخطيط بمجرد وجود مشروع له وصف. متوقف افتراضيًا، لأنه يبدأ جلسة وكيل Hermes على النموذج الذي ضبطته، وقد يكلّف ذلك رموزًا.",
   "settings.key.agent_roles.label": "الغرض من كل بوت",
   "settings.key.agent_roles.summary": "سطر لكل بوت، «البوت: الدور». يقرؤه المخطِّط ويُسند العمل بحسبه، ويضع المراجعة على بوت غير الذي أنجز العمل الذي تفحصه. البوت الذي لا سطر له يمكن استخدامه مع ذلك.",
-  "settings.rolesPlaceholder": "runa: القواعد وتراجعات حالة اللعبة\nvela: مسار المراجعة",
   "settings.key.quiet_hours.label": "ساعات الهدوء لإشعارات سطح المكتب",
   "settings.key.quiet_hours.summary": "نافذة يومية مثل 22:00-07:00 (بتوقيت حاسوبك) بلا إشعارات سطح المكتب من المنسّق. ما يطرأ في أثنائها يُعلَن مرة واحدة عند انتهائها. فارغ: لا شيء. لا يتأثر «يحتاج إلى انتباه».",
   "settings.key.planner_instructions.label": "تعليمات إضافية للمخطِّط",
@@ -1087,7 +1100,6 @@ var de = {
   "settings.key.allowed_agents.label": "Erlaubte Agenten",
   "settings.key.allowed_agents.summary": "Welchen Bots von Hermes der Orchestrator Arbeit geben darf. Keiner angehakt: jedem Bot, den Hermes hat. Der Server prüft das überall, wo Arbeit einen Zuständigen bekommt — beim Speichern eines Plans, bei einer Agentenwahl, bei jeder neuen Karte — und das Briefing des Planers nennt die Liste.",
   "settings.agents.all": "jeder Bot",
-  "settings.agents.hint": "Hake die Bots an, die Arbeit bekommen dürfen. Keiner angehakt heißt: jeder Bot, den Hermes hat.",
   "settings.agents.one": "{name} erlauben",
   "settings.agents.unknown": "nicht unter den Bots, die Hermes gerade meldet",
   "settings.agents.noneRead": "Die Liste der Bots ließ sich gerade nicht lesen; die aktuelle Wahl bleibt.",
@@ -1858,6 +1870,21 @@ var de = {
   "settings.now": "Aktuell: {value}",
   "settings.ask.title": "„{label}“ ändern?",
   "settings.ask.resetTitle": "„{label}“ zurücksetzen?",
+  "settings.bots.title": "Bots und wofür sie da sind",
+  "settings.bots.summary": "Alle Bots, die Hermes hat, automatisch gefunden. Der Schalter legt fest, ob der Orchestrator einem Bot Arbeit geben darf; die Zeile sagt, wofür er da ist, und danach verteilt der Planer die Arbeit. Bleibt die Zeile leer, wird der Bot trotzdem genutzt, nur ohne Rolle.",
+  "settings.bots.roleLabel": "Wofür {name} da ist",
+  "settings.bots.rolePlaceholder": "Wofür ist dieser Bot da? z. B. prüft Code",
+  "settings.bots.isDefault": "(Standard)",
+  "settings.bots.lastOn": "Mindestens ein Bot muss Arbeit bekommen dürfen.",
+  "settings.bots.ask.on": "„{name}“ Arbeit geben?",
+  "settings.bots.ask.off": "„{name}“ keine Arbeit mehr geben?",
+  "settings.bots.ack.on": "Für {scope} darf der Orchestrator „{name}“ ab jetzt Arbeit geben.",
+  "settings.bots.ack.off": "Für {scope} gibt der Orchestrator „{name}“ keine neue Arbeit mehr: Ein Plan, der ihn nennt, wird abgelehnt, und keine neue Karte geht an ihn. Karten, die er schon hat, laufen weiter.",
+  "settings.bots.ask.roles": "Rollen speichern?",
+  "settings.bots.ack.roles": "Für {scope}: {changes}. Ab dem nächsten Plan verteilt der Planer die Arbeit nach diesen Rollen.",
+  "settings.bots.change.set": "{name} → „{role}“",
+  "settings.bots.change.clear": "{name} → keine Rolle",
+  "settings.bots.source": "„{label}“: {source}",
   "settings.unchanged": "das ist bereits der geltende Wert",
   "settings.tooLong": "höchstens {max} Zeichen",
   "settings.ack.set": "Das ändert „{label}“ für {scope} von „{from}“ auf „{to}“. Es ändert, was der Orchestrator ohne erneute Nachfrage tun darf — nur in Orchestrator-Projekten.",
@@ -1868,7 +1895,6 @@ var de = {
   "settings.key.auto_plan_on_create.summary": "Startet den Planungs-Agenten, sobald ein Projekt mit Beschreibung existiert. Standardmäßig aus, weil dabei eine Hermes-Agentensitzung mit deinem Modell startet, was Tokens kosten kann.",
   "settings.key.agent_roles.label": "Wofür jeder Bot da ist",
   "settings.key.agent_roles.summary": "Eine Zeile pro Bot, „Bot: Rolle“. Der Planer liest das, verteilt die Arbeit danach und gibt eine Prüfung einem anderen Bot als der Arbeit, die sie prüft. Ein Bot ohne Zeile bleibt nutzbar.",
-  "settings.rolesPlaceholder": "runa: Regeln und Spielzustands-Regressionen\nvela: Review",
   "settings.key.quiet_hours.label": "Ruhezeit für Desktop-Benachrichtigungen",
   "settings.key.quiet_hours.summary": "Ein tägliches Zeitfenster wie 22:00-07:00 (Uhrzeit deines Rechners) ohne Desktop-Benachrichtigungen des Orchestrators. Was in der Zeit anfällt, wird einmal gemeldet, wenn sie endet. Leer: keine. Needs Attention bleibt unberührt.",
   "settings.key.planner_instructions.label": "Zusätzliche Anweisungen für den Planer",
@@ -2017,7 +2043,6 @@ var en = {
   "settings.key.allowed_agents.label": "Allowed agents",
   "settings.key.allowed_agents.summary": "Which of Hermes’ bots the orchestrator may give work to. None ticked: every bot Hermes has. Checked on the server wherever work gets an assignee — a stored plan, an agent choice, each new card — and named in the planner’s brief.",
   "settings.agents.all": "every bot",
-  "settings.agents.hint": "Tick the bots that may get work. None ticked means every bot Hermes has.",
   "settings.agents.one": "Allow {name}",
   "settings.agents.unknown": "not among the bots Hermes reports now",
   "settings.agents.noneRead": "No bot list could be read right now; the current choice is kept.",
@@ -2807,6 +2832,21 @@ var en = {
   "settings.now": "Now: {value}",
   "settings.ask.title": "Change “{label}”?",
   "settings.ask.resetTitle": "Reset “{label}”?",
+  "settings.bots.title": "Bots and what each is for",
+  "settings.bots.summary": "Every bot Hermes has, found automatically. The switch decides whether the orchestrator may give it work; the line says what it is for, and the planner assigns work by it. An empty line: the bot is still used, just without a role.",
+  "settings.bots.roleLabel": "What {name} is for",
+  "settings.bots.rolePlaceholder": "What is this bot for? e.g. reviews code",
+  "settings.bots.isDefault": "(default)",
+  "settings.bots.lastOn": "At least one bot must be able to get work.",
+  "settings.bots.ask.on": "Give work to “{name}”?",
+  "settings.bots.ask.off": "Stop giving work to “{name}”?",
+  "settings.bots.ack.on": "For {scope}, the orchestrator may give work to “{name}” from now on.",
+  "settings.bots.ack.off": "For {scope}, the orchestrator gives “{name}” no new work: a plan that names it is refused, and no new card goes to it. Cards it already has keep running.",
+  "settings.bots.ask.roles": "Save the roles?",
+  "settings.bots.ack.roles": "For {scope}: {changes}. The planner assigns work by these roles from the next plan on.",
+  "settings.bots.change.set": "{name} → “{role}”",
+  "settings.bots.change.clear": "{name} → no role",
+  "settings.bots.source": "“{label}”: {source}",
   "settings.unchanged": "that is already the value in force",
   "settings.tooLong": "limited to {max} characters",
   "settings.ack.set": "This changes “{label}” for {scope} from “{from}” to “{to}”. It changes what the orchestrator may do without asking you again, in orchestrator projects only.",
@@ -2817,7 +2857,6 @@ var en = {
   "settings.key.auto_plan_on_create.summary": "Starts the planning agent as soon as a project with a description exists. Off by default, because it starts a Hermes agent session on your configured model, which may cost tokens.",
   "settings.key.agent_roles.label": "What each bot is for",
   "settings.key.agent_roles.summary": "One line per bot, “bot: role”. The planner reads it and assigns work by it, and puts a review on a different bot than the work it checks. A bot without a line can still be used.",
-  "settings.rolesPlaceholder": "runa: rules and game-state regressions\nvela: review lane",
   "settings.key.quiet_hours.label": "Quiet hours for desktop notifications",
   "settings.key.quiet_hours.summary": "A daily window like 22:00-07:00 (your computer’s time) without desktop notifications from the orchestrator. What comes up meanwhile is announced once, when it ends. Empty: none. Needs Attention is unaffected.",
   "settings.key.planner_instructions.label": "Extra instructions for the planner",
@@ -2967,7 +3006,6 @@ var es = {
   "settings.key.allowed_agents.label": "Agentes permitidos",
   "settings.key.allowed_agents.summary": "A cuáles de los bots de Hermes puede dar trabajo el orquestador. Ninguno marcado: todos los bots que tenga Hermes. Se comprueba en el servidor allí donde el trabajo recibe un asignado — un plan guardado, una elección de agente, cada tarjeta nueva — y se nombra en las instrucciones del planificador.",
   "settings.agents.all": "todos los bots",
-  "settings.agents.hint": "Marca los bots que pueden recibir trabajo. Ninguno marcado significa todos los bots que tenga Hermes.",
   "settings.agents.one": "Permitir {name}",
   "settings.agents.unknown": "no está entre los bots que Hermes informa ahora",
   "settings.agents.noneRead": "Ahora mismo no se pudo leer ninguna lista de bots; se mantiene la elección actual.",
@@ -3757,6 +3795,21 @@ var es = {
   "settings.now": "Ahora: {value}",
   "settings.ask.title": "¿Cambiar «{label}»?",
   "settings.ask.resetTitle": "¿Restablecer «{label}»?",
+  "settings.bots.title": "Los bots y para qué sirve cada uno",
+  "settings.bots.summary": "Todos los bots que tiene Hermes, detectados automáticamente. El interruptor decide si el orquestador puede darle trabajo a un bot; la línea dice para qué sirve, y el planificador reparte el trabajo según ella. Si la línea queda vacía, el bot se usa igual, solo que sin rol.",
+  "settings.bots.roleLabel": "Para qué sirve {name}",
+  "settings.bots.rolePlaceholder": "¿Para qué sirve este bot? p. ej. revisa código",
+  "settings.bots.isDefault": "(predeterminado)",
+  "settings.bots.lastOn": "Al menos un bot debe poder recibir trabajo.",
+  "settings.bots.ask.on": "¿Dar trabajo a “{name}”?",
+  "settings.bots.ask.off": "¿Dejar de dar trabajo a “{name}”?",
+  "settings.bots.ack.on": "Para {scope}, el orquestador puede dar trabajo a “{name}” a partir de ahora.",
+  "settings.bots.ack.off": "Para {scope}, el orquestador no da trabajo nuevo a “{name}”: un plan que lo nombre se rechaza y ninguna tarjeta nueva va a él. Las tarjetas que ya tiene siguen en curso.",
+  "settings.bots.ask.roles": "¿Guardar los roles?",
+  "settings.bots.ack.roles": "Para {scope}: {changes}. El planificador reparte el trabajo según estos roles a partir del próximo plan.",
+  "settings.bots.change.set": "{name} → “{role}”",
+  "settings.bots.change.clear": "{name} → sin rol",
+  "settings.bots.source": "“{label}”: {source}",
   "settings.unchanged": "ese ya es el valor vigente",
   "settings.tooLong": "limitado a {max} caracteres",
   "settings.ack.set": "Esto cambia “{label}” para {scope} de “{from}” a “{to}”. Cambia lo que el orquestador puede hacer sin volver a preguntarte, solo en los proyectos del orquestador.",
@@ -3767,7 +3820,6 @@ var es = {
   "settings.key.auto_plan_on_create.summary": "Inicia el agente de planificación en cuanto existe un proyecto con descripción. Desactivado por defecto, porque inicia una sesión de agente de Hermes con tu modelo configurado, lo que puede costar tokens.",
   "settings.key.agent_roles.label": "Para qué sirve cada bot",
   "settings.key.agent_roles.summary": "Una línea por bot, “bot: rol”. El planificador la lee y asigna el trabajo según ella, y pone una revisión en un bot distinto del que hizo el trabajo que revisa. Un bot sin línea puede usarse igualmente.",
-  "settings.rolesPlaceholder": "runa: reglas y regresiones del estado del juego\nvela: carril de revisión",
   "settings.key.quiet_hours.label": "Horas de silencio para notificaciones de escritorio",
   "settings.key.quiet_hours.summary": "Una franja diaria como 22:00-07:00 (hora de tu equipo) sin notificaciones de escritorio del orquestador. Lo que surja mientras tanto se anuncia una vez, cuando termina. Vacío: ninguna. Necesita atención no se ve afectado.",
   "settings.key.planner_instructions.label": "Instrucciones adicionales para el planificador",
@@ -3917,7 +3969,6 @@ var fr = {
   "settings.key.allowed_agents.label": "Agents autorisés",
   "settings.key.allowed_agents.summary": "Les bots de Hermes auxquels l’orchestrateur peut confier du travail. Aucun coché : tous les bots de Hermes. Vérifié sur le serveur partout où le travail reçoit un assigné — un plan enregistré, un choix d’agent, chaque nouvelle carte — et indiqué dans le brief du planificateur.",
   "settings.agents.all": "tous les bots",
-  "settings.agents.hint": "Cochez les bots qui peuvent recevoir du travail. Aucun coché signifie tous les bots de Hermes.",
   "settings.agents.one": "Autoriser {name}",
   "settings.agents.unknown": "ne fait pas partie des bots que Hermes signale actuellement",
   "settings.agents.noneRead": "Aucune liste de bots n’a pu être lue pour l’instant ; le choix actuel est conservé.",
@@ -4707,6 +4758,21 @@ var fr = {
   "settings.now": "Actuellement : {value}",
   "settings.ask.title": "Modifier « {label} » ?",
   "settings.ask.resetTitle": "Réinitialiser « {label} » ?",
+  "settings.bots.title": "Les bots et leur rôle",
+  "settings.bots.summary": "Tous les bots de Hermes, détectés automatiquement. L’interrupteur décide si l’orchestrateur peut confier du travail à un bot ; la ligne dit à quoi il sert, et le planificateur répartit le travail en conséquence. Ligne vide : le bot reste utilisé, simplement sans rôle.",
+  "settings.bots.roleLabel": "Rôle de {name}",
+  "settings.bots.rolePlaceholder": "À quoi sert ce bot ? p. ex. relit le code",
+  "settings.bots.isDefault": "(par défaut)",
+  "settings.bots.lastOn": "Au moins un bot doit pouvoir recevoir du travail.",
+  "settings.bots.ask.on": "Confier du travail à « {name} » ?",
+  "settings.bots.ask.off": "Ne plus confier de travail à « {name} » ?",
+  "settings.bots.ack.on": "Pour {scope}, l’orchestrateur peut désormais confier du travail à « {name} ».",
+  "settings.bots.ack.off": "Pour {scope}, l’orchestrateur ne confie plus de nouveau travail à « {name} » : un plan qui le nomme est refusé, et aucune nouvelle carte ne lui est attribuée. Les cartes qu’il a déjà continuent.",
+  "settings.bots.ask.roles": "Enregistrer les rôles ?",
+  "settings.bots.ack.roles": "Pour {scope} : {changes}. Le planificateur répartit le travail selon ces rôles à partir du prochain plan.",
+  "settings.bots.change.set": "{name} → « {role} »",
+  "settings.bots.change.clear": "{name} → aucun rôle",
+  "settings.bots.source": "« {label} » : {source}",
   "settings.unchanged": "c’est déjà la valeur en vigueur",
   "settings.tooLong": "limité à {max} caractères",
   "settings.ack.set": "Cela modifie « {label} » pour {scope} de « {from} » à « {to} ». Cela modifie ce que l’orchestrateur peut faire sans vous redemander, uniquement dans les projets de l’orchestrateur.",
@@ -4717,7 +4783,6 @@ var fr = {
   "settings.key.auto_plan_on_create.summary": "Démarre l’agent de planification dès qu’un projet avec une description existe. Désactivé par défaut, car cela démarre une session d’agent Hermes sur votre modèle configuré, ce qui peut consommer des tokens.",
   "settings.key.agent_roles.label": "Rôle de chaque bot",
   "settings.key.agent_roles.summary": "Une ligne par bot, « bot: rôle ». Le planificateur la lit, assigne le travail en conséquence et confie une revue à un autre bot que celui dont elle vérifie le travail. Un bot sans ligne peut quand même être utilisé.",
-  "settings.rolesPlaceholder": "runa: règles et régressions de l’état de jeu\nvela: voie de revue",
   "settings.key.quiet_hours.label": "Heures calmes pour les notifications du bureau",
   "settings.key.quiet_hours.summary": "Une plage quotidienne comme 22:00-07:00 (heure de votre ordinateur) sans notifications du bureau de la part de l’orchestrateur. Ce qui survient entre-temps est annoncé une fois, à la fin. Vide : aucune. « À traiter » n’est pas concerné.",
   "settings.key.planner_instructions.label": "Instructions supplémentaires pour le planificateur",
@@ -4867,7 +4932,6 @@ var ja = {
   "settings.key.allowed_agents.label": "許可されたエージェント",
   "settings.key.allowed_agents.summary": "オーケストレーターが作業を任せてよい Hermes のボット。何もチェックしない場合：Hermes のすべてのボット。作業に担当者が付く箇所すべて — 保存されたプラン、エージェントの選択、新しいカードごと — でサーバー側で確認され、プランナーへの指示書にも記載されます。",
   "settings.agents.all": "すべてのボット",
-  "settings.agents.hint": "作業を受けてよいボットにチェックを入れてください。何もチェックしない場合は Hermes のすべてのボットが対象です。",
   "settings.agents.one": "{name} を許可",
   "settings.agents.unknown": "Hermes が現在報告しているボットに含まれていません",
   "settings.agents.noneRead": "現在ボット一覧を読み取れません。現在の選択は維持されます。",
@@ -5657,6 +5721,21 @@ var ja = {
   "settings.now": "現在: {value}",
   "settings.ask.title": "「{label}」を変更しますか？",
   "settings.ask.resetTitle": "「{label}」をリセットしますか？",
+  "settings.bots.title": "ボットとそれぞれの役割",
+  "settings.bots.summary": "Hermes のすべてのボットを自動で検出します。スイッチは、オーケストレーターがそのボットに作業を任せてよいかを決めます。行にはそのボットの役割を書き、プランナーはそれに従って作業を割り当てます。行が空でもボットは使われます（役割なし）。",
+  "settings.bots.roleLabel": "{name} の役割",
+  "settings.bots.rolePlaceholder": "このボットの役割は？ 例：コードをレビューする",
+  "settings.bots.isDefault": "（既定）",
+  "settings.bots.lastOn": "少なくとも 1 つのボットが作業を受け取れる必要があります。",
+  "settings.bots.ask.on": "「{name}」に作業を任せますか？",
+  "settings.bots.ask.off": "「{name}」に作業を任せるのをやめますか？",
+  "settings.bots.ack.on": "{scope} では、今後オーケストレーターは「{name}」に作業を任せられます。",
+  "settings.bots.ack.off": "{scope} では、オーケストレーターは「{name}」に新しい作業を任せません。このボットを指定したプランは拒否され、新しいカードも割り当てられません。すでに持っているカードは続行します。",
+  "settings.bots.ask.roles": "役割を保存しますか？",
+  "settings.bots.ack.roles": "{scope}：{changes}。次のプランから、プランナーはこれらの役割に従って作業を割り当てます。",
+  "settings.bots.change.set": "{name} → 「{role}」",
+  "settings.bots.change.clear": "{name} → 役割なし",
+  "settings.bots.source": "「{label}」：{source}",
   "settings.unchanged": "それは既に有効な値です",
   "settings.tooLong": "{max} 文字まで",
   "settings.ack.set": "{scope} の「{label}」を「{from}」から「{to}」に変更します。これはオーケストレーターのプロジェクトにおいてのみ、オーケストレーターが再確認なしに行えることを変更します。",
@@ -5667,7 +5746,6 @@ var ja = {
   "settings.key.auto_plan_on_create.summary": "説明付きのプロジェクトが作成されるとすぐに計画エージェントを開始します。設定済みのモデルで Hermes エージェントセッションを開始し、トークンを消費する可能性があるため、既定ではオフです。",
   "settings.key.agent_roles.label": "各ボットの役割",
   "settings.key.agent_roles.summary": "ボットごとに 1 行、「ボット: 役割」の形式。プランナーはこれを読んで作業を割り当て、レビューは確認対象の作業とは別のボットに割り当てます。行のないボットも使用できます。",
-  "settings.rolesPlaceholder": "runa: ルールとゲーム状態の回帰\nvela: レビュー担当",
   "settings.key.quiet_hours.label": "デスクトップ通知のおやすみ時間",
   "settings.key.quiet_hours.summary": "22:00-07:00 のような毎日の時間帯（コンピューターの時刻）で、その間はオーケストレーターからのデスクトップ通知を出しません。その間に発生したことは、終了時に一度だけ通知されます。空欄：なし。要対応には影響しません。",
   "settings.key.planner_instructions.label": "プランナーへの追加指示",
@@ -5817,7 +5895,6 @@ var ru = {
   "settings.key.allowed_agents.label": "Разрешённые агенты",
   "settings.key.allowed_agents.summary": "Каким ботам Hermes оркестратор может давать работу. Ничего не отмечено: всем ботам Hermes. Проверяется на сервере везде, где работе назначается исполнитель, — сохранённый план, выбор агента, каждая новая карточка — и указывается в брифе планировщика.",
   "settings.agents.all": "все боты",
-  "settings.agents.hint": "Отметьте ботов, которые могут получать работу. Ничего не отмечено — значит все боты Hermes.",
   "settings.agents.one": "Разрешить {name}",
   "settings.agents.unknown": "нет среди ботов, о которых сейчас сообщает Hermes",
   "settings.agents.noneRead": "Сейчас не удалось прочитать список ботов; текущий выбор сохранён.",
@@ -6607,6 +6684,21 @@ var ru = {
   "settings.now": "Сейчас: {value}",
   "settings.ask.title": "Изменить «{label}»?",
   "settings.ask.resetTitle": "Сбросить «{label}»?",
+  "settings.bots.title": "Боты и их роли",
+  "settings.bots.summary": "Все боты Hermes, найденные автоматически. Переключатель решает, может ли оркестратор давать боту работу; строка говорит, для чего он нужен, и планировщик распределяет работу по ней. Пустая строка: бот всё равно используется, просто без роли.",
+  "settings.bots.roleLabel": "Для чего нужен {name}",
+  "settings.bots.rolePlaceholder": "Для чего этот бот? например, проверяет код",
+  "settings.bots.isDefault": "(по умолчанию)",
+  "settings.bots.lastOn": "Хотя бы один бот должен получать работу.",
+  "settings.bots.ask.on": "Давать работу «{name}»?",
+  "settings.bots.ask.off": "Больше не давать работу «{name}»?",
+  "settings.bots.ack.on": "Для {scope} оркестратор теперь может давать работу «{name}».",
+  "settings.bots.ack.off": "Для {scope} оркестратор больше не даёт новой работы «{name}»: план, который его называет, отклоняется, и новые карточки ему не назначаются. Карточки, которые у него уже есть, продолжают выполняться.",
+  "settings.bots.ask.roles": "Сохранить роли?",
+  "settings.bots.ack.roles": "Для {scope}: {changes}. Начиная со следующего плана планировщик распределяет работу по этим ролям.",
+  "settings.bots.change.set": "{name} → «{role}»",
+  "settings.bots.change.clear": "{name} → без роли",
+  "settings.bots.source": "«{label}»: {source}",
   "settings.unchanged": "это уже действующее значение",
   "settings.tooLong": "не более {max} символов",
   "settings.ack.set": "Это меняет «{label}» для {scope} с «{from}» на «{to}». Это меняет то, что оркестратор может делать, не спрашивая вас снова, только в проектах оркестратора.",
@@ -6617,7 +6709,6 @@ var ru = {
   "settings.key.auto_plan_on_create.summary": "Запускает агента планирования, как только появляется проект с описанием. По умолчанию выключено, поскольку запускает сеанс агента Hermes на вашей настроенной модели, что может расходовать токены.",
   "settings.key.agent_roles.label": "Для чего каждый бот",
   "settings.key.agent_roles.summary": "Одна строка на бота: «бот: роль». Планировщик читает это, распределяет работу соответственно и назначает ревью другому боту, а не тому, чью работу оно проверяет. Бот без строки всё равно может использоваться.",
-  "settings.rolesPlaceholder": "runa: правила и регрессии состояния игры\nvela: линия ревью",
   "settings.key.quiet_hours.label": "Тихие часы для уведомлений на рабочем столе",
   "settings.key.quiet_hours.summary": "Ежедневный интервал, например 22:00-07:00 (по времени вашего компьютера), без уведомлений оркестратора на рабочем столе. То, что появится за это время, объявляется один раз, когда интервал закончится. Пусто: нет. На «Требует внимания» это не влияет.",
   "settings.key.planner_instructions.label": "Дополнительные инструкции для планировщика",
@@ -6767,7 +6858,6 @@ var zh = {
   "settings.key.allowed_agents.label": "允许的智能体",
   "settings.key.allowed_agents.summary": "编排器可以把工作交给 Hermes 的哪些机器人。全部不勾选：Hermes 的所有机器人。凡是工作获得负责人之处 — 已保存的计划、智能体选择、每张新卡片 — 都会在服务器端检查，并写入规划者的简报。",
   "settings.agents.all": "所有机器人",
-  "settings.agents.hint": "勾选可以接收工作的机器人。全部不勾选表示 Hermes 的所有机器人。",
   "settings.agents.one": "允许 {name}",
   "settings.agents.unknown": "不在 Hermes 当前报告的机器人中",
   "settings.agents.noneRead": "当前无法读取机器人列表；保留现有选择。",
@@ -7557,6 +7647,21 @@ var zh = {
   "settings.now": "当前：{value}",
   "settings.ask.title": "更改“{label}”？",
   "settings.ask.resetTitle": "重置“{label}”？",
+  "settings.bots.title": "机器人及其用途",
+  "settings.bots.summary": "Hermes 的所有机器人，自动发现。开关决定编排器是否可以把工作交给它；这一行说明它的用途，规划者据此分配工作。行为空时，该机器人仍会被使用，只是没有角色。",
+  "settings.bots.roleLabel": "{name} 的用途",
+  "settings.bots.rolePlaceholder": "这个机器人做什么？例如：审阅代码",
+  "settings.bots.isDefault": "（默认）",
+  "settings.bots.lastOn": "至少要有一个机器人可以接收工作。",
+  "settings.bots.ask.on": "把工作交给“{name}”？",
+  "settings.bots.ask.off": "不再把工作交给“{name}”？",
+  "settings.bots.ack.on": "对于 {scope}，编排器从现在起可以把工作交给“{name}”。",
+  "settings.bots.ack.off": "对于 {scope}，编排器不再把新工作交给“{name}”：指定它的计划会被拒绝，也不会有新卡片分给它。它已有的卡片会继续运行。",
+  "settings.bots.ask.roles": "保存角色？",
+  "settings.bots.ack.roles": "对于 {scope}：{changes}。从下一个计划起，规划者按这些角色分配工作。",
+  "settings.bots.change.set": "{name} → “{role}”",
+  "settings.bots.change.clear": "{name} → 无角色",
+  "settings.bots.source": "“{label}”：{source}",
   "settings.unchanged": "这已经是当前生效的值",
   "settings.tooLong": "最多 {max} 个字符",
   "settings.ack.set": "这会将 {scope} 的“{label}”从“{from}”更改为“{to}”。它只更改编排器在编排器项目中无需再次询问你即可执行的操作。",
@@ -7567,7 +7672,6 @@ var zh = {
   "settings.key.auto_plan_on_create.summary": "一旦存在带描述的项目，就启动规划智能体。默认关闭，因为它会在你配置的模型上启动 Hermes 智能体会话，可能会消耗 token。",
   "settings.key.agent_roles.label": "每个机器人的用途",
   "settings.key.agent_roles.summary": "每个机器人一行，格式为“bot: role”。规划者会阅读它并据此分配工作，并把审阅安排给与被检查工作不同的机器人。没有对应行的机器人仍可使用。",
-  "settings.rolesPlaceholder": "runa: 规则与游戏状态回归\nvela: 审阅通道",
   "settings.key.quiet_hours.label": "桌面通知的免打扰时段",
   "settings.key.quiet_hours.summary": "每天的一个时段，例如 22:00-07:00（以你电脑的时间为准），期间编排器不发送桌面通知。期间出现的事项会在时段结束时统一通知一次。留空：无。“需要处理”不受影响。",
   "settings.key.planner_instructions.label": "给规划者的额外说明",
@@ -7717,7 +7821,6 @@ var zhHant = {
   "settings.key.allowed_agents.label": "允許的代理",
   "settings.key.allowed_agents.summary": "協調器可將工作交給 Hermes 的哪些機器人。未勾選任何項目：Hermes 的所有機器人。凡是工作取得負責人之處——已儲存的計畫、代理選擇、每張新卡片——都會在伺服器端檢查，並寫入規劃者的簡報中。",
   "settings.agents.all": "所有機器人",
-  "settings.agents.hint": "勾選可接收工作的機器人。未勾選任何項目即代表 Hermes 的所有機器人。",
   "settings.agents.one": "允許 {name}",
   "settings.agents.unknown": "不在 Hermes 目前回報的機器人之中",
   "settings.agents.noneRead": "目前無法讀取機器人清單；保留目前的選擇。",
@@ -8507,6 +8610,21 @@ var zhHant = {
   "settings.now": "目前：{value}",
   "settings.ask.title": "變更「{label}」？",
   "settings.ask.resetTitle": "重設「{label}」？",
+  "settings.bots.title": "機器人及其用途",
+  "settings.bots.summary": "Hermes 的所有機器人，自動偵測。開關決定協調器是否可以把工作交給它；這一行說明它的用途，規劃者據此指派工作。此行留空時，該機器人仍會被使用，只是沒有角色。",
+  "settings.bots.roleLabel": "{name} 的用途",
+  "settings.bots.rolePlaceholder": "這個機器人做什麼？例如：審查程式碼",
+  "settings.bots.isDefault": "（預設）",
+  "settings.bots.lastOn": "至少要有一個機器人可以接收工作。",
+  "settings.bots.ask.on": "把工作交給「{name}」？",
+  "settings.bots.ask.off": "不再把工作交給「{name}」？",
+  "settings.bots.ack.on": "對於 {scope}，協調器從現在起可以把工作交給「{name}」。",
+  "settings.bots.ack.off": "對於 {scope}，協調器不再把新工作交給「{name}」：指定它的計畫會被拒絕，也不會有新卡片指派給它。它已有的卡片會繼續執行。",
+  "settings.bots.ask.roles": "儲存角色？",
+  "settings.bots.ack.roles": "對於 {scope}：{changes}。從下一個計畫起，規劃者依這些角色指派工作。",
+  "settings.bots.change.set": "{name} → 「{role}」",
+  "settings.bots.change.clear": "{name} → 無角色",
+  "settings.bots.source": "「{label}」：{source}",
   "settings.unchanged": "這已經是目前生效的值",
   "settings.tooLong": "上限為 {max} 個字元",
   "settings.ack.set": "這會將 {scope} 的「{label}」從「{from}」改為「{to}」。它會變更協調器在協調器專案中無需再次詢問你即可執行的範圍。",
@@ -8517,7 +8635,6 @@ var zhHant = {
   "settings.key.auto_plan_on_create.summary": "一旦有附描述的專案，就立即啟動規劃代理。預設關閉，因為它會以你設定的模型啟動一個 Hermes 代理工作階段，可能會耗用 token。",
   "settings.key.agent_roles.label": "每個機器人的用途",
   "settings.key.agent_roles.summary": "每個機器人一行，格式為「機器人: 角色」。規劃者會閱讀它並據以指派工作，且會將審查交給與被檢查工作不同的機器人。沒有對應行的機器人仍可使用。",
-  "settings.rolesPlaceholder": "runa: 規則與遊戲狀態回歸測試\nvela: 審查專線",
   "settings.key.quiet_hours.label": "桌面通知的勿擾時段",
   "settings.key.quiet_hours.summary": "每日的時段，例如 22:00-07:00（依你電腦的時間），期間協調器不發送桌面通知。期間發生的事項會在時段結束時一次通知。空白：無。「需要處理」不受影響。",
   "settings.key.planner_instructions.label": "給規劃者的額外指示",
@@ -10364,15 +10481,6 @@ function sameSetting(a, b) {
   }
   return a === b;
 }
-function toggleAgent(list, name, on, order) {
-  const chosen = new Set(list);
-  if (on) chosen.add(name);
-  else chosen.delete(name);
-  const shown = order.filter((n) => chosen.has(n));
-  const rest = list.filter((n) => chosen.has(n) && !order.includes(n));
-  if (on && !order.includes(name) && !rest.includes(name)) rest.push(name);
-  return [...shown, ...rest];
-}
 
 // src/components/kit.tsx
 import {
@@ -10394,7 +10502,7 @@ import "react/jsx-runtime";
 import "@hermes/plugin-sdk";
 
 // src/version.ts
-var VERSION = "1.0.4";
+var VERSION = "1.0.5";
 
 // src/constants.ts
 var bare = (method) => method.replace(`plugin.${PLUGIN_ID}.`, "");
@@ -13831,9 +13939,59 @@ function FirstStepsCard({ api, status, onGo }) {
 }
 
 // src/features/settings.tsx
-import { Button as Button11, Checkbox, host as host7, ListRow, Switch } from "@hermes/plugin-sdk";
+import { Button as Button11, host as host7, Input as Input4, ListRow, Switch } from "@hermes/plugin-sdk";
 import { useEffect as useEffect7, useState as useState11, useSyncExternalStore as useSyncExternalStore3 } from "react";
 import "react/jsx-runtime";
+
+// src/bots.ts
+var AGENT_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+function parseRoles(text) {
+  const out = [];
+  for (const line of String(text ?? "").split(/\r?\n/)) {
+    const at = line.indexOf(":");
+    if (at < 0) continue;
+    const name = line.slice(0, at).trim();
+    const role = line.slice(at + 1).trim();
+    if (AGENT_NAME.test(name) && role) out.push([name, role]);
+  }
+  return out;
+}
+function botRows(bots, allowed, rolesValue) {
+  const roles = new Map(parseRoles(rolesValue));
+  const every = allowed.length === 0;
+  const rows = bots.map((b) => ({
+    name: b.name,
+    known: true,
+    on: every || allowed.includes(b.name),
+    role: roles.get(b.name) ?? "",
+    description: b.description ?? null
+  }));
+  const seen = new Set(rows.map((r) => r.name));
+  for (const name of [...allowed, ...roles.keys()]) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    rows.push({ name, known: false, on: every || allowed.includes(name), role: roles.get(name) ?? "", description: null });
+  }
+  return rows;
+}
+function allowedAfter(allowed, name, on, known) {
+  const chosen = new Set(allowed.length === 0 ? known : allowed);
+  if (on) chosen.add(name);
+  else chosen.delete(name);
+  if (chosen.size === 0) return null;
+  const shown = known.filter((n) => chosen.has(n));
+  const rest = [...allowed, name].filter((n, i, all) => chosen.has(n) && !known.includes(n) && all.indexOf(n) === i);
+  if (rest.length === 0 && shown.length === known.length) return [];
+  return [...shown, ...rest];
+}
+function rolesText(rows) {
+  return rows.map((r) => [r.name, r.role.replace(/\s+/g, " ").trim()]).filter(([, role]) => role !== "").map(([name, role]) => `${name}: ${role}`).join("\n");
+}
+function roleChanges(rows, drafts) {
+  return rows.filter((r) => r.name in drafts).map((r) => ({ name: r.name, from: r.role, to: drafts[r.name].replace(/\s+/g, " ").trim() })).filter((c) => c.from !== c.to);
+}
+
+// src/features/settings.tsx
 import { Fragment as Fragment10, jsx as jsx12, jsxs as jsxs12 } from "react/jsx-runtime";
 function DiagnosticsCard({ api }) {
   const t = useT();
@@ -13949,17 +14107,20 @@ function SettingsPane({ api }) {
   const [editing, setEditing] = useState11(null);
   const [draft, setDraft] = useState11("");
   const [agentsRead] = useResource(() => api.agents(), []);
-  const agentNames = (agentsRead.data?.agents ?? []).map((a) => a.name);
+  const hermesBots = (agentsRead.data?.agents ?? []).filter((a) => a.known_profile !== false);
+  const [roleDrafts, setRoleDrafts] = useState11({});
   useEffect7(() => {
     setEditing(null);
     setAsking(null);
     setTarget(null);
+    setRoleDrafts({});
     mutation.reset();
   }, [scope]);
   const outcome = mutation.outcome;
   const stored = outcome.phase === "settled" && outcome.transportError === null && outcome.result?.ok === true;
   useEffect7(() => {
     if (stored && target !== null && editing === target) setEditing(null);
+    if (stored && target === "agent_roles") setRoleDrafts({});
   }, [stored, target]);
   const projectRows = projects.data?.projects ?? [];
   const scopeName = scope === null ? t("settings.scope.global") : t("settings.scope.project", { name: projectRows.find((p) => p.project_id === scope)?.name ?? scope });
@@ -13983,6 +14144,148 @@ function SettingsPane({ api }) {
     setTarget(null);
     setAsking(next);
   };
+  const outcomeFor = (keys) => {
+    if (target === null || !keys.includes(target) || outcome.phase === "idle") return null;
+    if (stored && !expert) return /* @__PURE__ */ jsx12("div", { role: "status", style: { marginTop: "0.35rem", fontSize: 12, color: C.textMuted }, children: t("settings.saved") });
+    if (outcome.phase !== "settled") return null;
+    return /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx12(MutationOutcomeView, { outcome, onDismiss: () => {
+      mutation.reset();
+      setTarget(null);
+    } }) });
+  };
+  const botsSection = (allowedRow2, rolesRow2) => {
+    const allowed = Array.isArray(allowedRow2.value) ? allowedRow2.value : [];
+    const known = hermesBots.map((b) => b.name);
+    const table = botRows(hermesBots, allowed, String(rolesRow2.value ?? ""));
+    const isDefault = new Set(hermesBots.filter((b) => b.is_default === true).map((b) => b.name));
+    const changes = roleChanges(table, roleDrafts);
+    const nextRoles = rolesText(table.map((r) => ({ name: r.name, role: r.name in roleDrafts ? roleDrafts[r.name] : r.role })));
+    const tooLong = nextRoles.length > rolesRow2.max_len;
+    const askSwitch = (name, on) => {
+      const next = allowedAfter(allowed, name, on, known);
+      if (next === null) return;
+      ask({
+        key: "allowed_agents",
+        value: next,
+        title: t(on ? "settings.bots.ask.on" : "settings.bots.ask.off", { name }),
+        ack: t(on ? "settings.bots.ack.on" : "settings.bots.ack.off", { name, scope: scopeName })
+      });
+    };
+    const askRoles = () => {
+      const list = changes.map((c) => c.to === "" ? t("settings.bots.change.clear", { name: c.name }) : t("settings.bots.change.set", { name: c.name, role: c.to })).join("; ");
+      ask({
+        key: "agent_roles",
+        value: nextRoles,
+        title: t("settings.bots.ask.roles"),
+        ack: t("settings.bots.ack.roles", { scope: scopeName, changes: list })
+      });
+    };
+    const sources = [allowedRow2, rolesRow2].filter((r) => expert || r.source !== "default");
+    return /* @__PURE__ */ jsx12("div", { "data-setting-row": "bots", style: { padding: "0 0.65rem", borderTop: LINE }, children: /* @__PURE__ */ jsx12(
+      ListRow,
+      {
+        wide: true,
+        title: t("settings.bots.title"),
+        description: t("settings.bots.summary"),
+        below: /* @__PURE__ */ jsxs12("div", { style: { marginTop: "0.6rem" }, children: [
+          table.length === 0 && agentsRead.data !== null && /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.noneRead") }),
+          /* @__PURE__ */ jsx12("div", { role: "list", "aria-label": t("settings.bots.title"), style: { display: "grid", gap: "0.15rem" }, children: table.map((row) => {
+            const last = row.on && allowedAfter(allowed, row.name, false, known) === null;
+            const value = row.name in roleDrafts ? roleDrafts[row.name] : row.role;
+            return /* @__PURE__ */ jsxs12(
+              "div",
+              {
+                role: "listitem",
+                "data-bot": row.name,
+                style: {
+                  display: "grid",
+                  gridTemplateColumns: "auto minmax(7rem, 14rem) minmax(10rem, 1fr)",
+                  gap: "0.75rem",
+                  alignItems: "center",
+                  padding: "0.3rem 0",
+                  opacity: row.on ? 1 : 0.65
+                },
+                children: [
+                  /* @__PURE__ */ jsx12("span", { title: last ? t("settings.bots.lastOn") : void 0, style: { display: "inline-flex" }, children: /* @__PURE__ */ jsx12(
+                    Switch,
+                    {
+                      "aria-label": t("settings.agents.one", { name: row.name }),
+                      checked: row.on,
+                      disabled: busy || known.length === 0 || last,
+                      onCheckedChange: (on) => askSwitch(row.name, on)
+                    }
+                  ) }),
+                  /* @__PURE__ */ jsxs12("div", { style: { minWidth: 0 }, children: [
+                    /* @__PURE__ */ jsxs12("div", { style: { fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: [
+                      row.name,
+                      isDefault.has(row.name) && /* @__PURE__ */ jsxs12("span", { style: { color: C.textMuted, fontWeight: 400 }, children: [
+                        " ",
+                        t("settings.bots.isDefault")
+                      ] })
+                    ] }),
+                    row.description && /* @__PURE__ */ jsx12("div", { title: row.description, style: {
+                      color: C.textMuted,
+                      fontSize: 11,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap"
+                    }, children: row.description }),
+                    !row.known && /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 11 }, children: t("settings.agents.unknown") })
+                  ] }),
+                  /* @__PURE__ */ jsx12(
+                    Input4,
+                    {
+                      size: "sm",
+                      "aria-label": t("settings.bots.roleLabel", { name: row.name }),
+                      placeholder: t("settings.bots.rolePlaceholder"),
+                      value,
+                      disabled: busy,
+                      onChange: (e) => {
+                        const v2 = e.currentTarget.value;
+                        setRoleDrafts((d) => ({ ...d, [row.name]: v2 }));
+                      }
+                    }
+                  )
+                ]
+              },
+              row.name
+            );
+          }) }),
+          (changes.length > 0 || tooLong) && /* @__PURE__ */ jsxs12("div", { "data-confirm-control": true, style: { display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap", marginTop: "0.5rem" }, children: [
+            /* @__PURE__ */ jsx12(
+              Button11,
+              {
+                variant: "default",
+                size: "sm",
+                type: "button",
+                "aria-haspopup": "dialog",
+                disabled: busy || tooLong || changes.length === 0,
+                onClick: askRoles,
+                children: busy && target === "agent_roles" ? t("confirm.sending") : t("settings.send")
+              }
+            ),
+            /* @__PURE__ */ jsx12(Button11, { variant: "ghost", size: "sm", type: "button", disabled: busy, onClick: () => setRoleDrafts({}), children: t("confirm.cancel") }),
+            tooLong && /* @__PURE__ */ jsx12("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.tooLong", { max: rolesRow2.max_len }) })
+          ] }),
+          sources.map((r) => /* @__PURE__ */ jsxs12("div", { style: {
+            marginTop: "0.35rem",
+            fontSize: 12,
+            color: C.textMuted,
+            display: "flex",
+            gap: "0.5rem",
+            alignItems: "baseline",
+            flexWrap: "wrap"
+          }, children: [
+            /* @__PURE__ */ jsx12("span", { children: t("settings.bots.source", { label: t(`settings.key.${r.key}.label`), source: sourceLabel(r.source) }) }),
+            r.source === ownSource && /* @__PURE__ */ jsx12(Button11, { variant: "text", size: "inline", type: "button", disabled: busy, onClick: () => ask({ key: r.key, reset: true }), children: t("settings.reset", { fallback: fallbackOf(r) }) })
+          ] }, r.key)),
+          outcomeFor(["allowed_agents", "agent_roles"])
+        ] })
+      }
+    ) }, "bots");
+  };
+  const allowedRow = rows.find((r) => r.key === "allowed_agents");
+  const rolesRow = rows.find((r) => r.key === "agent_roles");
   const askedRow = asking === null ? void 0 : rows.find((r) => r.key === asking.key);
   const askedLabel = askedRow ? t(`settings.key.${askedRow.key}.label`) : "";
   return /* @__PURE__ */ jsxs12(Card, { title: t("settings.title"), right: expert ? /* @__PURE__ */ jsx12(Badge, { tone: "plain", children: scopeName }) : void 0, children: [
@@ -14008,6 +14311,8 @@ function SettingsPane({ api }) {
     ) }),
     read.data === null && /* @__PURE__ */ jsx12(ReadState, { read, label: t("settings.title") }),
     rows.map((row) => {
+      if (row.key === "allowed_agents" && rolesRow) return botsSection(row, rolesRow);
+      if (row.key === "agent_roles" && allowedRow) return null;
       const label = t(`settings.key.${row.key}.label`);
       const typed = row.kind !== "choice" && row.kind !== "bool";
       const open = editing === row.key;
@@ -14069,40 +14374,12 @@ function SettingsPane({ api }) {
               overflow: "hidden"
             }, children: t("settings.now", { value: show(row, row.value) }) }),
             open && /* @__PURE__ */ jsxs12("div", { style: { marginTop: "0.45rem", display: "grid", gap: "0.35rem" }, children: [
-              row.kind === "agents" && Array.isArray(draft) && /* @__PURE__ */ jsxs12("div", { role: "group", "aria-label": label, style: { display: "flex", flexDirection: "column", gap: "0.3rem" }, children: [
-                /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.hint") }),
-                [...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => /* @__PURE__ */ jsxs12("label", { style: { display: "inline-flex", alignItems: "center", gap: "0.4rem" }, children: [
-                  /* @__PURE__ */ jsx12(
-                    Checkbox,
-                    {
-                      checked: draft.includes(name),
-                      disabled: busy,
-                      "aria-label": t("settings.agents.one", { name }),
-                      onCheckedChange: (next) => {
-                        setDraft(toggleAgent(draft, name, next === true, agentNames));
-                      }
-                    }
-                  ),
-                  /* @__PURE__ */ jsx12("span", { children: name }),
-                  !agentNames.includes(name) && /* @__PURE__ */ jsx12("span", { style: { color: C.textMuted, fontSize: 12 }, children: t("settings.agents.unknown") })
-                ] }, name)),
-                agentNames.length === 0 && draft.length === 0 && /* @__PURE__ */ jsx12("div", { style: { color: C.textMuted }, children: t("settings.agents.noneRead") })
-              ] }),
               row.kind === "hours" && /* @__PURE__ */ jsx12(Field, { label, value: String(draft), onChange: (v2) => {
                 setDraft(v2.trim());
               }, placeholder: "22:00-07:00" }),
-              (row.kind === "text" || row.kind === "roles") && /* @__PURE__ */ jsx12(
-                Field,
-                {
-                  label,
-                  value: String(draft),
-                  onChange: (v2) => {
-                    setDraft(v2);
-                  },
-                  multiline: true,
-                  placeholder: row.kind === "roles" ? t("settings.rolesPlaceholder") : void 0
-                }
-              ),
+              (row.kind === "text" || row.kind === "roles") && /* @__PURE__ */ jsx12(Field, { label, value: String(draft), onChange: (v2) => {
+                setDraft(v2);
+              }, multiline: true }),
               /* @__PURE__ */ jsxs12("div", { "data-confirm-control": true, style: { display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }, children: [
                 /* @__PURE__ */ jsx12(
                   Button11,
@@ -14144,10 +14421,7 @@ function SettingsPane({ api }) {
                 children: t("settings.reset", { fallback: fallbackOf(row) })
               }
             ) }),
-            mine && (stored && !expert ? /* @__PURE__ */ jsx12("div", { role: "status", style: { marginTop: "0.35rem", fontSize: 12, color: C.textMuted }, children: t("settings.saved") }) : outcome.phase === "settled" && /* @__PURE__ */ jsx12("div", { style: { marginTop: "0.4rem" }, children: /* @__PURE__ */ jsx12(MutationOutcomeView, { outcome, onDismiss: () => {
-              mutation.reset();
-              setTarget(null);
-            } }) }))
+            outcomeFor([row.key])
           ] })
         }
       ) }, row.key);
@@ -14161,8 +14435,8 @@ function SettingsPane({ api }) {
           if (asking !== null && askedRow !== void 0) save(askedRow, asking);
         },
         confirmLabel: asking !== null && "reset" in asking ? t("settings.resetDo") : t("settings.send"),
-        title: asking !== null && "reset" in asking ? t("settings.ask.resetTitle", { label: askedLabel }) : t("settings.ask.title", { label: askedLabel }),
-        children: asking === null || askedRow === void 0 ? "" : "reset" in asking ? t("settings.ack.reset", { label: askedLabel, scope: scopeName, fallback: fallbackOf(askedRow) }) : t("settings.ack.set", { label: askedLabel, scope: scopeName, from: show(askedRow, askedRow.value), to: show(askedRow, asking.value) })
+        title: asking !== null && "reset" in asking ? t("settings.ask.resetTitle", { label: askedLabel }) : asking?.title ?? t("settings.ask.title", { label: askedLabel }),
+        children: asking === null || askedRow === void 0 ? "" : "reset" in asking ? t("settings.ack.reset", { label: askedLabel, scope: scopeName, fallback: fallbackOf(askedRow) }) : asking.ack ?? t("settings.ack.set", { label: askedLabel, scope: scopeName, from: show(askedRow, askedRow.value), to: show(askedRow, asking.value) })
       }
     ),
     read.data && /* @__PURE__ */ jsx12(Gaps, { gaps: read.data.honesty.gaps })

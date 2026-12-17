@@ -224,15 +224,3 @@ export function sameSetting(a: SettingValue, b: SettingValue): boolean {
   }
   return a === b
 }
-
-/** The allowed-agents list after ticking (`on`) or unticking one bot: in the order the bots are shown, each once;
- *  a listed bot that is no longer shown stays, after the shown ones, until it is unticked. */
-export function toggleAgent(list: string[], name: string, on: boolean, order: string[]): string[] {
-  const chosen = new Set(list)
-  if (on) chosen.add(name)
-  else chosen.delete(name)
-  const shown = order.filter((n) => chosen.has(n))
-  const rest = list.filter((n) => chosen.has(n) && !order.includes(n))
-  if (on && !order.includes(name) && !rest.includes(name)) rest.push(name)
-  return [...shown, ...rest]
-}

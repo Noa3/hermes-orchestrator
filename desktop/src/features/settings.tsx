@@ -1,10 +1,11 @@
 /** Settings: the settings pane, diagnostics, and the orchestrator choice.
  *  Split out of index.tsx unchanged (see the module map in index.tsx). */
-import { Button, Checkbox, host, ListRow, Switch } from '@hermes/plugin-sdk'
+import { Button, host, Input, ListRow, Switch } from '@hermes/plugin-sdk'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { type JSX } from 'react/jsx-runtime'
 import { choosableProfiles, probeFromAnswer, probeFromError, type ProfileProbe, requestStartFlow } from '../orchestrator'
-import { sameSetting, toggleAgent, type SettingValue } from '../studio'
+import { allowedAfter, botRows, roleChanges, rolesText } from '../bots'
+import { sameSetting, type SettingValue } from '../studio'
 import { C } from '../theme'
 import { RPC, orchestratorChoice, type Api, type SettingRow, pluginStorage } from '../api'
 import {
@@ -109,19 +110,25 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
   const mutation = useMutation()
   // The row the last write was for: its outcome shows under that row.
   const [target, setTarget] = useState<string | null>(null)
-  // A change waiting in the confirmation window: a picked or typed value, or a reset.
-  const [asking, setAsking] = useState<{ key: string; value: SettingValue } | { key: string; reset: true } | null>(null)
+  // A change waiting in the confirmation window: a picked or typed value, or a reset. The bots table brings its own
+  // question and sentence (a switch or a set of roles is not "from A to B" of one value).
+  const [asking, setAsking] = useState<
+    { key: string; value: SettingValue; title?: string; ack?: string } | { key: string; reset: true } | null
+  >(null)
   // The one typed row open for editing, and what is typed into it.
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState<SettingValue>('')
-  // The bots Hermes has, for the allowed-agents choice (the same read as the Agents tab).
+  // The bots Hermes has (the same read as the Agents tab): profiles it can start, not names seen on the board.
   const [agentsRead] = useResource(() => api.agents(), [])
-  const agentNames = (agentsRead.data?.agents ?? []).map((a) => a.name)
+  const hermesBots = (agentsRead.data?.agents ?? []).filter((a) => a.known_profile !== false)
+  // Role fields the person touched in the bots table, by bot name; untouched fields show the stored role.
+  const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({})
 
   useEffect(() => {
     setEditing(null)
     setAsking(null)
     setTarget(null)
+    setRoleDrafts({})
     mutation.reset()
   }, [scope])
 
@@ -130,6 +137,7 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
   // A stored value closes its editor; a refusal keeps what was typed where it was typed.
   useEffect(() => {
     if (stored && target !== null && editing === target) setEditing(null)
+    if (stored && target === 'agent_roles') setRoleDrafts({})
   }, [stored, target])
 
   const projectRows = projects.data?.projects ?? []
@@ -167,6 +175,119 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
     setAsking(next)
   }
 
+  const outcomeFor = (keys: readonly string[]): JSX.Element | null => {
+    if (target === null || !keys.includes(target) || outcome.phase === 'idle') return null
+    if (stored && !expert) return <div role="status" style={{ marginTop: '0.35rem', fontSize: 12, color: C.textMuted }}>{t('settings.saved')}</div>
+    if (outcome.phase !== 'settled') return null
+    return (
+      <div style={{ marginTop: '0.4rem' }}>
+        <MutationOutcomeView outcome={outcome} onDismiss={() => { mutation.reset(); setTarget(null) }} />
+      </div>
+    )
+  }
+
+  /** Hermes' bots, one row each: a switch for "may get work" (`allowed_agents`) and a line for what it is for
+   *  (`agent_roles`). A switch asks at once; the lines are saved together, in one window that lists the changes. */
+  const botsSection = (allowedRow: SettingRow, rolesRow: SettingRow): JSX.Element => {
+    const allowed = Array.isArray(allowedRow.value) ? allowedRow.value : []
+    const known = hermesBots.map((b) => b.name)
+    const table = botRows(hermesBots, allowed, String(rolesRow.value ?? ''))
+    const isDefault = new Set(hermesBots.filter((b) => b.is_default === true).map((b) => b.name))
+    const changes = roleChanges(table, roleDrafts)
+    const nextRoles = rolesText(table.map((r) => ({ name: r.name, role: r.name in roleDrafts ? roleDrafts[r.name]! : r.role })))
+    const tooLong = nextRoles.length > rolesRow.max_len
+    const askSwitch = (name: string, on: boolean): void => {
+      const next = allowedAfter(allowed, name, on, known)
+      if (next === null) return
+      ask({
+        key: 'allowed_agents', value: next,
+        title: t(on ? 'settings.bots.ask.on' : 'settings.bots.ask.off', { name }),
+        ack: t(on ? 'settings.bots.ack.on' : 'settings.bots.ack.off', { name, scope: scopeName }),
+      })
+    }
+    const askRoles = (): void => {
+      const list = changes.map((c) => (c.to === ''
+        ? t('settings.bots.change.clear', { name: c.name })
+        : t('settings.bots.change.set', { name: c.name, role: c.to }))).join('; ')
+      ask({ key: 'agent_roles', value: nextRoles, title: t('settings.bots.ask.roles'),
+        ack: t('settings.bots.ack.roles', { scope: scopeName, changes: list }) })
+    }
+    const sources = [allowedRow, rolesRow].filter((r) => expert || r.source !== 'default')
+    return (
+      <div key="bots" data-setting-row="bots" style={{ padding: '0 0.65rem', borderTop: LINE }}>
+        <ListRow
+          wide
+          title={t('settings.bots.title')}
+          description={t('settings.bots.summary')}
+          below={
+            <div style={{ marginTop: '0.6rem' }}>
+              {table.length === 0 && agentsRead.data !== null && (
+                <div style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.noneRead')}</div>
+              )}
+              <div role="list" aria-label={t('settings.bots.title')} style={{ display: 'grid', gap: '0.15rem' }}>
+                {table.map((row) => {
+                  const last = row.on && allowedAfter(allowed, row.name, false, known) === null
+                  const value = row.name in roleDrafts ? roleDrafts[row.name]! : row.role
+                  return (
+                    <div key={row.name} role="listitem" data-bot={row.name}
+                      style={{ display: 'grid', gridTemplateColumns: 'auto minmax(7rem, 14rem) minmax(10rem, 1fr)',
+                        gap: '0.75rem', alignItems: 'center', padding: '0.3rem 0', opacity: row.on ? 1 : 0.65 }}>
+                      <span title={last ? t('settings.bots.lastOn') : undefined} style={{ display: 'inline-flex' }}>
+                        <Switch aria-label={t('settings.agents.one', { name: row.name })} checked={row.on}
+                          disabled={busy || known.length === 0 || last}
+                          onCheckedChange={(on) => askSwitch(row.name, on)} />
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {row.name}
+                          {isDefault.has(row.name) && <span style={{ color: C.textMuted, fontWeight: 400 }}> {t('settings.bots.isDefault')}</span>}
+                        </div>
+                        {row.description && (
+                          <div title={row.description} style={{ color: C.textMuted, fontSize: 11, overflow: 'hidden',
+                            textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.description}</div>
+                        )}
+                        {!row.known && <div style={{ color: C.textMuted, fontSize: 11 }}>{t('settings.agents.unknown')}</div>}
+                      </div>
+                      <Input size="sm" aria-label={t('settings.bots.roleLabel', { name: row.name })}
+                        placeholder={t('settings.bots.rolePlaceholder')} value={value} disabled={busy}
+                        onChange={(e) => { const v = e.currentTarget.value; setRoleDrafts((d) => ({ ...d, [row.name]: v })) }} />
+                    </div>
+                  )
+                })}
+              </div>
+              {(changes.length > 0 || tooLong) && (
+                <div data-confirm-control style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                  <Button variant="default" size="sm" type="button" aria-haspopup="dialog" disabled={busy || tooLong || changes.length === 0}
+                    onClick={askRoles}>
+                    {busy && target === 'agent_roles' ? t('confirm.sending') : t('settings.send')}
+                  </Button>
+                  <Button variant="ghost" size="sm" type="button" disabled={busy} onClick={() => setRoleDrafts({})}>
+                    {t('confirm.cancel')}
+                  </Button>
+                  {tooLong && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.tooLong', { max: rolesRow.max_len })}</span>}
+                </div>
+              )}
+              {sources.map((r) => (
+                <div key={r.key} style={{ marginTop: '0.35rem', fontSize: 12, color: C.textMuted, display: 'flex', gap: '0.5rem',
+                  alignItems: 'baseline', flexWrap: 'wrap' }}>
+                  <span>{t('settings.bots.source', { label: t(`settings.key.${r.key}.label`), source: sourceLabel(r.source) })}</span>
+                  {r.source === ownSource && (
+                    <Button variant="text" size="inline" type="button" disabled={busy} onClick={() => ask({ key: r.key, reset: true })}>
+                      {t('settings.reset', { fallback: fallbackOf(r) })}
+                    </Button>
+                  )}
+                </div>
+              ))}
+              {outcomeFor(['allowed_agents', 'agent_roles'])}
+            </div>
+          }
+        />
+      </div>
+    )
+  }
+  const allowedRow = rows.find((r) => r.key === 'allowed_agents')
+  const rolesRow = rows.find((r) => r.key === 'agent_roles')
+
   const askedRow = asking === null ? undefined : rows.find((r) => r.key === asking.key)
   const askedLabel = askedRow ? t(`settings.key.${askedRow.key}.label`) : ''
 
@@ -186,6 +307,9 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
       </div>
       {read.data === null && <ReadState read={read} label={t('settings.title')} />}
       {rows.map((row) => {
+        // Who may get work and what each bot is for are one table, at the place of the first of the two.
+        if (row.key === 'allowed_agents' && rolesRow) return botsSection(row, rolesRow)
+        if (row.key === 'agent_roles' && allowedRow) return null
         const label = t(`settings.key.${row.key}.label`)
         const typed = row.kind !== 'choice' && row.kind !== 'bool'
         const open = editing === row.key
@@ -239,28 +363,11 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
                   )}
                   {open && (
                     <div style={{ marginTop: '0.45rem', display: 'grid', gap: '0.35rem' }}>
-                      {row.kind === 'agents' && Array.isArray(draft) && (
-                        <div role="group" aria-label={label} style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                          <div style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.hint')}</div>
-                          {[...agentNames, ...draft.filter((n) => !agentNames.includes(n))].map((name) => (
-                            <label key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                              <Checkbox checked={draft.includes(name)} disabled={busy} aria-label={t('settings.agents.one', { name })}
-                                onCheckedChange={(next) => { setDraft(toggleAgent(draft, name, next === true, agentNames)) }} />
-                              <span>{name}</span>
-                              {!agentNames.includes(name) && <span style={{ color: C.textMuted, fontSize: 12 }}>{t('settings.agents.unknown')}</span>}
-                            </label>
-                          ))}
-                          {agentNames.length === 0 && draft.length === 0 && (
-                            <div style={{ color: C.textMuted }}>{t('settings.agents.noneRead')}</div>
-                          )}
-                        </div>
-                      )}
                       {row.kind === 'hours' && (
                         <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v.trim()) }} placeholder="22:00-07:00" />
                       )}
                       {(row.kind === 'text' || row.kind === 'roles') && (
-                        <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v) }} multiline
-                          placeholder={row.kind === 'roles' ? t('settings.rolesPlaceholder') : undefined} />
+                        <Field label={label} value={String(draft)} onChange={(v) => { setDraft(v) }} multiline />
                       )}
                       <div data-confirm-control style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                         <Button variant="default" size="sm" type="button" aria-haspopup="dialog" disabled={busy || blocked !== null}
@@ -283,13 +390,7 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
                       </Button>
                     </div>
                   )}
-                  {mine && (stored && !expert
-                    ? <div role="status" style={{ marginTop: '0.35rem', fontSize: 12, color: C.textMuted }}>{t('settings.saved')}</div>
-                    : outcome.phase === 'settled' && (
-                      <div style={{ marginTop: '0.4rem' }}>
-                        <MutationOutcomeView outcome={outcome} onDismiss={() => { mutation.reset(); setTarget(null) }} />
-                      </div>
-                    ))}
+                  {outcomeFor([row.key])}
                 </>
               }
             />
@@ -303,13 +404,13 @@ export function SettingsPane({ api }: { api: Api }): JSX.Element {
         confirmLabel={asking !== null && 'reset' in asking ? t('settings.resetDo') : t('settings.send')}
         title={asking !== null && 'reset' in asking
           ? t('settings.ask.resetTitle', { label: askedLabel })
-          : t('settings.ask.title', { label: askedLabel })}
+          : asking?.title ?? t('settings.ask.title', { label: askedLabel })}
       >
         {asking === null || askedRow === undefined
           ? ''
           : 'reset' in asking
             ? t('settings.ack.reset', { label: askedLabel, scope: scopeName, fallback: fallbackOf(askedRow) })
-            : t('settings.ack.set', { label: askedLabel, scope: scopeName, from: show(askedRow, askedRow.value), to: show(askedRow, asking.value) })}
+            : asking.ack ?? t('settings.ack.set', { label: askedLabel, scope: scopeName, from: show(askedRow, askedRow.value), to: show(askedRow, asking.value) })}
       </ConfirmWindow>
       {read.data && <Gaps gaps={read.data.honesty.gaps} />}
     </Card>

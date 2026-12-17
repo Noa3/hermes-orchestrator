@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, openOrchestrator, setChoice, settingRow, shot, test, workerWrites } from './rig.ts'
+import { confirmAndSend, createRig, expect, openOrchestrator, setChoice, setRoles, settingRow, shot, test, workerWrites } from './rig.ts'
 
 const URL = process.env.ORCH_E2E_REAL_MODEL_URL ?? ''
 const MODEL = process.env.ORCH_E2E_REAL_MODEL ?? ''
@@ -81,12 +81,13 @@ test('real-multi: two writing steps in parallel and a check by another bot, plan
     await openOrchestrator(page())
     await page().getByRole('tab', { name: 'Settings' }).click()
     await setChoice(page(), 'Autonomy for new plans', 'Autonomous')
-    await settingRow(page(), 'agent_roles').getByRole('button', { name: 'Change' }).click()
-    await page().getByLabel('What each bot is for', { exact: true }).fill(
-      'writer: writes files; does every writing step\nchecker: checks what writer reported; never writes files\n'
-      + 'default: plans only, takes no step')
-    await confirmAndSend(page(), /^Save$/)
-    await expect(page().getByText(/checker: checks what writer reported/).filter({ visible: true }).first()).toBeVisible()
+    // The bots are found on their own; each role is typed beside its bot.
+    await expect(settingRow(page(), 'bots').locator('[data-bot]')).toHaveCount(3)
+    await setRoles(page(), {
+      writer: 'writes files; does every writing step',
+      checker: 'checks what writer reported; never writes files',
+      default: 'plans only, takes no step',
+    })
     await shot(page(), 'real-multi-01-roles')
   })
 

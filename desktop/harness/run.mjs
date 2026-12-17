@@ -772,55 +772,73 @@ async function scenario(page, base, seeded) {
     return 'value in the dropdown; pick -> window with both ends; Abbrechen: no call, still Manuell; Speichern: one confirmed write, shows Assistiert; switch: Abbrechen keeps it off'
   })
 
-  await attempt('Settings ▸ Erlaubte Agenten: one ticked bot is the only one a plan may name', async () => {
+  await attempt('Settings ▸ Bots: every bot is listed; switching vela off asks first, then a plan for vela is refused', async () => {
     const rpc = async (method, params) => (await (await fetch(`${base}/rpc`, { method: 'POST',
       body: JSON.stringify({ method: `plugin.hermes-orchestrator.${method}`, params }) })).json()).result
+    const writes = (from) => page.js(`window.__harness.calls.slice(${from}).filter((c) => c.method.endsWith('.settings_set')).map((c) => c.params)`)
+    const sw = (name) => `document.querySelector('[data-setting-row="bots"] [data-bot=${JSON.stringify(name)}] [role=switch]')`
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
-    await page.waitFor(hasText('Erlaubte Agenten'))
-    await page.click(`[...document.querySelectorAll('[data-setting-row="allowed_agents"] button')].find((b) => b.textContent.trim() === 'Ändern')`)
-    await page.waitFor(`document.querySelector('[role="group"][aria-label="Erlaubte Agenten"]')`)
-    const offered = await page.js(`[...document.querySelectorAll('[role="group"][aria-label="Erlaubte Agenten"] [role="checkbox"]')].map((c) => c.getAttribute('aria-label'))`)
-    if (offered.length < 2) throw new Error(`bots offered: ${JSON.stringify(offered)}`)
-    await page.click(`document.querySelector('[role="group"][aria-label="Erlaubte Agenten"] [role="checkbox"][aria-label="runa erlauben"]')`)
-    await page.shot('settings-allowed-agents-de.png')
+    await page.waitFor(`!!${sw('vela')}`, 10000)
+    // Found automatically: every bot Hermes reports has its row, a switch and a role line; nothing to tick or type first.
+    const offered = await page.js(`[...document.querySelectorAll('[data-setting-row="bots"] [data-bot]')].map((r) => r.dataset.bot)`)
+    if ([...offered].sort().join(',') !== 'alpha,code,mica,runa,vela') throw new Error(`bots: ${offered.join(',')}`)
+    const on = await page.js(`[...document.querySelectorAll('[data-setting-row="bots"] [role=switch]')].map((s) => s.getAttribute('aria-checked'))`)
+    if (on.some((v) => v !== 'true')) throw new Error(`switches: ${on.join(',')}`)
+    if ((await page.js(`document.querySelectorAll('[data-setting-row="bots"] input').length`)) !== 5) throw new Error('a role line is missing')
+    await page.shot('settings-bots-de.png')
+    const before = await page.js('window.__harness.calls.length')
+    await page.click(sw('vela'))
+    await page.waitFor(dialogButton('/^Abbrechen$/'), 5000)
+    const said = await page.js(`document.querySelector('[role=dialog]').textContent`)
+    if (!said.includes('„vela“ keine Arbeit mehr geben?') || !said.includes('Karten, die er schon hat, laufen weiter')) {
+      throw new Error(`the window says: ${said.slice(0, 240)}`)
+    }
+    await page.click(dialogButton('/^Abbrechen$/'))
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 5000)
+    if ((await writes(before)).length) throw new Error('a write left without the confirm')
+    if ((await page.js(`${sw('vela')}.getAttribute('aria-checked')`)) !== 'true') throw new Error('Abbrechen switched vela off')
+    await page.click(sw('vela'))
     await confirmVia('/^Speichern$/')
-    await page.waitFor(hasText('Aktuell: runa'), 10000)
+    await page.waitFor(`${sw('vela')}.getAttribute('aria-checked') === 'false'`, 10000)
+    const sent = await writes(before)
+    if (sent.length !== 1 || sent[0].key !== 'allowed_agents' || [...sent[0].value].sort().join(',') !== 'alpha,code,mica,runa' || sent[0].confirmed !== true) {
+      throw new Error(`sent: ${JSON.stringify(sent)}`)
+    }
     const graph = (who) => ({ nodes: [{ id: 'a', type: 'task', title: 'Write', assignee: who }, { id: 'end', type: 'terminal', title: 'Done' }],
       edges: [{ source: 'a', target: 'end' }] })
     const refused = await rpc('define_workflow', { key: 'allow-vela', graph: graph('vela'), confirmed: true })
     if (refused?.ok !== false || !String(refused.reason).includes('V14')) throw new Error(`vela: ${JSON.stringify(refused).slice(0, 240)}`)
     const stored = await rpc('define_workflow', { key: 'allow-runa', graph: graph('runa'), confirmed: true })
     if (!stored?.ok) throw new Error(`runa: ${JSON.stringify(stored).slice(0, 240)}`)
+    // Back on: all five on again is the empty list (every bot, new ones too), not a list of five names.
     const back = await rpc('settings_set', { key: 'allowed_agents', reset: true, confirmed: true })
     if (!back?.ok) throw new Error(`reset: ${JSON.stringify(back).slice(0, 200)}`)
-    return `offered ${offered.length} bots; ticked runa in the pane -> a plan for vela refused (V14), for runa stored; reset`
+    return `${offered.length} bots found; vela off: window, Abbrechen sends nothing, Speichern sends [alpha,code,mica,runa]; a plan for vela refused (V14), for runa stored; reset`
   })
 
-  await attempt('Settings ▸ Wofür jeder Bot da ist: roles typed in the pane reach the planning brief; a bad line is refused', async () => {
-    await page.goto(studio)
-    await page.waitFor(hasText('Verifizierter Fortschritt'))
-    await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
-    await page.waitFor(hasText('Wofür jeder Bot da ist'))
-    const openRoles = `[...document.querySelectorAll('[data-setting-row="agent_roles"] button')].find((b) => b.textContent.trim() === 'Ändern')`
-    const typeRoles = (text) => page.js(`(() => { const el = [...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith('Wofür jeder Bot da ist'))?.querySelector('textarea');
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(text)});
+  await attempt('Settings ▸ Bots: roles typed beside each bot are saved in one window and reach the planning brief', async () => {
+    const role = (name) => `document.querySelector('[data-setting-row="bots"] [data-bot=${JSON.stringify(name)}] input')`
+    const typeRole = (name, text) => page.js(`(() => { const el = ${role(name)};
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(text)});
       el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-    await page.click(openRoles)
-    await typeRoles('Runa ist für Regeln da')
-    await confirmVia('/^Speichern$/')
-    await page.waitFor(hasText("write 'bot: role'"), 10000)
-    await page.shot('settings-roles-refused-de.png')
-    await page.click(`[...document.querySelectorAll('button')].find((b) => /^(Schließen|Ausblenden|OK)$/.test(b.textContent.trim()))`).catch(() => undefined)
     await page.goto(studio)
     await page.waitFor(hasText('Verifizierter Fortschritt'))
     await page.click(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim().startsWith('Einstellungen'))`)
-    await page.waitFor(hasText('Wofür jeder Bot da ist'))
-    await page.click(openRoles)
-    await typeRoles('runa: Regeln und Spielzustand\nvela: Review')
+    await page.waitFor(`!!${role('runa')}`, 10000)
+    if (await page.js(`Boolean(${actionButton('/^Speichern$/')})`)) throw new Error('Speichern shows before anything was typed')
+    await typeRole('runa', 'Regeln und Spielzustand')
+    await typeRole('vela', 'Review')
+    await page.click(actionButton('/^Speichern$/'))
+    await page.waitFor(dialogButton('/^Speichern$/'), 5000)
+    const said = await page.js(`document.querySelector('[role=dialog]').textContent`)
+    if (!said.includes('runa → „Regeln und Spielzustand“') || !said.includes('vela → „Review“')) throw new Error(`the window says: ${said.slice(0, 260)}`)
+    await page.shot('settings-bots-roles-confirm-de.png')
     await confirmVia('/^Speichern$/')
-    await page.waitFor(hasText('Aktuell: runa: Regeln'), 10000)
+    await page.waitFor(`!document.querySelector('[data-setting-row="bots"] [data-confirm-control]')`, 10000)
+    const shown = await page.js(`[${role('runa')}.value, ${role('vela')}.value, ${role('mica')}.value]`)
+    if (shown.join('|') !== 'Regeln und Spielzustand|Review|') throw new Error(`fields after the save: ${shown.join('|')}`)
     // The brief the planner would get now names both roles and the review rule.
     const created = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
       method: 'plugin.hermes-orchestrator.project_create', params: { name: 'Rollenprobe', goal: 'Etwas bauen', confirmed: true } }) })).json()).result
@@ -834,7 +852,7 @@ async function scenario(page, base, seeded) {
     const back = (await (await fetch(`${base}/rpc`, { method: 'POST', body: JSON.stringify({
       method: 'plugin.hermes-orchestrator.settings_set', params: { key: 'agent_roles', reset: true, confirmed: true } }) })).json()).result
     if (!back?.ok) throw new Error(`reset: ${JSON.stringify(back).slice(0, 200)}`)
-    return 'a line without "bot: role" refused with the reason; two roles stored from the pane; the planning brief names both and the review rule; reset'
+    return 'two roles typed beside their bots; one window lists both; stored as "bot: role" lines; the planning brief names both and the review rule; reset'
   })
 
   await attempt('the plan as a list: rows in flow order with bot, state and card; a click selects the step', async () => {

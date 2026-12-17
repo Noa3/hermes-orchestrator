@@ -5,6 +5,29 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 1.0.5 — Every bot in its own row: a switch and what it is for
+
+Asked for after 1.0.4: "What each bot is for" was one text box in which a person had to know the bot names and
+write `bot: role` lines. Now the bots are found on their own and each gets a row, the way Hermes' Kanban plugin
+lists its profiles with a description each. Pane only — no backend or schema change; the two settings are stored
+and enforced exactly as before.
+
+### Changed
+
+- **Settings ▸ Bots and what each is for.** One row per bot Hermes has, found automatically (the same read as the
+  Agents tab; Hermes' own profile description shows under the name when there is one). Each row has a **switch** —
+  may the orchestrator give this bot work — and a **line** for what it is for. An empty line means the bot is
+  still used, just without a role; the switch is what takes a bot out. This replaces the two separate settings
+  *Allowed agents* (tick boxes) and *What each bot is for* (a text box of `bot: role` lines); underneath they
+  are still `allowed_agents` and `agent_roles`.
+- A switch asks in the confirmation window at once ("Stop giving work to “vela”?" — a plan that names it is
+  refused, no new card goes to it, cards it already has keep running). All switches on is stored as "every
+  bot", so a bot added later may get work too; the last bot that may get work cannot be switched off, because an
+  empty list would mean every bot.
+- Typed roles are saved together: *Save* opens one window that lists each change ("runa → “rules and game
+  state”", "vela → no role"); *Cancel* puts the lines back. A name the settings still mention but Hermes no longer
+  reports keeps its row, marked, so it can be switched off or cleared.
+
 ## 1.0.4 — Settings in Hermes' own rows: pick a value, the window asks
 
 Asked for after 1.0.3: changing a setting took a *Change* button, a browser dropdown in a monospace font and a

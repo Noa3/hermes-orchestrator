@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { SIDE_BOUNDS, boardCounts, clampSides, matchesProject, metrics, planRows, readSides, sameSetting, studioColumns, toggleAgent, waves, type StudioGraph } from '../src/studio'
+import { SIDE_BOUNDS, boardCounts, clampSides, matchesProject, metrics, planRows, readSides, sameSetting, studioColumns, waves, type StudioGraph } from '../src/studio'
 
 // A split into two parallel branches that merge, then a review: the shape every view below has to agree on.
 const graph: StudioGraph = {
@@ -129,15 +129,4 @@ test('a setting is unchanged when its content is, lists included', () => {
   assert.equal(sameSetting(true, true), true)
   assert.equal(sameSetting('a', 'b'), false)
   assert.equal(sameSetting([], ''), false)
-})
-
-test('ticking an agent keeps the list in the order the agents are shown, once each', () => {
-  const order = ['default', 'alpha', 'runa']
-  assert.deepEqual(toggleAgent([], 'runa', true, order), ['runa'])
-  assert.deepEqual(toggleAgent(['runa'], 'default', true, order), ['default', 'runa'])
-  assert.deepEqual(toggleAgent(['default', 'runa'], 'runa', true, order), ['default', 'runa'])
-  assert.deepEqual(toggleAgent(['default', 'runa'], 'default', false, order), ['runa'])
-  // A bot that is no longer shown stays until it is unticked, after the shown ones.
-  assert.deepEqual(toggleAgent(['gone', 'runa'], 'alpha', true, order), ['alpha', 'runa', 'gone'])
-  assert.deepEqual(toggleAgent(['gone', 'runa'], 'gone', false, order), ['runa'])
 })

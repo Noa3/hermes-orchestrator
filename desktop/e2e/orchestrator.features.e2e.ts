@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, expertView, openOrchestrator, pick, pickOptionsShot, settingRow, shot, test } from './rig.ts'
+import { confirmAndSend, createRig, expect, expertView, openOrchestrator, pick, pickOptionsShot, setRoles, settingRow, shot, test } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 
@@ -109,23 +109,21 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     await expect(visible(/resumed 1 plan/)).toBeVisible()
   })
 
-  await test.step('Settings: allowed agents, and the diagnostics card', async () => {
+  await test.step('Settings: the bots, found on their own, and the diagnostics card', async () => {
     await page().getByRole('tab', { name: 'Settings' }).click()
-    await settingRow(page(), 'allowed_agents').getByRole('button', { name: 'Change' }).click()
-    await page().getByRole('checkbox', { name: 'Allow default' }).click()
-    await confirmAndSend(page(), /^Save$/)
-    await expect(visible(/Now: default/)).toBeVisible()
+    const bots = settingRow(page(), 'bots')
+    // The only bot here is default: it may get work, and as the last one its switch cannot be turned off.
+    await expect(bots.locator('[data-bot]')).toHaveCount(1)
+    await expect(bots.getByRole('switch', { name: 'Allow default' })).toHaveAttribute('aria-checked', 'true')
+    await expect(bots.getByRole('switch', { name: 'Allow default' })).toBeDisabled()
+    await setRoles(page(), { default: 'builds and reviews everything' })
     await expect(page().locator('[data-diagnostics]')).toContainText(/hermes-orchestrator \d+\.\d+\.\d+ · schema \d+ · Hermes/)
     await shot(page(), 'tour-04-settings')
     // The choice is Hermes' own dropdown, in the row itself: its list, as a person sees it open.
     expect(await pickOptionsShot(page(), 'Autonomy for new plans', 'tour-04b-dropdown-open')).toEqual(['Manual', 'Assisted', 'Autonomous'])
   })
 
-  await test.step('Settings: what each bot is for, and quiet hours — a bad value refused, a good one stored', async () => {
-    await settingRow(page(), 'agent_roles').getByRole('button', { name: 'Change' }).click()
-    await page().getByRole('textbox', { name: /^What each bot is for/ }).fill('default: builds and reviews everything')
-    await confirmAndSend(page(), /^Save$/)
-    await expect(visible(/Now: default: builds and reviews everything/)).toBeVisible()
+  await test.step('Settings: quiet hours — a bad value refused', async () => {
     await settingRow(page(), 'quiet_hours').getByRole('button', { name: 'Change' }).click()
     await page().getByRole('textbox', { name: /^Quiet hours for desktop notifications/ }).fill('late')
     await confirmAndSend(page(), /^Save$/)
