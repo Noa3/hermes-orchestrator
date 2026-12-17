@@ -62,15 +62,34 @@ the plugin, and only the page's door can confirm anything:
 | A planning agent the orchestrator started | its session is recorded on the project's planning run | its own project only |
 | A Kanban worker | its session's launch source is `kanban` (`hermes_cli.plugin_session.session_source`) and the dispatcher set the card it owns in the worker's interpreter after verifying the claim (`HERMES_KANBAN_TASK`) | the plan its card belongs to; nothing, if no plan of ours bound the card; it may not start a new plan or run the advisor for every plan |
 | An agent another agent started | `hermes_cli.plugin_session.in_delegated_child(include_subprocesses=True)` | nothing — it reads, its parent or a person acts |
-| An ordinary chat with the orchestrator bot | none of the above | what the plan's mode allows the tool door |
+| An ordinary chat with the orchestrator bot | none of the above | what the plan's mode allows the tool door — and only after **Hermes' own approval** for each write (below) |
 
-The last row is the boundary that remains. An ordinary chat with the orchestrator bot is a person's conversation, so
-it is narrowed by the mode alone: Manual refuses every tool-door write, Assisted and Autonomous allow what their table
+The last row is the boundary that remains. An ordinary chat with the orchestrator bot is a person's conversation,
+narrowed by the mode: Manual refuses what needs a person on the page, Assisted and Autonomous allow what their table
 says. If that chat reads text a worker wrote (a card's result, a file) and the model follows an instruction hidden
-in it, it acts with the chat's authority. What contains it: Manual is the default, the tool door can never confirm,
-a person's step (verdict, pause, autonomy, limits) has no tool at all, and every write is logged with its door and
-session. What does not: telling a person's instruction apart from an instruction the model picked up — no plugin
-can, because both arrive as the same model's tool call.
+in it, it acts with the chat's authority — the plugin cannot tell a person's instruction from one the model picked
+up, because both arrive as the same model's tool call.
+
+**So a person decides each such write in Hermes itself** (since 1.0.8, `orchestrator/chat_gate.py`,
+`tests/test_chat_gate.py`, `desktop/e2e/orchestrator.chat-approval.e2e.ts`). The plugin's `pre_tool_call` hook
+answers `{"action": "approve"}` for its six write tools when an ordinary chat calls them, and Hermes holds the call at
+its own approval card — the one a dangerous shell command gets — before the tool runs; the model cannot skip it. The
+card says what would happen ("Orchestrator: store the plan “…” (2 steps); it starts no card. Asked because an
+ordinary chat requested it."), with secrets scrubbed and text cut short. *Reject* stores nothing and the model hears
+the refusal; *Run* lets this one call through; *Always allow* is the person's choice in Hermes, per tool
+(`rule_key` `hermes-orchestrator:<tool>`). Without a person present Hermes fails closed.
+
+Not asked: reads; the planning agent a person's *Plan & build* started (the click was the request — asking again
+would stall every plan); Kanban workers and delegated agents (narrowed above); cron runs (the scheduled advisor is a
+job a person created; Hermes' `approvals.cron_mode` governs cron); and a call the plugin refuses anyway because the
+plan's mode wants a person on the page — its own refusal says so. Any doubt asks: a failed classification, an
+unknown plan, an error in the hook on a write tool.
+
+What it is not: a passed approval is a gate in front of the tool, never a confirmation — the tool door still cannot
+meet `explicit_user_confirmation`. And Hermes' approvals can be switched off (`approvals.mode: off`, YOLO); the
+plugin cannot tell a person's *Run* from that, and does not try to turn approvals back on (it never changes Hermes'
+configuration). What still contains the chat then: Manual is the default, a person's step (verdict, pause, autonomy,
+limits) has no tool at all, and every write is logged with its door and session.
 
 **What `confirmed: true` proves — and what it does not.** Hermes serves a plugin RPC method to *any client the
 gateway authenticated*: its own docstring says a plugin method "carries the trust of a plugin tool"

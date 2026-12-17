@@ -123,7 +123,7 @@ export type ModelChoice = { kind: 'mock' } | { kind: 'real'; baseUrl: string; mo
  *  (hermes_cli/web_server_dashboard.py, _plugin_enable_sets_here). The CLI itself is not used for it: in a fresh
  *  data root it first tries to build a venv for that root and refuses ("uv sync exited 2"). */
 function writeModelConfig(box: Sandbox, endpoint: { baseUrl: string; model: string; contextLength?: number },
-  dispatchIntervalSeconds?: number): void {
+  dispatchIntervalSeconds?: number, approvals: 'off' | 'manual' = 'off'): void {
   const ours = {
     _config_version: configVersion(),
     plugins: { enabled: [PLUGIN] },
@@ -131,7 +131,8 @@ function writeModelConfig(box: Sandbox, endpoint: { baseUrl: string; model: stri
       ...(endpoint.contextLength ? { context_length: endpoint.contextLength } : {}) },
     custom_providers: [{ name: 'E2E model', base_url: endpoint.baseUrl, key_env: 'OPENAI_API_KEY' }],
     auxiliary: { title_generation: { enabled: false } },
-    approvals: { mode: 'off' },
+    // Off: no spec waits on Hermes' approval card — except the one that tests it (orchestrator.chat-approval).
+    approvals: { mode: approvals },
     onboarding: { run: false },
     stt: { enabled: false },
     // The gateway's own dispatcher (dispatch_in_gateway, default every 60 s): a spec that must not trigger it by
@@ -409,7 +410,8 @@ export async function openOrchestrator(page: any): Promise<void> {
 
 /** One sandbox, one model, one app at a time — everything a spec drives. */
 export async function createRig(choice: ModelChoice,
-  options: { configAfterInstall?: boolean; dispatchIntervalSeconds?: number; appEnvExtra?: Record<string, string> } = {}) {
+  options: { configAfterInstall?: boolean; dispatchIntervalSeconds?: number; appEnvExtra?: Record<string, string>;
+    approvals?: 'off' | 'manual' } = {}) {
   fs.mkdirSync(OUT, { recursive: true })
   const mock = choice.kind === 'mock' ? await startModel() : null
   const sandbox = createSandbox()
@@ -420,7 +422,7 @@ export async function createRig(choice: ModelChoice,
   // A fresh data root whose config already exists builds its first runtime from the plugin selection of the
   // machine's real Hermes root (pm/workspace.py) and fails on sources the sandbox does not have — so a spec that
   // installs with `hermes plugins install` writes this config only afterwards (`rig.writeConfig()`).
-  if (!options.configAfterInstall) writeModelConfig(sandbox, endpoint, options.dispatchIntervalSeconds)
+  if (!options.configAfterInstall) writeModelConfig(sandbox, endpoint, options.dispatchIntervalSeconds, options.approvals)
   const cliEnv = { ...stripped(process.env), HOME: sandbox.root, HERMES_HOME: sandbox.hermesHome }
   const appEnv = { ...appEnvironment(sandbox), ...(options.appEnvExtra ?? {}) }
   let current: Launched | null = null
@@ -428,7 +430,7 @@ export async function createRig(choice: ModelChoice,
   const rig = {
     sandbox,
     /** Write (merge) the sandbox config now — for `createRig(…, { configAfterInstall: true })`. */
-    writeConfig: (): void => writeModelConfig(sandbox, endpoint, options.dispatchIntervalSeconds),
+    writeConfig: (): void => writeModelConfig(sandbox, endpoint, options.dispatchIntervalSeconds, options.approvals),
     /** The sandbox's environment for a host command (stripped of the caller's Hermes state). */
     cliEnv,
     /** Set (or with `undefined` remove) a variable of the app's environment for the NEXT launch — the backend the

@@ -5,6 +5,35 @@ All notable changes to Hermes Visual Orchestrator are documented here. The forma
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version the code reports is
 `backend/orchestrator/version.py`; `plugin.yaml` and `plugin-files.json` are generated from it.
 
+## 1.0.8 — A chat's writes wait for Hermes' own approval
+
+Noa3's decision on M102-12 ("ich würde ja sagen"). Backend only — no pane, schema or setting change.
+
+### Changed
+
+- **Writes from an ordinary chat ask the person in Hermes first.** When a chat with the orchestrator bot calls one of
+  the six write tools (store a plan, create cards, hand off, answer an item, retry a step, the advisor check), the
+  plugin's `pre_tool_call` hook asks Hermes for its own approval card — the one a dangerous shell command gets —
+  before the tool runs. The card says what would happen, e.g. *"Orchestrator: store the plan “Release notes”
+  (2 steps); it starts no card. Asked because an ordinary chat requested it."* *Reject* stores nothing and the model
+  is told; *Run* lets this call through; *Always allow* is the person's choice in Hermes, per tool. This closes the
+  boundary SECURITY.md named: a chat that read a worker's text and followed an instruction hidden in it.
+- **Not asked:** reads; the planning agent a person's *Plan & build* started; Kanban workers and delegated agents
+  (the plugin narrows them already); cron runs (Hermes' `approvals.cron_mode`); a call the plan's mode refuses
+  anyway (its own refusal says why). Any doubt asks.
+- **Hermes' approvals must be on.** With `approvals.mode: off` (the Desktop "Approvals: off" toggle) or YOLO, Hermes
+  skips every approval, this one included; the plugin does not change that setting.
+
+### Tests
+
+`tests/test_chat_gate.py` (15): every write tool from a chat asks, reads and other tools never do; the prompt names
+the plan and steps, scrubs secrets and is short; the planner, a worker, a delegated child and a cron run are not
+asked; what is not asked about is exactly what the real actions refuse for want of a person; failures ask; the hook
+registers and is declared. A new end-to-end spec in the real Hermes Desktop with approvals on: a chat's
+`orchestrator_define_workflow` (through Hermes' `tool_call` bridge) shows Hermes' card — *Reject* stores nothing and
+the model hears the refusal, *Run* stores the plan — and *Plan & build* stores its plan with nobody clicking. It
+fails against 1.0.7. The mock model gained an `offers` condition and the rig an `approvals` option.
+
 ## 1.0.7 — No project, no plan on the Workflow tab
 
 Asked for after 1.0.6: with every project deleted, the Workflow tab still showed an old plan — deleting a project

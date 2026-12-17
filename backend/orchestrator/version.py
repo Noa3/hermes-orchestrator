@@ -8,7 +8,7 @@ in ``PLUGIN_MINING.md`` P11. Nothing else in the tree may hardcode the plugin id
 from __future__ import annotations
 
 PLUGIN_ID = "hermes-orchestrator"
-VERSION = "1.0.7"
+VERSION = "1.0.8"
 LABEL = "Orchestrator"
 DESCRIPTION = (
     "Visual multi-agent orchestration over the Hermes Kanban board: workflow DAGs, autonomy "
@@ -51,6 +51,10 @@ HOOK_KANBAN: tuple[str, ...] = (
     "on_kanban_task_updated",
     "on_kanban_dispatch_tick",
 )
+
+# The hook that puts an ordinary chat's write to Hermes' own approval (chat_gate.py; MASTER_ROADMAP M102-12). Verified:
+# hermes_cli/plugins.py _get_pre_tool_call_directive_details ("approve" escalates ANY tool to the human gate).
+CHAT_GATE_HOOKS: tuple[str, ...] = ("pre_tool_call",)
 
 # Agent-facing tool names. The registry stores names verbatim and namespaces nothing
 # (tools/registry.py:778), so the prefix is ours to carry.

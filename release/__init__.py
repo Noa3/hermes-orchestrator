@@ -20,6 +20,7 @@ from typing import Any
 
 try:  # normal package import (the loader imports us as a package)
     from .orchestrator import actions as _actions
+    from .orchestrator import chat_gate as _chat_gate
     from .orchestrator import db as _db
     from .orchestrator import events as _events
     from .orchestrator import hooks as _hooks
@@ -56,6 +57,7 @@ except ImportError:  # pragma: no cover - loaded as a loose module by an older l
     _version = _importlib.import_module(f"{_PKG}.version")
     _events = _importlib.import_module(f"{_PKG}.events")
     _actions = _importlib.import_module(f"{_PKG}.actions")
+    _chat_gate = _importlib.import_module(f"{_PKG}.chat_gate")
 
 LOG = logging.getLogger("hermes.orchestrator")
 
@@ -92,7 +94,8 @@ def register(ctx) -> None:  # noqa: D401 - the host's entry point
     if not stages["mutation_door"]["dispatch_bound"]:
         REGISTRATION["errors"].append("mutations: ctx has no dispatch_tool()")
 
-    for key, module in (("hooks", _hooks), ("tools", _tools), ("rpc", _rpc)):
+    # chat_gate: an ordinary chat's write waits for Hermes' own approval (pre_tool_call -> approve).
+    for key, module in (("hooks", _hooks), ("chat_gate", _chat_gate), ("tools", _tools), ("rpc", _rpc)):
         try:
             stages[key] = module.register_all(ctx)
         except Exception as exc:  # a partial load is reported, never hidden

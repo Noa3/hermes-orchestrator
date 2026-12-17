@@ -23,6 +23,7 @@ import gen_manifest  # noqa: E402
 
 sys.path.insert(0, str(REPO / "backend"))
 from orchestrator import hooks as hooks_mod  # noqa: E402
+from orchestrator import version as version_mod  # noqa: E402
 from orchestrator import tools as tools_mod  # noqa: E402
 
 
@@ -64,7 +65,8 @@ class UnifiedPackage(unittest.TestCase):
     def test_the_manifest_declares_what_register_registers(self) -> None:
         # `hermes plugins validate` refuses tools and hooks the manifest does not name (plugin_validate.py:537).
         self.assertEqual(gen_manifest.declared_tools(), [name for name, _s, _h in tools_mod.TOOLS])
-        self.assertEqual(gen_manifest.declared_hooks(), list(hooks_mod.HOOK_KANBAN))
+        # Both registrars: the Kanban mirror (hooks.py) and the chat gate (chat_gate.py, pre_tool_call).
+        self.assertEqual(gen_manifest.declared_hooks(), list(hooks_mod.HOOK_KANBAN) + list(version_mod.CHAT_GATE_HOOKS))
         text = (REPO / "backend" / "plugin.yaml").read_text(encoding="utf-8-sig")
         for name in gen_manifest.declared_tools() + gen_manifest.declared_hooks():
             self.assertIn(f"  - {name}\n", text)

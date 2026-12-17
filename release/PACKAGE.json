@@ -1,15 +1,15 @@
 {
   "plugin_id": "hermes-orchestrator",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "built_by": "tools/build_package.py",
   "files": [
     {
       "path": "plugin.yaml",
-      "sha256": "8143dd29d896783b647fd634515480e5b305a8da5c86011a04219a1fd656c1e0"
+      "sha256": "0cbb8a566e4859c3d13e2f9cf3f46a05417a80ffef7880cf5103e88647d463a2"
     },
     {
       "path": "__init__.py",
-      "sha256": "72b47328c0d95517ee0f261a285194cfab1687588a40cc30583ddd994e64fd11"
+      "sha256": "9f65a4fe2ff5a8ae8a7b499a8a72ce1af7f58501780331711c61a72bcf90ed34"
     },
     {
       "path": "orchestrator/__init__.py",
@@ -26,6 +26,10 @@
     {
       "path": "orchestrator/api.py",
       "sha256": "388e231cf746523b818c846874ed724bd5991de313fd1b9760feded32bafde5d"
+    },
+    {
+      "path": "orchestrator/chat_gate.py",
+      "sha256": "164e1acf07f2c178ca0c787122c9ab8e23626df1643335d352639d79bd2df473"
     },
     {
       "path": "orchestrator/db.py",
@@ -125,7 +129,7 @@
     },
     {
       "path": "orchestrator/version.py",
-      "sha256": "670258f8fe84e19b140cd8e72fbe806cffb6a8f82a8c2aad6981b5380457fd8d"
+      "sha256": "0288f2ff161928134b3d230f9a603dcb442c612fdcc4f2f2b1676272816e7c59"
     },
     {
       "path": "orchestrator/views.py",
@@ -137,7 +141,7 @@
     },
     {
       "path": "dashboard/manifest.json",
-      "sha256": "b93a2b5122d3a3a52c6e45637395eb3e3f03b2580d395cf616bbad6ca4e49d59"
+      "sha256": "0eb53e2775e22162253b65058e1305a94dfd3bb0e3de7bda2f1794113a85fa15"
     },
     {
       "path": "dashboard/plugin_api.py",
@@ -149,7 +153,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "9b2c1e75abdb5b6082d10c9b15c74cda728cf1f8fdb74b21e4b172a7a4d53de8"
+      "sha256": "da595ff2d1bb94c82c0cd3c24a1929fa08e2ec5c013e1856b28878133c9c5a4c"
     }
   ]
 }

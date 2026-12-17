@@ -3,7 +3,7 @@
 # Field names are the ones the host parses (hermes_cli/plugins_manifest.py:33). Unknown
 # fields only warn, so nothing is invented here.
 #   provides_tools / provides_hooks - exactly what register() registers, read from the code
-#                     (orchestrator.tools.TOOLS, orchestrator.hooks.HOOK_KANBAN); `hermes plugins
+#                     (orchestrator.tools.TOOLS, hooks.HOOK_KANBAN + version.CHAT_GATE_HOOKS); `hermes plugins
 #                     validate` refuses undeclared ones (plugin_validate.py:537). The tools.py
 #                     warning applies to deferred platform plugins only (plugins_loader.py:468-476).
 # Deliberately absent:
@@ -11,7 +11,7 @@
 #   emits / listens / hermes / depends - parsed with no runtime consumer (plugins_manifest.py:589)
 manifest_version: 2
 name: hermes-orchestrator
-version: 1.0.7
+version: 1.0.8
 label: Orchestrator
 description: "Visual multi-agent orchestration over the Hermes Kanban board: workflow DAGs, autonomy policy, Needs Attention, drift reconciliation and a bounded recovery advisor. Kanban stays the task engine."
 author: Paul Schindler-Saefkow
@@ -44,6 +44,7 @@ provides_hooks:
   - on_kanban_worker_stale_claim
   - on_kanban_task_updated
   - on_kanban_dispatch_tick
+  - pre_tool_call
 requires_env: []
 optional_env: []
 pip_dependencies: []

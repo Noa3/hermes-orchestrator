@@ -66,7 +66,8 @@ def declared_hooks() -> list[str]:
     """The hooks ``register()`` asks for. One the running host does not know is skipped at load, never
     invented — declaring it says what the plugin would observe, which is what the validator compares."""
     from orchestrator import hooks as hooks_mod
-    return list(hooks_mod.HOOK_KANBAN)
+    from orchestrator import version as version_mod
+    return list(hooks_mod.HOOK_KANBAN) + list(version_mod.CHAT_GATE_HOOKS)
 
 
 def render_plugin_yaml() -> str:
@@ -76,7 +77,7 @@ def render_plugin_yaml() -> str:
         "# Field names are the ones the host parses (hermes_cli/plugins_manifest.py:33). Unknown",
         "# fields only warn, so nothing is invented here.",
         "#   provides_tools / provides_hooks - exactly what register() registers, read from the code",
-        "#                     (orchestrator.tools.TOOLS, orchestrator.hooks.HOOK_KANBAN); `hermes plugins",
+        "#                     (orchestrator.tools.TOOLS, hooks.HOOK_KANBAN + version.CHAT_GATE_HOOKS); `hermes plugins",
         "#                     validate` refuses undeclared ones (plugin_validate.py:537). The tools.py",
         "#                     warning applies to deferred platform plugins only (plugins_loader.py:468-476).",
         "# Deliberately absent:",

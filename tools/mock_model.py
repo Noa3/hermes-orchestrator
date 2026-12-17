@@ -6,8 +6,9 @@ Hermes talks to it as a ``custom`` provider (``config.yaml`` → ``model.base_ur
 kept, so a test can say what the agent was asked.
 
 What it says is scripted per request with ``POST /__script``: a list of turns, each ``{"when": "<text the
-latest user/tool message must contain>", "text": "...", "tool_calls": [{"name": ..., "arguments": {...}}]}``.
-The first matching turn is used and consumed; with none matching it replies ``mock reply`` and stops. A string
+latest user/tool message must contain>", "text": "...", "tool_calls": [{"name": ..., "arguments": {...}}]}``,
+optionally with ``"offers": "<tool name>"`` — then only a request that offers that tool matches (Hermes' own side
+requests, such as a chat's title, carry the user's text but no tools). The first matching turn is used and consumed; with none matching it replies ``mock reply`` and stops. A string
 anywhere in a tool call's arguments may be ``{{match:REGEX}}``: it is replaced by the first group of REGEX found
 in the latest input — how a scripted planner passes on the project id its brief named. That is enough to play a
 planning agent that stores a plan through this plugin's tool, or a worker that closes its card, and nothing
@@ -58,12 +59,14 @@ def _all_text(messages: list[dict[str, Any]]) -> str:
     return "\n".join(parts)
 
 
-def _next_turn(latest: str, everything: str) -> dict[str, Any]:
+def _next_turn(latest: str, everything: str, offered: tuple[str, ...] = ()) -> dict[str, Any]:
     """The first scripted turn whose ``when`` occurs in the latest input — or, with ``"scope": "all"``, anywhere
-    in the conversation — consumed so it answers once."""
+    in the conversation — and, with ``"offers"``, whose tool the request offers; consumed so it answers once."""
     with _lock:
         for index, turn in enumerate(_script):
             haystack = everything if turn.get("scope") == "all" else latest
+            if turn.get("offers") and str(turn["offers"]) not in offered:
+                continue
             if str(turn.get("when", "")) in haystack:
                 return _script.pop(index)
     return {"text": DEFAULT_TEXT}
@@ -130,7 +133,8 @@ class Handler(BaseHTTPRequestHandler):
         messages = body.get("messages") or []
         latest = _latest_input(messages)
         everything = _all_text(messages)
-        turn = _next_turn(latest, everything)
+        offered = tuple(str(t.get("function", {}).get("name")) for t in body.get("tools") or [])
+        turn = _next_turn(latest, everything, offered)
         calls = _tool_calls(turn, latest)
         with _lock:
             _requests.append({"latest": latest[:4000], "chars": len(everything),
