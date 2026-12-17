@@ -92,6 +92,9 @@ test('a real crash after Hermes made the card and before we bound it: after the 
     expect(JSON.parse(aged).length, `claims aged: ${aged}`).toBe(1)
     await page().locator('[data-head-reload]').click()
     const send = sendButton(page(), /^Create card$/)
+    // The refusal from the step before is still on screen; a person dismisses it to try again.
+    const dismiss = page().getByRole('button', { name: 'Dismiss answer' })
+    if (!(await send.count()) && (await dismiss.count())) await dismiss.first().click()
     if (await send.count()) {
       await confirmAndSend(page(), /^Create card$/)
     } else {

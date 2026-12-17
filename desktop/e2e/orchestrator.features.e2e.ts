@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
-import { confirmAndSend, createRig, expect, expertView, openOrchestrator, pick, settingRow, shot, test } from './rig.ts'
+import { confirmAndSend, createRig, expect, expertView, openOrchestrator, pick, pickOptionsShot, settingRow, shot, test } from './rig.ts'
 
 const REPO = process.env.ORCH_E2E_REPO as string
 
@@ -117,6 +117,8 @@ test('features tour: templates, revisions, replay, list, fullscreen, settings, e
     await expect(visible(/Now: default/)).toBeVisible()
     await expect(page().locator('[data-diagnostics]')).toContainText(/hermes-orchestrator \d+\.\d+\.\d+ · schema \d+ · Hermes/)
     await shot(page(), 'tour-04-settings')
+    // The choice is Hermes' own dropdown, in the row itself: its list, as a person sees it open.
+    expect(await pickOptionsShot(page(), 'Autonomy for new plans', 'tour-04b-dropdown-open')).toEqual(['Manual', 'Assisted', 'Autonomous'])
   })
 
   await test.step('Settings: what each bot is for, and quiet hours — a bad value refused, a good one stored', async () => {

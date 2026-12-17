@@ -341,6 +341,18 @@ export async function pickOptions(page: any, label: string | RegExp): Promise<st
   return texts.map((s) => s.trim())
 }
 
+/** pickOptions with a screenshot of the open list in between. */
+export async function pickOptionsShot(page: any, label: string, name: string): Promise<string[]> {
+  await page.getByRole('combobox', { name: label, exact: true }).first().click()
+  const list = page.getByRole('listbox')
+  await expect(list).toBeVisible()
+  await shot(page, name)
+  const texts: string[] = await list.getByRole('option').allInnerTexts()
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+  return texts.map((s) => s.trim())
+}
+
 /** One setting's row in the Settings tab, by the setting's key. */
 export function settingRow(page: any, key: string): any {
   return page.locator(`[data-setting-row="${key}"]`)

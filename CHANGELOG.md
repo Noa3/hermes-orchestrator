@@ -33,6 +33,17 @@ schema change; the version moves so the pane and backend report the same release
   they close with “ now.
 - The inspector's step chooser was labelled with the untranslated word "node"; it says *Step* in every language.
 
+### Tests
+
+Harness: a new check walks the setting as a person does — the value in force in the dropdown, no *Change* step,
+a pick opens the window with both ends, *Abbrechen* sends nothing and keeps *Manuell*, *Speichern* sends one
+confirmed write and the dropdown shows *Assistiert*, the switch's *Abbrechen* keeps it off. It was red against
+1.0.3. The harness stand-ins model the host's Select, Switch and ListRow; every other check picks through the
+combobox. E2E: `rig.pick` / `pickOptions` / `setChoice` / `settingRow` drive the real dropdowns and switch in
+Hermes Desktop; the features tour photographs the open list. The crash spec re-picked the plan it was already on
+to clear an old refusal — a browser `<select>` fired a change for that under Playwright, a real dropdown does
+not — so it now presses *Dismiss answer*, as a person would.
+
 ## 1.0.3 — Delete asks in a small window, and the page opens simple
 
 Two things a person notices at once, asked for after 1.0.2: every write now asks in Hermes' own confirmation window,
